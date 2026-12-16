@@ -88,6 +88,8 @@ For a tiny direct proof, combine these into one short record. For harder work ke
 
 ## 4. Implementation order and release criteria
 
+The [sprint plan](docs/sprints.md) translates these priorities into deliverables and dependencies. Use the [benchmark protocol](docs/benchmark-protocol.md) to compare every increment with a fixed reference.
+
 0. **Module selection.** Resolve and display effective settings before contacting any provider. Test offline startup, missing skills, disallowed operations, overlapping providers and an unavailable Wiki. No disabled module may start a process, acquire credentials or make a network request.
 1. **Correctness and measurement.** Unify resolution and provenance. Capture actual per-agent usage, exact verification receipts and unique outcome IDs. Regression-test catalogue, extra statement, nested reduction, changed revision, missing page and held Wiki cases.
 2. **Fast retrieval.** Add a local indexer and a compact query interface shared by CLI and MCP. Compare response equality and p50/p95 before and after maintenance on multiple machines and realistic corpus sizes. Preserve raw evidence behind references.

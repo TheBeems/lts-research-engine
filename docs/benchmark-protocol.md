@@ -1,0 +1,91 @@
+# How to evaluate each sprint
+
+[Implementation plan](sprints.md) · [Measured integration results](evidence.md)
+
+Use this protocol for each increment. The targets in the plan are starting hypotheses. Until an actual run is attached, the result is **unmeasured**. Keep the fixture version, baseline and decision rule fixed for the duration of a comparison.
+
+## 1. Freeze a reference before optimizing
+
+S01 creates a small reference implementation using plain files, a full scan, complete JSON responses, full handoffs and a fixed method order. As a feature becomes available, add the simplest equivalent reference path before optimizing it. Keep the reference on the same input population and give it the same permissions. For a regression check also compare the previous accepted build. State which comparison each claim uses.
+
+| Fixture family | S01 seed and later extensions | Independently checked answer |
+|---|---|---|
+| Targets | 10,000 synthetic paths across catalogue roots, extra files and nested reductions. Include duplicate printed statements with different paths. | Hand-labelled boundary cases plus a generator manifest of expected ancestors, siblings, missing evidence and outcomes. |
+| Search | 4,000 deterministic metadata records, then 40,000. Sixteen fixed queries spanning broad, rare, multiword, Unicode, symbol-only and empty matches. | Expected ordered IDs per query, total, continuation flags, exact declaration and source identifiers. |
+| Providers | Four public query shapes from the [integration study](evidence.md), synthetic responses and a second revision. Include an absent row state, an unavailable provider and incomplete pagination. | Complete and deliberately incomplete pages, expected source calls, visible fields and refused decisions. |
+| History | 1,000 then 10,000 synthetic attempts, shared evidence blobs, contradictory revisions and 20 held-out handoffs. | Exact artifact hashes, permissible conclusions, first unresolved dependency, accepted next tests and tests to avoid. |
+| Skills and evidence | 24 method cases, a 1,000-node graph, 100 guide excerpts and 10,000 usage, verification or decision events per relevant suite. | Critical scope errors, permitted calls, expected unique outcomes and manually computed usage examples. |
+
+Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs and sanitized summaries in Git. Keep private Vault data, raw agent traces, access tokens and machine-specific state out of the repository. Treat prior lab measurements as feasibility evidence. For example, [the four CLI previews](evidence.md) used 2,161 tokens versus 2,220 for the same fields in tabular JSON. That comparison cannot predict complete research costs.
+
+## 2. Run three levels of tests
+
+1. **Every change.** Run the existing Node checks and the increment's offline correctness cases with the network disabled. Compare stable IDs, fields and evidence, not just row counts. Use an independently prepared expectation or a second simple implementation for decisive comparisons. Include one deliberate failure that must be detected.
+2. **Before closing a sprint.** Run the relevant fixed workloads, including the previous sprint's critical regression cases. Keep network time separate. Where a live integration is involved, perform a small read-only smoke test recording the observed revision and exact operation. Report unavailable services as unverified. No paid extra credits, local Lean, public assignments or submissions.
+3. **At a research milestone.** Use paired agent sessions only when authorized within the available allowance. Use fresh contexts, the same model, effort, role limits, snapshots and time cap. Randomize baseline-first versus candidate-first. Isolate Vault copies and caches between arms. Keep both versions blind to later outcomes. If only replay is available, mark model behaviour and realized cost unmeasured.
+
+Proposed S01 commands, to be implemented with the runner. Only the Node command exists at the planning baseline.
+
+```sh
+node --test policy.test.mjs examples/profiles.test.mjs
+lts-research bench verify --suite S04 --offline
+lts-research bench compare --suite S04 --baseline reference --candidate current --offline
+lts-research bench report --suite S04
+```
+
+## 3. Measure performance on comparable runs
+
+- Record commit, OS, CPU, memory, runtime versions, provider versions, effective profile, dataset hash and seed. Run baseline and candidate on the same machine, alternating their order. Report Windows and Linux separately. Do not mix local CPU work with external service latency.
+- For warm operations, warm up five times and measure at least 100 calls per case or 20 repetitions per query in the sixteen-query suite. For fresh processes and large batch jobs measure 20 independent runs. Define cold as a new process with a documented disk cache state. Include index creation only in import or rebuild tests.
+- Report median, nearest-rank p95, sample count, peak resident memory, read and write volume and upstream request counts. For a long soak test report the time series, maximum, final worker count and errors instead of a percentile over a single run.
+- When a timing misses its target, rerun the same comparison twice and publish all runs. Treat two misses in three as a performance failure. Investigate noisy measurements before changing a limit. Block a release on any incorrect result, private-data leak, forbidden invocation or false verification.
+
+## 4. Count tokens at the right boundary
+
+| Quantity | Calculation | Use |
+|---|---|---|
+| Payload tokens | Count the exact text delivered to the agent with the same pinned tokenizer, initially `o200k_base`. Include schemas when exposed, summaries, details, retries and handoffs. | Deterministic output comparisons. |
+| Uncached input | Provider input minus cached input only if provider input includes cached reads. Keep unknown fields null. | Session cost comparison. |
+| Session measure | Sum uncached input plus model output over unique calls from the lead and all specialists. Report cached input separately. | Primary token-efficiency metric. |
+| Tokens per success | All measured session tokens across the evaluation, including failed cases, divided by distinct successful tasks. | Detect cheap failures and costly retries. Undefined if the denominator is zero. |
+| Verified research yield | Distinct officially verified root closures per measured weekly percentage point. Separately report verified useful reductions per fixed budget, independent review coverage, correction rate and points. | Evaluate actual scientific progress when evidence is available. |
+
+Deduplicate by session, agent and request ID. For cumulative counters take validated deltas. Do not add tool text again if provider input already includes it. Do not add reasoning tokens again when included in model output. Use a separate line for unattended infrastructure work and record paid credits as zero only when verified. Report coverage as measured calls divided by expected calls. Missing material usage makes the aggregate comparison inconclusive.
+
+For any reduction target calculate `100 × (baseline total − candidate total) / baseline total` over the same tasks. Declare an undefined result for zero baseline. Always publish both totals. For example, a 500-token shortlist followed by 2,000 tokens of details costs 2,500 tokens. It loses to a 2,200-token full page. Use independently scored completion and evidence coverage to decide whether two results are comparable.
+
+<a name="prospective"></a>
+## 5. Separate faster software from better research
+
+**Offline evaluation.** Reserve at least 30 unseen tasks across at least five problem families for S10, separate from development fixtures. Split by root, shared construction and time. Keep all descendants of one root on the same side. A reviewer who did not author the route scores completion and critical omissions from the original question before seeing which configuration produced the answer. Count cancellations and timeouts. Do not treat a replayed verdict as a newly solved problem.
+
+**Prospective evaluation.** Before S09 advice can influence decisions, define the primary objective, minimum useful effect, sample size justified by pilot variability, fixed review date, stopping rule and handling of delayed verdicts. Use distinct eligible roots, stratified by family and difficulty and randomized under equal allowances. Never duplicate a live claim. The prototype's illustrative minimum of 20 roots per arm is not a study-size calculation. Separate accepted reductions from root closures and track whether a reduction belongs to a live branch.
+
+**Decision.** Keep observation mode when there are too few outcomes, missing usage, substantial differences in access, failed review or uncertain gains. Any recommended change must be limited to the tested scope, reversible and explicitly reviewed. A new recommendation cannot grant tools, alter spending limits or replace independent verification.
+
+## 6. Sprint scorecard
+
+S01 should provide a report generator for this template. Use one immutable report per candidate commit and link the accepted one from the sprint checklist. Public reports contain aggregate or synthetic evidence only.
+
+```markdown
+# Sxx · Short description
+- Baseline and candidate commits, date, reviewer
+- Profile, role set, OS, hardware, runtime and model
+- Fixture manifest hash, seed, cache state, sample sizes
+- Demo and evidence links, negative control, live verification boundary
+
+| Check | Target | Baseline | Candidate | Sample / coverage | Verdict |
+|---|---|---|---|---|---|
+| Correct outcomes and critical errors | | | | | |
+| Cold and warm p50 / p95 | | | | | |
+| Peak memory, I/O and network calls | | | | | |
+| Response tokens including expansions | | | | | |
+| Uncached input, output and cached input | | | | | |
+| Correct tasks and tokens per success | | | | | |
+| Official closures and useful reductions | | | | | |
+
+- Decision and evidence for each missed or unmeasured target
+- Enabled scope, withheld capabilities, rollback and next test
+```
+
+Use **pass**, **fail**, **unmeasured** or **not applicable** with a reason for each row. A sprint can deliver a bounded feature with its unverified integration disabled. A failed correctness or permission check cannot be waived by a performance improvement.

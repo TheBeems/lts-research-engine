@@ -27,11 +27,15 @@ node --test policy.test.mjs examples/profiles.test.mjs
 
 These checks cover decision logic. Real mathematical outcomes and independent reviews must be verified separately.
 
-## First milestones
+## Implementation roadmap
 
-1. Implement profile resolution and resolve catalogue and file-based targets against a pinned revision. Test disabled modules, nested reductions and stale evidence.
-2. Benchmark local SQLite search and compact responses against a reproducible public corpus.
-3. Index a private Research Vault and resume one unresolved obligation with its evidence and next experiment.
-4. Evaluate method recommendations on unseen problems under equal budgets.
+The [ten-sprint plan](docs/sprints.md) defines a working demo and acceptance tests for functionality, performance and token efficiency in every sprint. The [benchmark protocol](docs/benchmark-protocol.md) specifies how to compare builds and report missing evidence.
+
+| Milestone | Planned result |
+|---|---|
+| [S01–S04](docs/sprints.md#s01) | Offline alpha with measured costs, selectable modules, exact targets and fast local search |
+| [S05–S07](docs/sprints.md#s05) | Research beta with live discovery, private recovery, method selection and independent review |
+| [S08–S09](docs/sprints.md#s08) | Official evidence tracking and observation of alternative strategies |
+| [S10](docs/sprints.md#s10) | Release candidate tested on Windows and Linux |
 
 Keep personal research records, database files and credentials outside the repository. Use synthetic fixtures for tests.
