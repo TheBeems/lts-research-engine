@@ -2,6 +2,8 @@
 
 A local research assistant for [Left to Solve](https://lefttosolve.com/). The aim is to help researchers find relevant prior work, test promising methods and spend fewer tokens revisiting failed approaches.
 
+[Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions/0001-delivery.md)
+
 ## Choose your own setup
 
 Start from an empty selection or copy one of three [example profiles](examples/profiles.json). Select individual modules and skills, preview access and save the combination under your own name. The [architecture](DESIGN.md) keeps three choices separate.
@@ -30,20 +32,21 @@ See the [example run](examples/run.json). Switch from One Proof Away to Countere
 
 Profile editing, saving and the local execution switch are planned features. No provider is installed or started by this repository. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
 
-Run the 20 synthetic policy checks and the example consistency tests with Node.js 20 or newer. No packages are required.
+Run the 20 synthetic policy checks and the example consistency tests with Node.js 20 or newer. CI uses Node.js 24. No packages are required.
 
 ```sh
-node --test policy.test.mjs examples/profiles.test.mjs
+node --test
 ```
 
 These checks cover decision logic. Real mathematical outcomes and independent reviews must be verified separately.
 
 ## Implementation roadmap
 
-The [ten-sprint plan](docs/sprints.md) defines a working demo and acceptance tests for functionality, performance and token efficiency in every sprint. The [benchmark protocol](docs/benchmark-protocol.md) specifies how to compare builds and report missing evidence.
+The [implementation plan](docs/sprints.md) starts with Sprint 00 and retains ten product sprints. Each sprint includes a working demo and checks for functionality, performance and token efficiency. The [benchmark protocol](docs/benchmark-protocol.md) specifies how to compare builds and report missing evidence.
 
 | Milestone | Planned result |
 |---|---|
+| [S00](docs/sprints.md#s00) | Engineering foundation, automated checks, changelog and PR workflow |
 | [S01–S04](docs/sprints.md#s01) | Offline alpha with personal profiles, separate run controls, exact targets and fast local search |
 | [S05–S07](docs/sprints.md#s05) | Research beta with live discovery, private recovery, method selection and optional local diagnostics |
 | [S08–S09](docs/sprints.md#s08) | Official evidence tracking and observation of alternative strategies |

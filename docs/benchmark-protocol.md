@@ -4,6 +4,8 @@
 
 Use this protocol for each increment. The targets in the plan are starting hypotheses. Until an actual run is attached, the result is **unmeasured**. Keep the fixture version, baseline and decision rule fixed for the duration of a comparison.
 
+[Sprint 00](sprints.md#s00) measures development overhead using the existing synthetic suites and the size of the agent instructions. Product benchmarks start in S01. Keep those two sets of measurements separate.
+
 ## 1. Freeze a reference before optimizing
 
 S01 creates a small reference implementation using plain files, a full scan, complete JSON responses, full handoffs and a fixed method order. As a feature becomes available, add the simplest equivalent reference path before optimizing it. Keep the reference on the same input population and give it the same permissions. For a regression check also compare the previous accepted build. State which comparison each claim uses.
@@ -28,7 +30,7 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 Proposed S01 commands, to be implemented with the runner. Only the Node command exists at the planning baseline.
 
 ```sh
-node --test policy.test.mjs examples/profiles.test.mjs
+node --test
 lts-research bench verify --suite S04 --offline
 lts-research bench compare --suite S04 --baseline reference --candidate current --offline
 lts-research bench report --suite S04
