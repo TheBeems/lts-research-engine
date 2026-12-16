@@ -2,7 +2,7 @@
 
 [Architecture](../DESIGN.md) · [Decision](decisions/0002-research-teams.md) · [Module controls](modules.md) · [Codex examples](../examples/codex/README.md) · [Evaluation](benchmark-protocol.md#team-evaluation)
 
-This is the proposed runtime contract. The JSON and TOML examples are test fixtures. No scheduler, live agent adapter or learned routing runs in this prototype.
+[CLI team editing](modules.md#cli) and offline previews are available. The runtime contract below describes planned execution. The team JSON files supply the installed templates. No scheduler, live agent adapter or learned routing runs in this prototype.
 
 ## Four choices per run
 

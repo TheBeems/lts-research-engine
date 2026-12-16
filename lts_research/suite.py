@@ -35,24 +35,21 @@ class Metrics:
     latency_ms: int = 0
     handoff_tokens: int = 0
 
-    def observe(self, record):
-        self.events += 1
-        if record["kind"] == "request":
-            self.queue_ms += record["data"]["queue_ms"]
-            self.handoff_tokens += record["data"]["handoff_tokens"]
-        elif record["kind"] == "finish":
-            self.latency_ms += record["data"]["latency_ms"]
+    def observe_batch(self, ledger, received):
+        self.events += received - ledger.duplicates
+        self.queue_ms += sum(call.request.queue_ms for call in ledger.calls.values())
+        self.handoff_tokens += sum(call.request.handoff_tokens for call in ledger.calls.values())
+        self.latency_ms += sum(call.finish[1] for call in ledger.calls.values() if call.finish)
 
 
 def collect(lines, slots, metrics=None):
     """Always enforce the budget. Optional telemetry retains numeric aggregates only."""
     ledger = Ledger(fixtures.context(slots)["budget"], slots)
-    for line in lines:
-        record = json.loads(line)
-        duplicates = ledger.duplicates
-        ledger.accept(record)
-        if metrics is not None and ledger.duplicates == duplicates:
-            metrics.observe(record)
+    received = 0
+    for received, line in enumerate(lines, start=1):
+        ledger.accept(json.loads(line))
+    if metrics is not None:
+        metrics.observe_batch(ledger, received)
     return ledger
 
 

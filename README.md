@@ -31,21 +31,30 @@ See the [example run](examples/run.json). Switch from One Proof Away to Countere
 
 ### Research teams
 
-Choose [Solo](examples/teams/solo.json) for one lead, [Balanced](examples/teams/balanced.json) for up to three active agents or [Advanced](examples/teams/advanced.json) for up to five. Balanced is the proposed default. Only assign specialists when their work could change the next decision. A team cannot enable tools or grant independent verification.
+Choose [Solo](examples/teams/solo.json) for one lead, [Balanced](examples/teams/balanced.json) for up to three active agents or [Advanced](examples/teams/advanced.json) for up to five. Balanced is the default for new selections. Only assign specialists when their work could change the next decision. A team cannot enable tools or grant independent verification.
 
-See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The scheduler, team editor and Codex adapter are planned.
+See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The scheduler and Codex adapter are planned.
 
 ## Current prototype
 
-With Python 3.11 or newer, reproduce the [Sprint 01 reference](lts_research/reference.json) from a clean checkout. This uses the standard library, a temporary directory and synthetic data only.
+With Python 3.11 or newer, try the [local editor](docs/modules.md#cli) without installing anything. Preview a run or copy a template to change it. The preview uses declared capabilities and never starts research.
+
+```sh
+python -m lts_research run preview --profile deep-research --team solo
+python -m lts_research profile save-as deep-research "My research" --disable hawktalk
+python -m lts_research profile list
+```
+
+See the [Sprint 02 scorecard](docs/sprint-02.md) for the full selection demo and measurements. Reproduce the [Sprint 01 reference](lts_research/reference.json) from a clean checkout. This uses the standard library, a temporary directory and synthetic data only.
 
 ```sh
 python -m lts_research bench verify --suite S01 --offline
+python -m lts_research bench verify --suite S02 --offline
 ```
 
 The [offline runner](docs/benchmark-protocol.md#offline-runner) generates and checks target, search and agent fixtures. It compares optional metrics against mandatory budget accounting. See the [scorecard](docs/sprint-01.md) for measured costs and limits.
 
-Profile editing, saving and the local execution switch are planned features. No provider is installed or started by this repository. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
+Local Lean is off by default. Saving a request for it shows an unavailable backend. No provider is installed or started by this repository. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
 
 Run the 20 synthetic policy checks and the example consistency tests with Node.js 20 or newer. CI uses Node.js 24. No packages are required.
 

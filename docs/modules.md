@@ -2,7 +2,48 @@
 
 [Design](../DESIGN.md) · [Example profiles](../examples/profiles.json) · [Evidence and alternatives](evidence.md)
 
-This is the proposed configuration contract. The examples describe what a future engine would expose. They have no effect on a running agent.
+The CLI implements settings, permission previews and run selection. The graphical editor and runtime behavior below are planned. Preview results reflect declarations only. No adapters, models or credentials are probed.
+
+<a name="cli"></a>
+## Use the CLI
+
+Run these commands from the checkout with Python 3.11 or newer. This PowerShell example creates a personal copy, changes the scout's search source and freezes a configuration for later inspection. Use a fresh name on repeat runs.
+
+```powershell
+$p = python -m lts_research profile save-as deep-research "My research" --disable hawktalk | ConvertFrom-Json
+python -m lts_research profile explain $p.id --role scout
+python -m lts_research profile edit $p.id --revision 1 --disable sqlite
+python -m lts_research run select --profile $p.id --team solo --mode focused --strategy one-proof-away
+python -m lts_research run select --team advanced
+python -m lts_research run select --mode quick
+$run = python -m lts_research run bind --strategy counterexample | ConvertFrom-Json
+python -m lts_research run show $run.runId
+```
+
+The scout first sees SQLite with a snapshot fallback. Revision 2 retains only the snapshot for search. The team, mode and strategy change independently. `run preview` leaves the selection alone. `run select` remembers it. `run bind` also saves the resolved permissions, revisions and digests under a new run ID. None starts research. Inspect `missingInputs` before proceeding. A new selection starts with Quick research, Balanced, Focused and One Proof Away. Use `run preview --file examples/run.json` for a complete document. A v1 run opens in Solo.
+
+Use `python -m lts_research` followed by a command below. Replace ID with the value from `list` and N with the current revision from `show`. Both `profile` and `team` support the same lifecycle.
+
+| Command after the group name | Result |
+|---|---|
+| `new NAME`, `list`, `show ID`, `explain ID` | Start empty or with a solo lead, list available choices, inspect settings or preview access. |
+| `save-as ID NAME` or `duplicate ID NAME` | Create an independent copy. Templates are read-only. |
+| `edit ID --revision N` or `save ID --revision N` | Apply edits in one transaction. Reopen stale revisions before retrying. |
+| `rename ID NAME --revision N`, `reset ID --revision N` | Keep the ID. Reset restores the original template or the blank or solo starting point for new and imported items. |
+| `export ID FILE`, `import FILE [--name NAME]` | Write a new JSON file or validate and import as personal copies with new IDs. Imported profiles always start with Lean off. |
+| `delete ID --revision N --confirm` | Remove the choice from the list. Revisions and pinned previews remain. Explicitly replace a deleted selection. |
+
+For a copy or edit, repeat `--set /field/subfield JSON` to replace values, including whole arrays. Remove an optional field with `--unset /path`. For example, try these in PowerShell 7.3 or newer.
+
+```powershell
+python -m lts_research profile save-as deep-research "Offline" --set /network false --set /routes/problem.search '["snapshot","sqlite"]'
+python -m lts_research team save-as solo "Pair" --set /specialists/reducer '{"model":"gpt-6.3-astra","reasoningEffort":"high"}' --set /maxActiveAgents 2
+python -m lts_research team explain advanced --unavailable-model gpt-6.3-astra --limit 2
+```
+
+Use `--enable` or `--disable` to change provider selection. Routes and role grants remain separate. Use `--unavailable-provider sqlite` with `profile explain` to simulate an outage. The `--lean on` preference requires a configured role and still resolves to unavailable. Use `--lean off` to clear the request.
+
+The private settings file is `lts-research/settings.sqlite3` under LocalAppData on Windows or XDG_CONFIG_HOME on other platforms, falling back to `~/.config`. Use `--config-dir DIRECTORY` before the command group to isolate a session. This database holds settings even when research storage is off or the SQLite search provider is disabled. Keep it and personal exports outside Git.
 
 ## Build a personal profile
 

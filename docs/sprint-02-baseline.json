@@ -1,0 +1,288 @@
+{
+  "result": {
+    "environment": {
+      "cpu": "ARM64",
+      "logical_cpus": 12,
+      "os": "win32",
+      "python": "3.14.3",
+      "release": "11"
+    },
+    "passed": false,
+    "peak_rss_bytes": 62181376,
+    "reference": "9feff74bb041378c3229b59a4f87c3a7bcbd6a28a1dbece83204cb882bb7146a",
+    "revision": "b0f57688fae5380cac372684975880c4857d2f03",
+    "seed": 173,
+    "startup": {
+      "max_ns": 129835400,
+      "median_ns": 111186250.0,
+      "n": 20,
+      "p95_ns": 124514300
+    },
+    "suite": "S01",
+    "traces": {
+      "1": {
+        "events": 10000,
+        "input_bytes": 2191119,
+        "operations": {
+          "finish": {
+            "max_ns": 146500,
+            "median_ns": 11700.0,
+            "n": 2500,
+            "p95_ns": 12500
+          },
+          "observation": {
+            "max_ns": 152300,
+            "median_ns": 17100.0,
+            "n": 2500,
+            "p95_ns": 19300
+          },
+          "request": {
+            "max_ns": 492500,
+            "median_ns": 22300.0,
+            "n": 2500,
+            "p95_ns": 24400
+          },
+          "usage": {
+            "max_ns": 81500,
+            "median_ns": 14000.0,
+            "n": 2500,
+            "p95_ns": 15200
+          }
+        },
+        "passed": false,
+        "runs": [
+          {
+            "extra_ns_per_event": 790.365,
+            "off": {
+              "max_ns": 161159200,
+              "median_ns": 151606250.0,
+              "n": 20,
+              "p95_ns": 158160400
+            },
+            "on": {
+              "max_ns": 169777100,
+              "median_ns": 159509900.0,
+              "n": 20,
+              "p95_ns": 167855900
+            },
+            "overhead_percent": 5.213274518695634,
+            "passed": false,
+            "summary": {
+              "max_ns": 4742400,
+              "median_ns": 2703050.0,
+              "n": 20,
+              "p95_ns": 3822900
+            }
+          },
+          {
+            "extra_ns_per_event": 788.415,
+            "off": {
+              "max_ns": 160845700,
+              "median_ns": 153235700.0,
+              "n": 20,
+              "p95_ns": 159901300
+            },
+            "on": {
+              "max_ns": 177978700,
+              "median_ns": 161119850.0,
+              "n": 20,
+              "p95_ns": 177381500
+            },
+            "overhead_percent": 5.145113051332033,
+            "passed": false,
+            "summary": {
+              "max_ns": 3626100,
+              "median_ns": 2722350.0,
+              "n": 20,
+              "p95_ns": 3312900
+            }
+          },
+          {
+            "extra_ns_per_event": 1003.25,
+            "off": {
+              "max_ns": 161456500,
+              "median_ns": 153939850.0,
+              "n": 20,
+              "p95_ns": 161290300
+            },
+            "on": {
+              "max_ns": 177361100,
+              "median_ns": 163972350.0,
+              "n": 20,
+              "p95_ns": 174277200
+            },
+            "overhead_percent": 6.51715588913462,
+            "passed": false,
+            "summary": {
+              "max_ns": 3113300,
+              "median_ns": 2667200.0,
+              "n": 20,
+              "p95_ns": 3062300
+            }
+          }
+        ]
+      },
+      "3": {
+        "events": 10000,
+        "input_bytes": 2221107,
+        "operations": {
+          "finish": {
+            "max_ns": 121900,
+            "median_ns": 11400.0,
+            "n": 2500,
+            "p95_ns": 12500
+          },
+          "observation": {
+            "max_ns": 99200,
+            "median_ns": 16400.0,
+            "n": 2500,
+            "p95_ns": 18200
+          },
+          "request": {
+            "max_ns": 874400,
+            "median_ns": 22600.0,
+            "n": 2500,
+            "p95_ns": 25300
+          },
+          "usage": {
+            "max_ns": 143900,
+            "median_ns": 13500.0,
+            "n": 2500,
+            "p95_ns": 15200
+          }
+        },
+        "passed": false,
+        "runs": [
+          {
+            "extra_ns_per_event": 841.2,
+            "off": {
+              "max_ns": 166670300,
+              "median_ns": 152997750.0,
+              "n": 20,
+              "p95_ns": 158630000
+            },
+            "on": {
+              "max_ns": 166751100,
+              "median_ns": 161409750.0,
+              "n": 20,
+              "p95_ns": 165875500
+            },
+            "overhead_percent": 5.498120070393192,
+            "passed": false,
+            "summary": {
+              "max_ns": 3247200,
+              "median_ns": 2699350.0,
+              "n": 20,
+              "p95_ns": 3221100
+            }
+          },
+          {
+            "extra_ns_per_event": 796.515,
+            "off": {
+              "max_ns": 170645600,
+              "median_ns": 153377900.0,
+              "n": 20,
+              "p95_ns": 163369400
+            },
+            "on": {
+              "max_ns": 172537300,
+              "median_ns": 161343050.0,
+              "n": 20,
+              "p95_ns": 166256300
+            },
+            "overhead_percent": 5.193153642082725,
+            "passed": false,
+            "summary": {
+              "max_ns": 3329100,
+              "median_ns": 2758050.0,
+              "n": 20,
+              "p95_ns": 3256600
+            }
+          },
+          {
+            "extra_ns_per_event": 940.335,
+            "off": {
+              "max_ns": 164009300,
+              "median_ns": 150540050.0,
+              "n": 20,
+              "p95_ns": 161110200
+            },
+            "on": {
+              "max_ns": 167641900,
+              "median_ns": 159943400.0,
+              "n": 20,
+              "p95_ns": 167532700
+            },
+            "overhead_percent": 6.246410838843218,
+            "passed": false,
+            "summary": {
+              "max_ns": 4585800,
+              "median_ns": 2984450.0,
+              "n": 20,
+              "p95_ns": 3830700
+            }
+          }
+        ]
+      },
+      "5": {
+        "events": 10000,
+        "input_bytes": 2242119,
+        "operations": {
+          "finish": {
+            "max_ns": 1711600,
+            "median_ns": 11400.0,
+            "n": 2500,
+            "p95_ns": 12900
+          },
+          "observation": {
+            "max_ns": 732100,
+            "median_ns": 16400.0,
+            "n": 2500,
+            "p95_ns": 19100
+          },
+          "request": {
+            "max_ns": 286000,
+            "median_ns": 22500.0,
+            "n": 2500,
+            "p95_ns": 26000
+          },
+          "usage": {
+            "max_ns": 564600,
+            "median_ns": 13400.0,
+            "n": 2500,
+            "p95_ns": 15700
+          }
+        },
+        "passed": true,
+        "runs": [
+          {
+            "extra_ns_per_event": 771.37,
+            "off": {
+              "max_ns": 161974000,
+              "median_ns": 154887550.0,
+              "n": 20,
+              "p95_ns": 159302600
+            },
+            "on": {
+              "max_ns": 173325400,
+              "median_ns": 162601250.0,
+              "n": 20,
+              "p95_ns": 170442700
+            },
+            "overhead_percent": 4.98019369536157,
+            "passed": true,
+            "summary": {
+              "max_ns": 4222700,
+              "median_ns": 2893650.0,
+              "n": 20,
+              "p95_ns": 3593300
+            }
+          }
+        ]
+      }
+    },
+    "upstream_requests": 0,
+    "v": 1
+  },
+  "sha256": "7a53be1a7f4fb31c915e98afdf29ca73f5da37ecedfef75dca3565d249aa0b9d"
+}

@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 16 December 2026, [previous plan d9c6ce1](https://github.com/TheBeems/lts-research-engine/tree/d9c6ce12acbabd8c93d13d76154a64bacf44b02c). S00 and S01 are complete. S02–S10 remain nine planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. Re-estimate after S02 and S05 with the team editor, host isolation and optional Lean integration in scope. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan b0f5768](https://github.com/TheBeems/lts-research-engine/tree/b0f57688fae5380cac372684975880c4857d2f03). S00 through S02 are complete. S03–S10 remain eight planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. The editor met its local targets. Re-estimate after S05 using evidence from real adapters and host isolation. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -14,7 +14,7 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 |---|---|---|---|
 | [x] | [S00](#s00) | [Engineering foundation and CI](sprint-00.md) with a local guard pending hosted protection | Current prototype |
 | [x] | [S01](#s01) | [Reproducible offline measurements and negative controls](sprint-01.md) | S00 |
-| [ ] | [S02](#s02) | Reopen a profile and team, then vary mode and strategy | S01 |
+| [x] | [S02](#s02) | [Reopen a profile and team](sprint-02.md), then vary mode and strategy | S01 |
 | [ ] | [S03](#s03) | Plan independent tasks for a root and a nested hypothesis | S02 |
 | [ ] | [S04](#s04) | Search locally, compare providers and expand one result | S03 |
 | [ ] | [S05](#s05) | Retrieve live Wiki evidence and preview a Codex team | S04 |
@@ -24,9 +24,9 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | [ ] | [S09](#s09) | Compare strategies without changing live decisions | S07, S08 |
 | [ ] | [S10](#s10) | Edit a team and compare three configurations end to end | S01–S09 |
 
-The numbers in S02–S10 are **proposed acceptance targets**. S01 freezes workloads and S02 records the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
+The numbers in S03–S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
 
-Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S02–S10 describe proposed interfaces.
+Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S03–S10 describe proposed interfaces.
 
 <a name="s00"></a>
 ## S00 · Engineering foundation
@@ -71,7 +71,7 @@ Keep [all four choices](../examples/run.json) independent. Bind the profile and 
 - **Performance.** Resolve every role against 100 synthetic provider registrations. Target warm p95 under 10 ms and fresh CLI p95 under 500 ms. Target save and reopen under 100 ms p95 with 100 personal profiles in the store, excluding CLI startup. Repeat with 100 saved teams. Target warm team resolution under 10 ms p95.
 - **Token efficiency.** Compare a role's visible schemas with all installed schemas. Require zero disabled schemas and at least 50% fewer schema tokens for the benchmark scout. Editing or switching a profile requires zero model calls. Never send the full profile library to the model. Require zero model calls during team selection and zero prompt tokens from unselected teams.
 
-**Exit evidence.** Demonstrate a personal copy of Deep research with Hawktalktech disabled and snapshot fallback after disabling SQLite. Switch teams, then switch between Focused and Quick, then One Proof Away and Counterexample, keeping the same saved revision. Include persistence, access and negative test results.
+**Exit evidence.** [Candidate adc9a24](https://github.com/TheBeems/lts-research-engine/commit/adc9a24bb86c5e9f3599856a7301e5db01b7f124) · [Scorecard and demo](sprint-02.md) · [Measurements](sprint-02-results.json). All 324 combinations passed. The Deep research copy falls back to snapshot and keeps its revision through team, mode and strategy changes. All five p95 targets passed. The scout used 188 of 550 synthetic schema tokens. The [S01 rerun](sprint-02-baseline.json) missed the metrics threshold for one and three agents. [Batched collection](sprint-02-replay.json) passed all three workloads.
 
 <a name="s03"></a>
 ## S03 · Exact targets and proof dependencies
