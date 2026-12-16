@@ -2,30 +2,53 @@
 
 **Proposed architecture · 16 December 2026.** A user chooses which sources the engine may consult, which skills each agent may read, what history to retain and how much detail to return. The [example profiles](examples/profiles.json) describe the proposed interface. The repository currently implements the advisory method comparison. The profiles do not install tools or configure an agent.
 
-## 1. Choose only the modules you need
+## 1. Save a toolkit and choose how to use it
 
-Start offline with a public snapshot. For this project's online research, use the Wiki MCP for mathematical context, a separate atlas reader for global discovery and Hawktalktech for repeated local problem searches. Add the Vault for continuity. Load a single applicable method guide when needed. Use static Lean drafting and independent review here. Only official upstream LTS Actions can verify the submitted file.
+A researcher can build a profile from scratch or copy a template. The editor groups selectable modules by task. It offers **Save as**, a preview of effective permissions and an explanation of any unavailable choice. A profile stores capabilities and preferences. Two independent run controls determine how the researcher uses them.
 
-| I want to… | Choose | What changes |
+| Control | Scope | Example choices |
 |---|---|---|
-| Explore with no account or services | `offline` | Read a pinned file. Missing current information stays unknown. |
-| Ask about a known problem | `wiki-only` | Retrieve the brief, exact declaration and targeted unlocks from the [Wiki MCP](https://wiki.lefttosolve.com/agents.txt). No local indexing required. |
-| Search repeatedly and resume previous work | `research` | Add local problem search, atlas pages, private history and selected skills. Method learning remains advisory. |
-| Browse from a shell | `cli-preview` | Use compact CLI previews. Resolve exact facts separately before a decision. |
-| Draft or review Lean | Formalizer and reviewer roles in `research` | Read selected references only. The reviewer starts from the original question and requirements. |
+| **Module profile** | Durable, personal, versioned | Sources and their order, roles and skills, Vault, learning, output, caching and optional local Lean |
+| **Research mode** | Per run, controls effort, checkpoints and stopping conditions | Quick, Focused, Persistent |
+| **Search strategy** | Per run, controls candidate selection and ranking | Quick Wins, One Proof Away, Counterexample, Finite Certified, Own Tree Close, Lemma Transfer, High Impact, Reuse Close, Balanced |
+
+The [example run](examples/run.json) uses **Quick research** with **Focused** effort and **One Proof Away** discovery. Changing the mode preserves the strategy and profile. Switching the profile preserves both run choices. A directly assigned target bypasses discovery for that run. If a strategy needs unavailable inputs, show the missing requirement and keep the selection intact. No strategy can enable a module, claim work or change a budget.
+
+### Three templates to copy and customize
+
+| Template | Who can use it | What is enabled |
+|---|---|---|
+| **Quick research** | A researcher checking a candidate | Snapshot, local SQLite and Wiki MCP. Triage and mathematical reasoning guides. Compact results and read-only access to existing history. |
+| **Deep research** | A researcher comparing proof routes over several sessions | Scout, researcher, formalizer, reviewer and lead roles. Local search, Hawktalktech, Wiki MCP and HTTP, official evidence, private checkpoints and observational learning. |
+| **Formalization** | A researcher drafting and checking an argument | Formalizer, reviewer and lead roles. Selected Lean and proof architecture references, full results, writable history and official evidence. |
+
+The templates do not start agents. **Local Lean execution defaults to off for every template and new profile.** A separate switch requests local diagnostics through one selected backend in a permitted environment. Static guidance works with the switch off. Only official upstream LTS Actions can supply the official file verdict.
+
+### Profile lifecycle
+
+The CLI and local settings editor share a profile store. It keeps stable IDs, user-visible names and immutable revisions separate from private research records. **Save** creates a revision. **Save as** creates an independent copy. An active run pins its starting revision and records its effective modules, permissions, research mode and search strategy. An edit affects subsequent runs. Permission revocation and disabling local execution take effect immediately. Importing a profile never grants execution rights.
 
 [Module contracts and switches](docs/modules.md) · [Integration decisions and measured performance](docs/evidence.md)
 
 ```mermaid
 flowchart TD
-    U[CLI, agent MCP or browser] --> R[Resolve profile and role]
+    U[CLI or local settings editor] --> B[Personal profile store]
+    B --> R[Resolve profile revision and role]
+    M[Research mode] --> D[Run planner]
+    Q[Search strategy or assigned target] --> D
     P[Project constraints and user permissions] --> R
-    R --> C[Research core]
+    R --> D
+    D --> C[Research core]
     C --> S[One provider per requested fact]
     S --> F[Snapshot or local catalogue]
     S --> W[Wiki MCP or public API]
     S --> T[CLI previews]
     C --> G[Selected skill references]
+    C --> L{Local Lean enabled and allowed?}
+    L -->|No| N[Static drafting and review]
+    N --> O
+    L -->|Yes, explicit request| H[Local diagnostics only]
+    H --> O
     C --> V[Optional private Vault]
     V --> A[Optional method comparison]
     A -->|Advice only| C
@@ -36,7 +59,7 @@ flowchart TD
 
 ### Core and optional components
 
-Ship a cross-platform Python library and CLI. Optional front ends use the same request and response types. The small core owns target identity, dependencies, evidence scope, permissions, budget enforcement and explicit unknowns. It works with files alone. Every external integration sits behind a named operation and can be omitted. No account, Lean toolchain or persistent database is required to start.
+Ship a cross-platform Python library and CLI. Keep the local profile editor separate from the read-only evidence view. Optional front ends use the same request and response types. The small core owns target identity, dependencies, evidence scope, permissions, budget enforcement and explicit unknowns. It works with files alone. Every external integration sits behind a named operation and can be omitted. No account, Lean toolchain or persistent database is required to start.
 
 | Component | Stored information | Authority and lifetime |
 |---|---|---|
@@ -54,7 +77,7 @@ Keep a public database and a private database physically separate. Public search
 2. Retrieve past attempts on that target, then related mechanisms across problems. Use exact identifiers and dependency relations first, normalized type and quantifier patterns next, then SQLite FTS5. For symbols and binders, use a structural index in addition to lexical search. Restrict proof candidates to accessible premises, pinned definitions and compatible imports. The [LeanDojo study](https://arxiv.org/abs/2306.15626) motivates accessible premise selection and testing against misleading near-matches.
 3. Return at most one relevant failure, one reusable result, one competing explanation and the first falsification test by default. Include the exact declaration and a route back to the full records. Expand on demand. A long declaration can exceed the normal context target. Never truncate a hypothesis silently.
 4. A new revision triggers comparison of the declaration, definitions, ancestors, dependency pins, evidence digests and applicable policy. Unknown or changed dependencies require revalidation. A stale record can suggest a question, never settle it. Deletions and status changes must propagate to every derived view.
-5. For saved rankings include snapshot, profile, owner context, assignment origin, screening coverage, relevant upstream trees, skill and policy versions and code digests in the cache key. A mixed revision or incomplete snapshot is labelled incomplete. Refresh current competition, claims, siblings and upstream evidence independently.
+5. For saved rankings include snapshot, profile revision, effective modules, search strategy, ranking parameters, owner context, assignment origin, screening coverage, relevant upstream trees, skill and policy versions and code digests in the cache key. A mixed revision or incomplete snapshot is labelled incomplete. Refresh current competition, claims, siblings and upstream evidence independently.
 
 Keep one canonical observation per source and revision. Different adapters can expose different projections of that observation. Deduplicate identical reads across roles without crossing the private boundary. The primary evidence must retain full identifiers, hypotheses, scope, credits and provenance. Never use a title search or a local team status to establish exact path availability or an official verdict.
 
@@ -90,7 +113,7 @@ For a tiny direct proof, combine these into one short record. For harder work ke
 
 The [sprint plan](docs/sprints.md) translates these priorities into deliverables and dependencies. Use the [benchmark protocol](docs/benchmark-protocol.md) to compare every increment with a fixed reference.
 
-0. **Module selection.** Resolve and display effective settings before contacting any provider. Test offline startup, missing skills, disallowed operations, overlapping providers and an unavailable Wiki. No disabled module may start a process, acquire credentials or make a network request.
+0. **Module selection.** Test personal profile persistence and independence of both run controls. Resolve and display effective settings before contacting any provider. Test offline startup, missing skills, disallowed operations, overlapping providers and an unavailable Wiki. No disabled module may start a process, acquire credentials or make a network request. Test the Lean switch with a simulator under restrictive policies.
 1. **Correctness and measurement.** Unify resolution and provenance. Capture actual per-agent usage, exact verification receipts and unique outcome IDs. Regression-test catalogue, extra statement, nested reduction, changed revision, missing page and held Wiki cases.
 2. **Fast retrieval.** Add a local indexer and a compact query interface shared by CLI and MCP. Compare response equality and p50/p95 before and after maintenance on multiple machines and realistic corpus sizes. Preserve raw evidence behind references.
 3. **Research continuity.** Generate attempt records at source, rebuild the index from the Vault and resume a fresh agent. Test changed assumptions, stale evidence and nearby problems. Measure time to first useful experiment and total reads including expansions.

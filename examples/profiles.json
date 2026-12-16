@@ -1,27 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "profiles": {
-    "offline": {
-      "network": false,
-      "storage": "none",
-      "learning": "off",
-      "output": "compact",
-      "providers": ["snapshot"],
-      "routes": {
-        "problem.search": ["snapshot"],
-        "atlas.list": ["snapshot"]
-      },
-      "roles": {
-        "researcher": { "operations": ["problem.search", "atlas.list"], "skills": [] }
-      }
-    },
-    "wiki-only": {
+    "quick-research": {
+      "name": "Quick research",
       "network": true,
-      "storage": "none",
+      "storage": "vault-read",
       "learning": "off",
       "output": "compact",
-      "providers": ["wiki-mcp"],
+      "localLean": {
+        "enabled": false,
+        "backend": "lean-lsp-mcp",
+        "roles": ["researcher"]
+      },
+      "providers": ["snapshot", "sqlite", "wiki-mcp"],
       "routes": {
+        "problem.search": ["sqlite", "snapshot"],
+        "atlas.list": ["snapshot"],
         "problem.brief": ["wiki-mcp"],
         "lemma.search": ["wiki-mcp"],
         "lemma.read": ["wiki-mcp"],
@@ -29,19 +23,20 @@
       },
       "roles": {
         "researcher": {
-          "operations": ["problem.brief", "lemma.search", "lemma.read", "atlas.target"],
-          "skills": []
+          "operations": ["problem.search", "atlas.list", "problem.brief", "lemma.search", "lemma.read", "atlas.target"],
+          "skills": ["template/research-triage", "template/mathematical-research"]
         }
       }
     },
-    "research": {
+    "deep-research": {
+      "name": "Deep research",
       "network": true,
       "storage": "vault",
       "learning": "observe",
-      "output": "compact",
-      "providers": ["snapshot", "hawktalk", "wiki-mcp", "wiki-http", "github-evidence"],
+      "output": "adaptive",
+      "providers": ["snapshot", "sqlite", "hawktalk", "wiki-mcp", "wiki-http", "github-evidence"],
       "routes": {
-        "problem.search": ["hawktalk", "snapshot"],
+        "problem.search": ["hawktalk", "sqlite", "snapshot"],
         "problem.brief": ["wiki-mcp"],
         "problem.failures": ["wiki-mcp"],
         "lemma.search": ["wiki-mcp", "wiki-http"],
@@ -71,20 +66,47 @@
           "operations": ["verification.read", "problem.brief", "atlas.target"],
           "skills": ["template/research-progress"]
         }
+      },
+      "localLean": {
+        "enabled": false,
+        "backend": "lean-lsp-mcp",
+        "roles": ["formalizer"]
       }
     },
-    "cli-preview": {
+    "formalization": {
+      "name": "Formalization",
       "network": true,
-      "storage": "none",
-      "learning": "off",
-      "output": "native",
-      "providers": ["lts-cli"],
+      "storage": "vault",
+      "learning": "observe",
+      "output": "full",
+      "localLean": {
+        "enabled": false,
+        "backend": "lean-lsp-mcp",
+        "roles": ["formalizer"]
+      },
+      "providers": ["snapshot", "sqlite", "wiki-mcp", "github-evidence"],
       "routes": {
-        "preview.frontier": ["lts-cli"],
-        "preview.search": ["lts-cli"]
+        "problem.search": ["sqlite", "snapshot"],
+        "atlas.list": ["snapshot"],
+        "problem.brief": ["wiki-mcp"],
+        "lemma.search": ["wiki-mcp"],
+        "lemma.read": ["wiki-mcp"],
+        "atlas.target": ["wiki-mcp"],
+        "verification.read": ["github-evidence"]
       },
       "roles": {
-        "researcher": { "operations": ["preview.frontier", "preview.search"], "skills": [] }
+        "formalizer": {
+          "operations": ["problem.brief", "lemma.search", "lemma.read", "atlas.target"],
+          "skills": ["template/proof-architecture", "template/lean-formalization", "lean4/draft"]
+        },
+        "reviewer": {
+          "operations": ["lemma.read", "atlas.target"],
+          "skills": ["lean4/review"]
+        },
+        "lead": {
+          "operations": ["problem.search", "atlas.list", "verification.read"],
+          "skills": ["template/research-progress"]
+        }
       }
     }
   }

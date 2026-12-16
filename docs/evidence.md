@@ -14,7 +14,7 @@
 | [lean-tools-mcp](https://github.com/optsuite/lean-tools-mcp/tree/f18fc1b1b0b5164409d245ade0b525d5421af949) | Alternative for a measured concurrency problem elsewhere | The [pool](https://github.com/optsuite/lean-tools-mcp/blob/f18fc1b1b0b5164409d245ade0b525d5421af949/lean_tools_mcp/server.py#L743-L782) and additional tools serve a broader workload. Its special [memory optimization](https://github.com/optsuite/lean-tools-mcp/blob/f18fc1b1b0b5164409d245ade0b525d5421af949/README.md#L171-L192) requires patched Lean. This requirement applies to that optimization specifically. |
 | [lefttosolve-cli 0.1.0](https://github.com/aiandcivilization/lefttosolve-cli/tree/c939109a22094c596218fce6395ff809c2f57112) | Optional interactive previews | Useful compact output. Keep structured source evidence in the engine and omit the extra process on repeated lookups. |
 
-The choice between the two Lean servers is based on source and workflow fit. Neither was installed, launched or timed. For this project combine the template's mathematical reasoning with selected Lean drafting and review material. The official upstream verdict remains the only Lean verification channel. There is no local diagnostic fallback.
+The choice between the two Lean servers is based on source and workflow fit. Neither was installed, launched or timed. The proposed [Local Lean execution switch](modules.md#local-lean-execution) defaults to off in every profile, including Formalization. Static drafting and review remain available. A separately authorized environment can opt in to diagnostics. This workspace permits only official upstream verification. Local feedback never supplies an official verdict.
 
 ## Wiki MCP live check
 

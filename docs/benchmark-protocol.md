@@ -10,6 +10,7 @@ S01 creates a small reference implementation using plain files, a full scan, com
 
 | Fixture family | S01 seed and later extensions | Independently checked answer |
 |---|---|---|
+| Profiles and runs | [Three templates](../examples/profiles.json) and a personal profile across three modes and nine strategies. Include blank, imported and edited configurations and a 100-profile store for timing. | 108 distinct run combinations, expected revisions, permission decisions, explicit missing inputs and an independent list of allowed operations for each role. |
 | Targets | 10,000 synthetic paths across catalogue roots, extra files and nested reductions. Include duplicate printed statements with different paths. | Hand-labelled boundary cases plus a generator manifest of expected ancestors, siblings, missing evidence and outcomes. |
 | Search | 4,000 deterministic metadata records, then 40,000. Sixteen fixed queries spanning broad, rare, multiword, Unicode, symbol-only and empty matches. | Expected ordered IDs per query, total, continuation flags, exact declaration and source identifiers. |
 | Providers | Four public query shapes from the [integration study](evidence.md), synthetic responses and a second revision. Include an absent row state, an unavailable provider and incomplete pagination. | Complete and deliberately incomplete pages, expected source calls, visible fields and refused decisions. |
@@ -21,7 +22,7 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 ## 2. Run three levels of tests
 
 1. **Every change.** Run the existing Node checks and the increment's offline correctness cases with the network disabled. Compare stable IDs, fields and evidence, not just row counts. Use an independently prepared expectation or a second simple implementation for decisive comparisons. Include one deliberate failure that must be detected.
-2. **Before closing a sprint.** Run the relevant fixed workloads, including the previous sprint's critical regression cases. Keep network time separate. Where a live integration is involved, perform a small read-only smoke test recording the observed revision and exact operation. Report unavailable services as unverified. No paid extra credits, local Lean, public assignments or submissions.
+2. **Before closing a sprint.** Run the relevant fixed workloads, including the previous sprint's critical regression cases. Keep network time separate. Where a live integration is involved, perform a small read-only smoke test recording the observed revision and exact operation. Report unavailable services as unverified. Use a fake adapter for local Lean in this workspace. No paid extra credits, public assignments or submissions.
 3. **At a research milestone.** Use paired agent sessions only when authorized within the available allowance. Use fresh contexts, the same model, effort, role limits, snapshots and time cap. Randomize baseline-first versus candidate-first. Isolate Vault copies and caches between arms. Keep both versions blind to later outcomes. If only replay is available, mark model behaviour and realized cost unmeasured.
 
 Proposed S01 commands, to be implemented with the runner. Only the Node command exists at the planning baseline.
@@ -35,7 +36,8 @@ lts-research bench report --suite S04
 
 ## 3. Measure performance on comparable runs
 
-- Record commit, OS, CPU, memory, runtime versions, provider versions, effective profile, dataset hash and seed. Run baseline and candidate on the same machine, alternating their order. Report Windows and Linux separately. Do not mix local CPU work with external service latency.
+- Record commit, OS, CPU, memory, runtime versions, provider versions, profile ID and revision, effective module digest, research mode, search strategy, requested and effective Lean access, dataset hash and seed. Vary only the setting under study. Run baseline and candidate on the same machine, alternating their order. Report Windows and Linux separately. Do not mix local CPU work with external service latency.
+- Measure profile selection, save and reopen separately from startup. Check that disabled modules incur zero launches and zero schema tokens. For [S07](sprints.md#s07), measure permission handling with a simulated backend. Only in a separately authorized environment, compare the same drafting tasks with local Lean off and on. Report cold launch, warm diagnostic latency, peak memory, teardown, schema and diagnostic tokens, retries and final evidence. Keep simulated results separate from live timings. Local diagnostics never count as verified progress.
 - For warm operations, warm up five times and measure at least 100 calls per case or 20 repetitions per query in the sixteen-query suite. For fresh processes and large batch jobs measure 20 independent runs. Define cold as a new process with a documented disk cache state. Include index creation only in import or rebuild tests.
 - Report median, nearest-rank p95, sample count, peak resident memory, read and write volume and upstream request counts. For a long soak test report the time series, maximum, final worker count and errors instead of a percentile over a single run.
 - When a timing misses its target, rerun the same comparison twice and publish all runs. Treat two misses in three as a performance failure. Investigate noisy measurements before changing a limit. Block a release on any incorrect result, private-data leak, forbidden invocation or false verification.
@@ -70,7 +72,8 @@ S01 should provide a report generator for this template. Use one immutable repor
 ```markdown
 # Sxx · Short description
 - Baseline and candidate commits, date, reviewer
-- Profile, role set, OS, hardware, runtime and model
+- Profile revision, effective modules, roles, research mode, search strategy and local Lean access
+- OS, hardware, runtime and model
 - Fixture manifest hash, seed, cache state, sample sizes
 - Demo and evidence links, negative control, live verification boundary
 

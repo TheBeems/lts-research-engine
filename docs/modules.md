@@ -4,9 +4,16 @@
 
 This is the proposed configuration contract. The examples describe what a future engine would expose. They have no effect on a running agent.
 
-## What a user controls
+## Build a personal profile
 
-Choose one complete profile. A settings screen and a configuration file should edit the same values. Start with `offline`. Display which processes could start, which data could leave the machine, what will persist and which functions will be unavailable before applying changes.
+1. Open **Profiles** and choose **New** or copy **Quick research**, **Deep research** or **Formalization**. New starts with no modules, no network, no history, no learning and local Lean off. An empty selection is valid for manual work.
+2. Select sources individually. For each task, put compatible sources in preference order. Choose each role's operations and guidance separately. For instance, a reviewer may read a declaration while the scout may search the catalogue.
+3. Choose history, learning, output detail and performance options. Expand **Local Lean execution** only for local diagnostics. The preview distinguishes selected, available and denied modules and shows data destinations and persistence.
+4. Choose **Save as**, enter a personal name and select the new profile. In **Run**, select the research mode and search strategy independently. Changes to run controls never mark the profile as edited.
+
+The editor shows plain names first and technical IDs under details. The CLI and editor write the same versioned configuration. Opening the editor, saving or switching profiles must never launch a provider or download a dependency.
+
+### What gets saved
 
 | Setting | Meaning |
 |---|---|
@@ -17,9 +24,31 @@ Choose one complete profile. A settings screen and a configuration file should e
 | `roles.*.skills` | Individual guidance selections for that role. An empty list allows research without a skill pack. |
 | `storage` | `none` keeps session state in memory, `vault-read` permits historical retrieval, `vault` also permits local append through the lead. The public catalogue is separate. |
 | `learning` | `off` skips method scoring, `observe` records predictions for later evaluation, `advise` can display validated recommendations. Both active modes require writable private storage. |
-| `output` | `compact` returns the fields needed for a decision, `full` requests available evidence, `native` preserves an explicitly requested provider view. Output preferences never change evidence quality. |
+| `output` | `compact` for shortlists, `full` for complete available evidence, `adaptive` to choose by operation and expected expansions, `native` for provider-specific previews. |
+| `localLean` | `enabled` defaults to false. Select one backend and the roles eligible to request diagnostics. Static reference skills are independent. |
+| `performance` | Optional preferences for session caching, incremental public refresh, sharing identical reads, on-demand guides and usage reporting. Defaults are documented below. |
 
-**Example change.** A user wants Wiki research and personal history without Hawktalktech or method scoring. Copy `research`, remove `hawktalk` from `providers`, and the existing second choice for `problem.search` becomes `snapshot`. Set `learning` to `off`. Keep `storage` at `vault` or change it to `vault-read`. Remove `lean4/draft` from the formalizer to keep only the template guidance. No package removal or credential change is necessary.
+**Example.** Copy Deep research as *My number theory setup*. Disable Hawktalktech, retain local SQLite and the Wiki, choose read-only Vault access, switch learning off and remove the tensor guide. A search now uses SQLite with a snapshot fallback. For fully offline work disable network access. CLI previews can be added independently by selecting `lts-cli` and granting the two preview operations to a role.
+
+**Optional controls.** Default to `cache: true`, `incrementalSync: false`, `shareReads: true`, `onDemandSkills: true` and `usageReport: true` under `performance`. Disabling the session cache still allows an explicitly selected local database. Incremental refresh applies only to authorized public sync. Share reads only within the same trust boundary. Turning off on-demand loading preloads only the role's selected material. Hiding the usage report leaves mandatory spending checks in place. Never persist private history when storage is disabled.
+
+### Save, reopen and share
+
+* Keep user profiles under the user's local application configuration directory, separate from the Vault and the repository. Saving settings works even with `storage: none`. Store stable ID, display name, revision, schema version and selected settings. Store no tokens, credentials, proof contents or machine-specific command lines.
+* Built-in templates are immutable. Copying produces an independent personal profile. Validate before an atomic save. Reject an empty or conflicting name and detect a stale edit. Rename retains the ID. Support duplicate, reset to the source template, export, import and delete with explicit confirmation. Deleting a profile preserves research history and the record of past runs.
+* Schema v2 uses the [three examples](../examples/profiles.json). Preserve older v1 selections by importing each as a personal copy with Lean off. Surface unknown providers for repair. Never silently replace a user's settings with the closest template. Imported profiles start with local execution off, even if it was enabled on the source machine.
+* A run binds the profile ID, revision and effective configuration digest. Ordinary edits affect the next run. Stopping an active module or revoking permission cancels its pending operations and invalidates affected routes immediately.
+
+### Independent run choices
+
+The [run document](../examples/run.json) contains `profileId`, `researchMode` and `searchStrategy`. Resolve the selected revision at start. The profile schema excludes both run controls. Remember last-used controls separately. Changing a profile never resets them. An explicit strategy wins over any suggested default.
+
+| Run choice | Values |
+|---|---|
+| Effort and stop conditions (`researchMode`) | `quick`, `focused`, `persistent` |
+| Candidate selection (`searchStrategy`) | `quick-wins`, `one-proof-away`, `counterexample`, `finite-certified`, `own-tree-close`, `lemma-transfer`, `high-impact`, `reuse-close`, `balanced` |
+
+For example, run *My number theory setup* in Focused mode with One Proof Away. Switch only the strategy to Counterexample, then only the mode to Quick. All three runs use the same profile revision. A strategy may require more inputs than the profile supplies. For Own Tree Close without owner evidence, explain the gap and let the user provide evidence, change the strategy or edit the profile. Never switch implicitly.
 
 A provider named in a route but omitted from `providers` is disabled. A known disabled source is skipped. Unknown names, invalid combinations, unknown capabilities, unsupported schema versions and duplicate keys are configuration errors. Validate the whole profile before any I/O to providers. Never enable a missing dependency automatically.
 
@@ -30,6 +59,7 @@ Each integration declares a stable ID, version, supported operations, source dom
 | Provider | Operations | Boundary |
 |---|---|---|
 | `snapshot` | `problem.search`, `atlas.list` | Local, explicitly imported revision. Only answer from sections actually present. |
+| `sqlite` | `problem.search` | Engine-owned local FTS5 catalogue, independently selectable from Hawktalktech. |
 | `hawktalk` | `problem.search` via `lts_find_problems` | Local metadata search in a prepared index. Keep sync separate. Block background refresh, update checks, team actions and desk operations in this adapter. |
 | `wiki-mcp` | `problem.brief`, `problem.failures`, `lemma.search`, `lemma.read`, `atlas.target` | Call `math_brief`, `math_dead_ends`, `search_lemmas` or `find_by_type`, `get_declaration` and scoped `get_unlocks` respectively. Only public IDs and approved public query terms. |
 | `wiki-http` | `atlas.list`, `lemma.search`, `lemma.read` | Paged public reads of `/api/unlocks`, `/api/search` and `/api/decl/<id>`. Verify index identity at both ends of a paged read. |
@@ -47,11 +77,11 @@ A provider can support more operations than the project exposes. Use a request b
 5. **Preserve evidence before formatting.** Return the source, version, observed time, index and upstream pins, target and path, scope, coverage, content digest, omissions, trust status and evidence reference. Distinguish `ok`, `disabled`, `unavailable`, `partial`, `stale`, `conflict` and `denied`. An unsupported operation returns `unavailable`. Never reconstruct an identifier from a truncated string.
 6. **Keep the next decision small.** Show one shortlist or a single live obligation. Generate a compact table in process for repeated rows. Open just the useful records. Before proof work retrieve the full declaration, definitions, imports, credits and parent implications at the correct revision. A preview can only nominate a candidate.
 
-For example, the scout asks for the global one-proof-away atlas. The engine calls `wiki-http`, checks that the build stayed stable and stores exact paths. For a selected root it can then request one Wiki MCP brief. A later question about that same root reuses the brief when still current. If the Wiki is disabled, an imported atlas still supports offline prioritization with its date visible.
+For example, the Deep research scout asks for the global one-proof-away atlas. The engine calls `wiki-http`, checks that the build stayed stable and stores exact paths. For a selected root it can then request one Wiki MCP brief. A later question about that same root reuses the brief when still current. If the Wiki is disabled, an imported atlas still supports offline prioritization with its date visible.
 
 ### History, performance and learning are independent choices
 
-Record the **effective** provider, data revision, skill revision, policy version, operation, cache hit, latency, returned size, number of follow-up reads, available alternatives and actual agent usage when available. Keep private measurements local. If storage is disabled, show session totals and discard them on exit. Never infer zero cost from missing measurements.
+Record profile ID and revision, research mode, search strategy, effective local execution, the **effective** provider, data revision, skill revision, policy version, operation, cache hit, latency, returned size, number of follow-up reads, available alternatives and actual agent usage when available. Keep private measurements local. If storage is disabled, show session totals and discard them on exit. Never infer zero cost from missing measurements.
 
 Do not count unavailable sources as failed methods. Compare strategies within comparable capability sets. Keep model version and allowance fixed when evaluating different guides. A learner may propose a different method among already allowed choices. It cannot install a module, change an allowlist, expand network access, remove independent review or alter the verdict rule.
 
@@ -69,11 +99,34 @@ Skills are optional guidance. Runtime tools are independently controlled capabil
 | `template/research-progress` | Save the first unresolved obligation, evidence scope and next test. |
 | `lean4/draft`, `lean4/review` | Selected drafting and review guidance from one Lean 4 skill. These are workflow selections, not two installed plugins. |
 
-The template offers additional guides. Bootstrap, submission, feedback and external publication are outside the research profile. The original Lean guides include execution steps. Use reviewed static extracts for this project and exclude scripts, hooks, build commands, automatic commits, remote search and tool fallbacks. If a guide cannot be separated from a prohibited action, leave it unavailable. A missing guide never relaxes the proof requirements.
+The template offers additional guides. Bootstrap, submission, feedback and external publication are outside the research templates. The original Lean guides include execution steps. Use reviewed static extracts for this project and exclude scripts, hooks, build commands, automatic commits, remote search and tool fallbacks. If a guide cannot be separated from a prohibited action, leave it unavailable. A missing guide never relaxes the proof requirements.
 
-**Lean execution stays disabled for LTS.** No profile here starts Lean, Lake, Elan, an LSP, a REPL, a setup script or an alternative checker. A request for interactive goal inspection is denied before process launch. Even opening a file through an LSP can start Lean. Read official diagnostics through `verification.read` and keep acceptance, merge and credit distinct.
+### Local Lean execution
 
-For a separate project whose policy permits execution, define one exclusive `lean-session` slot. Prefer `lean-lsp-mcp` with a pinned toolchain and a small set of goal, diagnostic and hover operations. Consider `lean-tools-mcp` only after a workload demonstrates concurrent-worker pressure. Never start both by default. Local diagnostics can inform editing in that environment. They cannot establish an LTS verdict.
+**Off by default.** Each template stores `localLean.enabled: false`. Missing settings resolve to off. Reject non-boolean values. Selecting a backend, a formalizer role, a skill, a mode or a strategy cannot enable it.
+
+| Requested | Environment and role | Effective behavior |
+|---|---|---|
+| Off | Any | Static drafting and review only. No local process, probe, tool schema, background worker or fallback. |
+| On | Project policy, user permissions or the selected role prohibit execution | Show **Blocked** and the reason. Keep static guidance available. Do not start a tool. |
+| On | Authorized, but selected backend or pinned project unavailable | Show **Unavailable**. No installation, toolchain replacement or automatic backend switch. |
+| On | Authorized, role selected, backend ready | Offer local goal inspection, hover and diagnostics for the pinned project. Start only on an explicit request. |
+
+For a permitted workspace, the following is a **fragment of a personal profile** after deliberately switching on local diagnostics.
+
+```json
+{
+  "localLean": {
+    "enabled": true,
+    "backend": "lean-lsp-mcp",
+    "roles": ["formalizer"]
+  }
+}
+```
+
+Select exactly one backend when enabled. Prefer `lean-lsp-mcp`. Offer `lean-tools-mcp` as an alternative for measured concurrency needs. The switch does not enable remote search, patching, setup, publication or additional model services. Require a trusted project, compatible pinned toolchain and resource limits. A saved opt-in on this machine remains subject to each project's policy. Switching off ends the engine-owned session and withdraws its operations immediately.
+
+Keep local feedback under `local-diagnostic` with toolchain, input digest and revision. It cannot change `verification.read`, count as an accepted solution or generate an official receipt. Only the exact upstream LTS file verdict establishes official acceptance. The current development workspace permits upstream-only verification. Exercise enabled behavior here with a fake adapter and no Lean process.
 
 ## Acceptance checks for the future runtime
 
@@ -81,6 +134,7 @@ For a separate project whose policy permits execution, define one exclusive `lea
 * Change a snapshot halfway through pagination. Reject the combined result. Preserve the last complete snapshot with its original age.
 * Feed a shortened identifier, missing private marker, mismatched atlas state or changed definition into a preview. None may promote an item to an eligible or verified target.
 * Disable the Vault. Reopening the session must not retrieve private history. With read-only history, compare the pre-run and post-run archive digests.
-* Enable a drafting reference while requesting local Lean through a skill or a fallback. Assert that no checker, hook or subprocess starts.
+* Test all templates and a personal profile across modes and strategies. Save, restart and rename. Compare settings and confirm the two run controls stay unchanged.
+* Request Lean while off, denied, unavailable and permitted. Use a fake worker to check launch, role boundaries, shutdown and separation of local feedback from official evidence.
 * Repeat an operation through two roles. Measure one compatible source fetch and preserve the reviewer's independent starting context.
 * Run the same task with and without optional modules. Compare full-session tokens and verified progress as well as request latency.

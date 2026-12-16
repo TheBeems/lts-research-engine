@@ -2,22 +2,33 @@
 
 A local research assistant for [Left to Solve](https://lefttosolve.com/). The aim is to help researchers find relevant prior work, test promising methods and spend fewer tokens revisiting failed approaches.
 
-## Choose a research setup
+## Choose your own setup
 
-The [architecture](DESIGN.md) lets a user choose sources, individual research skills, history and method recommendations independently. Start with one of four [example profiles](examples/profiles.json).
+Start from an empty selection or copy one of three [example profiles](examples/profiles.json). Select individual modules and skills, preview access and save the combination under your own name. The [architecture](DESIGN.md) keeps three choices separate.
 
-| Profile | Intended use |
-|---|---|
-| `offline` | Explore an imported snapshot without accounts or network access. |
-| `wiki-only` | Investigate a known target with the LTS Wiki MCP. |
-| `research` | Combine local catalogue search, live Wiki evidence, private history and selected guidance per role. |
-| `cli-preview` | Browse compact results from a shell. |
+| Choice | What it controls | Example |
+|---|---|---|
+| Saved profile | Tools, references, roles, data access, history and output | Quick research |
+| Research mode | How much effort to spend on this run | Focused |
+| Search strategy | Which problems to prioritize for this run | One Proof Away |
+
+### Three starting points
+
+| Profile | Useful when you want to… | Initial settings |
+|---|---|---|
+| **Quick research** | Inspect a candidate or find a lemma | One researcher, local search, Wiki, read-only history and compact results |
+| **Deep research** | Compare approaches and resume earlier work | Five available roles, multiple sources, a writable Vault and adaptive detail |
+| **Formalization** | Turn an argument into a Lean draft and review it | Three available roles, proof references, full detail and official evidence |
+
+**Local Lean execution is off by default**, including in Formalization. A user can opt in where the environment permits it. Official LTS verification remains separate.
+
+See the [example run](examples/run.json). Switch from One Proof Away to Counterexample and the same profile and mode stay selected. Offline access, Wiki access and CLI previews are individual settings.
 
 [How module selection works](docs/modules.md) · [Wiki checks, Lean options and CLI benchmarks](docs/evidence.md)
 
 ## Current prototype
 
-These profiles are design examples. No provider is installed or started by this repository. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
+Profile editing, saving and the local execution switch are planned features. No provider is installed or started by this repository. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
 
 Run the 20 synthetic policy checks and the example consistency tests with Node.js 20 or newer. No packages are required.
 
@@ -33,9 +44,9 @@ The [ten-sprint plan](docs/sprints.md) defines a working demo and acceptance tes
 
 | Milestone | Planned result |
 |---|---|
-| [S01–S04](docs/sprints.md#s01) | Offline alpha with measured costs, selectable modules, exact targets and fast local search |
-| [S05–S07](docs/sprints.md#s05) | Research beta with live discovery, private recovery, method selection and independent review |
+| [S01–S04](docs/sprints.md#s01) | Offline alpha with personal profiles, separate run controls, exact targets and fast local search |
+| [S05–S07](docs/sprints.md#s05) | Research beta with live discovery, private recovery, method selection and optional local diagnostics |
 | [S08–S09](docs/sprints.md#s08) | Official evidence tracking and observation of alternative strategies |
-| [S10](docs/sprints.md#s10) | Release candidate tested on Windows and Linux |
+| [S10](docs/sprints.md#s10) | Profile editor and release candidate tested on Windows and Linux |
 
 Keep personal research records, database files and credentials outside the repository. Use synthetic fixtures for tests.
