@@ -31,7 +31,7 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 <a name="offline-runner"></a>
 ### Offline runner
 
-Use Python 3.11 or newer. These commands work from the checkout. An optional installation via `python -m pip install .` inside a virtual environment also exposes `lts-research` in place of `python -m lts_research`. Packaging may fetch build tools. The runner has no third-party runtime dependencies. S01 is currently the only suite.
+Use Python 3.11 or newer. These commands work from the checkout. An optional installation via `python -m pip install .` inside a virtual environment also exposes `lts-research` in place of `python -m lts_research`. Packaging may fetch build tools. The runner has no third-party runtime dependencies. S01 covers offline replay. [S02](sprint-02.md) covers configuration and run previews.
 
 ```sh
 node --test
@@ -43,7 +43,7 @@ python -B -m lts_research bench compare --suite S01 --baseline reference --candi
 python -B -m lts_research bench report --input .cache/result.json
 ```
 
-All commands run offline. Verification and comparison generate temporary fixtures unless given a fixture directory. Choose unused destinations for fixtures and results. To identify a measurement, pass the full Git SHA to `compare --revision`. Exit codes are 0 for success, 1 for invalid evidence or file errors and 2 for a missed performance gate or invalid command syntax. CI gates on deterministic correctness. Run the timing comparison on a stable reference host before closing a sprint.
+All commands run offline. S01 accepts a fixture directory. S02 uses a temporary settings database for `bench verify --suite S02` and `bench compare --suite S02`. Check its saved measurements with `bench report --suite S02 --input FILE`. CI checks the exact descriptor hashes against audited token counts. A changed payload requires a new tokenizer audit. Choose unused destinations for fixtures and results. To identify a measurement, pass the full Git SHA to `compare --revision`. Exit codes are 0 for success, 1 for invalid evidence or file errors and 2 for a missed performance gate or invalid command syntax. CI gates on deterministic correctness. Run the timing comparison on a stable reference host before closing a sprint.
 
 The [generator](../lts_research/fixtures.py) produces UTF-8 files with seed 173. The [frozen reference](../lts_research/reference.json) pins each SHA-256, full-scan answer digest, session totals and negative controls. Check the answer key independently before accepting a new fixture version. Never refresh expected values automatically during verification. The reference uses fixed method order, complete rows in file order, literal substring matching and uncompressed handoffs. Later workload extensions in section 1 belong to their respective sprints.
 

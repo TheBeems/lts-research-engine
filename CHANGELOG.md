@@ -23,4 +23,6 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Performance
 
+- [Sprint 02](docs/sprint-02.md) measured fresh preview at 154 ms p95 and profile and team saves with reopen below 9 ms p95. Scout filtering reduced synthetic schema tokens from 550 to 188. Batched optional metrics brought the S01 replay within 5% overhead for all three workloads after baseline misses for one and three agents.
+
 - [Sprint 01](docs/sprint-01.md) measured optional metrics overhead on 10,000 synthetic events per workload. Median overhead was 2.51% for one agent and 1.45% for three. Five agents measured 5.96% initially and 0.67% and 3.85% on the required repeats. The synthetic transcript reconciled exactly with zero reporter tokens added to the agent context.
