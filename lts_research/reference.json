@@ -1,0 +1,144 @@
+{
+  "controls": {
+    "duplicate_charge": 0,
+    "missing_child": "unknown",
+    "wrong_target": "rejected"
+  },
+  "hits": [
+    500,
+    500,
+    1,
+    1000,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    0,
+    0
+  ],
+  "manifest": {
+    "calls.jsonl": "74f414dc27d7e579c05d7b2b6c2f8306234b346dc367acff453d0a184fa1df2b",
+    "catalogue.jsonl": "8d8affb34c70d8f1aac5d11e0a5b6bc45ff294323b73c2b3d827c639f7767363",
+    "context-1.json": "a79f7bcf5f6d8dea953f10e0c93badbc1dffa5f28df744d070a52663aa1c304b",
+    "context-3.json": "934a554aec85efa683618986b7ac29d8eba822a1866772e561d160a26004f4e1",
+    "context-5.json": "c3fb90c7eb6a14d6a8edd931336cd3918398891359a7cb73f6a2a559ddb5496c",
+    "events-1.jsonl": "a72c106046be55e34876d3e414250481894fd9005783ed50bc35f29615b79827",
+    "events-3.jsonl": "c4f7d9975387e1659c1170d71b5c21628ab6df11f69114eed1c22b183f26213b",
+    "events-5.jsonl": "d6c7d53b6222e31a7431341e0aeabfdb8dcf26c64722101f73c768c9f0970550",
+    "queries.json": "33a0808999d26fa7ae8b828c32861e546d26202b8b039c93dd5ffcd27dc6f4f3",
+    "targets.jsonl": "2d90fc3add06717a3ef9e8ac857cfdbc84c7959cef67f04c2c84510c9d53a4dc",
+    "transcript.json": "9146e81e68d27430bae321f4da597bae3252f44f62c816f07954a147fbd59434"
+  },
+  "search": "0db0b7564d4945333652d44dc80ee292eac92061ad90af9f0b988c6991edad65",
+  "seed": 173,
+  "session": {
+    "breakdown": {
+      "cached": 8,
+      "output": 11,
+      "uncached": 17
+    },
+    "cancelled": 0,
+    "complete": true,
+    "duplicates": 0,
+    "expected": 3,
+    "failed": 1,
+    "held": 0,
+    "known_spend": 28,
+    "measured": 3,
+    "peak_held": 20,
+    "peak_slots": 1,
+    "quarantined": 0,
+    "tokens": 28
+  },
+  "suite": "S01",
+  "traces": {
+    "1": {
+      "cost": {
+        "breakdown": {
+          "cached": 10000,
+          "output": 10000,
+          "uncached": 17500
+        },
+        "cancelled": 0,
+        "complete": true,
+        "duplicates": 0,
+        "expected": 2500,
+        "failed": 0,
+        "held": 0,
+        "known_spend": 27500,
+        "measured": 2500,
+        "peak_held": 20,
+        "peak_slots": 1,
+        "quarantined": 0,
+        "tokens": 27500
+      },
+      "metrics": {
+        "events": 10000,
+        "handoff_tokens": 0,
+        "latency_ms": 48750,
+        "queue_ms": 7497
+      }
+    },
+    "3": {
+      "cost": {
+        "breakdown": {
+          "cached": 10000,
+          "output": 10000,
+          "uncached": 17500
+        },
+        "cancelled": 0,
+        "complete": true,
+        "duplicates": 0,
+        "expected": 2500,
+        "failed": 0,
+        "held": 0,
+        "known_spend": 27500,
+        "measured": 2500,
+        "peak_held": 60,
+        "peak_slots": 3,
+        "quarantined": 0,
+        "tokens": 27500
+      },
+      "metrics": {
+        "events": 10000,
+        "handoff_tokens": 6664,
+        "latency_ms": 48750,
+        "queue_ms": 7497
+      }
+    },
+    "5": {
+      "cost": {
+        "breakdown": {
+          "cached": 10000,
+          "output": 10000,
+          "uncached": 17500
+        },
+        "cancelled": 0,
+        "complete": true,
+        "duplicates": 0,
+        "expected": 2500,
+        "failed": 0,
+        "held": 0,
+        "known_spend": 27500,
+        "measured": 2500,
+        "peak_held": 100,
+        "peak_slots": 5,
+        "quarantined": 0,
+        "tokens": 27500
+      },
+      "metrics": {
+        "events": 10000,
+        "handoff_tokens": 8000,
+        "latency_ms": 48750,
+        "queue_ms": 7497
+      }
+    }
+  },
+  "v": 1
+}

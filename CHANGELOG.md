@@ -6,6 +6,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added an offline Python CLI, deterministic S01 workloads and an agent ledger for reservations, retries, delayed usage and unknown costs. CI runs both test suites and checks the installed console command.
 - Designed [research teams](docs/orchestration.md) with independent model and reasoning choices, shared budgets and staged learning. Added Solo, Balanced and Advanced fixtures and [Codex examples](examples/codex/README.md) for seven specialists.
 - Established the project and its local-first research goals. [Initial overview](https://github.com/TheBeems/lts-research-engine/commit/28feecd5eb761b2e2806410ec4aae09d6558d121)
 - Added the architecture and an advisory comparison of research methods with 20 synthetic checks. [Prototype](https://github.com/TheBeems/lts-research-engine/commit/53ef54f7ae598540b1c391c3cb4471b914024d28)

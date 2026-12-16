@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lts-research-engine"
+version = "0.1.0.dev1"
+description = "Offline research replay and accounting for Left to Solve"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+lts-research = "lts_research.cli:main"
+
+[tool.setuptools]
+packages = ["lts_research"]
+
+[tool.setuptools.package-data]
+lts_research = ["reference.json"]
