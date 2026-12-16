@@ -6,6 +6,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added a local CLI editor for versioned module profiles and teams. Preview routes and permissions, preserve independent run choices and reopen pinned runs. Local Lean remains disabled.
 - Added an offline Python CLI, deterministic S01 workloads and an agent ledger for reservations, retries, delayed usage and unknown costs. CI runs both test suites and checks the installed console command.
 - Designed [research teams](docs/orchestration.md) with independent model and reasoning choices, shared budgets and staged learning. Added Solo, Balanced and Advanced fixtures and [Codex examples](examples/codex/README.md) for seven specialists.
 - Established the project and its local-first research goals. [Initial overview](https://github.com/TheBeems/lts-research-engine/commit/28feecd5eb761b2e2806410ec4aae09d6558d121)

@@ -13,7 +13,11 @@ dependencies = []
 lts-research = "lts_research.cli:main"
 
 [tool.setuptools]
-packages = ["lts_research"]
+packages = ["lts_research", "lts_research.templates"]
+
+[tool.setuptools.package-dir]
+"lts_research.templates" = "examples"
 
 [tool.setuptools.package-data]
 lts_research = ["reference.json"]
+"lts_research.templates" = ["profiles.json", "teams/*.json"]

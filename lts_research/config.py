@@ -1,0 +1,233 @@
+"""Offline configuration contracts. No adapter imports or capability probes."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import unicodedata
+
+from .ledger import canonical, digest
+
+PROVIDERS = {
+    "snapshot": ("problem.search", "atlas.list"),
+    "sqlite": ("problem.search",),
+    "hawktalk": ("problem.search",),
+    "wiki-mcp": ("problem.brief", "problem.failures", "lemma.search", "lemma.read", "atlas.target"),
+    "wiki-http": ("atlas.list", "lemma.search", "lemma.read"),
+    "github-evidence": ("verification.read",),
+    "lts-cli": ("preview.frontier", "preview.search"),
+}
+LOCAL = {"snapshot", "sqlite", "hawktalk"}
+OPERATIONS = set().union(*PROVIDERS.values())
+WORKERS = {"wiki_scout": "scout", "reducer": "researcher", "search_engineer": "researcher",
+           "lean_formalizer": "formalizer", "proof_reviewer": "reviewer",
+           "strategist": "researcher", "ci_reader": None}
+ROLES = {"lead", "researcher", "formalizer", "reviewer", "scout"}
+SKILLS = {"template/" + name for name in (
+    "research-triage", "mathematical-research", "earlier-together-inside",
+    "arithmetic-tensor-geometry", "finite-certificates", "proof-architecture",
+    "lean-formalization", "research-progress")} | {"lean4/draft", "lean4/review"}
+# Reviewed example combinations, not a claim about a user's subscription.
+MODELS = {"gpt-6.3-astra": ("high", "max"), "gpt-6.2-sol": ("low", "medium", "high", "max"),
+          "gpt-6-luna": ("medium", "high")}
+MODES = ("quick", "focused", "persistent")
+STRATEGIES = ("quick-wins", "one-proof-away", "counterexample", "finite-certified",
+              "own-tree-close", "lemma-transfer", "high-impact", "reuse-close", "balanced")
+PERFORMANCE = dict(cache=True, incrementalSync=False, shareReads=True,
+                   onDemandSkills=True, usageReport=True)
+LEAN = dict(enabled=False, backend="lean-lsp-mcp", roles=[])
+EMPTY = dict(network=False, storage="none", learning="off", output="compact",
+             providers=[], routes={}, roles={})
+
+
+class ConfigError(ValueError):
+    """Only safe, actionable messages go to the terminal."""
+
+
+def check(ok, message):
+    if not ok:
+        raise ConfigError(message)
+
+
+def parse(text):
+    def unique(pairs):
+        obj = dict(pairs)
+        check(len(obj) == len(pairs), "Duplicate JSON key.")
+        return obj
+    try:
+        return json.loads(text, object_pairs_hook=unique)
+    except (ValueError, RecursionError) as error:
+        raise ConfigError("Invalid JSON or duplicate key.") from error
+
+
+def fields(obj, required, optional=()):
+    check(isinstance(obj, dict), "Expected a JSON object.")
+    check(set(required) <= obj.keys(), "Missing field. Required: " + ", ".join(sorted(required)))
+    check(obj.keys() <= set(required) | set(optional), "Unknown setting. Check the configuration format.")
+
+
+def choice(value, options, field):
+    check(isinstance(value, str) and value in options, "Unknown or unsupported " + field + ".")
+
+
+def selections(values, options, field):
+    check(isinstance(values, list), "Expected a list for " + field + ".")
+    for value in values:
+        choice(value, options, field)
+    check(len(set(values)) == len(values), "Duplicate " + field + ".")
+
+
+def validate_profile(p):
+    fields(p, EMPTY, ("localLean", "performance"))
+    check(type(p["network"]) is bool, "network must be boolean.")
+    choice(p["storage"], ("none", "vault-read", "vault"), "storage")
+    choice(p["learning"], ("off", "observe", "advise"), "learning")
+    check(p["learning"] == "off" or p["storage"] == "vault", "Learning requires writable Vault.")
+    choice(p["output"], ("compact", "full", "adaptive", "native"), "output")
+    selections(p["providers"], PROVIDERS, "provider")
+    fields(p["routes"], (), OPERATIONS)
+    for op, route in p["routes"].items():
+        selections(route, PROVIDERS, "route provider")
+        check(all(op in PROVIDERS[key] for key in route), "Incompatible route for " + op + ".")
+    fields(p["roles"], (), ROLES)
+    for grants in p["roles"].values():
+        fields(grants, ("operations", "skills"))
+        selections(grants["operations"], OPERATIONS, "operation")
+        selections(grants["skills"], SKILLS, "guide")
+    fields(p.get("performance", {}), (), PERFORMANCE)
+    prefs = p["performance"] = PERFORMANCE | p.get("performance", {})
+    check(all(type(v) is bool for v in prefs.values()), "Performance flags must be boolean.")
+    fields(p.get("localLean", {}), (), LEAN)
+    lean = p["localLean"] = deepcopy(LEAN) | p.get("localLean", {})
+    check(type(lean["enabled"]) is bool, "Local Lean requires a boolean.")
+    choice(lean["backend"], ("lean-lsp-mcp", "lean-tools-mcp"), "Lean backend")
+    selections(lean["roles"], p["roles"], "Lean role")
+    check(not lean["enabled"] or lean["roles"], "Select a Lean role before opting in.")
+
+
+def validate_team(t):
+    fields(t, ("lead", "specialists", "maxActiveAgents"))
+    fields(t["specialists"], (), WORKERS)
+    for role, worker in [("lead", t["lead"]), *t["specialists"].items()]:
+        required = ["model", "reasoningEffort"]
+        if role == "strategist":
+            required.append("allowOpeningPlan")
+        fields(worker, required)
+        choice(worker["model"], MODELS, "model")
+        choice(worker["reasoningEffort"], MODELS[worker["model"]], "reasoning effort")
+        if role == "strategist":
+            check(type(worker["allowOpeningPlan"]) is bool, "Invalid strategist trigger.")
+    cap = t["maxActiveAgents"]
+    check(type(cap) is int and 1 <= cap <= min(5, 1 + len(t["specialists"])),
+          "Concurrency must fit the roster and include the lead (1–5).")
+
+
+def validated(kind, value):
+    data = deepcopy(value)
+    check(isinstance(data, dict), "Expected settings.")
+    name = data.pop("name", None)
+    check(isinstance(name, str) and 0 < len(name.strip()) <= 80 and name.isprintable(),
+          "Use a nonempty display name of at most 80 printable characters.")
+    if kind == "profile":
+        validate_profile(data)
+    else:
+        check(kind == "team", "Unknown configuration kind.")
+        validate_team(data)
+    return dict(name=name.strip(), **data)
+
+
+def name_key(name):
+    return unicodedata.normalize("NFKC", name).casefold()
+
+
+def templates():
+    folder = Path(__file__).with_name("templates")
+    if not folder.exists():
+        folder = folder.parent.parent / "examples"
+    profiles = parse((folder / "profiles.json").read_bytes())["profiles"]
+    teams = {}
+    for key in ("solo", "balanced", "advanced"):
+        team = parse((folder / "teams" / (key + ".json")).read_bytes())
+        check(team.pop("id") == key and team.pop("schemaVersion") == 1, "Invalid template.")
+        teams[key] = team
+    return {"profile": {k: validated("profile", v) for k, v in profiles.items()},
+            "team": {k: validated("team", v) for k, v in teams.items()}}
+
+
+TEMPLATES = templates()
+
+
+def fingerprint(value):
+    return digest(canonical(value))
+
+
+def resolve_profile(profile, registry=PROVIDERS, unavailable=()):
+    """Return policy candidates, not live claims of reachability."""
+    states = {}
+    for key in registry:
+        if key not in profile["providers"]:
+            states[key] = "disabled"
+        elif not profile["network"] and key not in LOCAL:
+            states[key] = "denied"
+        elif key in unavailable:
+            states[key] = "unavailable"
+        else:
+            states[key] = "eligible"
+    roles = {}
+    for name, grants in profile["roles"].items():
+        routes = {}
+        for op in grants["operations"]:
+            order = profile["routes"].get(op, [])
+            candidates = [p for p in order if states.get(p) == "eligible" and op in registry[p]]
+            routes[op] = {"status": "eligible" if candidates else "unavailable" if order else "disabled",
+                          "primary": candidates[0] if candidates else None,
+                          "fallbacks": candidates[1:],
+                          "skipped": {p: states.get(p, "unregistered") for p in order if p not in candidates}}
+        roles[name] = {"operations": routes, "skills": grants["skills"]}
+    lean = profile["localLean"]
+    return {"providers": states, "roles": roles, "localLean": {
+        **lean, "effective": False, "status": "unavailable until S07" if lean["enabled"] else "off"},
+        **{k: profile[k] for k in ("network", "storage", "learning", "output", "performance")}}
+
+
+def schemas(plan, role):
+    """One public operation descriptor per eligible primary. Fallbacks remain internal."""
+    routes = plan["roles"].get(role, {}).get("operations", {})
+    return [descriptor(route["primary"], op) for op, route in sorted(routes.items())
+            if route["primary"]]
+
+
+def descriptor(provider, operation):
+    return {"name": operation, "provider": provider,
+            "parameters": {"type": "object", "properties": {"query": {"type": "string"}},
+                           "required": ["query"], "additionalProperties": False}}
+
+
+def resolve_team(team, unavailable=(), limit=5):
+    check(type(limit) is int and limit > 0, "Host limit must be positive.")
+    cap = min(team["maxActiveAgents"], limit)
+    workers = {}
+    for name, worker in [("lead", team["lead"]), *team["specialists"].items()]:
+        state = "eligible"
+        if worker["model"] in unavailable:
+            state = "model unavailable"
+        elif name != "lead" and cap == 1:
+            state = "delegation disabled"
+        workers[name] = {**worker, "status": state}
+    ready = sum(w["status"] == "eligible" for w in workers.values())
+    if workers["lead"]["status"] != "eligible":
+        ready = 0
+        for worker in workers.values():
+            if worker["status"] == "eligible":
+                worker["status"] = "lead unavailable"
+    return {"requested": team["maxActiveAgents"], "effectiveLimit": min(cap, ready),
+            "workers": workers, "hostVerified": False}
+
+
+def requirements(strategy, plan):
+    available = {op for role in plan["roles"].values()
+                 for op, route in role["operations"].items() if route["primary"]}
+    required = {
+        "one-proof-away": ["atlas.list"], "own-tree-close": ["atlas.list", "owner evidence"],
+        "reuse-close": ["lemma.search", "lemma.read"], "lemma-transfer": ["lemma.search"],
+        "balanced": ["problem.search", "atlas.list", "owner evidence", "round report"],
+    }.get(strategy, ["problem.search"])
+    return [item for item in required if item not in available]
