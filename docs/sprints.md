@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 16 December 2026, [previous plan 08309e6](https://github.com/TheBeems/lts-research-engine/tree/08309e6bae6145287c31c7cc316fc5de97d4c7fc). Sprint 00 establishes the development workflow. S01–S10 remain ten planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. Re-estimate after S02 and S05 with the team editor, host isolation and optional Lean integration in scope. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 16 December 2026, [previous plan d9c6ce1](https://github.com/TheBeems/lts-research-engine/tree/d9c6ce12acbabd8c93d13d76154a64bacf44b02c). S00 and S01 are complete. S02–S10 remain nine planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. Re-estimate after S02 and S05 with the team editor, host isolation and optional Lean integration in scope. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -13,7 +13,7 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | Done | Sprint | Working demonstration | Requires |
 |---|---|---|---|
 | [x] | [S00](#s00) | [Engineering foundation and CI](sprint-00.md) with a local guard pending hosted protection | Current prototype |
-| [ ] | [S01](#s01) | Reproduce an offline measurement and catch a deliberately bad result | S00 |
+| [x] | [S01](#s01) | [Reproducible offline measurements and negative controls](sprint-01.md) | S00 |
 | [ ] | [S02](#s02) | Reopen a profile and team, then vary mode and strategy | S01 |
 | [ ] | [S03](#s03) | Plan independent tasks for a root and a nested hypothesis | S02 |
 | [ ] | [S04](#s04) | Search locally, compare providers and expand one result | S03 |
@@ -24,9 +24,9 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | [ ] | [S09](#s09) | Compare strategies without changing live decisions | S07, S08 |
 | [ ] | [S10](#s10) | Edit a team and compare three configurations end to end | S01–S09 |
 
-The numbers in S01–S10 are **proposed acceptance targets**. S01 freezes workloads and S02 records the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
+The numbers in S02–S10 are **proposed acceptance targets**. S01 freezes workloads and S02 records the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
 
-Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S01–S10 describe proposed interfaces.
+Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S02–S10 describe proposed interfaces.
 
 <a name="s00"></a>
 ## S00 · Engineering foundation
@@ -48,7 +48,7 @@ Each sprint ends with a working demo, automated regression cases, a baseline com
 - **Performance.** Replay 10,000 synthetic events with metrics off and on. Target at most 5% median overhead in the collection path, excluding offline tokenization. Report cold startup, peak memory and the slowest operation separately. Include one-, three- and five-agent traces and report accounting overhead per event.
 - **Token efficiency.** Independently calculate totals for a fixed transcript with cached input, uncached input, output, tool responses and two agents. Require exact agreement with provider counters on the synthetic cases. The benchmark reporter adds zero tokens to the agent transcript. Include schemas, handoffs, failed attempts and cached input. A missing child makes the session comparison inconclusive.
 
-**Exit evidence.** A reference run, hashes, a machine-readable result and a failed negative control. Further sprint reports use the same schema.
+**Exit evidence.** [Candidate 5397af3](https://github.com/TheBeems/lts-research-engine/commit/5397af3d9359326a5ad41aa80c34e3afd021f072) · [Scorecard](sprint-01.md) · [Frozen hashes](../lts_research/reference.json) · [Measurements](sprint-01-results.json). The corrupted result was rejected. All three workloads passed, including two repeats after the initial five-agent miss. The two-agent transcript reconciled to 28 uncached input plus output tokens. Repeat this baseline before comparing S02.
 
 ### First week
 

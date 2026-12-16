@@ -28,15 +28,32 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 2. **Before closing a sprint.** Run the relevant fixed workloads, including the previous sprint's critical regression cases. Keep network time separate. Where a live integration is involved, perform a small read-only smoke test recording the observed revision and exact operation. Report unavailable services as unverified. Use a fake adapter for local Lean in this workspace. No paid extra credits, public assignments or submissions.
 3. **At a research milestone.** Use paired agent sessions only when authorized within the available allowance. Use fresh contexts, the same model, effort, role limits, snapshots and time cap. Randomize baseline-first versus candidate-first. Isolate Vault copies and caches between arms. Keep both versions blind to later outcomes. If only replay is available, mark model behaviour and realized cost unmeasured.
 
-Proposed S01 commands, to be implemented with the runner. Only the Node command exists at the planning baseline.
+<a name="offline-runner"></a>
+### Offline runner
+
+Use Python 3.11 or newer. These commands work from the checkout. An optional installation via `python -m pip install .` inside a virtual environment also exposes `lts-research` in place of `python -m lts_research`. Packaging may fetch build tools. The runner has no third-party runtime dependencies. S01 is currently the only suite.
 
 ```sh
 node --test
-lts-research bench verify --suite S04 --offline
-lts-research bench compare --suite S04 --baseline reference --candidate current --offline
-lts-research bench report --suite S04
+python -B -m unittest discover -s tests -v
+python -B -m lts_research bench verify --suite S01 --offline
+python -B -m lts_research bench fixtures --directory .cache/s01
+python -B -m lts_research bench verify --directory .cache/s01
+python -B -m lts_research bench compare --suite S01 --baseline reference --candidate current --offline --output .cache/result.json
+python -B -m lts_research bench report --input .cache/result.json
 ```
 
+All commands run offline. Verification and comparison generate temporary fixtures unless given a fixture directory. Choose unused destinations for fixtures and results. To identify a measurement, pass the full Git SHA to `compare --revision`. Exit codes are 0 for success, 1 for invalid evidence or file errors and 2 for a missed performance gate or invalid command syntax. CI gates on deterministic correctness. Run the timing comparison on a stable reference host before closing a sprint.
+
+The [generator](../lts_research/fixtures.py) produces UTF-8 files with seed 173. The [frozen reference](../lts_research/reference.json) pins each SHA-256, full-scan answer digest, session totals and negative controls. Check the answer key independently before accepting a new fixture version. Never refresh expected values automatically during verification. The reference uses fixed method order, complete rows in file order, literal substring matching and uncompressed handoffs. Later workload extensions in section 1 belong to their respective sprints.
+
+**Record contract v1.** Each JSONL event carries `v`, session, agent, request ID, kind and data. A request reserves uncached input plus output tokens for one attempt. Reuse its ID for delivery retries and allocate a new ID for a separately charged call. Keep the same task ID for another attempt on that task. The context pins profile and team revisions, module digest, strategy, mode, local execution and limits. [Request, observation and usage records](../lts_research/ledger.py) define the remaining fields.
+
+The single writer accepts a request first. Success requires matching evidence before completion. Usage may precede or follow termination. Release the slot on termination and the budget reservation only after both termination and complete counters. Late observations stay outside accepted evidence. Report unknown totals and measured coverage if usage is missing. For cumulative sources compute `Usage.delta` on adjacent snapshots from one ordered stream before submitting a usage event. The fixture provider uses per-call counters. Schema, tool and handoff costs already included in input are never added again.
+
+The v1 measurement file contains a result and the SHA-256 of its canonical JSON (sorted keys, compact separators, UTF-8). The report command checks integrity, reference identity and timing decisions. The checksum detects accidental corruption and provides no authentication. Share only synthetic aggregates. Raw inputs stay outside reports. See the [measured reference](sprint-01.md).
+
+<a name="performance"></a>
 ## 3. Measure performance on comparable runs
 
 - Record commit, OS, CPU, memory, runtime versions, provider versions, profile ID and revision, effective module digest, research mode, search strategy, requested and effective Lean access, dataset hash and seed. Vary only the setting under study. Run baseline and candidate on the same machine, alternating their order. Report Windows and Linux separately. Do not mix local CPU work with external service latency.
@@ -89,7 +106,7 @@ Count repeat investigations with the same target, assumptions, mechanism and inp
 
 ## 6. Sprint scorecard
 
-S01 should provide a report generator for this template. Use one immutable report per candidate commit and link the accepted one from the sprint checklist. Public reports contain aggregate or synthetic evidence only.
+Use the [S01 result envelope](sprint-01-results.json) for machine-readable measurements and the following template for the reviewed interpretation. Preserve the schema version, suite, reference digest and candidate revision when extending the suite-specific measurements. Use one immutable report per candidate commit and link the accepted one from the sprint checklist. Public reports contain aggregate or synthetic evidence only.
 
 ```markdown
 # Sxx · Short description

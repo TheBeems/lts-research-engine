@@ -37,6 +37,14 @@ See the [orchestration design](docs/orchestration.md) and [Codex examples](examp
 
 ## Current prototype
 
+With Python 3.11 or newer, reproduce the [Sprint 01 reference](lts_research/reference.json) from a clean checkout. This uses the standard library, a temporary directory and synthetic data only.
+
+```sh
+python -m lts_research bench verify --suite S01 --offline
+```
+
+The [offline runner](docs/benchmark-protocol.md#offline-runner) generates and checks target, search and agent fixtures. It compares optional metrics against mandatory budget accounting. See the [scorecard](docs/sprint-01.md) for measured costs and limits.
+
 Profile editing, saving and the local execution switch are planned features. No provider is installed or started by this repository. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
 
 Run the 20 synthetic policy checks and the example consistency tests with Node.js 20 or newer. CI uses Node.js 24. No packages are required.

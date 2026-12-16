@@ -41,5 +41,15 @@ jobs:
             echo 'The guard accepted a change to main' >&2
             exit 1
           fi
-      - name: Run offline tests
+      - name: Run offline Node tests
         run: node --test
+      - name: Run offline Python tests and verify the frozen S01 reference
+        run: |
+          python3 -B -m unittest discover -s tests -v
+          python3 -B -m lts_research bench verify --suite S01 --offline
+      - name: Smoke-test the packaged console entry point outside the checkout
+        run: |
+          python3 -m venv "$RUNNER_TEMP/engine"
+          "$RUNNER_TEMP/engine/bin/python" -m pip install --no-deps .
+          cd "$RUNNER_TEMP"
+          engine/bin/lts-research bench verify --suite S01 --offline
