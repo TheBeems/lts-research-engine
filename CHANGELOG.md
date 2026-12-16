@@ -6,6 +6,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Designed [research teams](docs/orchestration.md) with independent model and reasoning choices, shared budgets and staged learning. Added Solo, Balanced and Advanced fixtures and [Codex examples](examples/codex/README.md) for seven specialists.
 - Established the project and its local-first research goals. [Initial overview](https://github.com/TheBeems/lts-research-engine/commit/28feecd5eb761b2e2806410ec4aae09d6558d121)
 - Added the architecture and an advisory comparison of research methods with 20 synthetic checks. [Prototype](https://github.com/TheBeems/lts-research-engine/commit/53ef54f7ae598540b1c391c3cb4471b914024d28)
 - Documented optional integrations, Wiki access, Lean alternatives and a comparison of CLI preview costs. [Integration study](https://github.com/TheBeems/lts-research-engine/commit/7e5f2ceb55d56dc162e9124244e9ece02d7d4901)
@@ -14,5 +15,6 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Changed
 
+- Updated [S01–S10](docs/sprints.md#s01) and the benchmark plan for orchestration. The run example moves to v2 with a separate `teamId`. Older examples without a team are intended to open in Solo.
 - Replaced four technical presets with Quick research, Deep research and Formalization examples. The design separates personal profiles, research mode and search strategy, and defaults local Lean execution to off. [Profile contract](https://github.com/TheBeems/lts-research-engine/commit/ae90685cfd68b85c0ef3f80e91b8c2284e50cbfe)
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.

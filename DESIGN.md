@@ -4,15 +4,16 @@
 
 ## 1. Save a toolkit and choose how to use it
 
-A researcher can build a profile from scratch or copy a template. The editor groups selectable modules by task. It offers **Save as**, a preview of effective permissions and an explanation of any unavailable choice. A profile stores capabilities and preferences. Two independent run controls determine how the researcher uses them.
+A researcher can build a module profile and an agent team independently or copy a template for either one. The editor offers **Save as**, an effective permission preview and an explanation of unavailable choices. A run combines four independent selections.
 
 | Control | Scope | Example choices |
 |---|---|---|
 | **Module profile** | Durable, personal, versioned | Sources and their order, roles and skills, Vault, learning, output, caching and optional local Lean |
+| **Agent team** | Durable, personal, versioned | Lead, specialists, models, reasoning effort and concurrency. Solo, Balanced or Advanced. |
 | **Research mode** | Per run, controls effort, checkpoints and stopping conditions | Quick, Focused, Persistent |
 | **Search strategy** | Per run, controls candidate selection and ranking | Quick Wins, One Proof Away, Counterexample, Finite Certified, Own Tree Close, Lemma Transfer, High Impact, Reuse Close, Balanced |
 
-The [example run](examples/run.json) uses **Quick research** with **Focused** effort and **One Proof Away** discovery. Changing the mode preserves the strategy and profile. Switching the profile preserves both run choices. A directly assigned target bypasses discovery for that run. If a strategy needs unavailable inputs, show the missing requirement and keep the selection intact. No strategy can enable a module, claim work or change a budget.
+The [example run](examples/run.json) uses **Quick research** with the **Balanced** team, **Focused** effort and **One Proof Away** discovery. Changing one choice preserves the other three. The Balanced team and the Balanced search strategy are separate selections. A directly assigned target bypasses discovery for that run. Show missing inputs without changing the selections. No team or strategy can enable a module, claim work or change a budget.
 
 ### Three templates to copy and customize
 
@@ -24,9 +25,17 @@ The [example run](examples/run.json) uses **Quick research** with **Focused** ef
 
 The templates do not start agents. **Local Lean execution defaults to off for every template and new profile.** A separate switch requests local diagnostics through one selected backend in a permitted environment. Static guidance works with the switch off. Only official upstream LTS Actions can supply the official file verdict.
 
-### Profile lifecycle
+### Agent orchestration
 
-The CLI and local settings editor share a profile store. It keeps stable IDs, user-visible names and immutable revisions separate from private research records. **Save** creates a revision. **Save as** creates an independent copy. An active run pins its starting revision and records its effective modules, permissions, research mode and search strategy. An edit affects subsequent runs. Permission revocation and disabling local execution take effect immediately. Importing a profile never grants execution rights.
+The [orchestration contract](docs/orchestration.md) separates the platform-independent scheduler from host adapters. [Solo](examples/teams/solo.json) uses one lead. [Balanced](examples/teams/balanced.json), the proposed default, allows two concurrent specialists. [Advanced](examples/teams/advanced.json) allows four. A larger roster adds options. Start workers only when a distinct question warrants the cost.
+
+The lead retrieves prior work first, reserves a shared budget and branches only on independent questions. Use deterministic tools for routine work. Check formal feasibility before expensive computation. Give authors concise task briefs and reviewers a clean context. Preserve unresolved independent checks in Solo. On a failed premise, cancel affected tasks and retain their useful evidence and costs.
+
+The [Codex examples](examples/codex/README.md) show per-agent reasoning, model selection and thread limits. A team never expands a module role's authority. Verify the effective host settings and block unsafe combinations before launch. The [decision record](docs/decisions/0002-research-teams.md) explains the separation from development agents.
+
+### Profile and team lifecycle
+
+The CLI and local settings editor share a store for profiles and teams. It keeps stable IDs, user-visible names and immutable revisions separate from private research records. **Save** creates a revision. **Save as** creates an independent copy. A run pins both revisions and records its effective modules, agents, models, reasoning, permissions, research mode and search strategy. An edit affects subsequent runs. Permission revocation and disabling local execution take effect immediately. Imports never grant execution rights.
 
 [Module contracts and switches](docs/modules.md) · [Integration decisions and measured performance](docs/evidence.md)
 
@@ -34,11 +43,16 @@ The CLI and local settings editor share a profile store. It keeps stable IDs, us
 flowchart TD
     U[CLI or local settings editor] --> B[Personal profile store]
     B --> R[Resolve profile revision and role]
+    U --> T1[Saved agent team]
+    T1 --> D
     M[Research mode] --> D[Run planner]
     Q[Search strategy or assigned target] --> D
     P[Project constraints and user permissions] --> R
     R --> D
     D --> C[Research core]
+    C --> J[Lead and shared budget]
+    J -->|Distinct task| K[Host adapter and permitted specialists]
+    K -->|Evidence and actual usage| C
     C --> S[One provider per requested fact]
     S --> F[Snapshot or local catalogue]
     S --> W[Wiki MCP or public API]
@@ -98,6 +112,8 @@ Adopt the explicit obstruction and falsification discipline of [math-research-te
 For a tiny direct proof, combine these into one short record. For harder work keep one active mechanism and a small list of alternatives. Ask a specialist only for a distinct, decision-changing question. Run deterministic comparisons and monitoring without a model. Give the reviewer the target and constraints before exposing the author's preferred argument. Retain independent review of decisive claims.
 
 ## 3. What can learn automatically
+
+**Team selection.** Record the actual agent, model, effort and handoff costs with each attempt. Compare equivalent workloads and evaluate role changes separately from whole teams. Observe first and recommend only after validation. Automatic selection among explicitly permitted alternatives is a separate, opt-in post-release step with versioned rollback. See [team evaluation](docs/benchmark-protocol.md#team-evaluation).
 
 **Immediate memory.** On every meaningful decision, append an attempt containing target, revision, full scope, representation, mechanism, experiment parameters, expected result, falsifier, observed result, evidence refs, remaining obligation, skill version and cost. Derive a stable fingerprint over the mathematical inputs and mechanism. Record environment and implementation separately. A measured timeout only tells us about that run. Reopen when a new bound, representation, proof, code change or resource estimate addresses the specific break. A related problem supplies an analogy only. A reproducible counterexample rules out the exact claim it violates.
 

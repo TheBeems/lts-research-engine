@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "solo",
+  "name": "Solo",
+  "maxActiveAgents": 1,
+  "lead": {
+    "model": "gpt-6.2-sol",
+    "reasoningEffort": "high"
+  },
+  "specialists": {}
+}

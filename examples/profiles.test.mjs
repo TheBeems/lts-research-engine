@@ -5,6 +5,7 @@ import test from 'node:test';
 
 const { schemaVersion, profiles } = JSON.parse(readFileSync(new URL('profiles.json', import.meta.url)));
 const run = JSON.parse(readFileSync(new URL('run.json', import.meta.url)));
+const teamIds = ['solo', 'balanced', 'advanced'];
 const modes = ['quick', 'focused', 'persistent'];
 const strategies = [
   'quick-wins', 'one-proof-away', 'counterexample', 'finite-certified', 'own-tree-close',
@@ -40,7 +41,7 @@ test('the design examples use the documented interface', () => {
     'quick-research': 'Quick research', 'deep-research': 'Deep research', formalization: 'Formalization'
   });
   for (const [name, profile] of Object.entries(profiles)) {
-    assert.ok(!('researchMode' in profile || 'searchStrategy' in profile));
+    assert.ok(!('teamId' in profile || 'researchMode' in profile || 'searchStrategy' in profile));
     assert.equal(profile.localLean.enabled, false);
     assert.equal(profile.localLean.backend, 'lean-lsp-mcp');
     for (const role of profile.localLean.roles) assert.ok(Object.hasOwn(profile.roles, role));
@@ -65,7 +66,8 @@ test('the design examples use the documented interface', () => {
 
 test('the run example uses independent choices and a valid template', () => {
   assert.deepEqual(run, {
-    schemaVersion: 1, profileId: 'quick-research', researchMode: 'focused', searchStrategy: 'one-proof-away'
+    schemaVersion: 2, profileId: 'quick-research', teamId: 'balanced',
+    researchMode: 'focused', searchStrategy: 'one-proof-away'
   });
   assert.equal(profiles[run.profileId].name, 'Quick research');
 });
@@ -91,7 +93,7 @@ test('a personal copy preserves independent module, guide and output choices in 
   assert.equal(source.storage, 'vault');
 });
 
-test('108 run records can refer to the same four configurations without embedding run controls', () => {
+test('324 combinations keep module grants independent of team, mode and strategy', () => {
   const library = { ...profiles, personal: {
     name: 'Manual', network: false, storage: 'none', learning: 'off', output: 'compact',
     providers: [], routes: {}, roles: {}
@@ -100,7 +102,7 @@ test('108 run records can refer to the same four configurations without embeddin
   for (const profileId of Object.keys(library)) {
     for (const researchMode of modes) {
       for (const searchStrategy of strategies) {
-        records.push({ ...run, profileId, researchMode, searchStrategy });
+        for (const teamId of teamIds) records.push({ ...run, profileId, teamId, researchMode, searchStrategy });
       }
     }
   }
@@ -111,14 +113,14 @@ test('108 run records can refer to the same four configurations without embeddin
     formalization: ['lead', ['sqlite', 'snapshot']],
     personal: ['scout', []]
   };
-  assert.equal(new Set(saved.records.map(r => JSON.stringify(r))).size, 108);
-  for (const { profileId, researchMode, searchStrategy } of saved.records) {
+  assert.equal(new Set(saved.records.map(r => JSON.stringify(r))).size, 324);
+  for (const { profileId, teamId, researchMode, searchStrategy } of saved.records) {
     const profile = saved.library[profileId];
     const [role, sources] = expectedSearch[profileId];
     assert.deepEqual(choices(profile, role, 'problem.search'), sources);
     assert.equal(leanState(profile, role, { allowed: true, ready: true }), 'off');
-    assert.ok(!('researchMode' in profile || 'searchStrategy' in profile));
-    assert.ok(modes.includes(researchMode) && strategies.includes(searchStrategy));
+    assert.ok(!('teamId' in profile || 'researchMode' in profile || 'searchStrategy' in profile));
+    assert.ok(teamIds.includes(teamId) && modes.includes(researchMode) && strategies.includes(searchStrategy));
   }
 });
 

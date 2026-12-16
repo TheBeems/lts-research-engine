@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "advanced",
+  "name": "Advanced",
+  "maxActiveAgents": 5,
+  "lead": {
+    "model": "gpt-6.3-astra",
+    "reasoningEffort": "high"
+  },
+  "specialists": {
+    "wiki_scout": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": "medium"
+    },
+    "reducer": {
+      "model": "gpt-6.3-astra",
+      "reasoningEffort": "high"
+    },
+    "search_engineer": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": "high"
+    },
+    "lean_formalizer": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": "high"
+    },
+    "proof_reviewer": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": "max"
+    },
+    "strategist": {
+      "model": "gpt-6.3-astra",
+      "reasoningEffort": "max",
+      "allowOpeningPlan": true
+    },
+    "ci_reader": {
+      "model": "gpt-6-luna",
+      "reasoningEffort": "medium"
+    }
+  }
+}
