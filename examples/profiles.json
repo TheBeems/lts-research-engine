@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "profiles": {
+    "offline": {
+      "network": false,
+      "storage": "none",
+      "learning": "off",
+      "output": "compact",
+      "providers": ["snapshot"],
+      "routes": {
+        "problem.search": ["snapshot"],
+        "atlas.list": ["snapshot"]
+      },
+      "roles": {
+        "researcher": { "operations": ["problem.search", "atlas.list"], "skills": [] }
+      }
+    },
+    "wiki-only": {
+      "network": true,
+      "storage": "none",
+      "learning": "off",
+      "output": "compact",
+      "providers": ["wiki-mcp"],
+      "routes": {
+        "problem.brief": ["wiki-mcp"],
+        "lemma.search": ["wiki-mcp"],
+        "lemma.read": ["wiki-mcp"],
+        "atlas.target": ["wiki-mcp"]
+      },
+      "roles": {
+        "researcher": {
+          "operations": ["problem.brief", "lemma.search", "lemma.read", "atlas.target"],
+          "skills": []
+        }
+      }
+    },
+    "research": {
+      "network": true,
+      "storage": "vault",
+      "learning": "observe",
+      "output": "compact",
+      "providers": ["snapshot", "hawktalk", "wiki-mcp", "wiki-http", "github-evidence"],
+      "routes": {
+        "problem.search": ["hawktalk", "snapshot"],
+        "problem.brief": ["wiki-mcp"],
+        "problem.failures": ["wiki-mcp"],
+        "lemma.search": ["wiki-mcp", "wiki-http"],
+        "lemma.read": ["wiki-mcp", "wiki-http"],
+        "atlas.target": ["wiki-mcp"],
+        "atlas.list": ["wiki-http", "snapshot"],
+        "verification.read": ["github-evidence"]
+      },
+      "roles": {
+        "scout": {
+          "operations": ["problem.search", "problem.brief", "atlas.list", "atlas.target", "lemma.search"],
+          "skills": ["template/research-triage"]
+        },
+        "researcher": {
+          "operations": ["problem.brief", "problem.failures", "lemma.search", "lemma.read", "atlas.target"],
+          "skills": ["template/mathematical-research", "template/earlier-together-inside", "template/arithmetic-tensor-geometry", "template/finite-certificates"]
+        },
+        "formalizer": {
+          "operations": ["lemma.search", "lemma.read"],
+          "skills": ["template/proof-architecture", "template/lean-formalization", "lean4/draft"]
+        },
+        "reviewer": {
+          "operations": ["lemma.read", "atlas.target"],
+          "skills": ["lean4/review", "template/finite-certificates"]
+        },
+        "lead": {
+          "operations": ["verification.read", "problem.brief", "atlas.target"],
+          "skills": ["template/research-progress"]
+        }
+      }
+    },
+    "cli-preview": {
+      "network": true,
+      "storage": "none",
+      "learning": "off",
+      "output": "native",
+      "providers": ["lts-cli"],
+      "routes": {
+        "preview.frontier": ["lts-cli"],
+        "preview.search": ["lts-cli"]
+      },
+      "roles": {
+        "researcher": { "operations": ["preview.frontier", "preview.search"], "skills": [] }
+      }
+    }
+  }
+}

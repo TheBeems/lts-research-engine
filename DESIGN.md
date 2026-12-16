@@ -1,8 +1,42 @@
 # Research engine design
 
-## 1. One local research core for humans and agents
+**Proposed architecture · 16 December 2026.** A user chooses which sources the engine may consult, which skills each agent may read, what history to retain and how much detail to return. The [example profiles](examples/profiles.json) describe the proposed interface. The repository currently implements the advisory method comparison. The profiles do not install tools or configure an agent.
 
-Ship a cross-platform Python package with a CLI, optional local MCP over stdio and a small read-only browser view. A new user can explore an imported public snapshot with no account, cloud worker, server or credentials. A portable private vault is optional. Configure the owner and permissions per installation. Existing Node tools can call the same JSON interface during migration.
+## 1. Choose only the modules you need
+
+Start offline with a public snapshot. For this project's online research, use the Wiki MCP for mathematical context, a separate atlas reader for global discovery and Hawktalktech for repeated local problem searches. Add the Vault for continuity. Load a single applicable method guide when needed. Use static Lean drafting and independent review here. Only official upstream LTS Actions can verify the submitted file.
+
+| I want to… | Choose | What changes |
+|---|---|---|
+| Explore with no account or services | `offline` | Read a pinned file. Missing current information stays unknown. |
+| Ask about a known problem | `wiki-only` | Retrieve the brief, exact declaration and targeted unlocks from the [Wiki MCP](https://wiki.lefttosolve.com/agents.txt). No local indexing required. |
+| Search repeatedly and resume previous work | `research` | Add local problem search, atlas pages, private history and selected skills. Method learning remains advisory. |
+| Browse from a shell | `cli-preview` | Use compact CLI previews. Resolve exact facts separately before a decision. |
+| Draft or review Lean | Formalizer and reviewer roles in `research` | Read selected references only. The reviewer starts from the original question and requirements. |
+
+[Module contracts and switches](docs/modules.md) · [Integration decisions and measured performance](docs/evidence.md)
+
+```mermaid
+flowchart TD
+    U[CLI, agent MCP or browser] --> R[Resolve profile and role]
+    P[Project constraints and user permissions] --> R
+    R --> C[Research core]
+    C --> S[One provider per requested fact]
+    S --> F[Snapshot or local catalogue]
+    S --> W[Wiki MCP or public API]
+    S --> T[CLI previews]
+    C --> G[Selected skill references]
+    C --> V[Optional private Vault]
+    V --> A[Optional method comparison]
+    A -->|Advice only| C
+    C --> O[Compact result and evidence references]
+    I[Official upstream Actions] --> E[Read-only verdict reader]
+    E --> C
+```
+
+### Core and optional components
+
+Ship a cross-platform Python library and CLI. Optional front ends use the same request and response types. The small core owns target identity, dependencies, evidence scope, permissions, budget enforcement and explicit unknowns. It works with files alone. Every external integration sits behind a named operation and can be omitted. No account, Lean toolchain or persistent database is required to start.
 
 | Component | Stored information | Authority and lifetime |
 |---|---|---|
@@ -22,13 +56,13 @@ Keep a public database and a private database physically separate. Public search
 4. A new revision triggers comparison of the declaration, definitions, ancestors, dependency pins, evidence digests and applicable policy. Unknown or changed dependencies require revalidation. A stale record can suggest a question, never settle it. Deletions and status changes must propagate to every derived view.
 5. For saved rankings include snapshot, profile, owner context, assignment origin, screening coverage, relevant upstream trees, skill and policy versions and code digests in the cache key. A mixed revision or incomplete snapshot is labelled incomplete. Refresh current competition, claims, siblings and upstream evidence independently.
 
-Use [hawktalktech/lts-mcp](https://github.com/hawktalktech/lts-mcp/tree/df72f055770edaeba055b55eb400bc7e419e886f) as an optional research adapter. Its [local index](https://github.com/hawktalktech/lts-mcp/blob/df72f055770edaeba055b55eb400bc7e419e886f/src/lts_mcp/db.py#L417-L447) searches problem metadata. It does not contain every Wiki declaration. Use the existing Wiki connector for briefs, dead ends, repairs and declarations, fetching each missing fact once. Retain provenance. Expose a narrow allowlist for the agent's task. The MCP solver profile still includes tools beyond search. Its title-based triage and local team status cannot establish exact path availability or an official verdict.
+Keep one canonical observation per source and revision. Different adapters can expose different projections of that observation. Deduplicate identical reads across roles without crossing the private boundary. The primary evidence must retain full identifiers, hypotheses, scope, credits and provenance. Never use a title search or a local team status to establish exact path availability or an official verdict.
 
-Use a persistent MCP process. Refresh planner statistics after bulk ingestion and measure the actual query plan. Test [SQLite's recommended PRAGMA optimize](https://www.sqlite.org/lang_analyze.html) for ongoing maintenance. This lab measured explicit ANALYZE. Forcing a join order is a diagnostic fallback. Other SQLite builds may already choose the fast plan. Avoid a vector database initially. Introduce a local embedding index only if it recovers useful missed prior work on unseen problems after accounting for time and context cost.
+Start selected MCP processes lazily and reuse them within a session. Where the engine owns a SQLite index, refresh planner statistics after bulk ingestion and measure the actual query plan. Test [SQLite's recommended PRAGMA optimize](https://www.sqlite.org/lang_analyze.html) for ongoing maintenance. Avoid a vector database initially. Introduce a local embedding index only if it recovers useful missed prior work on unseen problems after accounting for time and context cost.
 
 ## 2. Scientific method as a practical research loop
 
-Adopt the explicit obstruction and falsification discipline of [math-research-template](https://github.com/kimihiro64/math-research-template/blob/2c0408a399f9380611f7f0c9a0436dd36676fb08/.research/docs/RESEARCH_METHOD.md). Keep the existing nine skills and add the following structure to the decisions they support.
+Adopt the explicit obstruction and falsification discipline of [math-research-template](https://github.com/kimihiro64/math-research-template/blob/2c0408a399f9380611f7f0c9a0436dd36676fb08/.research/docs/RESEARCH_METHOD.md). The following decisions work even without installed skills. An enabled guide helps produce the required evidence. Users may choose individual guides from different packs.
 
 | Decision | Skill to load | Output needed before proceeding |
 |---|---|---|
@@ -54,6 +88,7 @@ For a tiny direct proof, combine these into one short record. For harder work ke
 
 ## 4. Implementation order and release criteria
 
+0. **Module selection.** Resolve and display effective settings before contacting any provider. Test offline startup, missing skills, disallowed operations, overlapping providers and an unavailable Wiki. No disabled module may start a process, acquire credentials or make a network request.
 1. **Correctness and measurement.** Unify resolution and provenance. Capture actual per-agent usage, exact verification receipts and unique outcome IDs. Regression-test catalogue, extra statement, nested reduction, changed revision, missing page and held Wiki cases.
 2. **Fast retrieval.** Add a local indexer and a compact query interface shared by CLI and MCP. Compare response equality and p50/p95 before and after maintenance on multiple machines and realistic corpus sizes. Preserve raw evidence behind references.
 3. **Research continuity.** Generate attempt records at source, rebuild the index from the Vault and resume a fresh agent. Test changed assumptions, stale evidence and nearby problems. Measure time to first useful experiment and total reads including expansions.
