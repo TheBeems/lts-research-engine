@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 16 December 2026, [previous plan f1cb103](https://github.com/TheBeems/lts-research-engine/tree/f1cb103192776416c917833357882fdebff90565). This revision adds personal profiles, three starting templates, independent run controls and optional local Lean. All ten sprints below are planned. Estimated capacity is one developer for ten one-week sprints, including tests and review. Re-estimate after S02 and S05, especially the editor and optional Lean integration. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 16 December 2026, [previous plan ae90685](https://github.com/TheBeems/lts-research-engine/tree/ae90685cfd68b85c0ef3f80e91b8c2284e50cbfe). Sprint 00 establishes the development workflow. S01–S10 remain ten planned one-week product sprints for one developer, including tests and review. Re-estimate after S02 and S05, especially the editor and optional Lean integration. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -12,7 +12,8 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 
 | Done | Sprint | Working demonstration | Requires |
 |---|---|---|---|
-| [ ] | [S01](#s01) | Reproduce an offline measurement and catch a deliberately bad result | Current prototype |
+| [x] | [S00](#s00) | [Engineering foundation and CI](sprint-00.md) with a local guard pending hosted protection | Current prototype |
+| [ ] | [S01](#s01) | Reproduce an offline measurement and catch a deliberately bad result | S00 |
 | [ ] | [S02](#s02) | Save and reopen a personal profile, then vary mode and strategy | S01 |
 | [ ] | [S03](#s03) | Resolve a catalogue root and a nested open hypothesis | S02 |
 | [ ] | [S04](#s04) | Search locally, compare providers and expand one result | S03 |
@@ -23,14 +24,25 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | [ ] | [S09](#s09) | Compare strategies without changing live decisions | S07, S08 |
 | [ ] | [S10](#s10) | Customize a template in the editor and complete a research session | S01–S09 |
 
-All numbers below are **proposed acceptance targets**. S01 freezes workloads and S02 records the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
+The numbers in S01–S10 are **proposed acceptance targets**. S01 freezes workloads and S02 records the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
 
-Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for all measurements. Commands and paths below are proposed interfaces to build.
+Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S01–S10 describe proposed interfaces.
+
+<a name="s00"></a>
+## S00 · Engineering foundation
+
+**Build.** Establish [engineering rules](../AGENTS.md), a [contribution guide](../CONTRIBUTING.md), a [changelog](../CHANGELOG.md) covering existing history, a PR template and an [architecture decision template](decisions/template.md). Run the offline suites in read-only CI. Configure squash-only merging, title defaults and branch cleanup. Require PRs and successful checks in the workflow. Track hosted enforcement separately in [ADR 0001](decisions/0001-delivery.md).
+
+- **Functionality.** Check the policy and profile suites. Reject a malformed PR title, missing changelog update and changes to the remote main ref. Accept a topic branch. Review the final diff, verify the CI run for the PR head, squash-merge and check the resulting main commit and branch cleanup.
+- **Performance.** Compare 20 fresh processes per command for the explicit suites and automatic discovery. Record median and p95. Exclude runner queuing and tool setup. Bound the hosted job to five minutes.
+- **Token efficiency.** Count the root instructions with `o200k_base`. Keep them below 1,500 tokens by linking specialist material. Require zero model calls during automated checks.
+
+**Exit evidence.** See the [Sprint 00 scorecard](sprint-00.md) for timings, verification and the scope of the local push guard. Hosted protection remains a separate follow-up because the private repository's current plan does not support it.
 
 <a name="s01"></a>
 ## S01 · Reproducible tests and cost accounting
 
-**Build.** Create the Python package, a minimal `lts-research` CLI, a deterministic fixture generator and an offline benchmark runner. Keep both existing Node suites active. Define versioned records for requests, source observations, model usage and benchmark results. Capture the effective module digest, profile revision, mode, strategy and local execution state independently. Start with one command that reproduces a checked result from a clean checkout.
+**Build.** Create the Python package, a minimal `lts-research` CLI, a deterministic fixture generator and an offline benchmark runner. Extend the Sprint 00 CI workflow with the new offline tests while keeping both Node suites active. Define versioned records for requests, source observations, model usage and benchmark results. Capture the effective module digest, profile revision, mode, strategy and local execution state independently. Start with one command that reproduces a checked result from a clean checkout.
 
 - **Functionality.** Run the existing 20 policy checks and the profile example suite. Generate fixtures twice and compare hashes. Inject a wrong target, duplicate usage event, missing child-agent measurement and corrupted result. Reject wrong evidence, count duplicates once and propagate unknown costs.
 - **Performance.** Replay 10,000 synthetic events with metrics off and on. Target at most 5% median overhead in the collection path, excluding offline tokenization. Report cold startup, peak memory and the slowest operation separately.
