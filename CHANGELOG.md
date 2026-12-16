@@ -19,3 +19,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Updated [S01–S10](docs/sprints.md#s01) and the benchmark plan for orchestration. The run example moves to v2 with a separate `teamId`. Older examples without a team are intended to open in Solo.
 - Replaced four technical presets with Quick research, Deep research and Formalization examples. The design separates personal profiles, research mode and search strategy, and defaults local Lean execution to off. [Profile contract](https://github.com/TheBeems/lts-research-engine/commit/ae90685cfd68b85c0ef3f80e91b8c2284e50cbfe)
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
+
+### Performance
+
+- [Sprint 01](docs/sprint-01.md) measured optional metrics overhead on 10,000 synthetic events per workload. Median overhead was 2.51% for one agent and 1.45% for three. Five agents measured 5.96% initially and 0.67% and 3.85% on the required repeats. The synthetic transcript reconciled exactly with zero reporter tokens added to the agent context.

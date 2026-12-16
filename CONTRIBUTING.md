@@ -4,14 +4,16 @@ Start with the [sprint plan](docs/sprints.md) and the [engineering rules](AGENTS
 
 ## Run the existing tests
 
-Use Git and Node.js 24. No package installation, API keys, model calls, database, MCP server or Lean toolchain are required. Run from the repository root.
+Use Git, Node.js 24 and Python 3.11 or newer. No package installation, API keys, model calls, database, MCP server or Lean toolchain are required for source tests. Run from the repository root.
 
 ```sh
 node --test
+python -B -m unittest discover -s tests -v
+python -B -m lts_research bench verify --suite S01 --offline
 git diff --check
 ```
 
-The current suites exercise the advisory policy and configuration examples. They do not operate a live engine. Include the relevant failure case in each change. Follow the [benchmark protocol](docs/benchmark-protocol.md) for affected measurements. Distinguish a measured zero from an unknown cost. Explain any inapplicable metric.
+The suites cover the advisory policy, configuration examples and offline accounting. CI also builds the package in a temporary environment and tests the installed entry point. Include the relevant failure case in each change. Follow the [benchmark protocol](docs/benchmark-protocol.md) for affected measurements. Distinguish a measured zero from an unknown cost. Explain any inapplicable metric.
 
 ## Branch and review
 
