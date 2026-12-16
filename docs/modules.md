@@ -9,7 +9,7 @@ This is the proposed configuration contract. The examples describe what a future
 1. Open **Profiles** and choose **New** or copy **Quick research**, **Deep research** or **Formalization**. New starts with no modules, no network, no history, no learning and local Lean off. An empty selection is valid for manual work.
 2. Select sources individually. For each task, put compatible sources in preference order. Choose each role's operations and guidance separately. For instance, a reviewer may read a declaration while the scout may search the catalogue.
 3. Choose history, learning, output detail and performance options. Expand **Local Lean execution** only for local diagnostics. The preview distinguishes selected, available and denied modules and shows data destinations and persistence.
-4. Choose **Save as**, enter a personal name and select the new profile. In **Run**, select the research mode and search strategy independently. Changes to run controls never mark the profile as edited.
+4. Choose **Save as**, enter a personal name and select the new profile. In **Run**, choose an [agent team](orchestration.md), research mode and search strategy independently. Changes to run controls never mark the profile as edited.
 
 The editor shows plain names first and technical IDs under details. The CLI and editor write the same versioned configuration. Opening the editor, saving or switching profiles must never launch a provider or download a dependency.
 
@@ -41,10 +41,11 @@ The editor shows plain names first and technical IDs under details. The CLI and 
 
 ### Independent run choices
 
-The [run document](../examples/run.json) contains `profileId`, `researchMode` and `searchStrategy`. Resolve the selected revision at start. The profile schema excludes both run controls. Remember last-used controls separately. Changing a profile never resets them. An explicit strategy wins over any suggested default.
+The [v2 run document](../examples/run.json) contains `profileId`, `teamId`, `researchMode` and `searchStrategy`. Resolve the two saved revisions at start. The module profile schema stays at v2 and excludes the team, mode and strategy. Remember last-used controls separately. Changing a profile never resets them. An explicit strategy wins over any suggested default.
 
 | Run choice | Values |
 |---|---|
+| Team (`teamId`) | `solo`, `balanced`, `advanced` or a saved personal team. [Map specialists to module roles](orchestration.md#access-and-isolation) before use. |
 | Effort and stop conditions (`researchMode`) | `quick`, `focused`, `persistent` |
 | Candidate selection (`searchStrategy`) | `quick-wins`, `one-proof-away`, `counterexample`, `finite-certified`, `own-tree-close`, `lemma-transfer`, `high-impact`, `reuse-close`, `balanced` |
 
@@ -134,7 +135,7 @@ Keep local feedback under `local-diagnostic` with toolchain, input digest and re
 * Change a snapshot halfway through pagination. Reject the combined result. Preserve the last complete snapshot with its original age.
 * Feed a shortened identifier, missing private marker, mismatched atlas state or changed definition into a preview. None may promote an item to an eligible or verified target.
 * Disable the Vault. Reopening the session must not retrieve private history. With read-only history, compare the pre-run and post-run archive digests.
-* Test all templates and a personal profile across modes and strategies. Save, restart and rename. Compare settings and confirm the two run controls stay unchanged.
+* Test all templates and a personal profile across teams, modes and strategies. Save, restart and rename. Compare settings and confirm the other three controls stay unchanged.
 * Request Lean while off, denied, unavailable and permitted. Use a fake worker to check launch, role boundaries, shutdown and separation of local feedback from official evidence.
 * Repeat an operation through two roles. Measure one compatible source fetch and preserve the reviewer's independent starting context.
 * Run the same task with and without optional modules. Compare full-session tokens and verified progress as well as request latency.

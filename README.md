@@ -6,11 +6,12 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). The ai
 
 ## Choose your own setup
 
-Start from an empty selection or copy one of three [example profiles](examples/profiles.json). Select individual modules and skills, preview access and save the combination under your own name. The [architecture](DESIGN.md) keeps three choices separate.
+Start from an empty selection or copy one of three [example profiles](examples/profiles.json). Select individual modules and skills, preview access and save the combination under your own name. The [architecture](DESIGN.md) keeps four choices separate.
 
 | Choice | What it controls | Example |
 |---|---|---|
 | Saved profile | Tools, references, roles, data access, history and output | Quick research |
+| Saved agent team | Who can work, model and reasoning per role, maximum concurrency | Balanced |
 | Research mode | How much effort to spend on this run | Focused |
 | Search strategy | Which problems to prioritize for this run | One Proof Away |
 
@@ -18,15 +19,21 @@ Start from an empty selection or copy one of three [example profiles](examples/p
 
 | Profile | Useful when you want to… | Initial settings |
 |---|---|---|
-| **Quick research** | Inspect a candidate or find a lemma | One researcher, local search, Wiki, read-only history and compact results |
+| **Quick research** | Inspect a candidate or find a lemma | Researcher role, local search, Wiki, read-only history and compact results |
 | **Deep research** | Compare approaches and resume earlier work | Five available roles, multiple sources, a writable Vault and adaptive detail |
 | **Formalization** | Turn an argument into a Lean draft and review it | Three available roles, proof references, full detail and official evidence |
 
 **Local Lean execution is off by default**, including in Formalization. A user can opt in where the environment permits it. Official LTS verification remains separate.
 
-See the [example run](examples/run.json). Switch from One Proof Away to Counterexample and the same profile and mode stay selected. Offline access, Wiki access and CLI previews are individual settings.
+See the [example run](examples/run.json). Switch from One Proof Away to Counterexample and the same profile, team and mode stay selected. Offline access, Wiki access and CLI previews are individual settings.
 
 [How module selection works](docs/modules.md) · [Wiki checks, Lean options and CLI benchmarks](docs/evidence.md)
+
+### Research teams
+
+Choose [Solo](examples/teams/solo.json) for one lead, [Balanced](examples/teams/balanced.json) for up to three active agents or [Advanced](examples/teams/advanced.json) for up to five. Balanced is the proposed default. Only assign specialists when their work could change the next decision. A team cannot enable tools or grant independent verification.
+
+See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The scheduler, team editor and Codex adapter are planned.
 
 ## Current prototype
 

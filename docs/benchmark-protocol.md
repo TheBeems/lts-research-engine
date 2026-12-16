@@ -12,7 +12,8 @@ S01 creates a small reference implementation using plain files, a full scan, com
 
 | Fixture family | S01 seed and later extensions | Independently checked answer |
 |---|---|---|
-| Profiles and runs | [Three templates](../examples/profiles.json) and a personal profile across three modes and nine strategies. Include blank, imported and edited configurations and a 100-profile store for timing. | 108 distinct run combinations, expected revisions, permission decisions, explicit missing inputs and an independent list of allowed operations for each role. |
+| Profiles and runs | [Three templates](../examples/profiles.json) and a personal profile across [three teams](orchestration.md#team-templates), three modes and nine strategies. Test custom teams separately. Include blank, imported and edited configurations and stores of 100 profiles and 100 teams. | 324 distinct run combinations, pinned revisions, permission decisions, explicit missing inputs and an independent list of allowed operations for each role. |
+| Delegation | Replay one, three and five active workers including the lead. Add an unavailable model, inherited tools, cancellation, a repeated brief and an out-of-order response. | Permitted starts, peak slots, expected task ordering, exact budget deltas, isolated reviewer input and unresolved checks. |
 | Targets | 10,000 synthetic paths across catalogue roots, extra files and nested reductions. Include duplicate printed statements with different paths. | Hand-labelled boundary cases plus a generator manifest of expected ancestors, siblings, missing evidence and outcomes. |
 | Search | 4,000 deterministic metadata records, then 40,000. Sixteen fixed queries spanning broad, rare, multiword, Unicode, symbol-only and empty matches. | Expected ordered IDs per query, total, continuation flags, exact declaration and source identifiers. |
 | Providers | Four public query shapes from the [integration study](evidence.md), synthetic responses and a second revision. Include an absent row state, an unavailable provider and incomplete pagination. | Complete and deliberately incomplete pages, expected source calls, visible fields and refused decisions. |
@@ -67,6 +68,25 @@ For any reduction target calculate `100 × (baseline total − candidate total) 
 
 **Decision.** Keep observation mode when there are too few outcomes, missing usage, substantial differences in access, failed review or uncertain gains. Any recommended change must be limited to the tested scope, reversible and explicitly reviewed. A new recommendation cannot grant tools, alter spending limits or replace independent verification.
 
+<a name="team-evaluation"></a>
+### Team evaluation
+
+**Compare whole teams.** Use the same held-out offline tasks for Solo, Balanced and Advanced. Rotate the order across tasks. Reset caches, Vault copies and contexts between arms. Keep module grants, mode, strategy, source revisions, tool versions, time and total token and allowance limits equal. Split the budget among all workers. The template's model mix and concurrency are part of the treatment. A result here cannot identify the effect of one model. For live trials use the distinct-root protocol above.
+
+**Isolate one choice.** Hold the team and task fixed and vary one specialist's model, reasoning level or concurrency limit per comparison. Use the same accepted input and outcome criteria. Distinguish tool latency, queue delay, first useful result and total wall time. Compare serial and parallel execution only when the questions are independent. If the host applied another setting, report the mismatch and exclude the pair from causal claims.
+
+**Score independently.** Use a separate blinded evaluator for every arm, including Solo. Report evaluation costs separately and uniformly. Include all in-run review costs in the team total. Preserve missing independent checks, cancellations, wrong answers and delayed verdicts. A self-check or replay cannot generate official credit.
+
+| Report | Required breakdown |
+|---|---|
+| Team and workload | Pinned team and profile revisions, study arm, task family, method, selected skill, requested and effective models, efforts and maximum active agents |
+| Time and resources | Time to first useful result, p50 and p95 elapsed time, concurrent slots, peak memory, failed starts and external reads |
+| Tokens | Per-role and total uncached input plus output, cached input, brief and handoff size, retries, unused results and coverage of usage records |
+| Quality | Independently correct outcomes, missed critical errors, duplicate investigation rate, remaining obligations and review coverage |
+| Yield | Total measured tokens per successful reduction, distinct verified results per measured weekly allowance point and official closures separately |
+
+Count repeat investigations with the same target, assumptions, mechanism and inputs divided by all investigations. Label deliberate independent checks separately. A zero denominator or missing required usage makes a ratio unknown. Predeclare acceptable quality, costs and the minimum useful effect. Keep the existing choice if a faster team loses critical evidence or the comparison remains inconclusive.
+
 ## 6. Sprint scorecard
 
 S01 should provide a report generator for this template. Use one immutable report per candidate commit and link the accepted one from the sprint checklist. Public reports contain aggregate or synthetic evidence only.
@@ -74,7 +94,8 @@ S01 should provide a report generator for this template. Use one immutable repor
 ```markdown
 # Sxx · Short description
 - Baseline and candidate commits, date, reviewer
-- Profile revision, effective modules, roles, research mode, search strategy and local Lean access
+- Profile and team revisions, effective modules, roles, concurrency, research mode, search strategy and local Lean access
+- Requested and effective model and reasoning per role, delegation failures and usage coverage
 - OS, hardware, runtime and model
 - Fixture manifest hash, seed, cache state, sample sizes
 - Demo and evidence links, negative control, live verification boundary

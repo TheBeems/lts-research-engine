@@ -1,6 +1,7 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "profileId": "quick-research",
+  "teamId": "balanced",
   "researchMode": "focused",
   "searchStrategy": "one-proof-away"
 }
