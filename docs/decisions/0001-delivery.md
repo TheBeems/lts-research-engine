@@ -31,6 +31,13 @@ The copy rejects updates and deletions targeting `refs/heads/main`, including a 
 
 Inspect existing rules and permissions first. Preserve stricter rules. For an unprotected `main`, require pull requests, apply the rule to administrators, require branches to be current and require **Engine checks** from GitHub Actions. Require conversation resolution and linear history. Keep force pushes and deletion disabled. Allow zero mandatory external approvals for the solo maintainer. Revisit this when another reviewer is available.
 
+The [proposed protection configuration](main-protection.json) pins the check to the GitHub Actions app ID observed on [PR #1](https://github.com/TheBeems/lts-research-engine/pull/1). It is inactive until applied. Once the plan supports protection, confirm the repository, check name and app ID, then apply this only to an unprotected branch with no conflicting rules. Updating an existing rule can replace its settings.
+
+```sh
+gh api --method PUT repos/TheBeems/lts-research-engine/branches/main/protection --input docs/decisions/main-protection.json
+gh api repos/TheBeems/lts-research-engine/branches/main/protection
+```
+
 Verify the effective rule via the [protection API](https://docs.github.com/en/rest/branches/branch-protection#get-branch-protection) and inspect required checks on the next PR. Until then, a successful CI run is evidence of a test result only. It cannot prevent direct pushes or premature merging.
 
 ## Alternatives

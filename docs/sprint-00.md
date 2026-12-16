@@ -2,13 +2,14 @@
 
 [Scope](sprints.md#s00) · [Baseline ae90685](https://github.com/TheBeems/lts-research-engine/tree/ae90685cfd68b85c0ef3f80e91b8c2284e50cbfe) · [Delivery decision](decisions/0001-delivery.md)
 
-**16 December 2026.** This sprint changes the development workflow. The research engine, policy and example configurations are unchanged. The PR records the reviewed candidate, check runs and resulting squash commit.
+**16 December 2026.** This sprint changes the development workflow. The research engine, policy and example configurations are unchanged. [PR #1](https://github.com/TheBeems/lts-research-engine/pull/1) records the final head, checks and squash commit. The measurements below cover [candidate 6d5b2b6](https://github.com/TheBeems/lts-research-engine/commit/6d5b2b69d52ac25c118ceae37ffefa4a0e9c1c13).
 
 ## Correctness
 
 | Check | Evidence | Outcome |
 |---|---|---|
 | Offline tests | 20 synthetic policy checks and seven profile tests, including 108 run configurations | Pass |
+| Hosted checks | [First PR run](https://github.com/TheBeems/lts-research-engine/actions/runs/49900378088) passed on Ubuntu with Node.js 24. Automated review of that candidate reported no findings. | Pass |
 | PR metadata | Invalid title rejected. A valid title on the previous change without a changelog was rejected separately. | Pass |
 | Local hook | Topic branch and same-named tag allowed. Deletion of main and a multi-ref push targeting main rejected on synthetic input. | Pass |
 | GitHub merge preferences | Read back squash only, PR title, blank default body, automatic deletion and unchanged private visibility. | Pass |
