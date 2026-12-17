@@ -5,6 +5,7 @@ import sqlite3
 from time import time
 from uuid import uuid4
 
+from . import meter
 from .config import check, fields, parse
 from .ledger import Usage, canonical, digest
 from .native import files_for, inspect
@@ -44,7 +45,7 @@ def opening(run, request, now):
     check(request["authorized"] is True, "Research authorization required.")
     host = request["host"]
     fields(host, ("models", "limit", "thread", "model", "effort", "isolated", "cancellation",
-                  "extraCreditsDisabled"))
+                  "extraCreditsDisabled"), ("counterBaseline",))
     check(host["isolated"] is True and host["extraCreditsDisabled"] is True
           and host["cancellation"] is True, "Unconfirmed isolation, cancellation or spending limits.")
     workers = run["team"]["workers"]
@@ -69,6 +70,7 @@ def opening(run, request, now):
     return dict(id=uuid4().hex, digest=run["digest"], team=run["teamId"], profile=run["profileId"],
                 mode=run["researchMode"], strategy=run["searchStrategy"], eligible=eligible,
                 limit=min(positive(host["limit"]), positive(request["limit"]), run["team"]["effectiveLimit"]),
+                leadBaseline=meter.values(meter.counters(host["counterBaseline"])) if "counterBaseline" in host else None,
                 lead=text(host["thread"]), model=lead["model"], effort=lead["reasoningEffort"],
                 target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"],
                 start=now, deadline=now+seconds, tokens=budget, leadTokens=request["leadTokens"],
@@ -126,8 +128,9 @@ def reserve(state, run, req, now):
 def update(state, run, action, req, now):
     tasks = state["tasks"]
     if action == "close":
-        fields(req, ("session", "usage", "balance"))
+        fields(req, ("session", "usage", "balance"), ("finalTurn",))
         check(not any(t["status"] in ("running", "reserved") for t in tasks.values()), "Stop open threads.")
+        req = dict(req, usage=meter.settle(state, req["usage"], req.get("finalTurn")))
         state.update(closed=True, end=now, closing=balance(req["balance"]), leadCost=cost(req["usage"]),
                      leadUsage=req["usage"])
         return
@@ -139,6 +142,10 @@ def update(state, run, action, req, now):
         value = cost(req["usage"])
         check(task["status"] not in ("running", "reserved") and task["cost"] is None and value is not None,
               "Reconcile a terminated task with complete counters once.")
+        if "meter" in task:
+            measured = task["meter"]
+            check(value >= measured["charged"] and req["usage"]["cached"] >= measured["cached"],
+                  "Reconciliation cannot erase observed usage.")
         original = task["usage"] or {}
         check(all(n is None or req["usage"][key] == n for key, n in original.items()),
               "Existing usage counters changed.")
@@ -159,11 +166,15 @@ def update(state, run, action, req, now):
               and req["isolated"] is True, "Host mismatch. Cancel and reconcile this reservation.")
         task.update(status="running", thread=thread, started=now)
         return
-    fields(req, ("session", "task", "status", "usage", "terminated"), ("result",))
+    fields(req, ("session", "task", "status", "usage", "terminated"), ("result", "finalTurn"))
     check(task["status"] in ("reserved", "running") and req["terminated"] is True,
           "Record termination once after the thread stops.")
     status = req["status"]
     check(status in ("cancelled", "failed", "ok"), "Invalid task outcome.")
+    req = dict(req, usage=meter.settle(task, req["usage"], req.get("finalTurn")))
+    if status == "ok" and "meter" in task:
+        check(task["meter"]["status"] == "completed" and req["usage"] is not None,
+              "Incomplete or interrupted host result.")
     charge = cost(req["usage"])
     overrun = charge is not None and charge > task["reserved"]
     if status == "ok":
@@ -183,15 +194,17 @@ def report(state):
     held = sum(t["reserved"] for t in tasks.values() if t.get("cost") is None)
     if state.get("leadCost") is None:
         held += state["leadTokens"]
-    return dict(session=state["id"], target=state["target"], revision=state["revision"],
+    meters = [owner["meter"] for owner in [state, *tasks.values()] if "meter" in owner]
+    return dict(metered=sum(m["charged"] for m in meters), meteredCached=sum(m["cached"] for m in meters),
+                session=state["id"], target=state["target"], revision=state["revision"],
                 profile=state["profile"], team=state["team"], mode=state["mode"], strategy=state["strategy"],
                 snapshot=state["snapshot"], pin=state["pin"], digest=state["digest"],
                 start=state["start"], end=state.get("end"), opening=state["opening"],
                 closing=state.get("closing"), reserve=state["reserve"], budget=state["tokens"],
                 limit=state["limit"], deadline=state["deadline"], closed=state["closed"],
-                eligible=state["eligible"], tasks=tasks, usageSource="host-reported",
+                eligible=state["eligible"], tasks=tasks, usageSource="codex-events-and-host" if meters else "host-reported",
                 known=known, cached=cached, tokens=known if None not in totals else None, held=held,
-                overrun=known > state["tokens"] or any(t.get("overrun") for t in tasks.values())
+                overrun=any(m["overrun"] for m in meters) or known > state["tokens"] or any(t.get("overrun") for t in tasks.values())
                 or (state.get("leadCost") or 0) > state["leadTokens"],
                 independentReview="pending", official=None)
 
@@ -222,10 +235,14 @@ def transition(db, root, action, req, clock=time):
             else:
                 check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
                 if action in ("reserve", "started"):
+                    meter.guard(state)
                     check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")
                     check(state["start"] <= now < state["deadline"] and balance(req["balance"]) > state["reserve"],
                           "Time or allowance exhausted.")
-                if action == "reserve":
+                if action == "meter":
+                    fields(req, ("session", "event"))
+                    dispatch = meter.ingest(state, req["event"])
+                elif action == "reserve":
                     dispatch = reserve(state, run, req, now)
                 else:
                     update(state, run, action, req, now)
