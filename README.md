@@ -37,6 +37,8 @@ See the [orchestration design](docs/orchestration.md) and [Codex examples](examp
 
 ## Current prototype
 
+[Offline search](docs/sprint-04.md) supports a local SQLite index, flat snapshots and optional Hawktalktech search. Use `catalogue serve` for the read-only MCP interface.
+
 With Python 3.11 or newer, try the [local editor](docs/modules.md#cli) without installing anything. Preview a run or copy a template to change it. The preview uses declared capabilities and never starts research.
 
 ```sh
@@ -63,11 +65,12 @@ Reproduce the [Sprint 01 reference](lts_research/reference.json) from a clean ch
 python -m lts_research bench verify --suite S01 --offline
 python -m lts_research bench verify --suite S02 --offline
 python -m lts_research bench verify --suite S03 --offline
+python -m lts_research bench verify --suite S04 --offline
 ```
 
 The [offline runner](docs/benchmark-protocol.md#offline-runner) generates and checks target, search and agent fixtures. It compares optional metrics against mandatory budget accounting. See the [scorecard](docs/sprint-01.md) for measured costs and limits.
 
-Local Lean is off by default. Saving a request for it shows an unavailable backend. No provider is installed or started by this repository. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
+Local Lean is off by default. Saving a request for it shows an unavailable backend. Hawktalktech requires a separately prepared local installation and an authorized route. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
 
 Run the 20 synthetic policy checks and the example consistency tests with Node.js 20 or newer. CI uses Node.js 24. No packages are required.
 

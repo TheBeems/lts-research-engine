@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Search pinned snapshots or a rebuildable SQLite FTS5 catalogue through the CLI and read-only MCP. Expand exact records, share compatible reads and optionally query a prepared Hawktalktech 0.1.4 database over persistent stdio.
+
 - Import a local target snapshot, explain exact catalogue and reduction paths, reopen the full statement, rank eligible candidates and preview budgeted dependency plans. Incomplete evidence blocks conclusions. No agents or verification backends start.
 
 - Added a local CLI editor for versioned module profiles and teams. Preview routes and permissions, preserve independent run choices and reopen pinned runs. Local Lean remains disabled.
@@ -24,6 +26,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
 
 ### Performance
+
+- [Sprint 04](docs/sprint-04.md) measured 10.07 ms p95 on 40,000 records. Compact pages plus one detail saved 59.37% of synthetic response tokens. Four details erased the saving.
 
 - [Sprint 03](docs/sprint-03.md) resolved 10,000 indexed paths in 75.18 ms p95 and planned 1,000 obligations in 22.29 ms p95. Compact explanations used 81.05% fewer synthetic tokens, or 78.99% fewer with 5,000 declaration reads. A fresh process validating the full snapshot took 699.89 ms p95.
 
