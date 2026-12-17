@@ -189,8 +189,16 @@ function setProfile(item) {
 }
 async function load(id) {
   const ticket=++page;
-  const item=id?await api('load',{kind:'profile',id}):{id:'',settings:boot.blank};
-  if(ticket===page) setProfile(item);
+  $('view').inert=true;
+  try {
+    const item=id?await api('load',{kind:'profile',id}):{id:'',settings:boot.blank};
+    if(ticket===page) setProfile(item);
+  } catch(e) {
+    if(ticket===page && $('pick')) $('pick').value=record.id;
+    throw e;
+  } finally {
+    if(ticket===page) $('view').inert=false;
+  }
 }
 async function save(name) {
   const data={kind:'profile',settings:{...draft,name:name||draft.name}};

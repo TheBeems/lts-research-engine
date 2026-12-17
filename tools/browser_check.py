@@ -120,8 +120,26 @@ class Demo:
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             p.get_by_role("button",name="New profile").click()
             expect(p.locator("#access")).to_contain_text("0 of 0")
-            for name in ("formalization", "deep-research", "quick-research"):
+            pending=[]
+            def delay(route):
+                if route.request.post_data_json["action"]=="load":
+                    pending.append(route)
+                else:
+                    route.continue_()
+            p.route("**/api",delay)
+            with p.expect_request("**/api"):
+                p.locator("#pick").select_option("deep-research")
+            expect(p.locator("#view")).to_have_attribute("inert","")
+            assert pending
+            switch = p.locator('[data-id="sqlite"]').bounding_box()
+            p.mouse.click(switch["x"]+5,switch["y"]+5)
+            assert not p.locator('[data-id="sqlite"]').is_checked()
+            pending.pop().continue_()
+            expect(p.locator("#access")).to_have_attribute("data-ready","deep-research")
+            p.unroute("**/api",delay)
+            for name in ("formalization", "quick-research", "deep-research"):
                 p.locator("#pick").select_option(name)
+                expect(p.locator("#access")).to_have_attribute("data-ready",name)
                 expect(p.locator("#badge")).to_have_text("Template")
                 expect(p.locator("#access")).to_contain_text("Off")
         return key
