@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Opt-in observation records, time-split outcome replay and a local evaluation bridge to the frozen policy. Proposals carry regression cases and rollback versions. No live choice or permission changes.
+
 - Read-only GitHub evidence for exact upstream math files, scoped outcome replay, deterministic polling delays and deduplicated CI reader handoffs. Local diagnostics cannot establish acceptance.
 
 - Shared snapshot route checks for research, target and Vault commands, including pre-read role validation for research.

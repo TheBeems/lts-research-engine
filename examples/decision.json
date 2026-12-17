@@ -1,0 +1,24 @@
+{
+  "experiment": "demo",
+  "family": "finite",
+  "objective": "reduction",
+  "policyVersion": "frozen-v1",
+  "tokenCap": 6000,
+  "secondsCap": 900,
+  "root": "catalogue/alpha",
+  "construction": "positive-natural",
+  "eligible": [
+    "template/mathematical-research",
+    "template/finite-certificates"
+  ],
+  "arm": "template/mathematical-research",
+  "forecast": 0.25,
+  "seen": 1,
+  "randomized": false,
+  "seconds": null,
+  "allowance": null,
+  "teamTokens": null,
+  "dependency": "fixture-r1",
+  "violation": false,
+  "scope": null
+}

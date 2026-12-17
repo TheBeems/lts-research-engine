@@ -27,7 +27,13 @@ def strings(data, keys, extra=()):
 
 
 def validate(item):
-    fields(item, ("v", "target", "actor", "facts", "artifact", "usage"))
+    fields(item, ("v", "target", "actor", "facts", "artifact", "usage"), ("observation",))
+    if "observation" in item:
+        from .learning import validate_decision
+        obs = item["observation"]
+        fields(obs, ("v", "decision", "cohort", "profile", "revision", "choice"))
+        check(obs["v"] == 1, "Unsupported observation.")
+        validate_decision(obs["decision"])
     check(type(item["v"]) is int and item["v"] == 1, "Unsupported attempt.")
     strings(item["target"], PIN)
     strings(item["actor"], ACTOR, ("teamRevision",))
