@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 17 December 2026, [previous plan 5d85d8c](https://github.com/TheBeems/lts-research-engine/tree/5d85d8c6814a319ea7bcdaadda66d39ccbc40e49). S00 through S03 are complete. S04–S10 remain seven planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. The editor met its local targets. Re-estimate after S05 using evidence from real adapters and host isolation. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan ac7047c](https://github.com/TheBeems/lts-research-engine/tree/ac7047c5fff7be763cdbff2401fcf80428e303eb). S00 through S04 are complete. S05–S10 remain six planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. The editor met its local targets. Re-estimate after S05 using evidence from real adapters and host isolation. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -16,7 +16,7 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | [x] | [S01](#s01) | [Reproducible offline measurements and negative controls](sprint-01.md) | S00 |
 | [x] | [S02](#s02) | [Reopen a profile and team](sprint-02.md), then vary mode and strategy | S01 |
 | [x] | [S03](#s03) | [Plan independent tasks for a root and a nested hypothesis](sprint-03.md) | S02 |
-| [ ] | [S04](#s04) | Search locally, compare providers and expand one result | S03 |
+| [x] | [S04](#s04) | [Scorecard](sprint-04.md) · Search locally, compare providers and expand one result | S03 |
 | [ ] | [S05](#s05) | Retrieve live Wiki evidence and preview a Codex team | S04 |
 | [ ] | [S06](#s06) | Resume an interrupted investigation from a private Vault | S03 |
 | [ ] | [S07](#s07) | Coordinate a bounded team, review a result and test optional Lean diagnostics | S05, S06 |
@@ -24,9 +24,9 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | [ ] | [S09](#s09) | Compare strategies without changing live decisions | S07, S08 |
 | [ ] | [S10](#s10) | Edit a team and compare three configurations end to end | S01–S09 |
 
-The numbers in S04–S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
+The numbers in S05–S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
 
-Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S04–S10 describe proposed interfaces.
+Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S05–S10 describe proposed interfaces.
 
 <a name="s00"></a>
 ## S00 · Engineering foundation
@@ -93,7 +93,7 @@ Keep [all four choices](../examples/run.json) independent. Bind the profile and 
 - **Performance.** Replay 16 queries on the 4,000-record catalogue and repeat at 40,000. Target warm p95 under 20 ms at 4,000 and 75 ms at 40,000 for the native index. Report MCP process startup and steady-state latency separately. Compare query plans before and after statistics maintenance on disposable copies. Require one underlying fetch for five identical simultaneous requests. Report latency, memory and contention against five isolated reads.
 - **Token efficiency.** Compare top-five full pages with compact results plus one detail per nonempty page. Target at least 50% fewer response tokens. Repeat with zero, two, four and five details. Switch to a full projection for tasks that need all rows and cap the excess over a single full page at 5%. Charge each delivered expansion. A shared fetch alone earns no token savings.
 
-**Exit evidence.** Offline alpha. A clean machine can import, search and expand one record without an account. Publish the size/latency curve and the measured point at which compact output loses its advantage.
+**Exit evidence.** [Candidate fa421ff](https://github.com/TheBeems/lts-research-engine/commit/fa421ff091b7aea4032077f2457933d38ef0c140) · [Scorecard](sprint-04.md) · [Measurements](sprint-04-results.json). All 16 searches matched at both sizes. Native p95 was 3.53 ms at 4,000 rows and 10.07 ms at 40,000. Compact results with one detail saved 59.37%. Five callers shared one fetch.
 
 <a name="s05"></a>
 ## S05 · Wiki discovery, CLI previews and optional Codex integration

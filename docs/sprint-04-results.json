@@ -1,0 +1,153 @@
+{
+  "result": {
+    "cases": {
+      "4000": [
+        {
+          "max_ns": 5558900,
+          "median_ns": 1907300.0,
+          "n": 320,
+          "p95_ns": 3529700
+        }
+      ],
+      "40000": [
+        {
+          "max_ns": 11833500,
+          "median_ns": 7244350.0,
+          "n": 320,
+          "p95_ns": 10066000
+        }
+      ]
+    },
+    "checks": {
+      "answer": "1b5008cd2e1951731e3662e7007d20a3bb255b63eeae18eae9c316f7e021e00a",
+      "audit": {
+        "sha256": "503ebea949375417ede64f7e8fef1692e750152660a69ec4b92c072c6185d67a",
+        "tokens": {
+          "adaptiveAll": 13766,
+          "compact0": 2191,
+          "compact1": 5584,
+          "compact2": 8708,
+          "compact3": 11844,
+          "compact4": 14951,
+          "compact5": 18064,
+          "full": 13744
+        }
+      },
+      "catalogue": "8ded6873ec369d892d504fea449a96f7d34219a7541c006871282725c5847433",
+      "queries": 16,
+      "seed": 173,
+      "verified": true
+    },
+    "environment": {
+      "cpu": "ARM64",
+      "os": "win32",
+      "python": "3.14.3"
+    },
+    "measurements": {
+      "4000": {
+        "after": [
+          "CO-ROUTINE hits",
+          "SCAN terms VIRTUAL TABLE INDEX 0:M1",
+          "SEARCH listing USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "SCAN hits",
+          "SEARCH docs USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "answer": "1b5008cd2e1951731e3662e7007d20a3bb255b63eeae18eae9c316f7e021e00a",
+        "before": [
+          "CO-ROUTINE hits",
+          "SCAN terms VIRTUAL TABLE INDEX 0:M1",
+          "SEARCH listing USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "SCAN hits",
+          "SEARCH docs USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "build_ns": 177758200,
+        "bytes": 3862528,
+        "cold": {
+          "max_ns": 251405300,
+          "median_ns": 208207050.0,
+          "n": 20,
+          "p95_ns": 243052400
+        },
+        "pin": "8ded6873ec369d892d504fea449a96f7d34219a7541c006871282725c5847433",
+        "scan": {
+          "max_ns": 2664700,
+          "median_ns": 304850.0,
+          "n": 320,
+          "p95_ns": 508100
+        }
+      },
+      "40000": {
+        "after": [
+          "CO-ROUTINE hits",
+          "SCAN terms VIRTUAL TABLE INDEX 0:M1",
+          "SEARCH listing USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "SCAN hits",
+          "SEARCH docs USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "answer": "e3446aab22373f6d8dd2b105fdabb2204b2ce2e14a9297dcbcf9cce89794f470",
+        "before": [
+          "CO-ROUTINE hits",
+          "SCAN terms VIRTUAL TABLE INDEX 0:M1",
+          "SEARCH listing USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "SCAN hits",
+          "SEARCH docs USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "build_ns": 1481629200,
+        "bytes": 38318080,
+        "cold": {
+          "max_ns": 261798400,
+          "median_ns": 208038300.0,
+          "n": 20,
+          "p95_ns": 241447100
+        },
+        "pin": "e8279875f4f341c2d1536ef3e07d64377d530ac22da6770e647a50ff3d108888",
+        "scan": {
+          "max_ns": 8454300,
+          "median_ns": 3255800.0,
+          "n": 320,
+          "p95_ns": 5608700
+        }
+      },
+      "isolated": {
+        "fetchesPerGroup": 5,
+        "latency": {
+          "max_ns": 12753700,
+          "median_ns": 10333800.0,
+          "n": 100,
+          "p95_ns": 11598300
+        },
+        "peakPythonBytes": 111157
+      },
+      "s03": {
+        "bytes": 14901248,
+        "cold": {
+          "max_ns": 230742500,
+          "median_ns": 212747000.0,
+          "n": 20,
+          "p95_ns": 230617400
+        },
+        "pin": "5e31dd8577a72c53af87640955e440d562135a70cb9e82a8a6d3fd5224bee2fb"
+      },
+      "shared": {
+        "fetchesPerGroup": 1,
+        "latency": {
+          "max_ns": 8212200,
+          "median_ns": 6516850.0,
+          "n": 100,
+          "p95_ns": 7614300
+        },
+        "peakPythonBytes": 45588
+      }
+    },
+    "passed": true,
+    "peak_rss_bytes": 268627968,
+    "revision": "fa421ff091b7aea4032077f2457933d38ef0c140",
+    "suite": "S04",
+    "v": 1
+  },
+  "sha256": "283564c30fda948f6f814133a4e218e61c7516e739130016918f3d044e823fdd"
+}

@@ -12,6 +12,7 @@ python -B -m unittest discover -s tests -v
 python -B -m lts_research bench verify --suite S01 --offline
 python -B -m lts_research bench verify --suite S02 --offline
 python -B -m lts_research bench verify --suite S03 --offline
+python -B -m lts_research bench verify --suite S04 --offline
 git diff --check
 ```
 

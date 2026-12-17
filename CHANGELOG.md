@@ -27,6 +27,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Performance
 
+- [Sprint 04](docs/sprint-04.md) measured 10.07 ms p95 on 40,000 records. Compact pages plus one detail saved 59.37% of synthetic response tokens. Four details erased the saving.
+
 - [Sprint 03](docs/sprint-03.md) resolved 10,000 indexed paths in 75.18 ms p95 and planned 1,000 obligations in 22.29 ms p95. Compact explanations used 81.05% fewer synthetic tokens, or 78.99% fewer with 5,000 declaration reads. A fresh process validating the full snapshot took 699.89 ms p95.
 
 - [Sprint 02](docs/sprint-02.md) measured fresh preview at 154 ms p95 and profile and team saves with reopen below 9 ms p95. Scout filtering reduced synthetic schema tokens from 550 to 188. Batched optional metrics brought the S01 replay within 5% overhead for all three workloads after baseline misses for one and three agents.
