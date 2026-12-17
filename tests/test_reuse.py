@@ -29,7 +29,7 @@ class Reuse(unittest.TestCase):
         self.start()
         self.record("first", 3900)
         state = self.f.call("status")
-        self.assertEqual(state["tasks"][self.key]["reserved"], 5000)
+        self.assertEqual(state["tasks"][self.key]["reserved"], 13000)
         revision = self.revise()
         self.assertEqual(revision["startupTokens"], 0)
         self.assertEqual(revision["thread"], self.thread)
@@ -53,12 +53,12 @@ class Reuse(unittest.TestCase):
         self.start()
         with self.assertRaises(ConfigError):
             self.revise()
-        self.record("first", 4800)
+        self.record("first", 12800)
         for changes in (dict(thread="wrong"), dict(balance=35), dict(finalTurn="foreign")):
             with self.assertRaises(ConfigError):
                 self.revise(**changes)
         self.assertEqual(self.revise()["remaining"], 180)
-        self.record("second", 4820)
+        self.record("second", 12820)
         self.f.db.bind({"researchMode": "quick"}, action="select")
         with self.assertRaises(ConfigError):
             self.revise(finalTurn="second", delta="Changed scope")
@@ -77,10 +77,10 @@ class Reuse(unittest.TestCase):
 
     def test_startup_is_inside_cap(self):
         with self.assertRaises(ConfigError):
-            self.f.call("reserve", **(self.f.task | dict(role="proof_reviewer", tokens=1501)))
-        ticket = self.f.call("reserve", **(self.f.task | dict(role="proof_reviewer", tokens=1500)))
-        self.assertEqual(ticket["reserved"], 6000)
-        self.assertEqual(ticket["startupTokens"], 4500)
+            self.f.call("reserve", **(self.f.task | dict(role="proof_reviewer", tokens=501)))
+        ticket = self.f.call("reserve", **(self.f.task | dict(role="proof_reviewer", tokens=500)))
+        self.assertEqual(ticket["reserved"], 13000)
+        self.assertEqual(ticket["startupTokens"], 12500)
 
     def test_unapproved_reuse_is_charged_but_quarantined(self):
         self.start()

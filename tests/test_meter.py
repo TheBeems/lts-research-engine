@@ -75,7 +75,7 @@ class Meter(unittest.TestCase):
         self.send("interrupted")
         result = self.f.finish(self.task, finalTurn="a", usage=None, status="cancelled")
         self.assertIsNone(result["tokens"])
-        self.assertEqual(result["held"], 7000)
+        self.assertEqual(result["held"], 15000)
 
     def test_identity_monotonicity_and_budget(self):
         for other in (self.thread, "unknown"):
@@ -87,7 +87,7 @@ class Meter(unittest.TestCase):
             self.send("usage", totals(180))
         with self.assertRaises(ConfigError):
             self.send("usage", totals(240), turn="foreign")
-        self.assertTrue(self.send("usage", totals(4990))["overrun"])
+        self.assertTrue(self.send("usage", totals(12990))["overrun"])
         with self.assertRaises(ConfigError):
             self.f.worker(role="wiki_scout", question="Another question")
         self.send("completed")
