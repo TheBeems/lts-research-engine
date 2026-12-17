@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10E.3 are complete. S10 remains open. 10E.4b prepares the workspace. Five live rounds in 10E.4c and a release require separate decisions. The signed-in catalogue confirms the example model IDs. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10E.3 are complete. S10 remains open. 10E.4b is complete through workspace preparation. Five live rounds in 10E.4c and a release require separate decisions. The signed-in catalogue confirms the example model IDs. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -173,7 +173,7 @@ Four independent changes cover the offline build. A simulation cannot establish 
 | 10E.2 | Codex-native roles, bounded delegation and usage reporting | [Implemented](sprint-10e2.md) |
 | 10E.3 | Vault-first research, local search, authorized providers and method selection | [Implemented](sprint-10e3.md) |
 | 10E.4a | Synthetic live runtime validation, isolation and missing cancellation cost | [Measured](sprint-10e4b.md) |
-| 10E.4b | Signed-in probe, usage integration, thread reuse and private project preparation | [In progress](sprint-10e4b.md) |
+| 10E.4b | Signed-in probe, usage integration, thread reuse and private project preparation | [Implemented](sprint-10e4b.md) |
 | 10E.4c | Five separately authorized live pilot rounds with real usage and recovery | Deferred |
 | 10E.4d | Review outcomes, cost coverage and readiness for comparison | Deferred |
 | 10E.5 | Prospectively compare the old harness and three teams on distinct matched roots | Deferred |
@@ -187,7 +187,9 @@ Four independent changes cover the offline build. A simulation cannot establish 
 
 **10D evidence.** [Offline team evaluation and stability](sprint-10d.md)
 
-**10E.4b evidence.** The [revision tests](sprint-10e4b.md#bounded-thread-reuse) cover measured reuse, replay, expired work, unchanged budgets and unauthorized turns. The [usage adapter](sprint-10e4b.md#direct-token-accounting) replays cumulative notifications across processes and checks interrupted turns. [Signed-in catalogue and isolated baseline](sprint-10e4b.md). Validate missing efforts, pagination, authentication, absence of model turns and probe latency.
+**10E.4c prerequisites.** Authorize the rounds separately. Check the current weekly reserve, effective worker isolation, actual event forwarding and a target-specific snapshot. The proposed first two rounds cannot fit a new reviewer inside the 20% review pool after startup. Leave review pending or revisit the plan before dispatch. Never count an incomplete review as verification.
+
+**10E.4b evidence.** [Workspace preparation](sprint-10e4b.md#public-discovery-and-private-workspace) checks public page coverage, local search and private history boundaries. The [revision tests](sprint-10e4b.md#bounded-thread-reuse) cover measured reuse, replay, expired work, unchanged budgets and unauthorized turns. The [usage adapter](sprint-10e4b.md#direct-token-accounting) replays cumulative notifications across processes and checks interrupted turns. [Signed-in catalogue and isolated baseline](sprint-10e4b.md). Validate missing efforts, pagination, authentication, absence of model turns and probe latency.
 
 **10E.1 evidence.** [Create and check an isolated research workspace](sprint-10e1.md). Verify new paths, refusal to overwrite, separate configuration, instruction tokens and initialization and doctor p95.
 

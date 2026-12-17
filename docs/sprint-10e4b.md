@@ -32,3 +32,22 @@ Use `session revise REQUEST.json` only after a measured, completed turn on a sti
 A duplicate request, stale snapshot, expired worker, missing measurement or changed selection stops revision. An unexpected second turn is still accounted for and its result is quarantined. The host must enforce a stop signal. If the handoff is lost, check status and the host before taking further action. Cancel unresolved work. To upgrade or roll back, first close active assignments and back up the generated project files. Repeat [Codex setup](sprint-10e2.md) with a clean generated directory because the delegation guide changed.
 
 The [synthetic revision test](../tests/test_reuse.py) reduced a 182-token initial message to an 80-token delta. The full response measured 150 tokens versus 265 for a new reservation. A single ledger transaction took 13.5 ms versus 12.7 ms fresh. Revision validation with snapshot and a copied state took 886 µs first and 717 µs p95 over 100 warm runs with 26,633 peak allocated Python bytes. No live savings are inferred.
+
+## Public discovery and private workspace
+
+The pilot is a private directory outside the source checkout. Create one with [init --pilot](sprint-10e1.md). Save a copy of Deep research as Pilot Research with the problem search order SQLite, snapshot, Hawktalktech. Keep the two Wiki routes explicit and enable observation only. The pilot team is derived from Advanced with the CI reader on High and the strategist restricted to blockers. The five-agent limit includes the lead. Local Lean, publication and paid credits remain off. Use the local UI to inspect the four choices and explicitly attach any authorized history.
+
+Use an authorized local capture of the [public problems API](https://lefttosolve.com/join.txt) with all kinds and limit 200. Save each response to a new directory as 0.json, 200.json and so on until the reported total is covered. Use the actual number of rows for the next offset. Preserve the raw pages. The importer performs no external calls.
+
+```sh
+lts-research --project . catalogue index-public workspace/public-pages --role scout --output workspace/discovery.sqlite
+lts-research --project . catalogue search workspace/discovery.sqlite Prime --role scout --provider sqlite --size 3
+```
+
+The importer requires a new output file, rejects mismatched totals, duplicate identifiers and changing library references, and pins the ordered page digests. Source metadata describes a library revision, not one atomic live snapshot. An excerpt can end in a truncated character. The display copy replaces that fragment and flags the row. Preserve originals and never turn preview text into proof evidence. The UI target explorer still needs a separate [pinned research snapshot](targets.md). Without one it shows synthetic examples. Recheck current status, provenance, declarations, definitions, siblings and duplicate work before any later round.
+
+The private preparation on 17 December 2026 covered 62,780 distinct IDs across 314 pages with four adjusted excerpts. A separate [formal-conjectures catalogue](https://github.com/lefttosolve2/open-math-agents/blob/9eb10b7d9bbdc3320b28e107f50ade2942320134/data/catalog.json) has 3,925 entries. The optional Hawktalktech 0.1.4 database was populated from the same public pages. Historical migration is a separate decision. Inventory source references and digests locally before moving any private record. The writable Vault starts empty.
+
+On Windows the full SQLite build including normalization took 11.93 s and used 129,695,744 bytes on disk. For the literal query Prime with a three-row page, the scan and SQLite agreed on 851 hits and identical page contents. The scan took 38.18 ms first and 49.85 ms p95. SQLite took 10.89 ms first and 10.83 ms p95. Separate peak Python allocations were 6,904 and 11,143 bytes, excluding SQLite native memory. Timings use 100 warm runs after five warmups. The compact response measured 206 o200k_base tokens versus 399 for the raw full page. Expanding it adds cost. These measurements do not predict research success.
+
+Rebuild into a different filename when refreshing data. Keep the previous index until checks pass. No database or private history is distributed. Phase 10E.4c remains deferred.
