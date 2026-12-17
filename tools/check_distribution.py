@@ -1,0 +1,98 @@
+"""Build from tracked sources. Install, probe and remove in a disposable environment."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from time import perf_counter
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def inspect(wheel, tracked):
+    with ZipFile(wheel) as z:
+        names = z.namelist()
+        assert len(names) == len(set(names))
+        for name in names:
+            if ".dist-info/" in name:
+                assert re.fullmatch(r"lts_research_engine-[^/]+\.dist-info/(METADATA|WHEEL|RECORD|entry_points.txt|top_level.txt)", name), name
+            else:
+                origin = name.replace("lts_research/templates/", "examples/")
+                assert origin in tracked and name.startswith("lts_research/"), name
+                assert Path(name).suffix in {".py", ".json", ".toml", ".md", ".html", ".js", ".css", ".svg"}
+            content = z.read(name).decode()
+            assert not re.search(r"(?i)([a-z]:[\\/]+users[\\/]|/home/[\w.-]+/|/Users/[\w.-]+/|github_pat_|gh[pousr]_[\w]{20}|-----BEGIN .*PRIVATE KEY|TheBeems)", content), name
+    return dict(files=len(names), bytes=wheel.stat().st_size, sha256=sha256(wheel.read_bytes()).hexdigest())
+
+
+def check(stage, launchers):
+    tracked = set(subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0"))
+    src = stage/"src"
+    for name in tracked:
+        if name.startswith(("examples/", "lts_research/")) or name == "pyproject.toml":
+            (src/name).parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(ROOT/name, src/name)
+    subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "-q",
+                    "--wheel-dir", "wheels", str(src)], cwd=stage, check=True)
+    wheel, = (stage/"wheels").glob("*.whl")
+    report = inspect(wheel, tracked)
+    venv = stage/"venv"
+    subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
+    windows = sys.platform == "win32"
+    bin_dir = venv/("Scripts" if windows else "bin")
+    python = str(bin_dir/("python.exe" if windows else "python"))
+    def call(*args, data=None):
+        return subprocess.check_output(args, cwd=stage, input=data, timeout=60)
+    start = perf_counter()
+    call(python, "-I", "-m", "pip", "install", "--no-index", "--no-deps", str(wheel))
+    report["installSeconds"] = perf_counter()-start
+
+    def entry(name):
+        if launchers:
+            return [str(bin_dir/(name+(".exe" if windows else "")))]
+        code = ("from importlib.metadata import distribution; "
+                f"raise SystemExit(distribution('lts-research-engine').entry_points['{name}'].load()())")
+        return [python, "-I", "-c", code]
+
+    cli = [*entry("lts-research"), "--config-dir", "settings"]
+    assert json.loads(call(*cli, "snapshot", "sample", "--output", "sample.json"))["discovered"] == 5
+    call(*cli, "catalogue", "build", "sample.json", "--output", "catalogue.sqlite")
+    call(*cli, "codex", "preview", "--team", "advanced", "--stage", "codex")
+    call(*cli, "profile", "new", "Installed blank")
+    for profile in ("quick-research", "deep-research", "formalization"):
+        status = json.loads(call(*cli, "profile", "explain", profile))
+        assert not status["localLean"]["enabled"]
+    messages = [dict(method="initialize"), dict(method="tools/list"),
+                dict(method="tools/call", params=dict(name="problem_search", arguments=dict(query="demo")))]
+    data = b"".join(json.dumps(dict(m, jsonrpc="2.0", id=i)).encode()+b"\n" for i,m in enumerate(messages))
+    raw = call(*entry("lts-research-mcp"), "catalogue.sqlite", "--config-dir", "settings", data=data)
+    previous = call(*cli, "catalogue", "serve", "catalogue.sqlite", data=data)
+    assert raw == previous
+    report["identicalMcpBytes"] = len(raw)
+    replies = [json.loads(line)["result"] for line in raw.splitlines()]
+    assert len(replies[1]["tools"]) == 2
+    assert json.loads(replies[2]["content"][0]["text"])["total"] == 5
+    durations = []
+    for _ in range(20):
+        start = perf_counter()
+        call(*cli, "catalogue", "search", "catalogue.sqlite", "demo")
+        durations.append(perf_counter()-start)
+    report["searchP95Seconds"] = sorted(durations)[18]
+    settings = stage/"settings"/"settings.sqlite3"
+    before = settings.read_bytes()
+    call(python, "-I", "-m", "pip", "uninstall", "-y", "lts-research-engine")
+    call(python, "-I", "-c", "import importlib.util as u; assert u.find_spec('lts_research') is None")
+    assert not list(bin_dir.glob("lts-research*")) and settings.read_bytes() == before
+    return dict(report, launchers=launchers, platform=sys.platform, removed=True, retainedSettings=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--launchers", action="store_true", help="also exercise pip's OS launchers")
+    with TemporaryDirectory() as tmp:
+        print(json.dumps(check(Path(tmp), parser.parse_args().launchers), indent=2))

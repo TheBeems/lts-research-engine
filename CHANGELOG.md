@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Portable CLI and read-only `lts-research-mcp` entry points, a synthetic sample command, [installation and recovery guide](docs/sprint-10a.md) and isolated Windows and Linux package checks. MCP responses matched the reference byte for byte.
+
 - Opt-in observation records, time-split outcome replay and a local evaluation bridge to the frozen policy. Proposals carry regression cases and rollback versions. No live choice or permission changes.
 
 - Read-only GitHub evidence for exact upstream math files, scoped outcome replay, deterministic polling delays and deduplicated CI reader handoffs. Local diagnostics cannot establish acceptance.

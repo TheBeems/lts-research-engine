@@ -1,4 +1,4 @@
-"""Offline benchmarks and local settings. No research or model calls."""
+"""Local research tools, evidence and simulations. No live model dispatch."""
 import argparse
 import json
 from pathlib import Path
@@ -31,6 +31,9 @@ def parser():
     from . import learning_cli
     learning_cli.commands(groups)
     snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
+    sample = snapshots.add_parser("sample", help="write the synthetic demo to a new file")
+    sample.add_argument("--profile", dest="profileId")
+    sample.add_argument("--output", type=Path, required=True)
     incoming = snapshots.add_parser("import", help="validate and pin a local JSON snapshot")
     incoming.add_argument("file", type=Path)
     incoming.add_argument("--output", type=Path, required=True)
@@ -123,6 +126,15 @@ def write_report(args, report):
         with args.output.open("xb") as stream:
             stream.write(json.dumps(report, sort_keys=True, indent=2).encode() + b"\n")
     return report
+
+
+def mcp(argv=None):
+    """Dedicated stdio entry. Reuse the catalogue parser and permission checks."""
+    options = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    options.add_argument("--config-dir")
+    settings, remaining = options.parse_known_args(argv)
+    prefix = ["--config-dir", settings.config_dir] if settings.config_dir is not None else []
+    return main([*prefix, "catalogue", "serve", *remaining])
 
 
 def main(argv=None):

@@ -159,6 +159,20 @@ Keep [all four choices](../examples/run.json) independent. Bind the profile and 
 - **Performance.** On the reference machines target first offline shortlist within 2 s p95 after import and warm repeat within 100 ms p95. Run a one-hour simulated session with bounded caches and verify no orphan workers. Target opening a saved profile in the running editor within 200 ms p95 with 100 entries. Compare peak memory, cold startup, network reads and total time with the frozen reference. Report end-to-end p50 and p95, time to first useful result and peak memory by team. Include team selection in the 200 ms editor target.
 - **Token efficiency.** Run the paired end-to-end evaluation on unseen tasks. Target 25% lower aggregate uncached input plus output at equal or better correct-task completion, zero new critical omissions and unchanged independent review coverage. Include every role, retry and expansion. Report real official outcomes separately from replay scores. Report per-role and whole-team costs, duplicate work and tokens per verified success. Retain the baseline if evidence is inconclusive.
 
+### Sprint 10 delivery
+
+Deliver four independently tested changes. Keep the parent sprint open for separate live validation and a release decision. A simulation cannot establish live model savings.
+
+| Part | Scope | Status |
+|---|---|---|
+| 10A | Portable CLI, optional read-only MCP, installation and recovery | [Implemented](sprint-10a.md) |
+| 10B | Local browser application and visual profile editor | Planned |
+| 10C | Team editor, research controls, dashboard, Vault and insights | Planned |
+| 10D | Cross-platform integration, offline team evaluation and stability | Planned |
+| 10E | Separately authorized live evaluation and release decision | Deferred |
+
+**10A evidence.** [Install, verify and recover](sprint-10a.md)
+
 **Exit evidence.** A release candidate, reproducible scorecard, known limitations and rollback instructions. Ship only verified profiles. Label unmeasured savings as unknown and keep learning in observation mode until the prospective study qualifies it.
 
 ## Scope after the first release

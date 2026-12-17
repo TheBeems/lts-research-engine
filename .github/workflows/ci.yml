@@ -78,3 +78,16 @@ jobs:
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" verification explain --replay "$GITHUB_WORKSPACE/examples/verdict.json" --brief
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" vault record history pinned.json catalogue/alpha "$GITHUB_WORKSPACE/examples/attempt.json" targets.json --assumptions "positive n" --profile deep-research --decision "$GITHUB_WORKSPACE/examples/decision.json"
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" learning export history "$GITHUB_WORKSPACE/examples/study.json" "$GITHUB_WORKSPACE/examples/receipts.json" --profile deep-research | node "$GITHUB_WORKSPACE/shadow.mjs"
+  distribution:
+    name: Package on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python tools/check_distribution.py --launchers

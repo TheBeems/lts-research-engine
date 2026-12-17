@@ -37,7 +37,11 @@ def execute(args):
     access = run["permissions"]
     require_snapshot(access)
     if args.group == "snapshot":
-        data = parse(args.file.read_bytes())
+        if args.action == "sample":
+            from .target_fixture import demo
+            data = demo()
+        else:
+            data = parse(args.file.read_bytes())
         graph = Graph(data)
         pin = fingerprint(data)
         rows = graph.all()
