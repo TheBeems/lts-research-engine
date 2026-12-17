@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- [Candidate-first review in quick mode and static Lean preflight](docs/sprint-10e5f.md#candidate-first-review-and-static-triage). Quick reviewers now require a pinned proposal. Private staging repeats the check.
+
 - [On-demand private note search and follow-up ranking](docs/sprint-10e5f.md) for open leaves under evidenced merged reductions. Compact lookup stays unchanged.
 
 - An optional [private GitHub Vault](docs/sprint-10e5e.md) with incremental synchronization, compact research history, a durable round queue, opt-in private PRs, a check of exact reviewed files after squash merge and observational method summaries. Existing projects stay disconnected until explicitly linked. No public delivery or policy changes.

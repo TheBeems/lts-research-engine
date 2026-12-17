@@ -224,7 +224,7 @@ class Shared(unittest.TestCase):
 
     def test_gate_requires_correct_merge_and_bytes(self):
         path = "reductions/example.R1.lean"
-        body = b"-- synthetic\n"
+        body = b"def H1 : Prop := P\ndef H2 : Prop := Q\ntheorem main : H1 -> H2 -> P := by intro h _; exact h\n"
         file = self.root/"example.lean"
         file.write_bytes(body)
         evidence = self.root/"meta.json"

@@ -10,6 +10,9 @@ from .target_cli import read_snapshot, require_snapshot
 
 def commands(groups):
     tasks = groups.add_parser("research").add_subparsers(dest="action", required=True)
+    lint = tasks.add_parser("preflight", help="static file triage without Lean or network")
+    lint.add_argument("file", type=Path)
+    lint.add_argument("--reduction", action="store_true")
     for name in ("next", "draft", "review", "simulate", "prepare"):
         cmd = tasks.add_parser(name)
         cmd.add_argument("snapshot", type=Path)
@@ -41,6 +44,10 @@ def commands(groups):
 
 
 def execute(args):
+    if args.action == "preflight":
+        from .preflight import inspect
+        check(args.file.is_file() and args.file.stat().st_size <= 524288, "Unsupported draft.")
+        return inspect(args.file.read_bytes(), args.reduction)
     with Store(args.config_dir or config_home()) as settings:
         run = settings.bind({k: vars(args)[k] for k in ("profileId", "teamId") if vars(args).get(k)},
                             limit=getattr(args, "cap", 5))
