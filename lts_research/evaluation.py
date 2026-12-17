@@ -191,6 +191,10 @@ def paired(encode=None):
             for arm in (ARMS if (i+j) % 2 == 0 else ARMS[::-1]):
                 before = out.costs.total()
                 result = trial(i, team, arm, out)
-                require(out.costs.total()-before <= BUDGET["tokens"], "Trial exceeds token cap.")
-                groups[team+"."+arm].append(result)
+                key = team+"."+arm
+                if encode is not None:
+                    used = out.costs.total()-before
+                    require(0 < used <= BUDGET["tokens"], "Trial exceeds token cap.")
+                    out.trial_costs.setdefault(key, []).append(used)
+                groups[key].append(result)
     return out, groups

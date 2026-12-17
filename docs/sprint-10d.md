@@ -27,6 +27,8 @@ Each of the six arms returned 30/30 exact answers and caught 30/30 deleted witne
 
 The exact canonical UTF-8 messages are counted with `o200k_base`. The cost includes simulated queries, schemas, checkpoint, every expansion and handoff, output, discarded work, review and CI reader when scheduled. Repeated polls yield a single diagnostic. A cancelled gap in five of 30 trials per arm forces a repeat of two questions. Ten of 160 investigation tasks per arm repeat (6.25%). Independent checks are excluded from this duplicate rate. The offline scorer consumes no model tokens. Its time is listed separately. Every generated message is audited. No provider cache discount or hidden reasoning estimate is used.
 
+Review exposed a gap in the offline cap check. Only the tokenizer originally verified individual trials. The [frozen audit](../lts_research/evaluation_bench.py) now contains every trial cost in task order and reconciles each set of 30 against the category counts. The largest trial used 12,114 tokens with full forwarding and 4,949 with adaptive handoffs. Both commands reject a cap of 12,113 even though every arm average fits. A second audit reproduced the candidate message hash and all 115 category totals. The timing reports retain the original measured revision. The additional validation runs outside the timed operations.
+
 The reports include token categories, per-role input and output, message counts, team and profile revisions, simulated queue delays, review handoffs, first useful result and local fetches. The two operating systems repeat the same payloads. Do not add them together as new tasks.
 
 ## Performance
@@ -54,6 +56,10 @@ The first shortlist uses 4,000 deterministic S01 records after import. A fresh i
 The measured elapsed times do not show a consistent end-to-end speedup. Memory includes the interpreter. Linux reported the same high-water mark in every subprocess, so no Linux memory difference can be inferred. The one-hour simulator ran concurrently with the local measurements. Timings should be replicated on a dedicated host before a release.
 
 Team timings include setup, retrieval, checkpoint, reopened archive, simulation, replay and teardown on 30 distinct tasks. First useful result means the first scoped obstruction identified after exact retrieval. Peak memory is the process high-water mark from a separate run per team and treatment. Elapsed scoring time is reported separately. The simulated schedule in seconds is separate from application latency. Neither predicts model wall time.
+
+## Hosted browser checks
+
+On the first 10D [Windows Edge run](https://github.com/TheBeems/lts-research-engine/actions/runs/50045277152/job/154277578572) the 100-entry selection test measured 48.4 ms p95 for profiles and 50.6 ms for teams. [Ubuntu Chrome](https://github.com/TheBeems/lts-research-engine/actions/runs/50045277152/job/154277577819) measured 32.0 and 48.4 ms. Both passed the 200 ms target and reproduced the same audit digest in the installed wheels. These are separate hosted runs on the initial PR revision. Subsequent CI runs print their own timings.
 
 ## One-hour engine session
 

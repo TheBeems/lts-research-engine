@@ -1,4 +1,4 @@
-"""S10. Frozen aggregate costs for exact canonical UTF-8 messages, o200k_base."""
+"""S10. Frozen per-trial and aggregate costs for exact canonical UTF-8 messages, o200k_base."""
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -130,12 +130,62 @@ AUDIT = {
         "advanced.adaptive.proof_reviewer.handoff": 5874,
         "advanced.adaptive.ci_reader.handoff": 2940,
         "advanced.adaptive.ci_reader.output": 1350
+    },
+    "perTrial": {
+        "solo.full": [
+            10818, 8029, 8140, 8101, 8103, 8108, 10829, 8050, 8051, 8253,
+            8091, 8030, 10865, 8069, 8248, 8117, 8018, 8049, 10879, 8232,
+            7969, 8091, 8130, 8053, 10923, 8116, 8108, 8139, 8080, 8183,
+        ],
+        "solo.adaptive": [
+            3595, 3026, 3066, 3021, 3054, 3056, 3627, 3030, 3040, 3162,
+            3053, 2970, 3669, 3008, 3129, 3081, 3016, 2982, 3617, 3136,
+            3016, 3016, 3079, 3014, 3758, 3074, 3053, 3068, 3029, 3153,
+        ],
+        "balanced.adaptive": [
+            4649, 3989, 4036, 3966, 4042, 4026, 4727, 3982, 3995, 4227,
+            4011, 3882, 4791, 3940, 4200, 4046, 3955, 3889, 4687, 4178,
+            3958, 3955, 4061, 3945, 4949, 4074, 4017, 4071, 3968, 4253,
+        ],
+        "balanced.full": [
+            11872, 8992, 9110, 9046, 9091, 9078, 11929, 9002, 9006, 9318,
+            9049, 8942, 11987, 9001, 9319, 9082, 8957, 8956, 11949, 9274,
+            8911, 9030, 9112, 8984, 12114, 9116, 9072, 9142, 9019, 9283,
+        ],
+        "advanced.full": [
+            11874, 8991, 9108, 9046, 9089, 9085, 11929, 8998, 9003, 9320,
+            9053, 8937, 11995, 9000, 9316, 9079, 8961, 8955, 11949, 9275,
+            8911, 9039, 9119, 8986, 12114, 9125, 9076, 9143, 9021, 9279,
+        ],
+        "advanced.adaptive": [
+            4651, 3988, 4034, 3966, 4040, 4033, 4727, 3978, 3992, 4229,
+            4015, 3877, 4799, 3939, 4197, 4043, 3959, 3888, 4687, 4179,
+            3958, 3964, 4068, 3947, 4949, 4083, 4021, 4072, 3970, 4249,
+        ],
     }
 }
 
 
 def payloads(encode=None):
     return paired(encode)[0]
+
+
+def validate_budget(audit):
+    """The token audit records each arm in ascending fixture order despite rotating execution."""
+    costs = audit.get("perTrial", {})
+    require(set(costs) == {f"{t}.{a}" for t in TEAMS for a in ARMS}, "Missing trial costs.")
+    for label, totals in costs.items():
+        require(len(totals) == COUNT and all(type(n) is int and n > 0 for n in totals),
+                "Incomplete trial costs.")
+        categories = sum(n for k, n in audit["tokens"].items() if k.startswith(label+"."))
+        require(sum(totals) == categories, "Trial and category totals disagree.")
+        require(max(totals) <= BUDGET["tokens"], "Trial exceeds token cap.")
+
+
+def checked_pairs():
+    validate_budget(AUDIT)
+    messages, groups = paired()
+    return messages, groups, messages.verify(AUDIT)
 
 
 def score(results, tokens, label):
@@ -171,8 +221,7 @@ def score(results, tokens, label):
 
 
 def verify():
-    messages, groups = paired()
-    counts = messages.verify(AUDIT)
+    messages, groups, counts = checked_pairs()
     arms = {label: score(rows, counts, label) for label, rows in groups.items()}
     totals = {a: sum(arms[t+"."+a]["tokens"] for t in TEAMS) for a in ARMS}
     require(4*totals["adaptive"] <= 3*totals["full"], "Missed aggregate token target.")
@@ -200,9 +249,8 @@ def verify():
 
 
 def compare():
+    _, groups, _ = checked_pairs()
     cases, lookup = shortlists()
-    messages, groups = paired()
-    messages.verify(AUDIT)
     timing = {}
     for label, rows in groups.items():
         timing[label] = {k: distribution([r[k] for r in rows])

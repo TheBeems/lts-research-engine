@@ -1,7 +1,9 @@
+from copy import deepcopy
+from unittest.mock import patch
 from unittest import TestCase
 
 from lts_research.evaluation import trial
-from lts_research.evaluation_bench import score
+from lts_research.evaluation_bench import AUDIT, BUDGET, compare, score, validate_budget, verify
 from lts_research.soak import exercise
 from lts_research.holdout import COUNT, assess, question, snapshot, solve
 from lts_research.targets import Graph
@@ -44,3 +46,21 @@ class Holdout(TestCase):
         without_review = {k: v for k, v in out.costs.items() if "proof_reviewer" not in k}
         with self.assertRaises(ValueError):
             score(whole, without_review, "balanced.adaptive")
+
+    def test_trial_budget_applies_without_tokenizer(self):
+        validate_budget(AUDIT)
+        costs = list(AUDIT["perTrial"].values())
+        cap = max(map(max, costs)) - 1
+        self.assertTrue(all(sum(row) <= cap * COUNT for row in costs))
+        for limit in (5000, cap):
+            with patch.dict(BUDGET, tokens=limit):
+                for command in (verify, compare):
+                    with self.assertRaisesRegex(ValueError, "exceeds token cap"):
+                        command()
+
+    def test_partial_or_inconsistent_trial_audit_fails(self):
+        for change in (lambda a: a.pop(), lambda a: a.__setitem__(0, a[0]-1)):
+            data = deepcopy(AUDIT)
+            change(data["perTrial"]["solo.full"])
+            with self.assertRaises(ValueError):
+                validate_budget(data)
