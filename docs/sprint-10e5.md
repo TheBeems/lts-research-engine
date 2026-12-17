@@ -2,7 +2,7 @@
 
 ## Round accounting
 
-Use `session discover opening.json` before the first request. Use the same signed-in lead thread for discovery, coordination, research and the final report. The opening contract matches `session start` with target and snapshot omitted. Set the opening baseline on an existing thread. Start the scoped JSONL feed via `session meter --session ID` and keep it open. Drain all receipts, then call `session select selection.json` once with session, target, snapshot, balance and finalTurn. A screening stop goes straight to close. Include finalTurn and null usage for metered settlement.
+Use `session discover opening.json` before the first request. Use the same signed-in lead thread for discovery, coordination, research and the final report. The opening contract matches `session start` with target, snapshot and inventory omitted. Set the opening baseline on an existing thread. Start the scoped JSONL feed via `session meter --session ID` and keep it open. Drain all receipts, then call `session select selection.json` once with session, target, snapshot, inventory, balance and finalTurn. A screening stop goes straight to close. Include finalTurn and null usage for metered settlement.
 
 The lead allowance includes discovery and coordination. Selection preserves the deadline, balances, counters and budget. Status splits lead usage at the confirmed boundary. coordinationTokens includes subsequent lead reasoning and reporting. Late discovery counters update the split before the next turn. These numbers are components of tokens. Never sum them again. A preselected start has unknown discovery coverage. Other host threads, missing events and account-wide percentage changes cannot be inferred. Monitor the current allowance separately. Stop at the first visible crossing and preserve unknowns.
 
@@ -60,3 +60,50 @@ Exit 0 means the finite replay matched. A mismatch returns exit 2 with the first
 ### Certificate measurements
 
 Replaying 1,000 candidate integers took 1.45 ms first, 3.17 ms warm p95 and 1,942 peak Python bytes. Hashing only the supplied rows took 0.041 ms first, 0.0049 ms p95 and 512 bytes and provides no independent calculation. The synthetic plan, certificate and receipt measured 126, 50 and 160 tokens respectively versus 40 for the plain hash. Local measurements exclude any later reviewer interaction. Tests compare against literal small domains, tamper with scope and roles, omit or reorder witnesses and exercise both CLI exits across processes.
+
+## Prospective comparisons
+
+These commands run offline in Observe with Vault storage. They never start a round, change permissions, dispatch agents, import history or enable advice. The five exploratory pilot rounds cannot be retroactively enrolled. The implementation uses synthetic data. A real study needs a separate research decision.
+
+### Register before seeing outcomes
+
+Write a private study.json. Use the same profile, mode, evidence access, spending caps and outcome window in every arm. Pin the candidate engine version. Choose one question in advance.
+
+- **Team** compares the legacy harness at the specified baseline version with Solo, Balanced and Advanced. Fix one search strategy. Require at least ten family-matched blocks of four previously unseen roots, 40 distinct roots in total. Confirm equivalent capabilities on the legacy setup separately.
+- **Strategy** keeps the selected team fixed. List two or more available strategies with the baseline among them. Two strategies require at least 20 distinct roots, ten per arm. Choose cases eligible for every arm before assignment. This tests research on assigned cases. It cannot establish the quality of ranking the entire discovery pool.
+
+The following Python example creates a synthetic input for a CLI smoke test. Use a new private directory and select Deep research before registration. All times are Unix seconds except durations. The seed randomizes assignment within each block. Never reroll after seeing the assignments.
+
+```python
+import json
+import time
+
+start = int(time.time()) + 3600
+study = dict(experiment="smoke", engine="candidate-2", axis="strategy",
+             strategies=["quick-wins", "counterexample"], baseline="quick-wins",
+             seed=7, start=start, cutoff=start+86400, tokenCap=50000, secondsCap=600,
+             blocks=[dict(family=f"family-{i%2}", cases=[
+                 dict(root=f"catalogue/task{i}_{j}", revision="r1", construction=f"shape{i}_{j}")
+                 for j in range(2)]) for i in range(10)])
+with open("study.json", "x", encoding="utf-8") as f:
+    json.dump(study, f)
+```
+
+```sh
+lts-research --project . learning register study.json --output plan.json
+lts-research --project . learning compare plan.json observations.json --digest PLAN_SHA256
+```
+
+Pin the returned plan hash separately with a timestamp before work. The CLI refuses an existing output, past start, repeated root or construction, changed assignment and settings drift. Digest checks cannot authenticate an operator, clock, family match, unseen history or external evidence. Review those independently. For a live study use actual revisions and immutable build identifiers. Save the original toolchain and exact settings for replay. Stop at the first decisive result, duplicate, protocol stop, cap, weekly floor of 30% or cutoff. Keep failed rounds in their original arms. Host controls and the session ledger enforce actual spending.
+
+### Replay observations
+
+Start with `{"plan":"PLAN_SHA256","rows":[]}`. For each finished round add exactly one row. Include root, arm, revision and observed configuration matching the assignment. Record started, seconds, allowance spent in percentage points, minimumBalance as a percentage, aggregate tokens (uncached input plus output including discovery, coordination, workers, failures and retries), firstUseful in elapsed seconds, duplicate as a boolean, corrections, scope and receipts. Preserve unknown measurements as null. Retain all detailed counters locally. Use null scope and empty receipts for an unresolved stop, or a dated `{"at":123,"event":"no-progress"}` within the window for explicit failure.
+
+For official evidence use the repository, PR number, exact head and path in [the verdict format](../examples/verdict.json). Wrap each event in an object with at and event. Bind every event to the same scope. An accepted file and a current merge still require a dated LTS event with kind closure or branch, source lts, scope, revision, evidence and boolean active. Confirm the contribution actually closed the root or lies on a live reduction branch. Withdrawal wins a same-time tie. Points and independent review are separate receipts. Exclude late receipts, never infer points, and count a dual success once for tokens per result. See the [complete synthetic replay](../tests/test_comparison.py).
+
+The report shows observed counts, missing rows, unresolved outcomes, measured time to first useful finding and overruns. Rates require a closed window, every matched assignment, measured costs and known outcomes without overruns. A zero denominator has no rate. Treat these small samples as exploratory. The report never selects a winner or changes policy. Retain private files on rollback and omit the commands with earlier versions.
+
+### Comparison measurements
+
+On Windows the [40-root fixture](../tests/test_comparison.py) took 7.06 ms first, 2.19 ms warm p95 and 47,632 peak Python bytes to register. Replay took 13.41 ms first, 7.73 ms p95 and 57,216 bytes versus 0.97 ms first, 1.48 ms p95 and 132,996 bytes to hash the rows without assessing outcomes. The spec, private plan, observations, report and plain hash measured 1,000, 6,223, 19,804, 588 and 37 o200k_base tokens respectively. All inputs stayed local. There were no model calls or live rounds. Tests cover two and four arms, disjoint assignment, changed settings, mixed scopes, timing, withdrawals, duplicate work, missing data, budget limits and CLI replay.

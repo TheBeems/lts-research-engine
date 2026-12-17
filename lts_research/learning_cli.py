@@ -8,7 +8,15 @@ from .vault import archive
 
 
 def commands(groups):
-    cmd = groups.add_parser("learning").add_subparsers(dest="action", required=True).add_parser("export")
+    actions = groups.add_parser("learning").add_subparsers(dest="action", required=True)
+    cmd = actions.add_parser("register")
+    cmd.add_argument("study", type=Path)
+    cmd.add_argument("--output", type=Path, required=True)
+    cmd = actions.add_parser("compare")
+    cmd.add_argument("plan", type=Path)
+    cmd.add_argument("observations", type=Path)
+    cmd.add_argument("--digest", required=True)
+    cmd = actions.add_parser("export")
     cmd.add_argument("directory", type=Path)
     cmd.add_argument("study", type=Path)
     cmd.add_argument("receipts", type=Path)
@@ -18,6 +26,19 @@ def commands(groups):
 
 def execute(args):
     with Store(args.config_dir or config_home()) as settings:
+        if args.action in ("register", "compare"):
+            from time import time
+            from .comparison import compare, observer, register
+            from .config import fingerprint
+            from .ledger import canonical
+            observer(settings)
+            if args.action == "register":
+                plan = register(settings, parse(args.study.read_bytes()), int(time()))
+                with args.output.open("xb") as stream:
+                    stream.write(canonical(plan))
+                return dict(plan=fingerprint(plan), arms=plan["arms"], roots=len(plan["assignments"]))
+            return compare(settings, parse(args.plan.read_bytes()), args.digest,
+                           parse(args.observations.read_bytes()), int(time()))
         run = settings.bind({k: vars(args)[k] for k in ("profileId", "teamId") if vars(args).get(k)})
     check(enabled(run), "Learning disabled.")
     with archive(args.directory, run["permissions"]["storage"]) as db:

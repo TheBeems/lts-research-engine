@@ -1,5 +1,7 @@
 # 10E.4b · Prepare for a controlled pilot
 
+> For current session inputs, screening and adaptive specialist reservations, follow [10E.5](sprint-10e5.md). Measurements and request examples below describe the earlier pilot.
+
 ## Signed-in capability check
 
 From a trusted private workspace use `lts-research --project . setup codex --signed-in`. This explicit diagnostic may contact the account service through Codex. It opens no model thread, writes no role files and returns no account details. Normal preview and doctor do not access the signed-in catalogue. Use `setup codex --probe` separately to test the generated configuration with an isolated home. Neither grants authority to launch workers.
