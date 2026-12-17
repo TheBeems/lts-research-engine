@@ -63,14 +63,14 @@ def install(root, team, *, preview=False, check_host=False):
 
 
 CONTRACT = """Supply a JSON object in a private local file. start requires authorized=true,
-snapshot (path), target, seconds, tokens, leadTokens, balance and reserve in weekly percentage
+snapshot (path), inventory (screen evidence path), target, seconds, tokens, leadTokens, balance and reserve in weekly percentage
 points, total agent limit and host. host requires models (model to list of reasoning levels),
 limit (including lead), thread, model, effort, isolated=true, cancellation=true,
 extraCreditsDisabled=true. Use actual host evidence only. Subsequent requests include session.
 reserve adds role, question, tokens, seconds, balance, snapshot and optionally after (completed
 task IDs), blocker or exceptional. Reserve adds at least 12500 context tokens per new thread.
-Use discover before the first lead turn (start without snapshot or target). Stream lead events
-through coordination and reporting. select requires session, snapshot, target, finalTurn and balance.
+Use discover before the first lead turn (start without snapshot, inventory or target). Stream lead events
+through coordination and reporting. select requires session, snapshot, inventory, target, finalTurn and balance.
 revise requires session, task, thread, finalTurn, snapshot, balance and delta. The first reviewer
 revision also requires independent requirements. started adds task, thread, model, effort, balance and
 isolated=true. finish adds task, terminated=true, status (ok, cancelled or failed), result text

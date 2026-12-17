@@ -178,6 +178,7 @@ Four independent changes cover the offline build. A simulation cannot establish 
 | 10E.4d | Reviewed partial coverage, cold starts, duplicates and verification limits | Observe retained |
 | 10E.5 | Stabilize accounting, screening, certificate review and prospective comparison | [Implementation and tests](sprint-10e5.md) |
 | 10E.5a | Meter from discovery through reporting and adapt startup reservations. Test early stop, duplicate usage and pool boundaries. Measure receipt p95 and tokens. | Implemented |
+| 10E.5b | Screen exact GitHub paths and reuse context, record rejections privately. Test stale heads, page coverage and differing definitions. Compare screening time and response size. | Implemented |
 | 10E.6 | Independent onboarding, recovery checks and release decision | Deferred |
 
 **10A evidence.** [Install, verify and recover](sprint-10a.md)

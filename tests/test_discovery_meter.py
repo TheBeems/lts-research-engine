@@ -13,7 +13,7 @@ class RoundBudget(unittest.TestCase):
         self.addCleanup(f.doCleanups)
         install(f.root, f.team)
         req = dict(f.start)
-        self.selection = {key: req.pop(key) for key in ("snapshot", "target")}
+        self.selection = {key: req.pop(key) for key in ("snapshot", "target", "inventory")}
         state = f.call("discover", **req)
         f.sid = state["session"]
         self.selection.update(session=f.sid, balance=60, finalTurn="first")
