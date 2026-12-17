@@ -1,0 +1,81 @@
+{
+  "result": {
+    "cases": {
+      "cold": [
+        {
+          "max_ns": 159366800,
+          "median_ns": 147780550.0,
+          "n": 20,
+          "p95_ns": 157988200
+        }
+      ],
+      "roles": [
+        {
+          "max_ns": 135800,
+          "median_ns": 28900.0,
+          "n": 100,
+          "p95_ns": 70500
+        }
+      ],
+      "save_profile": [
+        {
+          "max_ns": 7769900,
+          "median_ns": 4588100.0,
+          "n": 100,
+          "p95_ns": 6615300
+        }
+      ],
+      "save_team": [
+        {
+          "max_ns": 7580700,
+          "median_ns": 4185350.0,
+          "n": 100,
+          "p95_ns": 6651900
+        }
+      ],
+      "team": [
+        {
+          "max_ns": 8500,
+          "median_ns": 4100.0,
+          "n": 100,
+          "p95_ns": 4300
+        }
+      ]
+    },
+    "checks": {
+      "combinations": 324,
+      "o200k_base": {
+        "all": 550,
+        "scout": 188
+      },
+      "schema_hashes": {
+        "all": "0e58e4d346626c9cc065839f289fb74203f50d24add051f2767327c95f087ba1",
+        "scout": "5ca57708b0633fa869b8867bbe62eda9d6abab2f5aa8ffa53e5eb8a4fe6ddbd4"
+      },
+      "suite": "S02",
+      "templates": "61ecf53fab41c46f0c544262647673d270198e9e40d2857548134c822628a41a",
+      "v": 1,
+      "verified": true
+    },
+    "database_bytes": 651264,
+    "environment": {
+      "cpu": "ARM64",
+      "os": "win32",
+      "python": "3.14.3"
+    },
+    "limits_ms": {
+      "cold": 500,
+      "roles": 10,
+      "save_profile": 100,
+      "save_team": 100,
+      "team": 10
+    },
+    "passed": true,
+    "peak_rss_bytes": 47505408,
+    "reference": "0d9ae8a9819fef251cea31e5965d7759a5a2d83ed7e5a824666c2e8b675f2442",
+    "revision": "5d85d8c6814a319ea7bcdaadda66d39ccbc40e49",
+    "suite": "S02",
+    "v": 1
+  },
+  "sha256": "e2789de6860b2d795afe6499674b1f57e5fa5857025b529630776cae9ab2607d"
+}

@@ -45,11 +45,24 @@ python -m lts_research profile save-as deep-research "My research" --disable haw
 python -m lts_research profile list
 ```
 
-See the [Sprint 02 scorecard](docs/sprint-02.md) for the full selection demo and measurements. Reproduce the [Sprint 01 reference](lts_research/reference.json) from a clean checkout. This uses the standard library, a temporary directory and synthetic data only.
+See the [Sprint 02 scorecard](docs/sprint-02.md) for the selection demo. To try the [offline target resolver](docs/targets.md), choose an unused output path for the synthetic snapshot.
+
+```sh
+python -m lts_research snapshot import examples/targets.json --output pinned.json --profile deep-research
+python -m lts_research target explain pinned.json catalogue/alpha/r/x --profile deep-research
+python -m lts_research target open pinned.json catalogue/alpha/r/x --raw --profile deep-research
+python -m lts_research target rank pinned.json --profile deep-research --strategy quick-wins
+python -m lts_research target plan pinned.json catalogue/alpha/r/x --profile deep-research --team balanced --mode focused --tokens 6000 --seconds 900
+```
+
+The [Sprint 03 scorecard](docs/sprint-03.md) covers exact-path checks, timing and payload costs. The plan previews work and reserves review capacity. It never dispatches an agent.
+
+Reproduce the [Sprint 01 reference](lts_research/reference.json) from a clean checkout. This uses the standard library, a temporary directory and synthetic data only.
 
 ```sh
 python -m lts_research bench verify --suite S01 --offline
 python -m lts_research bench verify --suite S02 --offline
+python -m lts_research bench verify --suite S03 --offline
 ```
 
 The [offline runner](docs/benchmark-protocol.md#offline-runner) generates and checks target, search and agent fixtures. It compares optional metrics against mandatory budget accounting. See the [scorecard](docs/sprint-01.md) for measured costs and limits.

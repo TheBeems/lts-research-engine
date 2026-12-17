@@ -10,10 +10,12 @@ Use Git, Node.js 24 and Python 3.11 or newer. No package installation, API keys,
 node --test
 python -B -m unittest discover -s tests -v
 python -B -m lts_research bench verify --suite S01 --offline
+python -B -m lts_research bench verify --suite S02 --offline
+python -B -m lts_research bench verify --suite S03 --offline
 git diff --check
 ```
 
-The suites cover the advisory policy, configuration examples and offline accounting. CI also builds the package in a temporary environment and tests the installed entry point. Include the relevant failure case in each change. Follow the [benchmark protocol](docs/benchmark-protocol.md) for affected measurements. Distinguish a measured zero from an unknown cost. Explain any inapplicable metric.
+The suites cover the advisory policy, configuration examples offline accounting and exact target resolution. CI also builds the package in a temporary environment and tests the installed entry point. Include the relevant failure case in each change. Follow the [benchmark protocol](docs/benchmark-protocol.md) for affected measurements. Distinguish a measured zero from an unknown cost. Explain any inapplicable metric.
 
 ## Branch and review
 
