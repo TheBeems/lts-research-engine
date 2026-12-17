@@ -1,0 +1,105 @@
+{
+  "result": {
+    "cases": {
+      "lookup": [
+        {
+          "max_ns": 28500,
+          "median_ns": 6400.0,
+          "n": 100,
+          "p95_ns": 7200
+        }
+      ],
+      "plan": [
+        {
+          "max_ns": 27525300,
+          "median_ns": 12479050.0,
+          "n": 20,
+          "p95_ns": 22290500
+        }
+      ],
+      "resolve": [
+        {
+          "max_ns": 79198000,
+          "median_ns": 65592450.0,
+          "n": 20,
+          "p95_ns": 75176100
+        }
+      ]
+    },
+    "checks": {
+      "audit": {
+        "bytes": {
+          "brief": 1334170,
+          "full": 23140640,
+          "open": 352780,
+          "parent": 7104330,
+          "routing": 4152520
+        },
+        "sha256": "e17152c5669a3e6b8f5089910019764cb387cbf260b45b405f7e2163435c9c97",
+        "tokens": {
+          "brief": 359960,
+          "full": 8412264,
+          "open": 173000,
+          "parent": 2405526,
+          "routing": 1594341
+        }
+      },
+      "coverage": {
+        "actual": {
+          "missing": 2500,
+          "open": 2500,
+          "proved": 2500,
+          "reduced": 2500
+        },
+        "answer": "310a0c23d1c2c7877e9d8e1f8011deb9241529efd8e3a3fb9c1c9ba132c1ef7b",
+        "eligible": 5000,
+        "expected": {
+          "missing": 2500,
+          "open": 2500,
+          "proved": 2500,
+          "reduced": 2500
+        },
+        "inventedClosures": 0,
+        "lost": 0
+      },
+      "obligations": "d488a77fc7a77b6fb8411e2248217d1919d8fc5ee93c8b93ea750bca3d929c17",
+      "readyPeak": 250,
+      "seed": 173,
+      "snapshot": "42978785ccf72f65919c33ba7e25d3a624abb74add2ac5a4d737192f69fc9cf8",
+      "suite": "S03",
+      "update": [
+        "catalogue/0/R1",
+        "catalogue/0/R1/R2",
+        "catalogue/0/R1/R3"
+      ],
+      "v": 1,
+      "verified": true,
+      "waves": 250
+    },
+    "cold": {
+      "max_ns": 712979200,
+      "median_ns": 629818050.0,
+      "n": 20,
+      "p95_ns": 699888600
+    },
+    "environment": {
+      "cpu": "ARM64",
+      "os": "win32",
+      "python": "3.14.3"
+    },
+    "limits_ms": {
+      "lookup": 5,
+      "plan": 100,
+      "resolve": 1000
+    },
+    "passed": true,
+    "peak_rss_bytes": 97525760,
+    "reference": "762e96356673f5cf4cfa3f2fb4097f68ddbcd34e2a161d0cf0a03529f36a1c91",
+    "revision": "d124ff5c717cc57b7d20019e7ff634b63efc83db",
+    "snapshot_bytes": 5562826,
+    "suite": "S03",
+    "upstream_requests": 0,
+    "v": 1
+  },
+  "sha256": "8775b7e3a606a6f8cbb2dfda2e33efde7a1ee1d708790ed437a92f8bbe42d719"
+}
