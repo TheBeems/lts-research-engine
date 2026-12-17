@@ -79,6 +79,33 @@ class Demo:
             print(json.dumps(dict(kind=kind, n=len(elapsed), median_ms=median(elapsed),
                                   p95_ms=sorted(elapsed)[94], max_ms=max(elapsed))))
 
+    def save_copy(self, page, name):
+        # A committed revision must be visible even when the subsequent list refresh fails.
+        def reject_refresh(route):
+            if route.request.post_data_json["action"] == "boot":
+                route.fulfill(status=503, json={"error":"List unavailable"})
+            else:
+                route.continue_()
+
+        page.route("**/api", reject_refresh)
+        try:
+            page.locator("#name").fill(name)
+            with page.expect_response(lambda r: r.url.endswith("/api")
+                                      and r.request.post_data_json["action"] == "save") as pending:
+                page.locator("dialog").get_by_role("button", name="Save", exact=True).click()
+            response = pending.value
+            assert response.ok, (response.status, response.json().get("error"))
+            saved = response.json()
+            expect(page.locator("#modal")).to_be_hidden()
+            expect(page.locator("#badge")).to_have_text("Revision 1")
+            expect(page.locator("#pick")).to_have_value(saved["id"])
+            return saved["id"]
+        except Exception:
+            print("Save dialog error", page.locator("#modalError").text_content(), file=sys.stderr)
+            raise
+        finally:
+            page.unroute("**/api", reject_refresh)
+
     def profiles(self):
         with self.open() as p:
             p.get_by_role("button", name="Profiles", exact=True).click()
@@ -100,10 +127,7 @@ class Demo:
             expect(p.locator("#access")).to_contain_text("Blocked by policy")
             p.get_by_role("switch",name="Request local Lean").click()
             p.get_by_role("button",name="Save as",exact=True).click()
-            p.locator("#name").fill("Offline & exact <test>")
-            p.locator("dialog").get_by_role("button",name="Save",exact=True).click()
-            expect(p.locator("#badge")).to_have_text("Revision 1")
-            key = p.locator("#pick").input_value()
+            key = self.save_copy(p, "Offline & exact <test>")
             personal = self.command("profile", "show", key)["settings"]
             assert personal["name"] == "Offline & exact <test>" and not personal["network"]
             assert personal["routes"]["problem.search"][0] == "snapshot"
@@ -167,10 +191,7 @@ class Demo:
             p.get_by_label("Proof reviewer reasoning").select_option("medium")
             expect(p.locator("#access")).to_contain_text("2 of 2")
             p.get_by_role("button", name="Save as",exact=True).click()
-            p.locator("#name").fill("Test & check")
-            p.locator("dialog").get_by_role("button", name="Save",exact=True).click()
-            expect(p.locator("#badge")).to_have_text("Revision 1")
-            key = p.locator("#pick").input_value()
+            key = self.save_copy(p, "Test & check")
             settings = self.command("team","show",key)["settings"]
             assert settings["specialists"] == {"proof_reviewer":dict(model="gpt-6-luna",reasoningEffort="medium")}
             self.command("run","select","--team",key)

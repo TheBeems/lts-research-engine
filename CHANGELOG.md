@@ -45,6 +45,10 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Replaced four technical presets with Quick research, Deep research and Formalization examples. The design separates personal profiles, research mode and search strategy, and defaults local Lean execution to off. [Profile contract](https://github.com/TheBeems/lts-research-engine/commit/ae90685cfd68b85c0ef3f80e91b8c2284e50cbfe)
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
 
+### Fixed
+
+- A saved profile or team could still appear unsaved when the following list refresh failed. The editor now uses the committed revision from the save response.
+
 ### Performance
 
 - [Sprint 10D](docs/sprint-10d.md) reduced synthetic message tokens from 830,391 to 343,569 across 90 pairs. Filtering subsequent handoffs in the reference narrows the difference to 16.3%. Live savings remain unknown.

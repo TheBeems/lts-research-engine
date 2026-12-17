@@ -61,6 +61,8 @@ Team timings include setup, retrieval, checkpoint, reopened archive, simulation,
 
 On the first 10D [Windows Edge run](https://github.com/TheBeems/lts-research-engine/actions/runs/50045277152/job/154277578572) the 100-entry selection test measured 48.4 ms p95 for profiles and 50.6 ms for teams. [Ubuntu Chrome](https://github.com/TheBeems/lts-research-engine/actions/runs/50045277152/job/154277577819) measured 32.0 and 48.4 ms. Both passed the 200 ms target and reproduced the same audit digest in the installed wheels. These are separate hosted runs on the initial PR revision. Subsequent CI runs print their own timings.
 
+A later Windows CI run showed “Unsaved edits” after Save as. The log did not identify the failing request. A controlled browser test reproduced the symptom by allowing the save to commit and failing the following list refresh. Both editors now display the committed revision directly. The regression test intercepts the follow-up refresh, checks the save response and confirms the same ID in the browser and CLI. This covers the reproduced failure without attributing the original timeout to an unobserved cause.
+
 ## One-hour engine session
 
 The [stability test](../lts_research/soak.py) ran on Windows for 3600.04 seconds, finishing 3,581 cycles and 17,905 requests with 3,581 underlying fetches. It rotated all three templates, changed the query across 256 rows and cancelled a gap every seventh cycle. The cache reached 64 of 64 entries. Peak process memory was 40.74 MiB. The engine finished with zero errors, pending fetches or orphan worker threads.
