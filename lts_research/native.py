@@ -78,7 +78,11 @@ revision also requires independent requirements. started adds task, thread, mode
 isolated=true. finish adds task, terminated=true, status (ok, cancelled or failed), result text
 on success and usage. reconcile adds task and delayed complete usage once. close adds balance and lead-only usage. Usage is null if unknown or
 an object with input (including cached reads), cached and output. For metered finish and close,
-drain host events and include finalTurn with the last turn ID. status takes no file."""
+drain host events and include finalTurn with the last turn ID. status takes no file.
+Only after confirmed termination and a drained stream missing the final notification, use recover
+with session, thread, finalTurn, terminated=true and drained=true. Include task for a specialist.
+Acknowledge no success. Reconcile recovered tasks with thread, finalTurn and complete usage
+before close, or leave usage unknown. For a recovered lead close with finalTurn and usage=null."""
 
 
 def commands(groups):
@@ -91,7 +95,7 @@ def commands(groups):
                         help="read the trusted signed-in Codex catalogue only, without installing files")
     session = groups.add_parser("session", help="manage the lead's native Codex handoffs",
                                 epilog=CONTRACT)
-    session.add_argument("action", choices=["discover", "select", "start", "reserve", "revise", "started", "finish", "reconcile", "status", "close", "meter"])
+    session.add_argument("action", choices=["discover", "select", "start", "reserve", "revise", "started", "finish", "recover", "reconcile", "status", "close", "meter"])
     session.add_argument("--session", help="session ID for meter, reading trusted app-server JSONL on stdin")
     session.add_argument("request", type=Path, nargs="?", help="local JSON request, omitted for status")
 

@@ -157,12 +157,61 @@ def reserve(state, run, req, now, ledger, root):
                 expectedEffort=worker["reasoningEffort"], dispatched=False)
 
 
+def recover(state, req, now):
+    """Record a drained transport loss, never synthesize turn completion or final cost."""
+    fields(req, ("session", "thread", "finalTurn", "terminated", "drained"), ("task",))
+    check(req["terminated"] is True and req["drained"] is True,
+          "Confirm actual termination and drain all available notifications.")
+    if "task" in req:
+        owner = state["tasks"].get(text(req["task"]))
+        check(owner and owner["status"] == "running" and owner["thread"] == req["thread"],
+              "Expected an active assignment on this thread.")
+    else:
+        check(state["lead"] == req["thread"] and
+              not any(t["status"] in ("running", "reserved") for t in state["tasks"].values()),
+              "Stop specialists before recovering the lead.")
+        owner = state
+    current = owner.get("meter")
+    check(current and current["turn"] == req["finalTurn"] and current["status"] == "open"
+          and not owner.get("transportLost"), "No matching unterminated turn.")
+    owner["transportLost"] = True
+    if owner is not state:
+        owner.update(status="cancelled", finished=now, cost=None, usage=None, overrun=current["overrun"])
+
+
+def coverage(state):
+    """Count each thread once, preferring final usage over a partial event stream."""
+    seen, losses, pending = [], 0, 0
+    for owner in [state, *state["tasks"].values()]:
+        lead = owner is state
+        current = owner.get("meter", {})
+        cost = owner.get("leadCost" if lead else "cost")
+        if owner.get("transportLost"):
+            losses += 1
+        if cost is not None:
+            usage = owner["leadUsage" if lead else "usage"]
+            seen.append((cost, usage["cached"]))
+        else:
+            pending += 1
+            if current.get("measured") or len(current.get("seen", [])) > 1:
+                seen.append((current["charged"], current["cached"]))
+    return dict(netLowerBound=sum(a for a, _ in seen) if seen else None,
+                cachedLowerBound=sum(b for _, b in seen) if seen else None,
+                missingFinal=pending, transportLosses=losses)
+
+
 def update(state, run, action, req, now):
+    if action == "recover":
+        return recover(state, req, now)
     tasks = state["tasks"]
     if action == "close":
         fields(req, ("session", "usage", "balance"), ("finalTurn", "archive"))
         check(not any(t["status"] in ("running", "reserved") for t in tasks.values()), "Stop open threads.")
-        req = dict(req, usage=meter.settle(state, req["usage"], req.get("finalTurn")))
+        if state.get("transportLost"):
+            check(req["usage"] is None and req.get("finalTurn") == state["meter"]["turn"],
+                  "Keep lost lead usage unknown and identify the interrupted turn.")
+        else:
+            req = dict(req, usage=meter.settle(state, req["usage"], req.get("finalTurn")))
         state.update(closed=True, end=now, closing=balance(req["balance"]), leadCost=cost(req["usage"]),
                      leadUsage=req["usage"])
         return
@@ -170,12 +219,22 @@ def update(state, run, action, req, now):
     task = tasks.get(text(req.get("task")))
     check(task is not None, "Unknown task.")
     if action == "reconcile":
-        fields(req, ("session", "task", "usage"))
+        if task.get("transportLost"):
+            fields(req, ("session", "task", "usage", "thread", "finalTurn"))
+            check(req["thread"] == task["thread"] and req["finalTurn"] == task["meter"]["turn"],
+                  "Delayed counters belong to another turn.")
+        else:
+            fields(req, ("session", "task", "usage"))
         value = cost(req["usage"])
         check(task["status"] not in ("running", "reserved") and task["cost"] is None and value is not None,
               "Reconcile a terminated task with complete counters once.")
         if "meter" in task:
             measured = task["meter"]
+            if task.get("transportLost"):
+                last = Usage(**measured["total"]).delta(Usage(**measured["base"]))
+                check(all(req["usage"][key] >= getattr(last, key) for key in ("input", "output", "cached"))
+                      and req["usage"]["input"]-req["usage"]["cached"] >= last.input-last.cached,
+                      "Delayed counters cannot erase observed components.")
             check(value >= measured["charged"] and req["usage"]["cached"] >= measured["cached"],
                   "Reconciliation cannot erase observed usage.")
         original = task["usage"] or {}
@@ -231,7 +290,9 @@ def report(state):
     lead = state.get("leadCost") if state["closed"] else state.get("meter", {}).get("charged")
     discovery = state.get("discoveryCost") if state["target"] else lead
     coordination = None if lead is None or discovery is None else lead - discovery
-    return dict(screen=state.get("screen"), discoveryTokens=discovery, coordinationTokens=coordination,
+    return dict(coverage=coverage(state), leadTransportLost=bool(state.get("transportLost")),
+                leadTurn=state.get("meter", {}).get("turn"),
+                screen=state.get("screen"), discoveryTokens=discovery, coordinationTokens=coordination,
                 metered=sum(m["charged"] for m in meters), meteredCached=sum(m["cached"] for m in meters),
                 session=state["id"], target=state["target"], revision=state["revision"],
                 profile=state["profile"], team=state["team"], mode=state["mode"], strategy=state["strategy"],
@@ -303,6 +364,8 @@ def _transition(db, root, action, req, clock):
                 ledger.execute("INSERT INTO research_sessions VALUES(?,?)", (state["id"], canonical(state)))
             else:
                 check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
+                check(not state.get("transportLost") or action in ("close", "reconcile"),
+                      "Recovered lead cannot start further work.")
                 if action in ("select", "reserve", "revise", "started"):
                     meter.guard(state)
                     check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")

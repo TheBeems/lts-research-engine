@@ -184,6 +184,9 @@ def checkpoint(state, summary, tokens):
                revision=state["revision"], mode=state["mode"], profile=state["strategy"],
                started=utc(state["start"]), ended=utc(state["end"]), tokens=tokens,
                verification="unconfirmed")
+    if tokens is None and "tasks" in state:
+        from .sessions import coverage
+        row["coverage"] = coverage(state)
     if summary is not None:
         row.update(redact(summary))
     else:
