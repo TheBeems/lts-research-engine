@@ -180,6 +180,8 @@ def main(argv=None):
             output = import_module("." + module + "_cli", __package__).execute(args)
             if output is not None:
                 sys.stdout.buffer.write(canonical(output) + b"\n")
+                if args.group == "verification" and args.action == "check" and not output["passed"]:
+                    return 2
             return 0
         if args.group in ("snapshot", "target"):
             from .target_cli import execute

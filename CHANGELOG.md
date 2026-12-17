@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- An [offline verifier for bounded integer certificates](docs/sprint-10e5.md#certificate-verification) with frozen requirements, exhaustive integer replay and separate reviewer and official verdict status.
+
 - An [exact-path screening command](docs/sprint-10e5.md#screening), opt-in GitHub file refresh, definition-aware reuse checks and private rejection records. Session start and select now require a scoped inventory.
 
 - Preselection [discovery and coordination accounting](docs/sprint-10e5.md#round-accounting) and adaptive specialist startup holds with a 12,500-token floor.

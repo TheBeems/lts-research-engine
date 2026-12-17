@@ -8,7 +8,20 @@ from .verification import Outcomes, Scope, replay
 
 
 def commands(groups):
-    cmd = groups.add_parser("verification").add_subparsers(dest="action", required=True).add_parser("explain")
+    actions = groups.add_parser("verification").add_subparsers(dest="action", required=True)
+    for name in ("freeze", "check"):
+        cmd = actions.add_parser(name)
+        cmd.add_argument("snapshot", type=Path)
+        if name == "freeze":
+            cmd.add_argument("target")
+            cmd.add_argument("requirements", type=Path)
+            cmd.add_argument("--output", type=Path, required=True)
+        else:
+            cmd.add_argument("plan", type=Path)
+            cmd.add_argument("certificate", type=Path)
+            cmd.add_argument("--digest", required=True)
+            cmd.add_argument("--author", required=True)
+    cmd = actions.add_parser("explain")
     mode = cmd.add_mutually_exclusive_group(required=True)
     mode.add_argument("--replay", type=Path)
     mode.add_argument("--pr", type=positive)
@@ -21,7 +34,26 @@ def commands(groups):
     cmd.add_argument("--brief", action="store_true")
 
 
+def certificate_command(args):
+    from .certificates import freeze, verify
+    from .config import fingerprint
+    from .ledger import canonical
+    from .target_cli import read_snapshot, require_snapshot
+    with Store(args.config_dir or config_home()) as settings:
+        require_snapshot(settings.bind({})["permissions"])
+    graph, pin = read_snapshot(args.snapshot)
+    if args.action == "freeze":
+        plan = freeze(graph, pin, args.target, parse(args.requirements.read_bytes()))
+        with args.output.open("xb") as stream:
+            stream.write(canonical(plan))
+        return dict(plan=fingerprint(plan), total=plan["total"], target=plan["target"])
+    return verify(graph, pin, parse(args.plan.read_bytes()), args.digest, args.author,
+                  parse(args.certificate.read_bytes()))
+
+
 def execute(args):
+    if args.action in ("freeze", "check"):
+        return certificate_command(args)
     with Store(args.config_dir or config_home()) as settings:
         run = settings.bind({k: vars(args)[k] for k in ("profileId", "teamId") if vars(args).get(k)})
     worker = run["team"]["workers"].get("ci_reader", {})

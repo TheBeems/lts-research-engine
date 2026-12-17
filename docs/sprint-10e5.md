@@ -33,3 +33,30 @@ Pass the same inventory file path as inventory on session start or select. This 
 ### Screening measurements
 
 On 100 synthetic single-file PRs the new path and revision checks took 4.21 ms first, 2.35 ms p95 and 74,524 peak Python bytes versus snapshot-only explanation at 0.013 ms first, 0.0019 ms p95 and 752 bytes. The local inventory measured 7,909 tokens, the screening receipt 78 and the plain snapshot explanation 96. GitHub paging and drift were simulated. No live API latency or model costs are inferred.
+
+## Certificate verification
+
+Use an independent reviewer who has the exact original question and has **not** seen the proposed answer. The reviewer states assumptions, proves the finite domain is appropriate and selects a built-in check. Run from a project with an enabled snapshot route. Keep the emitted plan hash separately before sharing the question with the author. Files are private. Here is a synthetic requirements.json for the sum of all positive divisors.
+
+```json
+{"reviewer":"reviewer-1","assumptions":"All positive integers through 12, including both endpoints","question":{"family":"divisor-sum","upper":12,"sum":12}}
+```
+
+```sh
+lts-research --project . verification freeze snapshot.json catalogue/alpha requirements.json --output plan.json
+lts-research --project . verification check snapshot.json plan.json certificate.json --digest PLAN_SHA256 --author author-1
+```
+
+Use the command's plan digest in both places. The author's certificate.json should contain the complete ordered witness list.
+
+```json
+{"plan":"PLAN_SHA256","author":"author-1","witnesses":[[6],[11]]}
+```
+
+The checker derives divisor pairs independently through the integer square root. Require sum ≤ upper ≤ 100,000 since every candidate divides itself. Alternatively use `{"family":"power-sum","upper":5,"terms":2,"exponent":2}`. Enumerate every positive z through upper and every nondecreasing tuple of 2–8 positive integers strictly below z, repetitions allowed. Keep [z, x₁, …] in enumeration order when the sum of their powers equals the same power of z. Only exponents 1–32 and domains of 1–1,000,000 tuples are supported. The example yields [[5,3,4]] over 20 tuples.
+
+Exit 0 means the finite replay matched. A mismatch returns exit 2 with the first differing zero-based index. Invalid inputs return exit 1. Never execute submitted code. Record the plan, certificate, receipt and review separately. Distinct names and a digest cannot authenticate the people, their independence, the mapping to the declaration or the completeness of a mathematical reduction. The command leaves those judgments open and never issues an official verdict. Revert by retaining files and using the previous CLI without these commands.
+
+### Certificate measurements
+
+Replaying 1,000 candidate integers took 1.45 ms first, 3.17 ms warm p95 and 1,942 peak Python bytes. Hashing only the supplied rows took 0.041 ms first, 0.0049 ms p95 and 512 bytes and provides no independent calculation. The synthetic plan, certificate and receipt measured 126, 50 and 160 tokens respectively versus 40 for the plain hash. Local measurements exclude any later reviewer interaction. Tests compare against literal small domains, tamper with scope and roles, omit or reorder witnesses and exercise both CLI exits across processes.
