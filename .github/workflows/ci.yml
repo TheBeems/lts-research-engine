@@ -91,3 +91,17 @@ jobs:
         with:
           persist-credentials: false
       - run: python tools/check_distribution.py --launchers
+      - name: Test editor in a fresh browser profile
+        shell: bash
+        run: |
+          set -eu
+          python -m venv .cache/ui-test
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            py=.cache/ui-test/Scripts/python.exe
+            channel=msedge
+          else
+            py=.cache/ui-test/bin/python
+            channel=chrome
+          fi
+          "$py" -m pip install --disable-pip-version-check playwright==1.58.0
+          "$py" -B tools/browser_check.py --channel "$channel"

@@ -18,6 +18,8 @@ def parser():
     root.add_argument("--version", action="version", version="%(prog)s 0.1.0.dev1")
     groups = root.add_subparsers(dest="group", required=True)
     editor.commands(root, groups)
+    from . import ui_cli
+    ui_cli.commands(groups)
     from . import search_cli
     search_cli.commands(groups)
     from . import discovery_cli
@@ -140,6 +142,10 @@ def mcp(argv=None):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.group == "ui":
+            from .ui_cli import execute
+            execute(args)
+            return 0
         if args.group in ("vault", "research", "verification", "learning", "catalogue", "wiki", "codex"):
             from importlib import import_module
             module = {"catalogue": "search", "wiki": "discovery", "codex": "discovery"}.get(args.group, args.group)

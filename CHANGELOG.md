@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Local `lts-research ui` profile editor with light and dark themes, source priority, role-specific guidance, history controls and effective permission previews. The browser test measured 63.5 ms p95 to select and render a saved profile.
+
 - Portable CLI and read-only `lts-research-mcp` entry points, a synthetic sample command, [installation and recovery guide](docs/sprint-10a.md) and isolated Windows and Linux package checks. MCP responses matched the reference byte for byte.
 
 - Opt-in observation records, time-split outcome replay and a local evaluation bridge to the frozen policy. Proposals carry regression cases and rollback versions. No live choice or permission changes.

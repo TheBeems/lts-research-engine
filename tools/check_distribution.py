@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import json
+from urllib.request import build_opener, ProxyHandler
 from pathlib import Path
 import re
 import shutil
@@ -83,6 +84,18 @@ def check(stage, launchers):
         call(*cli, "catalogue", "search", "catalogue.sqlite", "demo")
         durations.append(perf_counter()-start)
     report["searchP95Seconds"] = sorted(durations)[18]
+    ui = subprocess.Popen([*cli, "ui"], cwd=stage, stdout=subprocess.PIPE, text=True)
+    try:
+        origin = ui.stdout.readline().strip().split("/#")[0]
+        assert origin.startswith("http://127.0.0.1:")
+        opener = build_opener(ProxyHandler({}))
+        for resource in ("/", "/ui.css", "/labels.js", "/app.js"):
+            with opener.open(origin+resource, timeout=5) as reply:
+                assert reply.status == 200 and reply.read()
+    finally:
+        ui.terminate()
+        ui.wait(timeout=10)
+        ui.stdout.close()
     settings = stage/"settings"/"settings.sqlite3"
     before = settings.read_bytes()
     call(python, "-I", "-m", "pip", "uninstall", "-y", "lts-research-engine")

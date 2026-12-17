@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LTS Research Engine</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/ui.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <aside class="rail">
+    <a class="brand" href="/" aria-label="Research Engine home">
+      <svg viewBox="0 0 42 42" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1">
+        <path d="M7 30 19 8l15 23H7l12-10 15 10M19 8v13"/>
+        <circle cx="7" cy="30" r="3.3"/><circle cx="19" cy="8" r="3.3"/><circle cx="34" cy="31" r="3.3"/><circle cx="19" cy="21" r="3.3"/>
+      </g></svg>
+      <span>LTS<small>Research Engine</small></span>
+    </a>
+    <nav id="nav" aria-label="Workspace"></nav>
+    <div class="railFoot"><span><i class="dot"></i> Local workspace</span><button id="theme"></button></div>
+  </aside>
+  <main>
+    <div id="view" aria-live="polite"></div>
+    <div id="notice" role="status" hidden></div>
+  </main>
+  <dialog id="modal"><form id="form"><h2 id="modalTitle"></h2>
+    <label for="name">Name</label><input id="name" required maxlength="80" autocomplete="off">
+    <p id="modalError" role="alert"></p>
+    <div class="actions"><button id="cancel" type="button">Cancel</button><button type="submit" class="primary">Save</button></div>
+  </form></dialog>
+</body>
+</html>

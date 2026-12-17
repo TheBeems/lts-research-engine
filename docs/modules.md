@@ -2,7 +2,7 @@
 
 [Design](../DESIGN.md) · [Example profiles](../examples/profiles.json) · [Evidence and alternatives](evidence.md)
 
-The CLI implements settings, permission previews and run selection. The graphical editor and runtime behavior below are planned. Preview results reflect declarations only. No adapters, models or credentials are probed.
+The CLI implements settings, permission previews and run selection. The [local browser editor](sprint-10b.md) shares these settings. Live model dispatch remains planned. Preview results reflect declarations only. No adapters, models or credentials are probed.
 
 <a name="cli"></a>
 ## Use the CLI
