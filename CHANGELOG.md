@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Discover public Wiki evidence through role-scoped MCP and HTTP reads, preview selected CLI operations and inspect staged Codex worker settings without launching a model or editing global settings.
+
 - Search pinned snapshots or a rebuildable SQLite FTS5 catalogue through the CLI and read-only MCP. Expand exact records, share compatible reads and optionally query a prepared Hawktalktech 0.1.4 database over persistent stdio.
 
 - Import a local target snapshot, explain exact catalogue and reduction paths, reopen the full statement, rank eligible candidates and preview budgeted dependency plans. Incomplete evidence blocks conclusions. No agents or verification backends start.
