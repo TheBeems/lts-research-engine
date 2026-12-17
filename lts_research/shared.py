@@ -1,0 +1,217 @@
+"""Opt-in shared history. Treat all imported records as untrusted discovery hints."""
+from contextlib import closing
+from datetime import datetime, timezone
+import re
+import sqlite3
+
+from .archive_remote import HISTORY, MAIN, Remote, blob_id, name
+from .config import ConfigError, check, fields, parse
+from .ledger import canonical, digest
+from .project import local
+
+RECORD = re.compile(r"rounds/([A-Za-z0-9_-]+)/record\.json")
+ENTRY = re.compile(r"evidence/((?:proofs|reductions)/[A-Za-z0-9_.-]+)/archive\.json")
+HINTS = ("method", "outcome", "failure", "next", "lemmas")
+SAFE = (ConfigError, OSError, sqlite3.Error, KeyError, ValueError, TypeError, IndexError)
+
+
+def config(root):
+    path = local(root, ".lts/shared.json")
+    if not path.exists():
+        return None
+    data = parse(path.read_bytes())
+    fields(data, ("repo", "id", "autoPR"))
+    name(data["repo"])
+    check(type(data["id"]) is int and type(data["autoPR"]) is bool, "Invalid archive binding.")
+    return data
+
+
+def network(permissions):
+    check(permissions["storage"] == "vault" and permissions["network"]
+          and permissions["providers"].get("github-evidence") == "eligible",
+          "The archive requires writable history, network and GitHub evidence.")
+
+
+def remote(cfg, permissions):
+    network(permissions)
+    return Remote(cfg["repo"], cfg["id"])
+
+
+def problem(target):
+    parts = target.split("/")
+    stem = parts[1] if len(parts) > 1 and parts[0] in ("catalogue", "extra") else parts[-1]
+    return re.split(r"\.(?:R|H)\d+(?:\.|$)", stem.removesuffix(".lean"), maxsplit=1)[0]
+
+
+def extract(path, raw):
+    obj = parse(raw)
+    match = RECORD.fullmatch(path)
+    if match:
+        check(obj["id"] == match[1], "Wrong archive round.")
+        row = {k: obj.get(k) for k in (*HINTS, "target", "revision", "tokens", "verification", "profile")}
+    else:
+        stem = ENTRY.fullmatch(path)[1]
+        check(obj["path"] == stem + ".lean" and re.fullmatch("[0-9a-f]{64}", obj["sha256"]),
+              "Invalid contribution record.")
+        row = dict(target=stem, revision=obj.get("revision"), verification=obj.get("official"),
+                   outcome=obj["status"], method="contribution", tokens=None)
+    check(isinstance(row["target"], str) and 0 < len(row["target"]) <= 2048, "Missing archive target.")
+    check(all(v is None or isinstance(v, str) for k, v in row.items() if k not in ("lemmas", "tokens")),
+          "Invalid research fields.")
+    check(row["tokens"] is None or type(row["tokens"]) is int and row["tokens"] >= 0, "Invalid tokens.")
+    check(row.get("lemmas") is None or isinstance(row["lemmas"], list)
+          and all(isinstance(s, str) for s in row["lemmas"]), "Invalid lemma references.")
+    if "," in row["target"]:
+        row["verification"] = "mixed round; inspect the exact file"
+    return row
+
+
+def cache(root, cfg, write=False):
+    path = local(root, f"vault/shared-{cfg['id']}.sqlite")
+    if not write:
+        return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    return sqlite3.connect(path)
+
+
+def sync(root, cfg, source):
+    """Both refs advance together. Reuse an unchanged tree or a validated row by Git blob."""
+    changed = removed = 0
+    with closing(cache(root, cfg, True)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        heads = {b: source.head(b) for b in (HISTORY, MAIN)}
+        db.execute("CREATE TABLE IF NOT EXISTS refs(branch TEXT PRIMARY KEY, sha TEXT)")
+        db.execute("CREATE TABLE IF NOT EXISTS records(path TEXT PRIMARY KEY, sha TEXT, branch TEXT, data BLOB)")
+        db.execute("CREATE TABLE IF NOT EXISTS targets(root TEXT, path TEXT, PRIMARY KEY(root,path))")
+        old = dict(db.execute("SELECT branch,sha FROM refs"))
+        for branch, head in heads.items():
+            if old.get(branch) == head:
+                continue
+            tree = source.tree(head)
+            pattern = RECORD if branch == HISTORY else ENTRY
+            wanted = {k: v for k, v in tree.items() if pattern.fullmatch(k)}
+            prior = dict(db.execute("SELECT path,sha FROM records WHERE branch=?", (branch,)))
+            for path in prior.keys() - wanted.keys():
+                db.execute("DELETE FROM records WHERE path=?", (path,))
+                db.execute("DELETE FROM targets WHERE path=?", (path,))
+                removed += 1
+            for path, sha in wanted.items():
+                if prior.get(path) == sha:
+                    continue
+                raw = source.blob(sha)
+                row = extract(path, raw)
+                db.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?)", (path, sha, branch, raw))
+                db.execute("DELETE FROM targets WHERE path=?", (path,))
+                for target in row["target"].split(","):
+                    db.execute("INSERT OR IGNORE INTO targets VALUES(?,?)", (problem(target.strip()), path))
+                changed += 1
+            db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))
+        count = db.execute("SELECT count(*) FROM records").fetchone()[0]
+    return dict(heads=heads, fetched=changed, removed=removed, records=count)
+
+
+def history(root, cfg, target):
+    with closing(cache(root, cfg)) as db:
+        hits = []
+        for path, sha, raw in db.execute(
+                "SELECT path,sha,data FROM targets JOIN records USING(path) WHERE root=? "
+                "ORDER BY records.rowid DESC LIMIT 4", (problem(target),)):
+            check(blob_id(raw) == sha, "Corrupt cached record. Rebuild the archive cache.")
+            row = extract(path, raw)
+            short = {k: v[:150] for k, v in row.items() if isinstance(v, str) and v}
+            short["lemmas"] = [s[:80] for s in (row.get("lemmas") or [])[:3]]
+            hits.append(dict(short, path=path, blob=sha, status="revalidate"))
+        return dict(matches=hits[:3], more=len(hits) > 3, verified=False)
+
+
+def insights(root, cfg):
+    """Describe historical methods without training, ranking or imputing outcomes."""
+    with closing(cache(root, cfg)) as db:
+        result = []
+        for path, sha, raw in db.execute("SELECT path,sha,data FROM records WHERE branch=? ORDER BY path", (HISTORY,)):
+            check(blob_id(raw) == sha, "Corrupt cache.")
+            row = extract(path, raw)
+            result.append(dict(path=path, **{k: row[k] for k in ("method", "profile", "tokens",
+                               "failure", "outcome", "verification")}))
+        groups = {}
+        for item in result:
+            k = (item["profile"], item["method"])
+            g = groups.setdefault(k, dict(strategy=k[0], method=k[1], rounds=0, measured=0,
+                                          measuredTokens=0, totalTokens=None))
+            g["rounds"] += 1
+            if item["tokens"] is not None:
+                g["measured"] += 1
+                g["measuredTokens"] += item["tokens"]
+        for group in groups.values():
+            if group["measured"] == group["rounds"]:
+                group["totalTokens"] = group["measuredTokens"]
+        return dict(observations=result, byMethod=list(groups.values()), policyChanged=False)
+
+
+def brief(root, permissions, target, refresh=True):
+    if permissions["storage"] == "none":
+        return None
+    cfg = config(root)
+    if not cfg:
+        return None
+    status = "cached"
+    if refresh:
+        try:
+            sync(root, cfg, remote(cfg, permissions))
+            status = "current"
+        except SAFE:
+            status = "stale"
+    try:
+        prior = history(root, cfg, target) if target else {}
+    except SAFE:
+        return dict(status="unavailable", verified=False)
+    return dict(prior, status=status)
+
+
+def redact(summary):
+    fields(summary, HINTS)
+    check(isinstance(summary["lemmas"], list) and len(summary["lemmas"]) <= 6, "Invalid lemma list.")
+    for value in [summary[k] for k in HINTS[:-1]] + summary["lemmas"]:
+        check(isinstance(value, str) and 0 < len(value) <= 500 and value.isprintable()
+              and not re.search(r"(?i)(?:gh[pousr]_|github[-_ ]pat|bearer |lease[=:]|[A-Z]:[\\/]|/users/|/home/|token=)",
+                                value), "Provide only sanitized research notes.")
+    return summary
+
+
+def checkpoint(state, summary, tokens):
+    def utc(t):
+        return datetime.fromtimestamp(t, timezone.utc).isoformat()
+    row = dict(id=digest(state["id"].encode())[:24], target=state["target"] or "discovery",
+               revision=state["revision"], mode=state["mode"], profile=state["strategy"],
+               started=utc(state["start"]), ended=utc(state["end"]), tokens=tokens,
+               verification="unconfirmed")
+    if summary is not None:
+        row.update(redact(summary))
+    else:
+        row.update(method=state["strategy"], outcome="Closed without research notes", lemmas=[])
+    if len(row["target"]) > 2048:
+        row["target"] = "sha256-" + digest(row["target"].encode())
+    check(re.fullmatch(r"[a-zA-Z0-9_./-]+", row["target"]), "Unsupported target.")
+    return row
+
+
+def submit_round(source, row):
+    key = row["id"]
+    check(re.fullmatch("[0-9a-f]{24}", key), "Invalid checkpoint.")
+    path = f"rounds/{key}/record.json"
+    head = source.head(HISTORY)
+    tree = source.tree(head)
+    raw = canonical(row) + b"\n"
+    report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
+    files = {path: raw, f"rounds/{key}/report.md": report}
+    if path in tree:
+        check(all(tree.get(k) == blob_id(data) for k, data in files.items()), "Conflicting round.")
+        return dict(status="archived", head=head)
+    if "README.md" in tree:
+        index = source.blob(tree["README.md"]).decode()
+        marker = "|---|---|---|---|---|---|---:|"
+        check(index.count(marker) == 1, "Reconcile the round index.")
+        tokens = row["tokens"] if row["tokens"] is not None else "unknown"
+        link = f"| [{key}](rounds/{key}/) | {row['started'][:10]} | {row['target']} | "
+        link += f"[Report](rounds/{key}/report.md) | — | [Record]({path}) | {tokens} |"
+        files["README.md"] = index.replace(marker, marker + "\n" + link).encode()
+    return source.proposal(HISTORY, head, "round/" + key, "docs(round): record " + key, files)

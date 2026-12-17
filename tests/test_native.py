@@ -39,6 +39,21 @@ class Native(unittest.TestCase):
     def call(self, action, **request):
         return transition(self.db, self.root, action, request, lambda: self.now)
 
+    def test_private_archive_survives_offline_close(self):
+        from unittest.mock import patch
+        from lts_research.archive_cli import pending
+        cfg = dict(repo="example/lts-research-vault", id=7, autoPR=True)
+        (self.root/".lts/shared.json").write_bytes(canonical(cfg))
+        install(self.root, self.team)
+        with patch("lts_research.shared.Remote", side_effect=ConfigError("offline")):
+            started = self.call("start", **self.start)
+            self.assertEqual(started["shared"]["status"], "unavailable")
+            closed = self.call("close", session=started["session"], usage=self.usage, balance=55)
+        self.assertEqual(closed, self.call("status"))
+        self.assertTrue(closed["closed"])
+        self.assertEqual(pending(self.root, cfg), [dict(key=closed["archiveKey"], receipt=None)])
+        self.assertEqual(pending(self.root, dict(cfg, id=8)), [])
+
     def begin(self):
         install(self.root, self.team)
         state = self.call("start", **self.start)

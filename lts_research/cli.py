@@ -32,6 +32,8 @@ def parser():
     discovery_cli.commands(groups)
     from . import vault_cli
     vault_cli.commands(groups)
+    from . import archive_cli
+    archive_cli.commands(groups)
     from . import research_cli
     research_cli.commands(groups)
     from . import verification_cli
@@ -174,7 +176,7 @@ def main(argv=None):
             from .ui_cli import execute
             execute(args)
             return 0
-        if args.group in ("vault", "research", "verification", "learning", "catalogue", "wiki", "codex"):
+        if args.group in ("vault", "archive", "research", "verification", "learning", "catalogue", "wiki", "codex"):
             from importlib import import_module
             module = {"catalogue": "search", "wiki": "discovery", "codex": "discovery"}.get(args.group, args.group)
             output = import_module("." + module + "_cli", __package__).execute(args)
@@ -195,7 +197,7 @@ def main(argv=None):
     except ConfigError as exc:
         print(str(exc), file=sys.stderr)
         return 1
-    except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
+    except (ValueError, KeyError, IndexError, TypeError, OSError, sqlite3.Error) as exc:
         # External filenames, raw payloads and malformed input may contain private data.
         print(f"Command rejected ({type(exc).__name__}). Check inputs and destination.",
               file=sys.stderr)
