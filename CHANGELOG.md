@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- A [Vault-first research command and project skill](docs/sprint-10e3.md) that check prior failures, assumptions and artifacts, select one approved method and optionally search SQLite, Hawktalktech and public Wiki sources. Local preparation measured 7.10 ms p95 on 1,001 synthetic attempts.
+
 - Project-local [Codex setup and specialist handoffs](docs/sprint-10e2.md) with an isolated capability check, role-specific settings, durable reservations, independent review briefs and host-reported usage.
 
 - [Private research projects](docs/sprint-10e1.md) with their own Research AGENTS.md, isolated settings, optional pilot history and offline diagnostics. The development checkout keeps its engineering instructions.

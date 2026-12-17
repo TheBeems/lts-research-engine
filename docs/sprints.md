@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10D are complete. S10 remains open through 10E.6. Live evaluation and a release require a separate decision. The Wiki read path is working. Live model dispatch needs separate runtime validation because the isolated host did not advertise two example model IDs. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10E.3 are complete. S10 remains open. Next is 10E.4, five separately authorized pilot rounds. Live evaluation and a release require a separate decision. The Wiki read path is working. Live model dispatch needs separate runtime validation because the isolated host did not advertise two example model IDs. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -171,7 +171,7 @@ Four independent changes cover the offline build. A simulation cannot establish 
 | 10D | Cross-platform integration, offline team evaluation and stability | [Implemented](sprint-10d.md) |
 | 10E.1 | Private research workspace, research instructions and local diagnostics | [Implemented](sprint-10e1.md) |
 | 10E.2 | Codex-native roles, bounded delegation and usage reporting | [Implemented](sprint-10e2.md) |
-| 10E.3 | Vault-first research, local search, authorized providers and method selection | Planned |
+| 10E.3 | Vault-first research, local search, authorized providers and method selection | [Implemented](sprint-10e3.md) |
 | 10E.4 | Five separately authorized live pilot rounds with real usage and recovery | Deferred |
 | 10E.5 | Prospectively compare the old harness and three teams on distinct matched roots | Deferred |
 | 10E.6 | Independent onboarding, recovery checks and release decision | Deferred |
@@ -188,7 +188,7 @@ Four independent changes cover the offline build. A simulation cannot establish 
 
 **10E.2 evidence.** [Host check, shared limits and measured native handoffs](sprint-10e2.md). Check actual host capabilities separately from delegation. Reject unsupported models, inherited access, stale revisions and budget overruns. Measure start and result processing, brief tokens and missing usage. Keep unsupported live validation explicit.
 
-**10E.3 test plan.** Recover a synthetic failure, change an assumption and require revalidation. Test source denial before reads, scoped public evidence, isolated review and one approved method. Measure retrieval p95 and complete payloads including expansions.
+**10E.3 evidence.** [Prior work, source checks and full payload costs](sprint-10e3.md). Recover a synthetic failure, change an assumption and require revalidation. Test source denial before reads, scoped public evidence, isolated review and one approved method. Measure retrieval p95 and complete payloads including expansions.
 
 **Live decision.** Only after separate authorization, record usage coverage and verification scope in five rounds. Pre-register family matching, budgets, outcome windows and stop rules before the comparison. Begin with ten distinct roots per arm as an exploratory sample. Track verified closures, reductions, points, corrections and duplicates per measured allowance, tokens per result and time to first useful finding. Preserve unknowns. Keep learning observational until prospective evidence permits advice. Adaptation, importing prior private history and publication each require a separate decision.
 
