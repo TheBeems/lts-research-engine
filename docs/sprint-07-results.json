@@ -1,0 +1,93 @@
+{
+  "result": {
+    "cases": {
+      "handoff": [
+        {
+          "max_ns": 33000,
+          "median_ns": 25800.0,
+          "n": 100,
+          "p95_ns": 29600
+        }
+      ]
+    },
+    "checks": {
+      "audit": {
+        "sha256": "f96b65d8965d2ad91a684f5b0621486ee631ccb22a01e5cac2376fc95316bea3",
+        "tokens": {
+          "all": 10536,
+          "author": 3584,
+          "changes": 2718,
+          "delegation": 3696,
+          "diagnosticInitial": 501,
+          "lead": 1372,
+          "logs": 10377,
+          "review": 7088,
+          "selected": 2692
+        }
+      },
+      "cases": 24,
+      "seed": 173,
+      "simulatedCycles": 20,
+      "teams": {
+        "advanced-2": {
+          "first": 62,
+          "peak": 2,
+          "serial": 664,
+          "serialFirst": 64,
+          "serialQueue": 63,
+          "totalQueue": 60,
+          "waves": 662
+        },
+        "advanced-5": {
+          "first": 62,
+          "peak": 3,
+          "serial": 664,
+          "serialFirst": 64,
+          "serialQueue": 63,
+          "totalQueue": 0,
+          "waves": 602
+        },
+        "balanced-5": {
+          "first": 62,
+          "peak": 3,
+          "serial": 664,
+          "serialFirst": 64,
+          "serialQueue": 63,
+          "totalQueue": 0,
+          "waves": 602
+        },
+        "solo-5": {
+          "first": 62,
+          "peak": 1,
+          "serial": 484,
+          "serialFirst": 64,
+          "serialQueue": 63,
+          "totalQueue": 60,
+          "waves": 482
+        }
+      }
+    },
+    "environment": {
+      "cpu": "ARM64",
+      "os": "win32",
+      "python": "3.14.3"
+    },
+    "measurements": {
+      "liveAgents": null,
+      "liveLean": null,
+      "manual": {
+        "max_ns": 21500,
+        "median_ns": 18200.0,
+        "n": 100,
+        "p95_ns": 20600
+      },
+      "offStarts": 0
+    },
+    "passed": true,
+    "peak_rss_bytes": 44785664,
+    "revision": "dff7942e781ca8b298c932cdee51b456f6843ffb",
+    "suite": "S07",
+    "v": 1
+  },
+  "sha256": "4897470fa95dce8c754b592957544f674bfe61c0cb28bcf6a19219aae6eecf84"
+}

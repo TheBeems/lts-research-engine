@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 17 December 2026, [previous plan edb670f](https://github.com/TheBeems/lts-research-engine/tree/edb670f60deb4090268d4c979479c16eb6c2c6ad). S00 through S06 are complete. S07–S10 remain four planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. The Wiki read path is working. S07 needs separate runtime validation because the isolated host did not advertise two example model IDs. The estimate covers the simulated fallback. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan c2d43c7](https://github.com/TheBeems/lts-research-engine/tree/c2d43c7d8f92052351568e9546f6622a21ec4784). S00 through S07 are complete. S08–S10 remain three planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. The Wiki read path is working. S07 needs separate runtime validation because the isolated host did not advertise two example model IDs. The estimate covers the simulated fallback. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -19,14 +19,14 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | [x] | [S04](#s04) | [Scorecard](sprint-04.md) · Search locally, compare providers and expand one result | S03 |
 | [x] | [S05](#s05) | [Scorecard](sprint-05.md) · Retrieve live Wiki evidence and preview a Codex team | S04 |
 | [x] | [S06](#s06) | [Scorecard](sprint-06.md) · Resume an interrupted investigation from a private Vault | S03 |
-| [ ] | [S07](#s07) | Coordinate a bounded team, review a result and test optional Lean diagnostics | S05, S06 |
+| [x] | [S07](#s07) | [Scorecard](sprint-07.md) · Coordinate a bounded team, review a result and test optional Lean diagnostics | S05, S06 |
 | [ ] | [S08](#s08) | Match an official verdict to the precise file and attempt | S03, S07 |
 | [ ] | [S09](#s09) | Compare strategies without changing live decisions | S07, S08 |
 | [ ] | [S10](#s10) | Edit a team and compare three configurations end to end | S01–S09 |
 
-The numbers in S07–S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
+The numbers in S08–S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
 
-Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S07–S10 describe proposed interfaces.
+Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S08–S10 describe proposed interfaces.
 
 <a name="s00"></a>
 ## S00 · Engineering foundation
@@ -126,7 +126,7 @@ Keep [all four choices](../examples/run.json) independent. Bind the profile and 
 - **Performance.** Select guidance and assemble a handoff from 100 registered excerpts and a 1,000-node graph. Target under 100 ms p95 locally. Measure time to first useful experiment separately in the paired agent pilot. Require zero backend startup cost while off. Measure cold launch, warm diagnostic p95, peak memory and teardown separately per permitted backend. Require zero orphan workers over 20 simulated on/off cycles. Compare serial and parallel makespan, queue delay and time to first useful result. Require zero leaked workers or slots after cancellation.
 - **Token efficiency.** Compare loading all permitted references with one selected excerpt plus justified follow-ups. Target at least 60% fewer guide tokens and 20% fewer uncached input plus output tokens through the first correct test. Score the same cases blind. Preserve detection of every critical scope error and record extra reads and corrections. Require zero local-tool tokens while off. For 20 synthetic diagnostic changes, target 50% fewer tokens than full logs while retaining exact locations and failing messages. Sum every participant and abandoned route. Report delegation and review costs per independently correct result.
 
-**Exit evidence.** Research beta. Demonstrate a failed approach, a preserved weaker result and a new test that directly addresses the break. Publish only synthetic examples and aggregate evaluation. Label simulated and live backend results separately. Ship static drafting if live execution remains unverified.
+**Exit evidence.** [Candidate dff7942](https://github.com/TheBeems/lts-research-engine/commit/dff7942e781ca8b298c932cdee51b456f6843ffb) · [Scorecard](sprint-07.md) · [Measurements](sprint-07-results.json). All 24 structured scope cases passed. Handoff p95 was 0.030 ms. Simulated team payloads fell from 26,276 to 18,432 tokens. Static drafting ships with live models and local Lean unverified.
 
 <a name="s08"></a>
 ## S08 · Official verification and trustworthy outcomes
