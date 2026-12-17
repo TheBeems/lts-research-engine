@@ -13,6 +13,7 @@ python -B -m lts_research bench verify --suite S01 --offline
 python -B -m lts_research bench verify --suite S02 --offline
 python -B -m lts_research bench verify --suite S03 --offline
 python -B -m lts_research bench verify --suite S04 --offline
+python -B -m lts_research bench verify --suite S05 --offline
 git diff --check
 ```
 

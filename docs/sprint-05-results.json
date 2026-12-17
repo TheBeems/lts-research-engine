@@ -1,0 +1,103 @@
+{
+  "result": {
+    "cases": {
+      "page": [
+        {
+          "max_ns": 3410800,
+          "median_ns": 317050.0,
+          "n": 100,
+          "p95_ns": 427300
+        }
+      ],
+      "team": [
+        {
+          "max_ns": 3937300,
+          "median_ns": 1751550.0,
+          "n": 100,
+          "p95_ns": 2896700
+        }
+      ]
+    },
+    "checks": {
+      "audit": {
+        "sha256": "1f8c5fad2e6c87b360e74df0b7c32e98f3ae62b045e514d8ad27269d348273ca",
+        "tokens": {
+          "ci_reader": 405,
+          "delivered": 404,
+          "duplicate": 205,
+          "lean_formalizer": 402,
+          "lean_formalizer_schemas": 77,
+          "proof_reviewer": 409,
+          "proof_reviewer_schemas": 77,
+          "raw": 1254,
+          "reducer": 397,
+          "reducer_schemas": 190,
+          "search_engineer": 398,
+          "search_engineer_schemas": 190,
+          "strategist": 395,
+          "strategist_schemas": 190,
+          "wiki_scout": 393,
+          "wiki_scout_schemas": 188
+        }
+      },
+      "fetches": [
+        1,
+        2
+      ],
+      "seed": 173,
+      "verified": true
+    },
+    "environment": {
+      "cpu": "ARM64",
+      "os": "win32",
+      "python": "3.14.3"
+    },
+    "measurements": {
+      "files": 9,
+      "inheritedMcpServers": 0,
+      "modelCalls": 0,
+      "registeredSkills": {
+        "ci_reader": [],
+        "lead": [
+          "template/research-progress"
+        ],
+        "lean_formalizer": [
+          "template/proof-architecture",
+          "template/lean-formalization",
+          "lean4/draft"
+        ],
+        "proof_reviewer": [
+          "lean4/review",
+          "template/finite-certificates"
+        ],
+        "reducer": [
+          "template/mathematical-research",
+          "template/earlier-together-inside",
+          "template/arithmetic-tensor-geometry",
+          "template/finite-certificates"
+        ],
+        "search_engineer": [
+          "template/mathematical-research",
+          "template/earlier-together-inside",
+          "template/arithmetic-tensor-geometry",
+          "template/finite-certificates"
+        ],
+        "strategist": [
+          "template/mathematical-research",
+          "template/earlier-together-inside",
+          "template/arithmetic-tensor-geometry",
+          "template/finite-certificates"
+        ],
+        "wiki_scout": [
+          "template/research-triage"
+        ]
+      }
+    },
+    "passed": true,
+    "peak_rss_bytes": 53121024,
+    "revision": "8007baf55a4e402c65dc53ec201a3feec1f5bc79",
+    "suite": "S05",
+    "v": 1
+  },
+  "sha256": "c46e99a3f0ccb6f7fabe9bad78197a40fcca9b32313857b2bc5df68da5dbae67"
+}

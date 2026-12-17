@@ -31,6 +31,8 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 <a name="offline-runner"></a>
 ### Offline runner
 
+[S05](sprint-05.md) covers public wiki discovery and staged codex previews. Use the offline verify, compare and report commands with `--suite S05`.
+
 [S04](sprint-04.md) covers offline search and compact results. Use the offline verify, compare and report commands with `--suite S04`.
 
 Use Python 3.11 or newer. These commands work from the checkout. An optional installation via `python -m pip install .` inside a virtual environment also exposes `lts-research` in place of `python -m lts_research`. Packaging may fetch build tools. The runner has no third-party runtime dependencies. S01 covers offline replay. [S02](sprint-02.md) covers configuration and run previews. [S03](sprint-03.md) checks the imported graph, exact paths, ready tasks and brief sizes. Use the same verify, compare and report commands with `--suite S03`. The S03 runner generates its own fixtures.
