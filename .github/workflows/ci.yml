@@ -43,7 +43,7 @@ jobs:
           fi
       - name: Run offline Node tests
         run: node --test
-      - name: Run offline Python tests and verify S01 through S06
+      - name: Run offline Python tests and verify S01 through S07
         run: |
           python3 -B -m unittest discover -s tests -v
           python3 -B -m lts_research bench verify --suite S01 --offline
@@ -52,6 +52,7 @@ jobs:
           python3 -B -m lts_research bench verify --suite S04 --offline
           python3 -B -m lts_research bench verify --suite S05 --offline
           python3 -B -m lts_research bench verify --suite S06 --offline
+          python3 -B -m lts_research bench verify --suite S07 --offline
       - name: Smoke-test the packaged console entry point outside the checkout
         run: |
           python3 -m venv "$RUNNER_TEMP/engine"
@@ -70,3 +71,5 @@ jobs:
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" vault init history --profile deep-research
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" vault record history pinned.json catalogue/alpha "$GITHUB_WORKSPACE/examples/attempt.json" targets.json --assumptions "positive n" --profile deep-research
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" vault import history copy --dry-run
+          engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" research next pinned.json catalogue/alpha "$GITHUB_WORKSPACE/examples/experiment.json" --skill template/mathematical-research
+          engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" research simulate pinned.json catalogue/alpha/r/x --profile deep-research --tokens 6000 --seconds 900

@@ -6,6 +6,10 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Shared snapshot route checks for research, target and Vault commands, including pre-read role validation for research.
+
+- Static research beta with individually selected reading cards, one active experiment, draft and review handoffs, a shared-ledger team simulator and simulated Lean diagnostics. Local execution stays off.
+
 - Private Vault with append-only attempts, verified artifacts, archive import and dry run, disposable search, exact resume, worker recovery and separate reviewer briefs.
 
 - Discover public Wiki evidence through role-scoped MCP and HTTP reads, preview selected CLI operations and inspect staged Codex worker settings without launching a model or editing global settings.
@@ -30,6 +34,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
 
 ### Performance
+
+- [Sprint 07](docs/sprint-07.md) cut synthetic guide traffic by 74.4% and whole handoff traffic by 29.9%. No live model or Lean timings.
 
 - [Sprint 06](docs/sprint-06.md) verified the selected 1 MiB artifact in 5.70 ms p95 on resume. The synthetic handoff saved 49.2% through the next test.
 

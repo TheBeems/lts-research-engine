@@ -2,7 +2,7 @@
 
 [Architecture](../DESIGN.md) · [Decision](decisions/0002-research-teams.md) · [Module controls](modules.md) · [Codex examples](../examples/codex/README.md) · [Evaluation](benchmark-protocol.md#team-evaluation)
 
-[CLI team editing](modules.md#cli) and offline previews are available. The runtime contract below describes planned execution. The team JSON files supply the installed templates. [Staged Codex files and isolated configuration checks](sprint-05.md) are available. No agent starts during preview.
+[CLI team editing](modules.md#cli) and offline previews are available. The [simulator](sprint-07.md) tests the runtime contract below. Live dispatch remains planned. The team JSON files supply the installed templates. [Staged Codex files and isolated configuration checks](sprint-05.md) are available. No agent starts during preview.
 
 ## Four choices per run
 

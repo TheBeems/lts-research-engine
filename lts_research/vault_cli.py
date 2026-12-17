@@ -2,10 +2,10 @@
 from pathlib import Path
 import sys
 
-from .config import check, parse
+from .config import parse
 from .ledger import digest
 from .store import Store, config_home
-from .target_cli import read_snapshot
+from .target_cli import read_snapshot, require_snapshot
 from .vault import access, actor, archive, target, transfer
 
 
@@ -42,7 +42,7 @@ def execute(args):
     write = action in ("init", "record", "rebuild")
     access(mode, write)
     if action in ("record", "resume"):
-        check(run["permissions"]["providers"]["snapshot"] == "eligible", "Enable snapshots.")
+        require_snapshot(run["permissions"])
         graph, pin = read_snapshot(args.snapshot)
         current = target(graph.open(args.target), pin, args.assumptions)
     with archive(args.directory, mode, create=action == "init", write=write) as db:

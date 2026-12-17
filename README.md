@@ -4,7 +4,7 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). The ai
 
 [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions/0001-delivery.md)
 
-[Record and resume private research](docs/sprint-06.md)
+[Record and resume private research](docs/sprint-06.md) · [Plan and review experiments](docs/sprint-07.md)
 
 ## Choose your own setup
 
@@ -72,11 +72,12 @@ python -m lts_research bench verify --suite S03 --offline
 python -m lts_research bench verify --suite S04 --offline
 python -m lts_research bench verify --suite S05 --offline
 python -m lts_research bench verify --suite S06 --offline
+python -m lts_research bench verify --suite S07 --offline
 ```
 
 The [offline runner](docs/benchmark-protocol.md#offline-runner) generates and checks target, search and agent fixtures. It compares optional metrics against mandatory budget accounting. See the [scorecard](docs/sprint-01.md) for measured costs and limits.
 
-Local Lean is off by default. Saving a request for it shows an unavailable backend. Hawktalktech requires a separately prepared local installation and an authorized route. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
+Local Lean is off by default. Saving a request for it shows a blocked backend. Hawktalktech requires a separately prepared local installation and an authorized route. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
 
 Run the 20 synthetic policy checks and the example consistency tests with Node.js 20 or newer. CI uses Node.js 24. No packages are required.
 
@@ -94,7 +95,7 @@ The [implementation plan](docs/sprints.md) starts with Sprint 00 and retains ten
 |---|---|
 | [S00](docs/sprints.md#s00) | Engineering foundation, automated checks, changelog and PR workflow |
 | [S01–S04](docs/sprints.md#s01) | Offline alpha with personal profiles, separate run controls, exact targets and fast local search |
-| [S05–S07](docs/sprints.md#s05) | Research beta with live discovery, private recovery, method selection and optional local diagnostics |
+| [S05–S07](docs/sprints.md#s05) | Research beta with live discovery, private recovery, method selection and simulated diagnostics |
 | [S08–S09](docs/sprints.md#s08) | Official evidence tracking and observation of alternative strategies |
 | [S10](docs/sprints.md#s10) | Profile editor and release candidate tested on Windows and Linux |
 

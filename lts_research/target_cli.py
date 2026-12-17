@@ -17,17 +17,25 @@ def read_snapshot(path, expected=None):
     return Graph(envelope["snapshot"]), pin
 
 
+def require_snapshot(access, reader=None):
+    roles = access["roles"]
+    if reader is not None:
+        check(reader in roles, "Unknown snapshot reader.")
+        roles = {reader: roles[reader]}
+    routes = [role["operations"]["problem.search"] for role in roles.values()
+              if "problem.search" in role["operations"]]
+    check(access["providers"].get("snapshot") == "eligible"
+          and any(route["primary"] == "snapshot" or "snapshot" in route["fallbacks"]
+                  for route in routes), "Select a profile with a snapshot search route.")
+
+
 def execute(args):
     with Store(args.config_dir or config_home()) as db:
         choices = {k: vars(args)[k] for k in ("profileId", "teamId", "researchMode", "searchStrategy")
                    if vars(args).get(k) is not None}
         run = db.bind(choices)
     access = run["permissions"]
-    routes = [role["operations"]["problem.search"] for role in access["roles"].values()
-              if "problem.search" in role["operations"]]
-    check(access["providers"].get("snapshot") == "eligible"
-          and any(route["primary"] == "snapshot" or "snapshot" in route["fallbacks"]
-                  for route in routes), "Select a profile with a snapshot search route.")
+    require_snapshot(access)
     if args.group == "snapshot":
         data = parse(args.file.read_bytes())
         graph = Graph(data)

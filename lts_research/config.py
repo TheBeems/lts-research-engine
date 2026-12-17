@@ -184,7 +184,7 @@ def resolve_profile(profile, registry=PROVIDERS, unavailable=()):
         roles[name] = {"operations": routes, "skills": grants["skills"]}
     lean = profile["localLean"]
     return {"providers": states, "roles": roles, "localLean": {
-        **lean, "effective": False, "status": "unavailable until S07" if lean["enabled"] else "off"},
+        **lean, "effective": False, "status": "blocked in static build" if lean["enabled"] else "off"},
         **{k: profile[k] for k in ("network", "storage", "learning", "output", "performance")}}
 
 
