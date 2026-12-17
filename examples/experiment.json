@@ -1,0 +1,9 @@
+{
+  "route": "enumerate all positive naturals",
+  "rival": "use irreflexivity after substitution",
+  "prediction": "substituting zero gives 0 < 0",
+  "test": "try the equality n = 0",
+  "stop": "stop when the required strict inequality fails",
+  "survives": "every checked positive input was nonzero",
+  "unboundedValues": "n has no upper bound"
+}

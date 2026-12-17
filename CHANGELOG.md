@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Static research beta with individually selected reading cards, one active experiment, draft and review handoffs, a shared-ledger team simulator and simulated Lean diagnostics. Local execution stays off.
+
 - Private Vault with append-only attempts, verified artifacts, archive import and dry run, disposable search, exact resume, worker recovery and separate reviewer briefs.
 
 - Discover public Wiki evidence through role-scoped MCP and HTTP reads, preview selected CLI operations and inspect staged Codex worker settings without launching a model or editing global settings.
