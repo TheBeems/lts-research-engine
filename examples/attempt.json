@@ -1,0 +1,15 @@
+{
+  "worker": "synthetic-author", "role": "lead", "task": "alpha-1",
+  "facts": {
+    "mechanism": "enumerate small naturals",
+    "scope": "positive n only",
+    "falsifier": "positive n equal to zero",
+    "observedBreak": "the search has no upper bound",
+    "survives": "the order hypothesis rules out zero",
+    "nextTest": "substitute n = 0 into the strict inequality",
+    "unresolved": ["prove contradiction from 0 < 0"],
+    "evidence": "examples/targets.json#catalogue/alpha",
+    "level": "primary_only", "brief": "Check the root directly."
+  },
+  "usage": {"input": null, "output": null, "cached": null}
+}

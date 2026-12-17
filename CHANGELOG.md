@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Private Vault with append-only attempts, verified artifacts, archive import and dry run, disposable search, exact resume, worker recovery and separate reviewer briefs.
+
 - Discover public Wiki evidence through role-scoped MCP and HTTP reads, preview selected CLI operations and inspect staged Codex worker settings without launching a model or editing global settings.
 
 - Search pinned snapshots or a rebuildable SQLite FTS5 catalogue through the CLI and read-only MCP. Expand exact records, share compatible reads and optionally query a prepared Hawktalktech 0.1.4 database over persistent stdio.
@@ -28,6 +30,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
 
 ### Performance
+
+- [Sprint 06](docs/sprint-06.md) verified the selected 1 MiB artifact in 5.70 ms p95 on resume. The synthetic handoff saved 49.2% through the next test.
 
 - [Sprint 05](docs/sprint-05.md) measured 0.43 ms p95 local page processing and 2.90 ms p95 team generation. Shortlist and full declaration payloads used 404 of 1,254 synthetic response tokens. The isolated Codex host did not advertise all example models.
 
