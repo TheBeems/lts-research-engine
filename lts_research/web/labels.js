@@ -1,5 +1,8 @@
 // English names are independent of stored IDs. Keep fallbacks readable for new entries.
 export const labels = {
+  wiki_scout:'Wiki scout', search_engineer:'Search engineer', proof_reviewer:'Proof reviewer',
+  lean_formalizer:'Lean formalizer', ci_reader:'CI reader', 'one-proof-away':'One Proof Away',
+  'quick-wins':'Quick Wins', 'own-tree-close':'Own tree close', 'reuse-close':'Reuse close',
   snapshot: 'Pinned snapshots', sqlite: 'SQLite catalogue', hawktalk: 'Hawktalktech MCP',
   'wiki-mcp': 'LTS Wiki MCP', 'wiki-http': 'LTS Wiki HTTP', 'lts-cli': 'Left to Solve CLI',
   'github-evidence': 'GitHub evidence', 'problem.search': 'Search problems',

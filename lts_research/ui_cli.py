@@ -5,12 +5,14 @@ from pathlib import Path
 import secrets
 import sqlite3
 
-from .config import ConfigError, check, fields, parse
+from .config import MODELS, ConfigError, check, fields, parse
+from .editor import positive
 from .ledger import canonical
 from .store import Store, config_home
 from .workspace import Workspace
 
-ASSETS = {"/":"index.html", "/app.js":"app.js", "/ui.css":"ui.css", "/labels.js":"labels.js"}
+ASSETS = {"/":"index.html", "/app.js":"app.js", "/ui.css":"ui.css", "/labels.js":"labels.js",
+          "/teams.js":"teams.js", "/views.js":"views.js", "/shared.js":"shared.js"}
 TYPES = {".html":"text/html", ".js":"text/javascript", ".css":"text/css"}
 MAX_BODY = 128 * 1024
 
@@ -87,10 +89,17 @@ def port_number(raw):
 def commands(groups):
     cmd = groups.add_parser("ui", help="open a private, local browser workspace")
     cmd.add_argument("--port", type=port_number, default=0)
+    cmd.add_argument("--snapshot", type=Path, help="pinned local JSON, default synthetic demo")
+    cmd.add_argument("--vault", type=Path, help="read-only history directory")
+    cmd.add_argument("--evidence", type=Path, help="offline verification replay document")
+    cmd.add_argument("--limit", type=positive, default=5, help="simulated host capacity")
+    cmd.add_argument("--unavailable-model", choices=MODELS, action="append", default=[])
 
 
 def execute(args):
-    with create(args.config_dir or config_home(), args.port) as server:
+    workspace = Workspace(snapshot=args.snapshot, vault=args.vault, evidence=args.evidence,
+                          limit=args.limit, unavailable=args.unavailable_model)
+    with create(args.config_dir or config_home(), args.port, workspace) as server:
         print(server.origin+"/#"+server.key, flush=True)
         try:
             server.serve_forever()

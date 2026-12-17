@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- A [local workspace](docs/sprint-10c.md) for visual team editing, independent run settings, offline plans, read-only Vault recovery and evidence insights. Opening personal profiles and teams took 62.4 and 75.9 ms p95 respectively in a 100-entry Edge test.
+
 - Local `lts-research ui` profile editor with light and dark themes, source priority, role-specific guidance, history controls and effective permission previews. The browser test measured 63.5 ms p95 to select and render a saved profile.
 
 - Portable CLI and read-only `lts-research-mcp` entry points, a synthetic sample command, [installation and recovery guide](docs/sprint-10a.md) and isolated Windows and Linux package checks. MCP responses matched the reference byte for byte.

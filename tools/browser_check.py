@@ -144,6 +144,110 @@ class Demo:
                 expect(p.locator("#access")).to_contain_text("Off")
         return key
 
+    def teams(self):
+        with self.open() as p:
+            expect(p.get_by_text("First ranked target")).to_be_visible()
+            self.shot(p, "dashboard")
+            p.get_by_role("button", name="Teams", exact=True).click()
+            for name in ("solo", "advanced", "balanced"):
+                p.locator("#pick").select_option(name)
+                expect(p.locator("#access")).to_have_attribute("data-ready",name)
+                team = self.command("team","show",name)["settings"]
+                expect(p.get_by_label("Concurrent agents")).to_have_value(str(team["maxActiveAgents"]))
+                expect(p.locator("[data-worker]")).to_have_count((1+len(team["specialists"]))*2)
+            self.shot(p, "teams")
+            p.get_by_role("button", name="New team").click()
+            expect(p.locator("#access")).to_contain_text("1 of 1")
+            p.get_by_label("Enable Proof reviewer").click()
+            p.get_by_label("Concurrent agents").select_option("2")
+            p.get_by_label("Proof reviewer reasoning").select_option("max")
+            p.get_by_label("Proof reviewer model").select_option("gpt-6-luna")
+            expect(p.locator("#access")).to_contain_text("reasoning effort")
+            expect(p.get_by_label("Proof reviewer reasoning")).to_have_value("")
+            p.get_by_label("Proof reviewer reasoning").select_option("medium")
+            expect(p.locator("#access")).to_contain_text("2 of 2")
+            p.get_by_role("button", name="Save as",exact=True).click()
+            p.locator("#name").fill("Test & check")
+            p.locator("dialog").get_by_role("button", name="Save",exact=True).click()
+            expect(p.locator("#badge")).to_have_text("Revision 1")
+            key = p.locator("#pick").input_value()
+            settings = self.command("team","show",key)["settings"]
+            assert settings["specialists"] == {"proof_reviewer":dict(model="gpt-6-luna",reasoningEffort="medium")}
+            self.command("run","select","--team",key)
+        with self.open("--limit","1","--unavailable-model","gpt-6-luna") as p:
+            p.get_by_role("button", name="Teams", exact=True).click()
+            expect(p.locator("#pick")).to_have_value(key)
+            expect(p.locator("#access")).to_contain_text("1 of 2")
+            expect(p.locator("#access")).to_contain_text("Model unavailable")
+            expect(p.locator("#access")).to_contain_text("Pending")
+            p.get_by_role("button",name="Dark mode").click()
+            p.set_viewport_size({"width":390, "height":844})
+            self.shot(p,"teams-dark")
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        return key
+
+    def research(self, profile, team):
+        with self.open() as p:
+            p.get_by_text("Inspect target").click()
+            expect(p.locator("#detail")).to_contain_text("catalogue/alpha/r/x")
+            for field,value in (("researchMode","quick"),("searchStrategy","quick-wins")):
+                p.locator(f'[name="{field}"]').select_option(value)
+                expect(p.locator("#targets")).to_contain_text("Apply these settings")
+                p.get_by_text("Apply settings").click()
+                expect(p.locator("#detail")).to_contain_text("Exact target")
+                run = self.command("run","preview")
+                assert run["teamId"] == team and run["profileId"] == profile
+                assert run[field] == value and run["researchMode"] == "quick"
+            expect(p.locator("#detail")).to_contain_text("extra/beta")
+            p.get_by_label("Find target").fill("alpha/r/x")
+            p.get_by_role("button",name="Search",exact=True).click()
+            expect(p.locator("#detail")).to_contain_text("catalogue/alpha/r/x")
+            p.get_by_text("Simulate plan").click()
+            expect(p.locator("#result")).to_contain_text("Pending")
+            assert "undefined" not in p.locator("#view").inner_text()
+            self.shot(p,"research")
+            p.locator("#tokens").fill("1")
+            expect(p.locator("#result")).to_be_empty()
+            p.get_by_text("Simulate plan").click()
+            expect(p.locator("#notice")).to_contain_text("budget")
+            p.locator("[name=profileId]").select_option("deep-research")
+            p.locator("[name=teamId]").select_option("balanced")
+            p.get_by_text("Apply settings").click()
+            expect(p.locator("#detail")).to_contain_text("extra/beta")
+            p.set_viewport_size({"width":390,"height":844})
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        run = self.command("run","preview")
+        assert run["profileId"]=="deep-research" and run["teamId"]=="balanced"
+
+    def history(self):
+        history, snapshot = self.dir/"history", self.dir/"pinned"
+        self.command("snapshot","sample","--output",snapshot)
+        self.command("vault","init",history)
+        self.command("vault","record",history,snapshot,"catalogue/alpha","examples/attempt.json",
+                     "examples/targets.json","--assumptions","positive n")
+        self.command("vault","rebuild",history)
+        original = (history/"history.sqlite").read_bytes()
+        with self.open("--vault",history,"--snapshot",snapshot,"--evidence","examples/verdict.json") as p:
+            p.get_by_text("enumerate small naturals").click()
+            expect(p.locator("#attempt")).to_contain_text("the search has no upper bound")
+            p.get_by_label("Search history").fill("enumerate")
+            p.get_by_role("button", name="Search",exact=True).click()
+            expect(p.locator("#attempt")).to_contain_text("enumerate small naturals")
+            p.locator("#assumptions").fill("positive n")
+            p.get_by_text("Verify and resume").click()
+            expect(p.locator("#resume")).to_contain_text("prove contradiction")
+            self.shot(p,"vault")
+            p.locator("#assumptions").fill("all n")
+            expect(p.locator("#resume")).to_be_empty()
+            p.get_by_text("Verify and resume").click()
+            expect(p.locator("#resume")).to_contain_text("Revalidation required")
+            p.get_by_role("button", name="Insights",exact=True).click()
+            expect(p.locator("#view")).to_contain_text("0 of 1 records measured")
+            expect(p.locator("#view")).to_contain_text("reductions/fixture.R1.lean")
+            assert "undefined" not in p.locator("#view").inner_text()
+            self.shot(p,"insights")
+        assert (history/"history.sqlite").read_bytes()==original
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -155,7 +259,8 @@ def main():
         browser = pw.chromium.launch(channel=args.channel, headless=True)
         try:
             app = Demo(Path(tmp), browser, args.screenshots)
-            app.profiles()
+            app.research(app.profiles(), app.teams())
+            app.history()
             if args.measure:
                 # Create the independent population in one process. The test only uses the public UI to open it.
                 def generate(kind):
@@ -169,6 +274,7 @@ with Store(Path(sys.argv[1])) as db:
                     return json.loads(subprocess.check_output([sys.executable, "-B", "-c", code,
                                                               app.dir/"settings", kind]))
                 app.measure("profile",lambda:generate("profile"))
+                app.measure("team",lambda:generate("team"))
             print("Passed browser checks", browser.version)
         finally:
             browser.close()

@@ -126,7 +126,8 @@ dialog .actions {justify-content:flex-end}
   nav button {flex:none}
   .tabs {flex-wrap:wrap;gap:0 16px;padding:4px 14px}
   .tabs button {padding:9px 0 7px}
-  nav {grid-row:2;grid-column:span 2;display:flex;overflow:auto}
+  nav {grid-row:2;grid-column:span 2;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rail nav button {padding:9px 3px;justify-content:center;font-size:.86rem}
   .rail button {width:auto;padding:9px 10px;font-size:.92rem;gap:6px}
   .railFoot {margin:0}.railFoot span {display:none}
   #view {padding:22px 14px 50px}
@@ -136,3 +137,62 @@ dialog .actions {justify-content:flex-end}
   .row .actions {gap:4px}.row .actions button {font-size:.78rem;padding:5px}
   #notice {width:90%}
 }
+.tabs[hidden] {display:none}
+@media(min-width:761px) {
+  #nav button[data-nav=profiles] {margin-top:24px;position:relative}
+  #nav button[data-nav=profiles]::before {content:"";position:absolute;inset:-15px 10px auto;height:1px;background:#ffffff24}
+}
+.dash,.stamps {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;align-items:start}
+.dash.research {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.stack {display:flex;flex-direction:column;gap:20px;min-width:0}
+.dash>*,.pad,header {overflow-wrap:anywhere;min-width:0}
+.dash+.panel,.panel+.dash,#view>div>.panel+.panel {margin-top:20px}
+.stamps {grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;margin-bottom:22px}
+.stamp,.pad {padding:16px 22px 19px}
+.stamp .stat {font-weight:600;color:var(--muted);font-size:.92rem;padding:0}
+.stamp .icon {color:var(--accent)}
+.stamp b {display:block;font-size:1.9rem;font-weight:650;letter-spacing:-.04em;margin-top:3px}
+.cap {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  padding:15px 22px;border-bottom:1px solid var(--line)}
+.cap .link {padding:2px 0}
+.entry {width:100%;padding:14px 22px;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;
+  white-space:normal;gap:13px;font-size:.95rem}
+.entry:last-child {border-bottom:0}
+.entry .icon {color:var(--accent)}
+.entry small {font-weight:400}
+.entry.selected {background:var(--wash);box-shadow:inset 4px 0 var(--accent)}
+.entry:focus-visible {outline-offset:-4px}
+.focus {position:relative;padding:26px 28px;background:radial-gradient(circle at 85% 50%,#116454,#123b3d 57%);color:white;border:none}
+.focus>div {position:relative;z-index:1;max-width:70%}
+.focus h2 {margin:9px 0 4px;font-size:1.65rem;line-height:1.23}
+.focus p {color:#d7eae8;font-size:.94rem}
+.eyebrow {color:#aaeed7;text-transform:uppercase;letter-spacing:.1em;font-size:.77rem;font-weight:650}
+.go {background:#b3f1db;color:#093e38;border:0;margin-top:6px}
+.orb {position:absolute;width:47%;right:-4%;top:50%;transform:translateY(-50%);fill:none;stroke:#95fbe1;stroke-opacity:.45;stroke-width:.85}
+.stars {fill:#c7ffeb;stroke:none}
+.lineage {display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:15px 0}
+.lineage span {padding:4px 9px;border-radius:6px;font-size:.82rem;background:var(--wash);color:var(--accent)}
+.focus .lineage span {background:#ffffff17;color:#ddfff2}
+.lineage .icon {width:15px}
+pre,code {display:block;font: .9rem/1.65 ui-monospace,Consolas,monospace;white-space:pre-wrap;
+  overflow-wrap:anywhere;padding:12px;background:var(--soft);border:1px solid var(--line);border-radius:8px;margin:12px 0}
+.pad>h3:first-child {margin-top:0}
+.spaced {margin:14px 0}
+.worker {border-bottom:1px solid var(--line)}
+.worker:last-child,.worker>.row {border:0}
+.agentFields {display:grid;gap:16px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);padding:0 22px 19px 76px}
+progress {accent-color:var(--green);height:12px;width:100%;margin-bottom:6px}
+@media(max-width:990px) {
+  .dash,.dash.research {grid-template-columns:minmax(0,1fr)}
+  .stamps {gap:12px}.stamp {padding:14px}
+}
+@media(max-width:600px) {
+  .agentFields {padding:0 16px 16px;grid-template-columns:minmax(0,1fr);gap:10px}
+  .stamps {grid-template-columns:1fr}
+  .stamp {display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px 16px}
+  .stamp .icon {display:none}.stamp b {grid-column:2;grid-row:span 2;font-size:1.45rem;margin:0 0 0 12px}
+  .focus,.cap,.pad,.entry {padding:16px}
+  .focus>div {max-width:100%}.orb {opacity:.25;width:65%;right:-16%}
+  .row button {white-space:normal}
+}
+@media(max-width:350px) {.rail nav .icon {display:none}}
