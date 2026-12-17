@@ -1,0 +1,139 @@
+from pathlib import Path
+import tempfile
+import tomllib
+import unittest
+from unittest.mock import patch
+
+from lts_research.codex_preview import CONFIG, assess, changes, generate, stage, validate
+from lts_research.config import ConfigError, MODELS, TEMPLATES, parse
+from lts_research.discovery import Discovery, Evidence, PublicWiki, page_check
+from lts_research.discovery_bench import DETAIL, Fixture, HITS, burst
+from lts_research.ledger import canonical
+from lts_research.reads import Reads
+from lts_research.store import Store
+
+
+def atlas(node="ABC.abc.R1.H2", offset=0):
+    return dict(items=[dict(problemId="ABC.abc", node=node, reduction={"id": "ABC.abc.R1"})],
+                offset=offset, total=2, hasMore=offset == 0)
+
+
+class DiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.store = self.enterContext(Store(self.home))
+        self.run_config = self.store.bind({"profileId": "deep-research"})
+        self.fixture = Fixture()
+        self.reads = self.enterContext(Reads())
+        self.discovery = Discovery(self.run_config, self.reads, self.fixture)
+
+    def test_four_projections(self):
+        for op, raw in (("lemma.search", HITS), ("lemma.read", DETAIL),
+                        ("atlas.list", canonical(atlas())),
+                        ("frontier", canonical(dict(items=[dict(problemId="X", leaves=[
+                            dict(node="X.R1.H1"), dict(node="X.R1.H2")])], hasMore=False)))):
+            ev = Evidence("wiki-http", op, "rev", raw, "ready")
+            view = ev.view()
+            self.assertFalse(view["verified"])
+            self.assertEqual(ev.raw, raw)
+            if op == "lemma.read":
+                self.assertEqual(view["evidence"], parse(DETAIL))
+            if op == "lemma.search":
+                self.assertTrue(view["rows"][0][-1])
+            if op == "atlas.list":
+                self.assertIsNone(view["rows"][0][-1])
+            if op == "frontier":
+                self.assertEqual(len(view["rows"][0][1]), 2)
+        cli = Evidence("lts-cli", "preview.search", "unknown", canonical("X…")).view()
+        self.assertFalse(cli["eligible"] or cli["verified"])
+
+    def test_pages(self):
+        page_check(atlas(), 0, 1)
+        for data in (atlas("ABC.abc…"), atlas("ABC.abc.R…"), dict(atlas(), items=[]),
+                     dict(atlas(), offset=1), dict(atlas(), hasMore=False)):
+            with self.assertRaises(ConfigError):
+                page_check(data, 0, 1)
+        with patch.object(self.fixture, "read", side_effect=[
+                canonical(atlas()), canonical(atlas("ABC.abc.R1.H3", 1))]):
+            pages = self.discovery.atlas("scout", limit=1, pages=2)
+            self.assertEqual(len(pages), 2)
+        with patch.object(self.fixture, "read", return_value=canonical(atlas(offset=1))):
+            with self.assertRaisesRegex(ConfigError, "Repeated"):
+                self.discovery.atlas("scout", limit=1, pages=2)
+
+    def test_access_and_external_failures(self):
+        with patch.object(self.fixture, "revision") as revision, patch("subprocess.run") as cli:
+            for role, op in (("scout", "lemma.read"), ("lead", "preview.search"),
+                             ("researcher", "atlas.list")):
+                with self.assertRaises(ConfigError):
+                    self.discovery.read(role, op, "100")
+            revision.assert_not_called()
+            cli.assert_not_called()
+        for code in (403, 429):
+            with patch("lts_research.discovery.HTTPSConnection") as constructor:
+                conn = constructor.return_value
+                conn.getresponse.return_value.status = code
+                with self.assertRaisesRegex(ConfigError, str(code)):
+                    PublicWiki.request("/api/info")
+                self.assertEqual(conn.request.call_count, 1)
+                conn.request.side_effect = TimeoutError()
+                with self.assertRaisesRegex(ConfigError, "timeout"):
+                    PublicWiki.request("/api/info")
+        with patch.object(self.fixture, "revision", side_effect=["old", "new"]):
+            with self.assertRaisesRegex(ConfigError, "Index changed"):
+                self.discovery.read("scout", "lemma.search", "power", provider="wiki-http")
+
+    def test_mcp_scope_and_order(self):
+        with patch.object(self.fixture, "read", return_value=canonical(
+                dict(result=dict(structuredContent=dict(problemId="other", indexCommit="old"))))) as source:
+            with self.assertRaises(ConfigError):
+                self.discovery.read("scout", "atlas.target", "ABC.abc")
+            self.assertEqual(source.call_args.args[0], "wiki-mcp")
+        with self.assertRaises(ConfigError):
+            self.discovery.read("scout", "atlas.target", "ABC…")
+        self.assertEqual(self.discovery.read("researcher", "lemma.search", "power").provider, "wiki-mcp")
+        with self.assertRaises(ConfigError):
+            self.discovery.read("researcher", "lemma.read", "8002", provider="wiki-http")
+
+    def test_interleaving(self):
+        self.assertEqual([burst(1), burst(2)], [1, 2])
+
+    def test_restricted_preview(self):
+        import subprocess
+        from lts_research.discovery import preview
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"table")) as call:
+            self.assertEqual(parse(preview("python", "preview.frontier", "", 4, 0)), "table")
+            self.assertEqual(call.call_args.args[0][-5:], ["frontier", "--offset", "0", "--limit", "4"])
+            with self.assertRaises(ConfigError):
+                preview("python", "submit", "", 1, 0)
+
+
+class HostTests(unittest.TestCase):
+    def test_staged_variants_and_overrides(self):
+        for key, slots in (("solo", 0), ("balanced", 2), ("advanced", 4)):
+            team = TEMPLATES["team"][key]
+            files = generate(team)
+            cfg = tomllib.loads(files[CONFIG])
+            self.assertEqual(cfg["agents"].get("max_concurrent_threads_per_session", 0), slots)
+            self.assertEqual(len(files), 9 if slots else 2)
+            if slots:
+                reviewer = tomllib.loads(files[".codex/agents/lts_proof_reviewer.toml"])
+                self.assertEqual(reviewer["model_reasoning_effort"], "max" if slots == 4 else "high")
+            self.assertTrue(assess(files, team, cfg, MODELS, [])["settingsMatch"])
+            self.assertFalse(assess(files, team, cfg, {}, [])["settingsMatch"])
+            self.assertFalse(assess(files, team, cfg, MODELS, ["ambient"])["settingsMatch"])
+            self.assertFalse(assess(files, team, dict(cfg, model="other"), MODELS, [])["settingsMatch"])
+            with self.assertRaises(ConfigError):
+                validate(dict(files, extra="secret"), team)
+
+    def test_preview_never_overwrites_or_starts(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("subprocess.Popen") as child:
+            root = Path(tmp) / "preview"
+            files = generate(TEMPLATES["team"]["balanced"])
+            stage(files, root)
+            self.assertEqual(changes(files, root), "")
+            (root / CONFIG).write_text("private setting")
+            self.assertNotIn("private setting", changes(files, root))
+            with self.assertRaises(FileExistsError):
+                stage(files, root)
+            child.assert_not_called()

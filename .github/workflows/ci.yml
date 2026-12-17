@@ -43,13 +43,14 @@ jobs:
           fi
       - name: Run offline Node tests
         run: node --test
-      - name: Run offline Python tests and verify S01 through S04
+      - name: Run offline Python tests and verify S01 through S05
         run: |
           python3 -B -m unittest discover -s tests -v
           python3 -B -m lts_research bench verify --suite S01 --offline
           python3 -B -m lts_research bench verify --suite S02 --offline
           python3 -B -m lts_research bench verify --suite S03 --offline
           python3 -B -m lts_research bench verify --suite S04 --offline
+          python3 -B -m lts_research bench verify --suite S05 --offline
       - name: Smoke-test the packaged console entry point outside the checkout
         run: |
           python3 -m venv "$RUNNER_TEMP/engine"
@@ -64,3 +65,4 @@ jobs:
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" catalogue build pinned.json --output search.sqlite
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" catalogue search search.sqlite ℕ
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" catalogue detail search.sqlite catalogue/alpha/r/x
+          engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" codex preview --team advanced --stage "$RUNNER_TEMP/staged"

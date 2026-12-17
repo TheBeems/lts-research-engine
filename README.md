@@ -33,9 +33,11 @@ See the [example run](examples/run.json). Switch from One Proof Away to Countere
 
 Choose [Solo](examples/teams/solo.json) for one lead, [Balanced](examples/teams/balanced.json) for up to three active agents or [Advanced](examples/teams/advanced.json) for up to five. Balanced is the default for new selections. Only assign specialists when their work could change the next decision. A team cannot enable tools or grant independent verification.
 
-See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The scheduler and Codex adapter are planned.
+See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The preview adapter is available. Model dispatch remains outside the preview.
 
 ## Current prototype
+
+[Public Wiki reads and Codex previews](docs/sprint-05.md) are optional. Inspect a team offline with `python -m lts_research codex preview --team balanced`. The isolated host probe reports unsupported models without selecting replacements.
 
 [Offline search](docs/sprint-04.md) supports a local SQLite index, flat snapshots and optional Hawktalktech search. Use `catalogue serve` for the read-only MCP interface.
 
@@ -66,6 +68,7 @@ python -m lts_research bench verify --suite S01 --offline
 python -m lts_research bench verify --suite S02 --offline
 python -m lts_research bench verify --suite S03 --offline
 python -m lts_research bench verify --suite S04 --offline
+python -m lts_research bench verify --suite S05 --offline
 ```
 
 The [offline runner](docs/benchmark-protocol.md#offline-runner) generates and checks target, search and agent fixtures. It compares optional metrics against mandatory budget accounting. See the [scorecard](docs/sprint-01.md) for measured costs and limits.

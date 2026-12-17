@@ -1,6 +1,6 @@
 # Codex research examples
 
-These are static, project-scoped examples for a separate, trusted research workspace. The repository's [development rules](../../AGENTS.md) remain in force here. No sample activates an agent, installs tools, changes global settings or grants access to the Vault. The engine adapter and its configuration preview are planned for [S05](../../docs/sprints.md#s05).
+These are static, project-scoped examples for a separate, trusted research workspace. The repository's [development rules](../../AGENTS.md) remain in force here. No sample activates an agent, installs tools, changes global settings or grants access to the Vault. Use the [S05 adapter](../../docs/sprint-05.md) to preview settings or test a temporary Codex home.
 
 ## Choose one variant
 

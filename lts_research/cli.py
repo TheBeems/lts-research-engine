@@ -20,6 +20,8 @@ def parser():
     editor.commands(root, groups)
     from . import search_cli
     search_cli.commands(groups)
+    from . import discovery_cli
+    discovery_cli.commands(groups)
     snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
     incoming = snapshots.add_parser("import", help="validate and pin a local JSON snapshot")
     incoming.add_argument("file", type=Path)
@@ -118,9 +120,9 @@ def write_report(args, report):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
-        if args.group == "catalogue":
-            from .search_cli import execute
-            output = execute(args)
+        if args.group in ("catalogue", "wiki", "codex"):
+            from . import search_cli, discovery_cli
+            output = (search_cli if args.group == "catalogue" else discovery_cli).execute(args)
             if output is not None:
                 sys.stdout.buffer.write(canonical(output) + b"\n")
             return 0
