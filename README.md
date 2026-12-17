@@ -37,6 +37,8 @@ Choose [Solo](examples/teams/solo.json) for one lead, [Balanced](examples/teams/
 
 See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The preview adapter is available. Model dispatch remains outside the preview.
 
+[Install, verify and recover](docs/sprint-10a.md)
+
 ## Current prototype
 
 [Public Wiki reads and Codex previews](docs/sprint-05.md) are optional. Inspect a team offline with `python -m lts_research codex preview --team balanced`. The isolated host probe reports unsupported models without selecting replacements.
