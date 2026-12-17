@@ -5,7 +5,7 @@ import sqlite3
 from time import time
 from uuid import uuid4
 
-from . import meter
+from . import meter, reuse
 from .config import check, fields, parse
 from .ledger import Usage, canonical, digest
 from .native import files_for, inspect
@@ -106,21 +106,23 @@ def reserve(state, run, req, now):
     used = 0 if review else state["leadTokens"]
     used += sum(t.get("cost") if t.get("cost") is not None else t["reserved"]
                 for t in tasks.values() if (t["role"] == "proof_reviewer") == review)
-    check(used+positive(req["tokens"]) <= pool, "Protect review and closeout tokens.")
+    reserved = positive(req["tokens"]) + reuse.STARTUP
+    check(used+reserved <= pool, "Protect review and closeout tokens.")
     deadline = now+positive(req["seconds"])
     check(deadline <= state["start"]+(state["deadline"]-state["start"])*(.9 if review else .7),
           "Protect review and closeout time.")
     graph, _ = read_snapshot(Path(text(req["snapshot"])), state["snapshot"])
     row = graph.open(state["target"])
     key = uuid4().hex
-    tasks[key] = dict(role=role, question=qid, status="reserved", reserved=req["tokens"], after=after,
+    tasks[key] = dict(role=role, question=qid, status="reserved", reserved=reserved, after=after,
+                      startupTokens=reuse.STARTUP, workTokens=req["tokens"],
                       deadline=deadline, model=worker["model"], effort=worker["reasoningEffort"])
     # Reviewer input never contains the caller's question, proposal, Vault or transcript.
     brief = dict(task=key, session=state["id"], target=row["id"], revision=row["revision"], pin=row["pin"],
                  statement=row["statement"], definitions=row["definitions"], source=row["source"],
                  question="Derive requirements from the original question independently." if review else question,
                  tokens=req["tokens"], deadline=deadline, evidenceOnly=True)
-    return dict(agent_type="lts_"+role, fork_turns="none", message=canonical(brief).decode(),
+    return dict(startupTokens=reuse.STARTUP, reserved=reserved, agent_type="lts_"+role, fork_turns="none", message=canonical(brief).decode(),
                 task=key, deadline=deadline, expectedModel=worker["model"],
                 expectedEffort=worker["reasoningEffort"], dispatched=False)
 
@@ -173,14 +175,15 @@ def update(state, run, action, req, now):
     check(status in ("cancelled", "failed", "ok"), "Invalid task outcome.")
     req = dict(req, usage=meter.settle(task, req["usage"], req.get("finalTurn")))
     if status == "ok" and "meter" in task:
-        check(task["meter"]["status"] == "completed" and req["usage"] is not None,
+        check(task["meter"]["status"] == "completed" and req["usage"] is not None
+              and task.get("lastRevision") != task["meter"]["turn"],
               "Incomplete or interrupted host result.")
     charge = cost(req["usage"])
     overrun = charge is not None and charge > task["reserved"]
     if status == "ok":
         check(task["status"] == "running", "Missing host start confirmation.")
         task["resultDigest"] = digest(text(req.get("result")).encode())
-        if now >= task["deadline"] or run is None or run["digest"] != state["digest"] or overrun:
+        if now >= task["deadline"] or run is None or run["digest"] != state["digest"] or overrun or task.get("unapprovedRevision"):
             status = "quarantined"
     task.update(status=status, finished=now, cost=charge, overrun=overrun, usage=req["usage"])
 
@@ -225,7 +228,7 @@ def transition(db, root, action, req, clock=time):
             if action == "status":
                 return report(state) if state else {"session": None}
             run = None
-            if action in ("start", "reserve", "started") or req.get("status") == "ok":
+            if action in ("start", "reserve", "revise", "started") or req.get("status") == "ok":
                 run = current(db, root, selection)
             dispatch = None
             if action == "start":
@@ -234,7 +237,7 @@ def transition(db, root, action, req, clock=time):
                 ledger.execute("INSERT INTO research_sessions VALUES(?,?)", (state["id"], canonical(state)))
             else:
                 check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
-                if action in ("reserve", "started"):
+                if action in ("reserve", "revise", "started"):
                     meter.guard(state)
                     check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")
                     check(state["start"] <= now < state["deadline"] and balance(req["balance"]) > state["reserve"],
@@ -242,6 +245,8 @@ def transition(db, root, action, req, clock=time):
                 if action == "meter":
                     fields(req, ("session", "event"))
                     dispatch = meter.ingest(state, req["event"])
+                elif action == "revise":
+                    dispatch = reuse.revise(state, req, now)
                 elif action == "reserve":
                     dispatch = reserve(state, run, req, now)
                 else:

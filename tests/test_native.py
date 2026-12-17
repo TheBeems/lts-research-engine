@@ -27,7 +27,7 @@ class Native(unittest.TestCase):
                          model="gpt-6.3-astra", effort="high", isolated=True, cancellation=True,
                          extraCreditsDisabled=True)
         self.start = dict(host=self.host, snapshot=str(self.snapshot), target="catalogue/alpha", seconds=600,
-                          tokens=10000, leadTokens=2000, balance=75, reserve=35, limit=4, authorized=True)
+                          tokens=30000, leadTokens=2000, balance=75, reserve=35, limit=4, authorized=True)
         self.usage = dict(input=250, cached=50, output=100)
 
     def call(self, action, **request):
@@ -101,7 +101,7 @@ class Native(unittest.TestCase):
 
     def test_missing_cost_and_late_work(self):
         self.begin()
-        for bad in (dict(tokens=5500), dict(seconds=421), dict(balance=35), dict(after=["missing"])):
+        for bad in (dict(tokens=15500), dict(seconds=421), dict(balance=35), dict(after=["missing"])):
             with self.assertRaises(ConfigError):
                 self.worker(**bad)
         key = self.worker()
@@ -144,7 +144,7 @@ class Native(unittest.TestCase):
     def test_overrun_blocks_work_and_never_approves_a_result(self):
         self.begin()
         key = self.worker()
-        state = self.finish(key, usage=dict(input=400, cached=0, output=101))
+        state = self.finish(key, usage=dict(input=4900, cached=0, output=101))
         self.assertTrue(state["overrun"])
         self.assertEqual(state["tasks"][key]["status"], "quarantined")
         with self.assertRaises(ConfigError):
@@ -171,5 +171,5 @@ class Native(unittest.TestCase):
             self.call("reconcile", **request)
         other = self.worker(question="Another route")
         self.finish(other, usage=None)
-        state = self.call("reconcile", session=self.sid, task=other, usage=dict(input=601, cached=0, output=0))
+        state = self.call("reconcile", session=self.sid, task=other, usage=dict(input=5101, cached=0, output=0))
         self.assertEqual(state["tasks"][other]["status"], "quarantined")

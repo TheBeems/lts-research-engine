@@ -58,6 +58,8 @@ def ingest(state, event):
         if turn not in meter["seen"]:
             check(not meter["seen"] or usage(meter) is not None, "Reconcile the previous turn.")
             check(not meter.get("overrun"), "Reservation exceeded.")
+            if meter["seen"] and "workTokens" in owner and owner.get("lastRevision") != meter["turn"]:
+                owner["unapprovedRevision"] = True
             meter["seen"].append(turn)
             meter.update(status="open", measured=False, turn=turn)
     check(meter and meter["turn"] == turn, "Missing or stale turn start.")
@@ -70,12 +72,15 @@ def ingest(state, event):
         meter["status"] = kind
     uncached, cached, output = Usage(**meter["total"]).delta(Usage(**meter["base"])).totals()
     meter.update(charged=uncached+output, cached=cached, overrun=uncached+output > limit)
+    if owner is not state and len(meter["seen"]) == 1 and usage(meter):
+        owner.update(firstTurnCost=meter["charged"], firstTurnCached=meter["cached"])
     return dict(turn=turn, status=meter["status"], charged=meter["charged"], cached=cached,
-                pending=usage(meter) is None, overrun=meter["overrun"])
+                pending=usage(meter) is None, overrun=meter["overrun"], stop=bool(owner.get("unapprovedRevision") or meter["overrun"]))
 
 
 def guard(state):
     for owner in [state, *state["tasks"].values()]:
+        check(not owner.get("unapprovedRevision"), "Stop unapproved follow-up work.")
         meter = owner.get("meter")
         if meter and (owner is state or owner.get("status") == "running"):
             check(not meter["overrun"] and (meter["status"] == "open" or meter["measured"]),
