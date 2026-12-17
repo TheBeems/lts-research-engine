@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- A paired [offline team comparison](docs/sprint-10d.md) on 30 synthetic roots, a separate exhaustive checker, a fresh-process recovery test and installed-package validation on Windows and Ubuntu.
+
 - A [local workspace](docs/sprint-10c.md) for visual team editing, independent run settings, offline plans, read-only Vault recovery and evidence insights. Opening personal profiles and teams took 62.4 and 75.9 ms p95 respectively in a 100-entry Edge test.
 
 - Local `lts-research ui` profile editor with light and dark themes, source priority, role-specific guidance, history controls and effective permission previews. The browser test measured 63.5 ms p95 to select and render a saved profile.
@@ -44,6 +46,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
 
 ### Performance
+
+- [Sprint 10D](docs/sprint-10d.md) reduced synthetic message tokens from 830,391 to 343,569 across 90 pairs. Filtering subsequent handoffs in the reference narrows the difference to 16.3%. Live savings remain unknown.
 
 - [Sprint 09](docs/sprint-09.md) measured 0.88–3.66% paired median overhead across four synthetic traces. Observation adds zero prompt tokens and makes no live change.
 

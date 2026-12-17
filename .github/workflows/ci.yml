@@ -55,7 +55,7 @@ jobs:
           python3 -B -m lts_research bench verify --suite S07 --offline
           python3 -B -m lts_research bench verify --suite S08 --offline
           python3 -B -m lts_research bench verify --suite S09 --offline
-            python3 -B -m lts_research bench verify --suite S10 --offline
+          python3 -B -m lts_research bench verify --suite S10 --offline
       - name: Smoke-test the packaged console entry point outside the checkout
         run: |
           python3 -m venv "$RUNNER_TEMP/engine"

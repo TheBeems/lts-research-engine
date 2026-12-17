@@ -41,7 +41,7 @@ See the [orchestration design](docs/orchestration.md) and [Codex examples](examp
 
 From the checkout with Python 3.11 or newer, run `python -m lts_research ui`. Open the private link in your browser. The demo uses synthetic targets. Explore the dashboard, change **Profiles** and **Teams**, then apply your choices in **Research**. Simulations start no workers. Stop the server with Ctrl+C.
 
-[Install, verify and recover](docs/sprint-10a.md) · [Edit profiles in your browser](docs/sprint-10b.md) · [Configure a team and explore local research](docs/sprint-10c.md)
+[Install, verify and recover](docs/sprint-10a.md) · [Edit profiles in your browser](docs/sprint-10b.md) · [Configure a team and explore local research](docs/sprint-10c.md) · [Offline team evaluation and stability](docs/sprint-10d.md)
 
 ## Current prototype
 
@@ -81,6 +81,7 @@ python -m lts_research bench verify --suite S06 --offline
 python -m lts_research bench verify --suite S07 --offline
 python -m lts_research bench verify --suite S08 --offline
 python -m lts_research bench verify --suite S09 --offline
+python -m lts_research bench verify --suite S10 --offline
 ```
 
 The [offline runner](docs/benchmark-protocol.md#offline-runner) generates and checks target, search and agent fixtures. It compares optional metrics against mandatory budget accounting. See the [scorecard](docs/sprint-01.md) for measured costs and limits.
@@ -105,6 +106,6 @@ The [implementation plan](docs/sprints.md) starts with Sprint 00 and retains ten
 | [S01–S04](docs/sprints.md#s01) | Offline alpha with personal profiles, separate run controls, exact targets and fast local search |
 | [S05–S07](docs/sprints.md#s05) | Research beta with live discovery, private recovery, method selection and simulated diagnostics |
 | [S08–S09](docs/sprints.md#s08) | Official evidence tracking and observation of alternative strategies |
-| [S10](docs/sprints.md#s10) | Profile editor and release candidate tested on Windows and Linux |
+| [S10](docs/sprints.md#s10) | Local editors, packaging and [offline evaluation](docs/sprint-10d.md) on Windows and Linux. Live evaluation and release deferred. |
 
 Keep personal research records, database files and credentials outside the repository. Use synthetic fixtures for tests.
