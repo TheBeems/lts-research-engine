@@ -1,0 +1,32 @@
+{
+  "scope": {
+    "pr": 123,
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "path": "reductions/fixture.R1.lean",
+    "repository": "lefttosolve2/open-math-agents"
+  },
+  "events": [
+    {
+      "kind": "proof",
+      "scope": {
+        "pr": 123,
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "path": "reductions/fixture.R1.lean",
+        "repository": "lefttosolve2/open-math-agents"
+      },
+      "source": "official_ci",
+      "run": 1,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "files": [
+        {
+          "file": "reductions/fixture.R1.lean",
+          "verdict": "rejected",
+          "reason": "Demo.lean:5:4 expected Nat"
+        }
+      ],
+      "evidence": "fixture/1/attempts/1"
+    }
+  ]
+}

@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Read-only GitHub evidence for exact upstream math files, scoped outcome replay, deterministic polling delays and deduplicated CI reader handoffs. Local diagnostics cannot establish acceptance.
+
 - Shared snapshot route checks for research, target and Vault commands, including pre-read role validation for research.
 
 - Static research beta with individually selected reading cards, one active experiment, draft and review handoffs, a shared-ledger team simulator and simulated Lean diagnostics. Local execution stays off.
