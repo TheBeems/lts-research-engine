@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- [On-demand private note search and follow-up ranking](docs/sprint-10e5f.md) for open leaves under evidenced merged reductions. Compact lookup stays unchanged.
+
 - An optional [private GitHub Vault](docs/sprint-10e5e.md) with incremental synchronization, compact research history, a durable round queue, opt-in private PRs, a check of exact reviewed files after squash merge and observational method summaries. Existing projects stay disconnected until explicitly linked. No public delivery or policy changes.
 
 - Private [prospective comparisons](docs/sprint-10e5.md#prospective-comparisons) for the legacy harness and three engine teams or multiple strategies under one team. Observe retains missing costs and withholds rates on incomplete studies.

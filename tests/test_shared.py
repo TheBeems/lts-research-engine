@@ -34,7 +34,7 @@ class Source:
     def head(self, branch):
         return self.heads[branch]
 
-    def blob(self, sha):
+    def blob(self, sha, limit=524288):
         self.reads += 1
         return self.blobs[sha]
 
@@ -56,6 +56,67 @@ class Shared(unittest.TestCase):
 
     def sync(self):
         return shared.sync(self.root, CFG, self.src)
+
+    def test_optional_notes_are_scoped_bounded_and_invalidated(self):
+        from lts_research import notes
+        self.src.add("research-vault", "rounds/q/results.md",
+                     b"See [proof](../other/H2.md) [bad](../../secret/H2.md)")
+        self.src.add("research-vault", "rounds/other/H2.md", b"Threshold 9876. " + b"a"*500)
+        self.src.add("research-vault", "rounds/secret/H2.md", b"hidden")
+        self.sync()
+        before = shared.history(self.root, CFG, "alpha")
+        with self.assertRaises(ConfigError):
+            notes.search(self.root, CFG, "alpha", "9876")
+        self.assertEqual(notes.index(self.root, CFG, "alpha", self.src)["files"], 3)
+        hit = notes.search(self.root, CFG, "extra/alpha/R1/H2", "9876")
+        self.assertEqual(hit["matches"][0]["path"], "rounds/other/H2.md")
+        self.assertLessEqual(len(hit["matches"][0]["excerpt"]), 320)
+        self.assertFalse(hit["verified"])
+        for phrase in ("hidden", '9876" OR "missing'):
+            self.assertFalse(notes.search(self.root, CFG, "alpha", phrase)["matches"])
+        self.assertEqual(before, shared.history(self.root, CFG, "alpha"))
+        with self.assertRaises(ConfigError):
+            notes.search(self.root, CFG, "beta", "9876")
+        self.src.heads["research-vault"] = "9"*40
+        self.src.trees["9"*40] = {}
+        self.sync()
+        with self.assertRaises(ConfigError):
+            notes.search(self.root, CFG, "alpha", "9876")
+
+    def test_only_exact_merged_parent_can_surface_open_leaves(self):
+        from lts_research.continuations import followups
+        from lts_research.target_fixture import document, record
+        from lts_research.targets import Graph
+        path = "reductions/alpha.R1.lean"
+        self.src.add("main", "evidence/reductions/alpha.R1/archive.json",
+                     canonical(dict(path=path, sha256="a"*64, status="reviewed")))
+        self.sync()
+        parent = "extra/alpha/R1"
+        root = record("extra/alpha", children=[parent, "extra/alpha/R2"])
+        branch = record(parent, "reduced", children=[parent+"/H1", parent+"/H2"], parent=root)
+        leaf = record(parent+"/H1", parent=branch)
+        sibling = record(parent+"/H2", "proved", parent=branch)
+        alt = record("extra/alpha/R2", parent=root)
+        graph = Graph(document([root, branch, leaf, sibling, alt]))
+        item = dict(target=parent, repository="lefttosolve2/open-math-agents",
+                    owner="example", pr=12, head="b"*40, merge="c"*40,
+                    path=path, mainSha256="a"*64, base="main", state="merged")
+        def run(**changes):
+            data = dict(snapshot="p", revision=graph.revision, merges=[dict(item, **changes)])
+            return followups(self.root, CFG, graph, "p", data, "example")
+        result = run()
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["candidates"][0]["target"], leaf["id"])
+        self.assertEqual(result["candidates"][0]["remainingSiblings"], [])
+        self.assertFalse(result["publicAuthorized"])
+        for change in (dict(state="accepted"), dict(mainSha256="b"*64), dict(owner="other"),
+                       dict(path="reductions/alpha.R2.lean")):
+            with self.assertRaises(ConfigError):
+                run(**change)
+        graph.replace(record(parent+"/H2", parent=branch))
+        self.assertTrue(all(c["remainingSiblings"] for c in run()["candidates"]))
+        graph.replace(record("extra/alpha", "refuted", children=root["children"]))
+        self.assertEqual(run()["total"], 0)
 
     def test_nested_target_stays_with_its_problem(self):
         self.src.add("research-vault", PATH, canonical(dict(ROW, id="q", target="catalogue/alpha/R1")))

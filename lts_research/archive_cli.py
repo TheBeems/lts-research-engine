@@ -19,7 +19,14 @@ def commands(groups):
     link.add_argument("--auto-pr", action="store_true", help="allow private round PRs at close")
     for action in ("disconnect", "sync", "observe", "pending"):
         actions.add_parser(action)
-    actions.add_parser("lookup").add_argument("target")
+    lookup = actions.add_parser("lookup")
+    lookup.add_argument("target")
+    lookup.add_argument("--query", help="one literal phrase in the optional note index")
+    actions.add_parser("index-notes").add_argument("target")
+    follow = actions.add_parser("followups")
+    follow.add_argument("snapshot", type=Path)
+    follow.add_argument("evidence", type=Path)
+    follow.add_argument("--owner", required=True)
     actions.add_parser("flush").add_argument("key")
     for action in ("stage", "gate"):
         cmd = actions.add_parser(action)
@@ -137,7 +144,16 @@ def execute(args):
         return dict(result, **cfg)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
+    if action == "followups":
+        from .continuations import followups
+        from .target_cli import read_snapshot, require_snapshot
+        require_snapshot(p)
+        graph, pin = read_snapshot(args.snapshot)
+        return followups(root, cfg, graph, pin, parse(args.evidence.read_bytes()), args.owner)
     if action == "lookup":
+        if getattr(args, "query", None) is not None:
+            from .notes import search
+            return search(root, cfg, args.target, args.query)
         return shared.history(root, cfg, args.target)
     if action == "observe":
         check(p["learning"] in ("observe", "advise"), "Learning off.")
@@ -146,6 +162,9 @@ def execute(args):
         check(p["storage"] == "vault", "Writable history required.")
         return pending(root, cfg)
     src = shared.remote(cfg, p)
+    if action == "index-notes":
+        from .notes import index
+        return index(root, cfg, args.target, src)
     if action == "sync":
         return shared.sync(root, cfg, src)
     if action == "flush":
