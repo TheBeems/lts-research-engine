@@ -12,6 +12,8 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). The ai
 
 ## Choose your own setup
 
+To share research across workspaces, [connect a private GitHub Vault](docs/sprint-10e5e.md). Local-only operation remains the default.
+
 Start from an empty selection or copy one of three [example profiles](examples/profiles.json). Select individual modules and skills, preview access and save the combination under your own name. The [architecture](DESIGN.md) keeps four choices separate.
 
 | Choice | What it controls | Example |

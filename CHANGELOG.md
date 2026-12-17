@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- An optional [private GitHub Vault](docs/sprint-10e5e.md) with incremental synchronization, compact research history, a durable round queue, opt-in private PRs, a check of exact reviewed files after squash merge and observational method summaries. Existing projects stay disconnected until explicitly linked. No public delivery or policy changes.
+
 - Private [prospective comparisons](docs/sprint-10e5.md#prospective-comparisons) for the legacy harness and three engine teams or multiple strategies under one team. Observe retains missing costs and withholds rates on incomplete studies.
 
 - An [offline verifier for bounded integer certificates](docs/sprint-10e5.md#certificate-verification) with frozen requirements, exhaustive integer replay and separate reviewer and official verdict status.

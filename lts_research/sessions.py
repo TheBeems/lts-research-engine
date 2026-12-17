@@ -151,7 +151,7 @@ def reserve(state, run, req, now, ledger):
 def update(state, run, action, req, now):
     tasks = state["tasks"]
     if action == "close":
-        fields(req, ("session", "usage", "balance"), ("finalTurn",))
+        fields(req, ("session", "usage", "balance"), ("finalTurn", "archive"))
         check(not any(t["status"] in ("running", "reserved") for t in tasks.values()), "Stop open threads.")
         req = dict(req, usage=meter.settle(state, req["usage"], req.get("finalTurn")))
         state.update(closed=True, end=now, closing=balance(req["balance"]), leadCost=cost(req["usage"]),
@@ -234,10 +234,35 @@ def report(state):
                 known=known, cached=cached, tokens=known if None not in totals else None, held=held,
                 overrun=any(m["overrun"] for m in meters) or known > state["tokens"] or any(t.get("overrun") for t in tasks.values())
                 or (state.get("leadCost") or 0) > state["leadTokens"],
-                independentReview="pending", official=None)
+                independentReview="pending", official=None,
+                **({"archiveKey": state["archiveKey"], "archiveAutoPR": state["archiveBinding"]["autoPR"]}
+                   if state.get("archiveKey") else {}))
 
 
 def transition(db, root, action, req, clock=time):
+    """Keep remote work outside the metering transaction, including during outages."""
+    from . import shared
+    result = _transition(db, root, action, req, clock)
+    if action not in ("start", "discover", "select", "close"):
+        return result
+    try:
+        permissions = db.bind({})["permissions"]
+        if action != "close":
+            prior = shared.brief(root, permissions, result["target"], refresh=action != "select")
+            if prior is not None:
+                result["shared"] = prior
+        elif "archiveKey" in result:
+            cfg = shared.config(root)
+            if cfg and cfg["autoPR"] and result["archiveAutoPR"]:
+                from .archive_cli import pending
+                pending(root, cfg, shared.remote(cfg, permissions), result["archiveKey"])
+    except shared.SAFE:
+        if action != "close":
+            result["shared"] = dict(status="unavailable")
+    return result
+
+
+def _transition(db, root, action, req, clock):
     """Serialize reservations across lead restarts. A lost response cannot create another worker."""
     check(isinstance(req, dict), "Invalid session request.")
     with db.db:
@@ -262,6 +287,10 @@ def transition(db, root, action, req, clock=time):
             if action in ("start", "discover"):
                 check(state is None or state["closed"], "Close the previous session.")
                 state = opening(run, req, now, action == "discover")
+                from .shared import config
+                binding = config(root)
+                if binding:
+                    state["archiveBinding"] = binding
                 ledger.execute("INSERT INTO research_sessions VALUES(?,?)", (state["id"], canonical(state)))
             else:
                 check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
@@ -281,6 +310,12 @@ def transition(db, root, action, req, clock=time):
                     dispatch = reserve(state, run, req, now, ledger)
                 else:
                     update(state, run, action, req, now)
+                    if action == "close" and state.get("archiveBinding"):
+                        from .archive_cli import queue
+                        state["archiveKey"] = queue(ledger, state["archiveBinding"], state,
+                                                    req.get("archive"), report(state)["tokens"])
+                    elif action == "close":
+                        check("archive" not in req, "No private archive bound at session start.")
                     if action == "finish":
                         task = state["tasks"][req["task"]]
                         if "firstTurnCost" in task:

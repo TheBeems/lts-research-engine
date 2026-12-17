@@ -1,0 +1,153 @@
+"""CLI for the opt-in private research archive."""
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+
+from . import shared
+from .archive_remote import LEAN, MAIN, Remote, blob_id, oid
+from .config import check, fields, parse
+from .ledger import canonical, digest
+from .project import local
+from .store import Store
+
+
+def commands(groups):
+    group = groups.add_parser("archive", help="optional private GitHub archive")
+    actions = group.add_subparsers(dest="action", required=True)
+    link = actions.add_parser("connect")
+    link.add_argument("repo", help="OWNER/lts-research-vault")
+    link.add_argument("--auto-pr", action="store_true", help="allow private round PRs at close")
+    for action in ("disconnect", "sync", "observe", "pending"):
+        actions.add_parser(action)
+    actions.add_parser("lookup").add_argument("target")
+    actions.add_parser("flush").add_argument("key")
+    for action in ("stage", "gate"):
+        cmd = actions.add_parser(action)
+        cmd.add_argument("path", help="upstream path, e.g. reductions/example.R1.lean")
+        cmd.add_argument("file", type=Path)
+        if action == "stage":
+            cmd.add_argument("evidence", type=Path)
+        else:
+            cmd.add_argument("pr", type=int)
+
+
+def queue(db, cfg, state, summary, tokens):
+    row = shared.checkpoint(state, summary, tokens)
+    db.execute("CREATE TABLE IF NOT EXISTS archive_queue(id TEXT PRIMARY KEY, repo INTEGER, "
+               "record BLOB, receipt BLOB)")
+    db.execute("INSERT INTO archive_queue VALUES(?,?,?,NULL)", (row["id"], cfg["id"], canonical(row)))
+    return row["id"]
+
+
+def pending(root, cfg, source=None, key=None):
+    path = local(root, "vault/sessions.sqlite")
+    if not path.exists():
+        check(key is None, "Missing checkpoint.")
+        return []
+    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='archive_queue'").fetchone():
+            check(key is None, "Missing checkpoint.")
+            return []
+        if key is None:
+            rows = db.execute("SELECT id,receipt FROM archive_queue WHERE repo=?", (cfg["id"],))
+            return [dict(key=k, receipt=parse(r) if r else None) for k, r in rows]
+        row = db.execute("SELECT record FROM archive_queue WHERE id=? AND repo=?", (key, cfg["id"])).fetchone()
+        check(row is not None, "No checkpoint for this repository.")
+        checkpoint = parse(row[0])
+        check(key == checkpoint["id"], "Wrong queued round.")
+        receipt = shared.submit_round(source, checkpoint)
+        with db:
+            db.execute("UPDATE archive_queue SET receipt=? WHERE id=?", (canonical(receipt), key))
+        return receipt
+
+
+def review(data, path, body):
+    fields(data, ("path", "sha256", "revision", "author", "reviewer", "review", "scope", "verification"))
+    check(data["path"] == path and data["sha256"] == digest(body) and data["review"] == "approved",
+          "Review does not approve these exact bytes.")
+    oid(data["revision"])
+    check(all(isinstance(v, str) and v.strip() and v.isprintable() and len(v) <= 1000 for v in data.values())
+          and data["author"].strip().casefold() != data["reviewer"].strip().casefold(),
+          "Record independent review, provenance, scope and verification.")
+
+
+def contribution(source, args):
+    path = args.path
+    check(LEAN.fullmatch(path), "One upstream Lean path required.")
+    body = args.file.read_bytes()
+    check(0 < len(body) <= 524288, "Unsupported contribution size.")
+    code = "contributions/" + path
+    record = "evidence/" + path[:-5] + "/archive.json"
+    head = source.head(MAIN)
+    tree = source.tree(head)
+    if args.action == "stage":
+        meta = parse(args.evidence.read_bytes())
+        review(meta, path, body)
+        if code in tree or record in tree:
+            check(code in tree and record in tree and tree[code] != blob_id(body)
+                  and parse(source.blob(tree[record])).get("status") == "reviewed",
+                  "Already archived or historical. Reconcile before revising.")
+        meta["status"] = "reviewed"
+        files = {code: body, record: canonical(meta) + b"\n"}
+        for index in ("contributions/README.md", "solutions/README.md"):
+            original = source.blob(tree[index])
+            row = f"\n- [{path}](../{code}) · [Private review](../{record}) · Public status unconfirmed.\n"
+            files[index] = original + row.encode()
+        return source.proposal(MAIN, head, "review/" + digest(path.encode() + body)[:24],
+                               "docs(vault): archive " + path, files)
+    check(args.pr > 0 and tree.get(code) == blob_id(body) and record in tree, "Exact archive required.")
+    meta = parse(source.blob(tree[record]))
+    check(meta.pop("status") == "reviewed", "Historical or already submitted. Reconcile separately.")
+    review(meta, path, body)
+    pr = source.api(f"/pulls/{args.pr}")
+    check(pr["merged"] is True and pr["base"]["ref"] == MAIN
+          and pr["base"]["repo"]["full_name"] == source.repo, "Unmerged private review.")
+    merge = oid(pr["merge_commit_sha"])
+    commit = source.api("/git/commits/" + merge)
+    check(len(commit["parents"]) == 1, "Require a squash merge.")
+    after = source.tree(merge)
+    before = source.tree(commit["parents"][0]["sha"])
+    changed = {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
+    check({code, record} <= changed and
+          not any(p.startswith("contributions/") and p.endswith(".lean") and p != code for p in changed)
+          and after.get(record) == tree[record] and after.get(code) == tree[code]
+          and source.head(MAIN) == head, "Stale or mixed archive evidence.")
+    return dict(archiveVerified=True, publicAuthorized=False, path=path, sha256=digest(body), merge=merge)
+
+
+def execute(args):
+    root = args.project
+    check(root, "Select a private project.")
+    action = args.action
+    path = local(root, ".lts/shared.json")
+    if action == "disconnect":
+        path.unlink(missing_ok=True)
+        return dict(enabled=False)
+    with Store(args.config_dir) as db:
+        p = db.bind({})["permissions"]
+    check(p["storage"] != "none", "History disabled.")
+    if action == "connect":
+        check(not path.exists(), "Disconnect before changing repository or write policy.")
+        shared.network(p)
+        src = Remote(args.repo)
+        cfg = dict(repo=src.repo, id=src.identity, autoPR=args.auto_pr)
+        result = shared.sync(root, cfg, src)
+        with path.open("xb") as f:
+            f.write(canonical(cfg))
+        return dict(result, **cfg)
+    cfg = shared.config(root)
+    check(cfg, "Connect the private archive first.")
+    if action == "lookup":
+        return shared.history(root, cfg, args.target)
+    if action == "observe":
+        check(p["learning"] in ("observe", "advise"), "Learning off.")
+        return shared.insights(root, cfg)
+    if action == "pending":
+        check(p["storage"] == "vault", "Writable history required.")
+        return pending(root, cfg)
+    src = shared.remote(cfg, p)
+    if action == "sync":
+        return shared.sync(root, cfg, src)
+    if action == "flush":
+        return pending(root, cfg, src, args.key)
+    return contribution(src, args)

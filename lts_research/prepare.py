@@ -143,6 +143,10 @@ def prepare(args, run, transport=None):
     else:
         check(args.new_evidence is None, "Supply the experiment being reconsidered.")
     prior = history(args, access["storage"], current, plan)
+    from .shared import brief
+    shared = brief(args.project, access, args.id)
+    if shared is not None:
+        prior["shared"] = shared
     result = dict(target=current, pin=row["pin"], source=row["source"], history=prior, verified=False,
                   reader=reader, role=args.role, execution=False, public=None)
     if plan:
