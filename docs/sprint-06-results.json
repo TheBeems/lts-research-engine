@@ -1,0 +1,129 @@
+{
+  "result": {
+    "cases": {
+      "lookup": [
+        {
+          "max_ns": 14104700,
+          "median_ns": 9097050.0,
+          "n": 100,
+          "p95_ns": 11298400
+        }
+      ],
+      "rebuild": [
+        {
+          "max_ns": 831260000,
+          "median_ns": 768529850.0,
+          "n": 20,
+          "p95_ns": 807084900
+        }
+      ],
+      "resume": [
+        {
+          "max_ns": 7745300,
+          "median_ns": 3779150.0,
+          "n": 100,
+          "p95_ns": 5701200
+        }
+      ]
+    },
+    "checks": {
+      "audit": {
+        "sha256": "95e6cc3b5d6601be787bbfecbe0c1d757cdefb82bc8e6f7864a0abe35f9fd0fe",
+        "tokens": {
+          "delta": 4274,
+          "history": 26588,
+          "plan_report_declaration": 12427,
+          "rehydrate": 2047,
+          "shared": 400,
+          "summary": 4072
+        }
+      },
+      "correct": 20,
+      "retries": 0,
+      "seed": 173
+    },
+    "environment": {
+      "cpu": "ARM64",
+      "os": "win32",
+      "python": "3.14.3"
+    },
+    "measurements": {
+      "1000": {
+        "cases": {
+          "lookup": [
+            {
+              "max_ns": 2464500,
+              "median_ns": 1566400.0,
+              "n": 100,
+              "p95_ns": 2308200
+            }
+          ],
+          "rebuild": [
+            {
+              "max_ns": 115271900,
+              "median_ns": 83021000.0,
+              "n": 20,
+              "p95_ns": 105848100
+            }
+          ],
+          "resume": [
+            {
+              "max_ns": 6714700,
+              "median_ns": 3623500.0,
+              "n": 100,
+              "p95_ns": 4840400
+            }
+          ]
+        },
+        "delta": {
+          "max_ns": 597800,
+          "median_ns": 95650.0,
+          "n": 100,
+          "p95_ns": 131500
+        },
+        "full": {
+          "max_ns": 132100,
+          "median_ns": 70900.0,
+          "n": 100,
+          "p95_ns": 77300
+        },
+        "resumePayloadBytes": 1049683,
+        "stored": {
+          "history.sqlite": 2527232,
+          "search.sqlite": 708608
+        }
+      },
+      "10000": {
+        "cold": {
+          "max_ns": 218154800,
+          "median_ns": 179740750.0,
+          "n": 20,
+          "p95_ns": 192817300
+        },
+        "delta": {
+          "max_ns": 1104600,
+          "median_ns": 95700.0,
+          "n": 100,
+          "p95_ns": 115800
+        },
+        "full": {
+          "max_ns": 146500,
+          "median_ns": 71200.0,
+          "n": 100,
+          "p95_ns": 77100
+        },
+        "resumePayloadBytes": 1049697,
+        "stored": {
+          "history.sqlite": 15601664,
+          "search.sqlite": 7217152
+        }
+      }
+    },
+    "passed": true,
+    "peak_rss_bytes": 54607872,
+    "revision": "757a1f1682c5dc58a5b5b56cba150e38cd958b92",
+    "suite": "S06",
+    "v": 1
+  },
+  "sha256": "641f7f625cc97d01af10b6698db61f541e961656cd88cbd1da7b968a0b7a2211"
+}

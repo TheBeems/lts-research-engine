@@ -31,6 +31,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Performance
 
+- [Sprint 06](docs/sprint-06.md) verified the selected 1 MiB artifact in 5.70 ms p95 on resume. The synthetic handoff saved 49.2% through the next test.
+
 - [Sprint 05](docs/sprint-05.md) measured 0.43 ms p95 local page processing and 2.90 ms p95 team generation. Shortlist and full declaration payloads used 404 of 1,254 synthetic response tokens. The isolated Codex host did not advertise all example models.
 
 - [Sprint 04](docs/sprint-04.md) measured 10.07 ms p95 on 40,000 records. Compact pages plus one detail saved 59.37% of synthetic response tokens. Four details erased the saving.

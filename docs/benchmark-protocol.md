@@ -31,6 +31,8 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 <a name="offline-runner"></a>
 ### Offline runner
 
+[S06](sprint-06.md) covers private vault and reliable recovery. Use the offline verify, compare and report commands with `--suite S06`.
+
 [S05](sprint-05.md) covers public wiki discovery and staged codex previews. Use the offline verify, compare and report commands with `--suite S05`.
 
 [S04](sprint-04.md) covers offline search and compact results. Use the offline verify, compare and report commands with `--suite S04`.
