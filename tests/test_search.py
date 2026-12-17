@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from lts_research.catalogue import Catalogue, SQLite, build
-from lts_research.config import ConfigError, parse
+from lts_research.config import ConfigError, fingerprint, parse
 from lts_research.ledger import canonical
 from lts_research.reads import Reads
 from lts_research.search import Search
@@ -142,6 +142,20 @@ class SearchTests(unittest.TestCase):
                 execute(args)
             child.assert_not_called()
             network.assert_not_called()
+
+    def test_incomplete_snapshot_cannot_be_searched_or_indexed(self):
+        from lts_research.cli import parser
+        from lts_research.search_cli import execute
+        data = parse(Path("examples/targets.json").read_bytes())
+        data["pageCount"] = 2
+        path = self.home / "partial.json"
+        path.write_bytes(canonical(dict(snapshot=data, sha256=fingerprint(data))))
+        for args in (["search", path, "absent", "--provider", "snapshot"],
+                     ["build", path, "--output", self.path]):
+            command = parser().parse_args(["--config-dir", str(self.home), "catalogue", *map(str, args)])
+            with self.assertRaisesRegex(ConfigError, "Incomplete snapshot"):
+                execute(command)
+        self.assertEqual(SQLite(self.path).pin, self.flat.pin)
 
     def test_clean_cli(self):
         def cli(*args):

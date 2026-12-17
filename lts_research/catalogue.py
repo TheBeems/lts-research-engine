@@ -15,6 +15,7 @@ APP = 0x4C545304
 
 def from_snapshot(path, expected=None):
     graph, pin = read_snapshot(path, expected)
+    check(graph.complete, "Incomplete snapshot. Restore missing pages before catalogue search.")
     rows = []
     for key, row in graph.rows.items():
         info = graph.explain(key)
