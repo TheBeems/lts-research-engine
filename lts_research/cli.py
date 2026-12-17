@@ -17,6 +17,8 @@ def parser():
     root = argparse.ArgumentParser(prog="lts-research", description=__doc__)
     root.add_argument("--version", action="version", version="%(prog)s 0.1.0.dev1")
     groups = root.add_subparsers(dest="group", required=True)
+    from . import project
+    project.commands(root, groups)
     editor.commands(root, groups)
     from . import ui_cli
     ui_cli.commands(groups)
@@ -142,6 +144,17 @@ def mcp(argv=None):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        from . import project
+        if args.group == "init":
+            require(args.project is None and args.config_dir is None, "Use a new directory.")
+            print(json.dumps(project.initialize(args.directory, args.pilot)))
+            return 0
+        if args.group == "doctor":
+            print(json.dumps(project.doctor(args.project)))
+            return 0
+        if args.project is not None:
+            args.config_dir = project.settings(args.project)
+            args.project = args.project.resolve()
         if args.group == "ui":
             from .ui_cli import execute
             execute(args)

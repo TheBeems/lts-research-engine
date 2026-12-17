@@ -21,7 +21,6 @@ def preview_options(parser):
 
 
 def commands(root, groups):
-    root.add_argument("--config-dir", type=Path, help="local settings directory")
     for kind in ("profile", "team"):
         group = groups.add_parser(kind, help="manage a saved " + kind)
         tasks = group.add_subparsers(dest="action", required=True)

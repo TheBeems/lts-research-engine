@@ -22,4 +22,4 @@ packages = ["lts_research", "lts_research.templates"]
 
 [tool.setuptools.package-data]
 lts_research = ["reference.json", "web/*.html", "web/*.css", "web/*.js"]
-"lts_research.templates" = ["profiles.json", "teams/*.json", "codex/AGENTS.md", "codex/.codex/agents/*.toml"]
+"lts_research.templates" = ["profiles.json", "teams/*.json", "codex/AGENTS.md", "research/AGENTS.md", "codex/.codex/agents/*.toml"]

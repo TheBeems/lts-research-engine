@@ -37,6 +37,10 @@ Choose [Solo](examples/teams/solo.json) for one lead, [Balanced](examples/teams/
 
 See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The preview adapter is available. Model dispatch remains outside the preview.
 
+## Start a separate research project
+
+After [installation](docs/sprint-10a.md), use `lts-research init my-research` from a private parent directory outside the development checkout. Add `--pilot` for Deep research and a new Vault. Run `lts-research --project my-research doctor` before using `lts-research --project my-research ui`. See [workspace isolation and instructions](docs/sprint-10e1.md).
+
 ## Try the local workspace
 
 From the checkout with Python 3.11 or newer, run `python -m lts_research ui`. Open the private link in your browser. The demo uses synthetic targets. Explore the dashboard, change **Profiles** and **Teams**, then apply your choices in **Research**. Simulations start no workers. Stop the server with Ctrl+C.
