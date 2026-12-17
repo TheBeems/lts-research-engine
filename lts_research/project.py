@@ -2,6 +2,7 @@
 from contextlib import closing
 from pathlib import Path
 import sqlite3
+import stat
 
 from .codex_preview import BASE
 from .config import check, parse
@@ -34,7 +35,19 @@ def local(root, name):
     return path
 
 
+def project_root(directory):
+    # Inspect before resolving. On Windows a junction need not be a symlink.
+    path = directory.absolute()
+    for part in (path, *path.parents):
+        if part.exists() or part.is_symlink():
+            flags = getattr(part.lstat(), "st_file_attributes", 0)
+            check(not part.is_symlink() and not flags & stat.FILE_ATTRIBUTE_REPARSE_POINT,
+                  "Project root redirected.")
+    return path.resolve()
+
+
 def initialize(directory, pilot=False):
+    directory = project_root(directory)
     check(not directory.exists() and not directory.is_symlink(), "Choose a new project directory.")
     directory.mkdir(mode=0o700, exist_ok=False)
     root = directory.resolve()
@@ -55,7 +68,7 @@ def initialize(directory, pilot=False):
 
 def settings(directory):
     check(directory is not None, "Select a workspace with --project DIRECTORY.")
-    root = directory.resolve(strict=True)
+    root = project_root(directory)
     marker = parse(local(root, ".lts/project.json").read_bytes())
     check(isinstance(marker, dict) and marker.get("version") == 1, "Unknown workspace format.")
     guide = local(root, "AGENTS.md").read_bytes()

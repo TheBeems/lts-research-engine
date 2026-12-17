@@ -45,3 +45,16 @@ class Project(unittest.TestCase):
         self.assertFalse(path.exists())
         with self.assertRaises(ConfigError):
             local(self.root.resolve(), "../elsewhere")
+
+    def test_redirected_project_root_cannot_switch_profile(self):
+        other = self.root.with_name("pilot")
+        initialize(other, True)
+        try:
+            self.root.symlink_to(other, target_is_directory=True)
+        except OSError:
+            self.skipTest("Directory symlinks are unavailable on this host")
+        with self.assertRaisesRegex(ConfigError, "root redirected"):
+            doctor(self.root)
+        with self.assertRaisesRegex(ConfigError, "root redirected"):
+            initialize(self.root/"nested")
+        self.assertFalse((other/"nested").exists())

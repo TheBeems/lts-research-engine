@@ -14,7 +14,7 @@ Open this directory as its own project. Use the project flag on every command to
 
 The default selection uses Quick research, Balanced, Focused and One Proof Away. The optional pilot selects Deep research with observation enabled and creates an empty vault/history archive. It grants no live authorization. Both keep local Lean, paid extra credits and publication off. The .lts directory holds the project marker and settings. The workspace directory is for local inputs. Store experiments, proofs and reports separately. No existing records, user configuration or credentials are copied. The project ignores every file in Git. That safeguard does not provide encryption.
 
-Doctor checks the exact guide, required directories, settings, SQLite search support and permitted history. A pass establishes local readiness only. A changed guide, redirect or missing database stops project access. If creation fails keep the partial directory for inspection and choose another new path. For upgrades back up the entire closed project, retain the previous installation and use the matching guide. No automatic migration or deletion occurs.
+Doctor checks the exact guide, required directories, settings, SQLite search support and permitted history. A pass establishes local readiness only. A changed guide, redirected root or child path or missing database stops project access. If creation fails keep the partial directory for inspection and choose another new path. For upgrades back up the entire closed project, retain the previous installation and use the matching guide. No automatic migration or deletion occurs.
 
 ## Evidence
 
