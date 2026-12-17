@@ -39,9 +39,17 @@ def current(db, root, run):
     return run
 
 
-def opening(run, request, now):
-    fields(request, ("host", "snapshot", "target", "seconds", "tokens", "leadTokens",
-                     "balance", "reserve", "limit", "authorized"))
+def pin_target(run, request):
+    require_snapshot(run["permissions"])
+    graph, pin = read_snapshot(Path(text(request["snapshot"])))
+    key = text(request["target"])
+    check(graph.explain(key)["eligible"], "Target blocked.")
+    return dict(target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"])
+
+
+def opening(run, request, now, discover=False):
+    required = ("host", "seconds", "tokens", "leadTokens", "balance", "reserve", "limit", "authorized")
+    fields(request, required if discover else required + ("snapshot", "target"))
     check(request["authorized"] is True, "Research authorization required.")
     host = request["host"]
     fields(host, ("models", "limit", "thread", "model", "effort", "isolated", "cancellation",
@@ -63,21 +71,30 @@ def opening(run, request, now):
     seconds, budget = positive(request["seconds"]), positive(request["tokens"])
     check(seconds <= 3600 and positive(request["leadTokens"]) <= budget*7//10, "Invalid lead budget.")
     check(balance(request["balance"]) > balance(request["reserve"]), "Reserve reached.")
-    require_snapshot(run["permissions"])
-    graph, pin = read_snapshot(Path(text(request["snapshot"])))
-    key = text(request["target"])
-    check(graph.explain(key)["eligible"], "Target blocked.")
+    target = (dict(target=None, revision=None, snapshot=None, pin=None)
+              if discover else pin_target(run, request))
     return dict(id=uuid4().hex, digest=run["digest"], team=run["teamId"], profile=run["profileId"],
                 mode=run["researchMode"], strategy=run["searchStrategy"], eligible=eligible,
                 limit=min(positive(host["limit"]), positive(request["limit"]), run["team"]["effectiveLimit"]),
                 leadBaseline=meter.values(meter.counters(host["counterBaseline"])) if "counterBaseline" in host else None,
                 lead=text(host["thread"]), model=lead["model"], effort=lead["reasoningEffort"],
-                target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"],
+                **target, discovery=discover,
                 start=now, deadline=now+seconds, tokens=budget, leadTokens=request["leadTokens"],
                 reserve=request["reserve"], opening=request["balance"], tasks={}, closed=False)
 
 
-def reserve(state, run, req, now):
+def select_target(state, run, req):
+    fields(req, ("session", "snapshot", "target", "balance", "finalTurn"))
+    check(state.get("discovery") and state["target"] is None, "Target already selected.")
+    measured = meter.settle(state, None, req["finalTurn"])
+    check(measured is not None and state["meter"]["status"] == "completed",
+          "Complete and drain discovery before selection.")
+    check(cost(measured) < state["leadTokens"], "Lead allowance exhausted.")
+    state.update(**pin_target(run, req), discoveryTurn=req["finalTurn"], discoveryCost=cost(measured))
+
+
+def reserve(state, run, req, now, ledger):
+    check(state["target"] is not None, "Select a target first.")
     fields(req, ("session", "role", "question", "tokens", "seconds", "balance", "snapshot"),
            ("after", "blocker", "exceptional"))
     role = text(req["role"])
@@ -106,7 +123,8 @@ def reserve(state, run, req, now):
     used = 0 if review else state["leadTokens"]
     used += sum(t.get("cost") if t.get("cost") is not None else t["reserved"]
                 for t in tasks.values() if (t["role"] == "proof_reviewer") == review)
-    reserved = positive(req["tokens"]) + reuse.STARTUP
+    startup = reuse.startup(ledger, role, worker)
+    reserved = positive(req["tokens"]) + startup
     check(used+reserved <= pool, "Protect review and closeout tokens.")
     deadline = now+positive(req["seconds"])
     check(deadline <= state["start"]+(state["deadline"]-state["start"])*(.9 if review else .7),
@@ -115,14 +133,14 @@ def reserve(state, run, req, now):
     row = graph.open(state["target"])
     key = uuid4().hex
     tasks[key] = dict(role=role, question=qid, status="reserved", reserved=reserved, after=after,
-                      startupTokens=reuse.STARTUP, workTokens=req["tokens"],
+                      startupTokens=startup, workTokens=req["tokens"],
                       deadline=deadline, model=worker["model"], effort=worker["reasoningEffort"])
     # Reviewer input never contains the caller's question, proposal, Vault or transcript.
     brief = dict(task=key, session=state["id"], target=row["id"], revision=row["revision"], pin=row["pin"],
                  statement=row["statement"], definitions=row["definitions"], source=row["source"],
                  question="Derive requirements from the original question independently." if review else question,
                  tokens=req["tokens"], deadline=deadline, evidenceOnly=True)
-    return dict(startupTokens=reuse.STARTUP, reserved=reserved, agent_type="lts_"+role, fork_turns="none", message=canonical(brief).decode(),
+    return dict(startupTokens=startup, reserved=reserved, agent_type="lts_"+role, fork_turns="none", message=canonical(brief).decode(),
                 task=key, deadline=deadline, expectedModel=worker["model"],
                 expectedEffort=worker["reasoningEffort"], dispatched=False)
 
@@ -198,7 +216,11 @@ def report(state):
     if state.get("leadCost") is None:
         held += state["leadTokens"]
     meters = [owner["meter"] for owner in [state, *tasks.values()] if "meter" in owner]
-    return dict(metered=sum(m["charged"] for m in meters), meteredCached=sum(m["cached"] for m in meters),
+    lead = state.get("leadCost") if state["closed"] else state.get("meter", {}).get("charged")
+    discovery = state.get("discoveryCost") if state["target"] else lead
+    coordination = None if lead is None or discovery is None else lead - discovery
+    return dict(discoveryTokens=discovery, coordinationTokens=coordination,
+                metered=sum(m["charged"] for m in meters), meteredCached=sum(m["cached"] for m in meters),
                 session=state["id"], target=state["target"], revision=state["revision"],
                 profile=state["profile"], team=state["team"], mode=state["mode"], strategy=state["strategy"],
                 snapshot=state["snapshot"], pin=state["pin"], digest=state["digest"],
@@ -222,22 +244,25 @@ def transition(db, root, action, req, clock=time):
         with closing(sqlite3.connect(local(root, "vault/sessions.sqlite"))) as ledger, ledger:
             ledger.execute("BEGIN IMMEDIATE")
             ledger.execute("CREATE TABLE IF NOT EXISTS research_sessions(id TEXT PRIMARY KEY, data BLOB)")
+            if action in ("reserve", "finish"):
+                ledger.execute("CREATE TABLE IF NOT EXISTS starts(role TEXT,model TEXT,effort TEXT,cost INTEGER)")
+                ledger.execute("CREATE INDEX IF NOT EXISTS by_worker ON starts(role,model,effort)")
             row = ledger.execute("SELECT data FROM research_sessions ORDER BY rowid DESC LIMIT 1").fetchone()
             state = parse(row[0]) if row else None
             now = clock()
             if action == "status":
                 return report(state) if state else {"session": None}
             run = None
-            if action in ("start", "reserve", "revise", "started") or req.get("status") == "ok":
+            if action in ("start", "discover", "select", "reserve", "revise", "started") or req.get("status") == "ok":
                 run = current(db, root, selection)
             dispatch = None
-            if action == "start":
+            if action in ("start", "discover"):
                 check(state is None or state["closed"], "Close the previous session.")
-                state = opening(run, req, now)
+                state = opening(run, req, now, action == "discover")
                 ledger.execute("INSERT INTO research_sessions VALUES(?,?)", (state["id"], canonical(state)))
             else:
                 check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
-                if action in ("reserve", "revise", "started"):
+                if action in ("select", "reserve", "revise", "started"):
                     meter.guard(state)
                     check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")
                     check(state["start"] <= now < state["deadline"] and balance(req["balance"]) > state["reserve"],
@@ -247,9 +272,16 @@ def transition(db, root, action, req, clock=time):
                     dispatch = meter.ingest(state, req["event"])
                 elif action == "revise":
                     dispatch = reuse.revise(state, req, now)
+                elif action == "select":
+                    select_target(state, run, req)
                 elif action == "reserve":
-                    dispatch = reserve(state, run, req, now)
+                    dispatch = reserve(state, run, req, now, ledger)
                 else:
                     update(state, run, action, req, now)
+                    if action == "finish":
+                        task = state["tasks"][req["task"]]
+                        if "firstTurnCost" in task:
+                            ledger.execute("INSERT INTO starts VALUES(?,?,?,?)", (
+                                task["role"], task["model"], task["effort"], task["firstTurnCost"]))
                 ledger.execute("UPDATE research_sessions SET data=? WHERE id=?", (canonical(state), state["id"]))
             return dispatch or report(state)

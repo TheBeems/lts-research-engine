@@ -68,7 +68,9 @@ points, total agent limit and host. host requires models (model to list of reaso
 limit (including lead), thread, model, effort, isolated=true, cancellation=true,
 extraCreditsDisabled=true. Use actual host evidence only. Subsequent requests include session.
 reserve adds role, question, tokens, seconds, balance, snapshot and optionally after (completed
-task IDs), blocker or exceptional. Reserve adds 4500 context tokens per new thread.
+task IDs), blocker or exceptional. Reserve adds at least 12500 context tokens per new thread.
+Use discover before the first lead turn (start without snapshot or target). Stream lead events
+through coordination and reporting. select requires session, snapshot, target, finalTurn and balance.
 revise requires session, task, thread, finalTurn, snapshot, balance and delta. The first reviewer
 revision also requires independent requirements. started adds task, thread, model, effort, balance and
 isolated=true. finish adds task, terminated=true, status (ok, cancelled or failed), result text
@@ -87,7 +89,7 @@ def commands(groups):
                         help="read the trusted signed-in Codex catalogue only, without installing files")
     session = groups.add_parser("session", help="manage the lead's native Codex handoffs",
                                 epilog=CONTRACT)
-    session.add_argument("action", choices=["start", "reserve", "revise", "started", "finish", "reconcile", "status", "close", "meter"])
+    session.add_argument("action", choices=["discover", "select", "start", "reserve", "revise", "started", "finish", "reconcile", "status", "close", "meter"])
     session.add_argument("--session", help="session ID for meter, reading trusted app-server JSONL on stdin")
     session.add_argument("request", type=Path, nargs="?", help="local JSON request, omitted for status")
 

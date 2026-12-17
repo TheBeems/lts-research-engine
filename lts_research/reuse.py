@@ -7,7 +7,15 @@ from .meter import usage
 from .target_cli import read_snapshot
 from .targets import text
 
-STARTUP = 4500
+STARTUP = 12_500
+
+
+def startup(db, role, worker):
+    """Use recent matching first-turn costs as a conservative floor, never a discount."""
+    key = (role, worker["model"], worker["reasoningEffort"])
+    rows = db.execute("SELECT cost FROM starts WHERE role=? AND model=? AND effort=? "
+                      "ORDER BY rowid DESC LIMIT 8", key)
+    return max([STARTUP, *(row[0] for row in rows)])
 
 
 def revise(state, req, now):

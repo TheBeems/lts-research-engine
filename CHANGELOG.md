@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Preselection [discovery and coordination accounting](docs/sprint-10e5.md#round-accounting) and adaptive specialist startup holds with a 12,500-token floor.
+
 - An [offline public catalogue importer](docs/sprint-10e4b.md#public-discovery-and-private-workspace) for paginated LTS discovery data, including coverage checks and separate handling of truncated previews.
 
 - A [same-thread revision command](docs/sprint-10e4b.md#bounded-thread-reuse) with measured first-turn costs, independent review safeguards and a 4,500-token startup reservation for each fresh specialist.
