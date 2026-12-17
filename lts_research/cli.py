@@ -18,6 +18,8 @@ def parser():
     root.add_argument("--version", action="version", version="%(prog)s 0.1.0.dev1")
     groups = root.add_subparsers(dest="group", required=True)
     editor.commands(root, groups)
+    from . import search_cli
+    search_cli.commands(groups)
     snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
     incoming = snapshots.add_parser("import", help="validate and pin a local JSON snapshot")
     incoming.add_argument("file", type=Path)
@@ -46,11 +48,12 @@ def parser():
             cmd.add_argument("--seconds", type=editor.positive, required=True)
             cmd.add_argument("--blocker")
             cmd.add_argument("--opening", action="store_true")
+    from .trials import SUITES
     bench = groups.add_parser("bench")
     tasks = bench.add_subparsers(dest="action", required=True)
     for name in ("fixtures", "verify", "compare", "report"):
         command = tasks.add_parser(name)
-        command.add_argument("--suite", choices=["S01"] if name == "fixtures" else ["S01", "S02", "S03"],
+        command.add_argument("--suite", choices=["S01"] if name == "fixtures" else ["S01", "S02", "S03", *SUITES],
                              default="S01")
         command.add_argument("--offline", action="store_true", help="always offline")
         if name == "report":
@@ -69,6 +72,10 @@ def run(args):
     if args.action == "compare":
         require(args.revision is None or re.fullmatch("[a-f0-9]{40}", args.revision),
                 "expected full revision")
+    from . import trials
+    if args.suite in trials.SUITES:
+        require(args.action == "report" or args.directory is None, "Use generated fixtures.")
+        return trials.run(args, write_report)
     if args.suite == "S03":
         from . import target_bench
         if args.action == "report":
@@ -111,6 +118,12 @@ def write_report(args, report):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.group == "catalogue":
+            from .search_cli import execute
+            output = execute(args)
+            if output is not None:
+                sys.stdout.buffer.write(canonical(output) + b"\n")
+            return 0
         if args.group in ("snapshot", "target"):
             from .target_cli import execute
             result = execute(args)

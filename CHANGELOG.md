@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Search pinned snapshots or a rebuildable SQLite FTS5 catalogue through the CLI and read-only MCP. Expand exact records, share compatible reads and optionally query a prepared Hawktalktech 0.1.4 database over persistent stdio.
+
 - Import a local target snapshot, explain exact catalogue and reduction paths, reopen the full statement, rank eligible candidates and preview budgeted dependency plans. Incomplete evidence blocks conclusions. No agents or verification backends start.
 
 - Added a local CLI editor for versioned module profiles and teams. Preview routes and permissions, preserve independent run choices and reopen pinned runs. Local Lean remains disabled.
