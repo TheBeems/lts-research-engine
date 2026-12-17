@@ -43,7 +43,7 @@ jobs:
           fi
       - name: Run offline Node tests
         run: node --test
-      - name: Run offline Python tests and verify S01 through S09
+      - name: Run offline Python tests and verify S01 through S10
         run: |
           python3 -B -m unittest discover -s tests -v
           python3 -B -m lts_research bench verify --suite S01 --offline
@@ -55,6 +55,7 @@ jobs:
           python3 -B -m lts_research bench verify --suite S07 --offline
           python3 -B -m lts_research bench verify --suite S08 --offline
           python3 -B -m lts_research bench verify --suite S09 --offline
+            python3 -B -m lts_research bench verify --suite S10 --offline
       - name: Smoke-test the packaged console entry point outside the checkout
         run: |
           python3 -m venv "$RUNNER_TEMP/engine"
@@ -91,6 +92,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python tools/check_distribution.py --launchers
+      - name: Check a complete workflow across fresh processes
+        run: python -B -m unittest discover -s tests -p test_workflow.py -v
       - name: Test editor in a fresh browser profile
         shell: bash
         run: |
@@ -104,4 +107,4 @@ jobs:
             channel=chrome
           fi
           "$py" -m pip install --disable-pip-version-check playwright==1.58.0
-          "$py" -B tools/browser_check.py --channel "$channel"
+          "$py" -B tools/browser_check.py --channel "$channel" --measure

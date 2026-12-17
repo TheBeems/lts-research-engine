@@ -69,7 +69,8 @@ def suite(name):
     return import_module("." + SUITES[name] + "_bench", __package__)
 
 
-SUITES = {"S04": "search", "S05": "discovery", "S06": "vault", "S07": "research", "S08": "verification", "S09": "learning"}
+SUITES = {"S04": "search", "S05": "discovery", "S06": "vault", "S07": "research", "S08": "verification", "S09": "learning",
+          "S10": "evaluation"}
 
 
 def run(args, write):

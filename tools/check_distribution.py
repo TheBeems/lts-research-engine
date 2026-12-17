@@ -47,8 +47,8 @@ def check(stage, launchers):
     windows = sys.platform == "win32"
     bin_dir = venv/("Scripts" if windows else "bin")
     python = str(bin_dir/("python.exe" if windows else "python"))
-    def call(*args, data=None):
-        return subprocess.check_output(args, cwd=stage, input=data, timeout=60)
+    def call(*args, data=None, timeout=60):
+        return subprocess.check_output(args, cwd=stage, input=data, timeout=timeout)
     start = perf_counter()
     call(python, "-I", "-m", "pip", "install", "--no-index", "--no-deps", str(wheel))
     report["installSeconds"] = perf_counter()-start
@@ -68,6 +68,9 @@ def check(stage, launchers):
     for profile in ("quick-research", "deep-research", "formalization"):
         status = json.loads(call(*cli, "profile", "explain", profile))
         assert not status["localLean"]["enabled"]
+    trial = json.loads(call(*cli, "bench", "verify", "--suite", "S10", "--offline", timeout=180))
+    assert trial["simulated"] and trial["liveUsage"] is None and trial["officialOutcomes"] is None
+    report["offlineTrial"] = trial["auditedPayload"]
     messages = [dict(method="initialize"), dict(method="tools/list"),
                 dict(method="tools/call", params=dict(name="problem_search", arguments=dict(query="demo")))]
     data = b"".join(json.dumps(dict(m, jsonrpc="2.0", id=i)).encode()+b"\n" for i,m in enumerate(messages))
