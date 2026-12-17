@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Import a local target snapshot, explain exact catalogue and reduction paths, reopen the full statement, rank eligible candidates and preview budgeted dependency plans. Incomplete evidence blocks conclusions. No agents or verification backends start.
+
 - Added a local CLI editor for versioned module profiles and teams. Preview routes and permissions, preserve independent run choices and reopen pinned runs. Local Lean remains disabled.
 - Added an offline Python CLI, deterministic S01 workloads and an agent ledger for reservations, retries, delayed usage and unknown costs. CI runs both test suites and checks the installed console command.
 - Designed [research teams](docs/orchestration.md) with independent model and reasoning choices, shared budgets and staged learning. Added Solo, Balanced and Advanced fixtures and [Codex examples](examples/codex/README.md) for seven specialists.

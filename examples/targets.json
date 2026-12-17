@@ -1,0 +1,110 @@
+{
+  "v": 1,
+  "revision": "fixture-r1",
+  "pageCount": 1,
+  "pages": [
+    {
+      "number": 1,
+      "rows": [
+        {
+          "id": "catalogue/alpha",
+          "status": "open",
+          "children": [
+            "catalogue/alpha/r"
+          ],
+          "origin": "original",
+          "revision": "fixture-r1",
+          "source": {
+            "entry": "alpha",
+            "module": "Examples.Catalogue"
+          },
+          "declaration": "Examples.demo",
+          "statement": "theorem demo (n : ℕ) (h : 0 < n) : n ≠ 0 := by\r\n  -- same\r\n",
+          "definitions": "ℕ is the natural numbers. The order and zero are the pinned instances.",
+          "evidence": "fixture/catalogue/alpha",
+          "signals": [
+            "impact"
+          ],
+          "pin": "b2655fd500134669ec9358ae79c49d5089795415a718727e157336d4e2ca7e86"
+        },
+        {
+          "id": "catalogue/alpha/r",
+          "status": "reduced",
+          "children": [
+            "catalogue/alpha/r/x",
+            "catalogue/alpha/r/y"
+          ],
+          "origin": "original",
+          "revision": "fixture-r1",
+          "source": {
+            "parent": "catalogue/alpha",
+            "parentPin": "b2655fd500134669ec9358ae79c49d5089795415a718727e157336d4e2ca7e86"
+          },
+          "declaration": "Examples.demo",
+          "statement": "theorem demo (n : ℕ) (h : 0 < n) : n ≠ 0 := by\r\n  -- same\r\n",
+          "definitions": "ℕ is the natural numbers. The order and zero are the pinned instances.",
+          "evidence": "fixture/catalogue/alpha/r",
+          "signals": [],
+          "pin": "08c3789361a0702596b3b79bc541db237b352ceafa99e466f1bffdd1b158ee43"
+        },
+        {
+          "id": "catalogue/alpha/r/x",
+          "status": "open",
+          "children": [],
+          "origin": "original",
+          "revision": "fixture-r1",
+          "source": {
+            "parent": "catalogue/alpha/r",
+            "parentPin": "08c3789361a0702596b3b79bc541db237b352ceafa99e466f1bffdd1b158ee43"
+          },
+          "declaration": "Examples.demo",
+          "statement": "theorem demo (n : ℕ) (h : 0 < n) : n ≠ 0 := by\r\n  -- same\r\n",
+          "definitions": "ℕ is the natural numbers. The order and zero are the pinned instances.",
+          "evidence": "fixture/catalogue/alpha/r/x",
+          "signals": [
+            "last",
+            "bounded"
+          ],
+          "pin": "6d22604e5632002641c946d7fd4321de6d87f4ab5e157272412bb3b873c04729"
+        },
+        {
+          "id": "catalogue/alpha/r/y",
+          "status": "proved",
+          "children": [],
+          "origin": "original",
+          "revision": "fixture-r1",
+          "source": {
+            "parent": "catalogue/alpha/r",
+            "parentPin": "08c3789361a0702596b3b79bc541db237b352ceafa99e466f1bffdd1b158ee43"
+          },
+          "declaration": "Examples.demo",
+          "statement": "theorem demo (n : ℕ) (h : 0 < n) : n ≠ 0 := by\r\n  -- same\r\n",
+          "definitions": "ℕ is the natural numbers. The order and zero are the pinned instances.",
+          "evidence": "fixture/catalogue/alpha/r/y",
+          "signals": [],
+          "pin": "daa3672e0611b286e874ef691b859f7c1587bd7a33851b07c78a0e260f1ee5ac"
+        },
+        {
+          "id": "extra/beta",
+          "status": "open",
+          "children": [],
+          "origin": "original",
+          "revision": "fixture-r1",
+          "source": {
+            "path": "Statements/extra/beta.lean",
+            "sha256": "97d17adbb279fed47a41ac234a685594c1729ef8348add1b3300b971f32bb8d4"
+          },
+          "declaration": "Examples.demo",
+          "statement": "theorem demo (n : ℕ) (h : 0 < n) : n ≠ 0 := by\r\n  -- same\r\n",
+          "definitions": "ℕ is the natural numbers. The order and zero are the pinned instances.",
+          "evidence": "fixture/extra/beta",
+          "signals": [
+            "short",
+            "witness"
+          ],
+          "pin": "2db621f8ecfaa066bbf44d39093c321158f399c73f76e0247c9cd0f1049ddb65"
+        }
+      ]
+    }
+  ]
+}

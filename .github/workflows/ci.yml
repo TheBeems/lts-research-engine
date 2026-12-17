@@ -43,16 +43,20 @@ jobs:
           fi
       - name: Run offline Node tests
         run: node --test
-      - name: Run offline Python tests and verify S01 and S02
+      - name: Run offline Python tests and verify S01 through S03
         run: |
           python3 -B -m unittest discover -s tests -v
           python3 -B -m lts_research bench verify --suite S01 --offline
           python3 -B -m lts_research bench verify --suite S02 --offline
+          python3 -B -m lts_research bench verify --suite S03 --offline
       - name: Smoke-test the packaged console entry point outside the checkout
         run: |
           python3 -m venv "$RUNNER_TEMP/engine"
           "$RUNNER_TEMP/engine/bin/python" -m pip install --no-deps .
+          cp examples/targets.json "$RUNNER_TEMP/targets.json"
           cd "$RUNNER_TEMP"
           engine/bin/lts-research bench verify --suite S01 --offline
           engine/bin/lts-research bench verify --suite S02 --offline
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" profile explain deep-research --role scout
+          engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" snapshot import targets.json --output pinned.json
+          engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" target plan pinned.json catalogue/alpha/r/x --tokens 6000 --seconds 900

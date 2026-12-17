@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from .ledger import canonical, digest, require
 from .suite import check_report, generate, verify
 from . import editor
-from .config import ConfigError
+from .config import ConfigError, parse
 
 
 def parser():
@@ -18,11 +18,39 @@ def parser():
     root.add_argument("--version", action="version", version="%(prog)s 0.1.0.dev1")
     groups = root.add_subparsers(dest="group", required=True)
     editor.commands(root, groups)
+    snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
+    incoming = snapshots.add_parser("import", help="validate and pin a local JSON snapshot")
+    incoming.add_argument("file", type=Path)
+    incoming.add_argument("--output", type=Path, required=True)
+    incoming.add_argument("--profile", dest="profileId")
+    targets = groups.add_parser("target").add_subparsers(dest="action", required=True)
+    for action in ("explain", "open", "rank", "plan"):
+        cmd = targets.add_parser(action)
+        cmd.add_argument("file", type=Path)
+        cmd.add_argument("--pin", help="expected snapshot SHA-256")
+        cmd.add_argument("--profile", dest="profileId")
+        if action != "rank":
+            cmd.add_argument("id")
+        if action == "open":
+            cmd.add_argument("--raw", action="store_true", help="emit only exact UTF-8 declaration bytes")
+        if action in ("rank", "plan"):
+            cmd.add_argument("--team", dest="teamId")
+            cmd.add_argument("--mode", dest="researchMode")
+            cmd.add_argument("--strategy", dest="searchStrategy")
+        if action == "rank":
+            cmd.add_argument("--assigned")
+            cmd.add_argument("--context", type=Path)
+            cmd.add_argument("--limit", type=editor.positive, default=5)
+        if action == "plan":
+            cmd.add_argument("--tokens", type=editor.positive, required=True)
+            cmd.add_argument("--seconds", type=editor.positive, required=True)
+            cmd.add_argument("--blocker")
+            cmd.add_argument("--opening", action="store_true")
     bench = groups.add_parser("bench")
     tasks = bench.add_subparsers(dest="action", required=True)
     for name in ("fixtures", "verify", "compare", "report"):
         command = tasks.add_parser(name)
-        command.add_argument("--suite", choices=["S01"] if name == "fixtures" else ["S01", "S02"],
+        command.add_argument("--suite", choices=["S01"] if name == "fixtures" else ["S01", "S02", "S03"],
                              default="S01")
         command.add_argument("--offline", action="store_true", help="always offline")
         if name == "report":
@@ -41,6 +69,14 @@ def run(args):
     if args.action == "compare":
         require(args.revision is None or re.fullmatch("[a-f0-9]{40}", args.revision),
                 "expected full revision")
+    if args.suite == "S03":
+        from . import target_bench
+        if args.action == "report":
+            return target_bench.report(parse(args.input.read_bytes()))
+        require(args.directory is None, "S03 uses generated targets")
+        if args.action == "verify":
+            return target_bench.verify_targets()
+        return write_report(args, target_bench.compare(args.revision))
     if args.suite == "S02":
         from .config_bench import check_settings_report, compare_settings, verify_settings
         if args.action == "report":
@@ -75,8 +111,14 @@ def write_report(args, report):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
-        result = run(args) if args.group == "bench" else editor.execute(args)
-        print(json.dumps(result, sort_keys=True))
+        if args.group in ("snapshot", "target"):
+            from .target_cli import execute
+            result = execute(args)
+            if result is None:
+                return 0
+        else:
+            result = run(args) if args.group == "bench" else editor.execute(args)
+        print(json.dumps(result, sort_keys=True, separators=(",", ":") if args.group == "target" else None))
         return 2 if result.get("result", result).get("passed") is False else 0
     except ConfigError as exc:
         print(str(exc), file=sys.stderr)

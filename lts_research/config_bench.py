@@ -66,25 +66,25 @@ def measure(operation, cold=False):
     return distribution(samples)
 
 
-def timed_case(operation, name):
+def timed_case(operation, name, limits=LIMITS_MS, batches=("cold",)):
     runs = []
     for _ in range(3):
-        sample = measure(operation, name == "cold")
+        sample = measure(operation, name in batches)
         runs.append(sample)
-        if len(runs) == 1 and sample["p95_ns"] < LIMITS_MS[name] * 1_000_000:
+        if len(runs) == 1 and sample["p95_ns"] < limits[name] * 1_000_000:
             break
     return runs
 
 
-def decision(cases):
-    require(set(cases) == LIMITS_MS.keys(), "incomplete measurement")
+def decision(cases, limits=LIMITS_MS, batches=("cold",)):
+    require(set(cases) == limits.keys(), "incomplete measurement")
     accepted = True
     for name, runs in cases.items():
-        limit = LIMITS_MS[name] * 1_000_000
+        limit = limits[name] * 1_000_000
         require(len(runs) in (1, 3) and (len(runs) == 1) == (runs[0]["p95_ns"] < limit),
                 "invalid repeat count")
         for sample in runs:
-            require(sample["n"] == (20 if name == "cold" else 100)
+            require(sample["n"] == (20 if name in batches else 100)
                     and 0 <= sample["median_ns"] <= sample["p95_ns"] <= sample["max_ns"],
                     "invalid timing")
         if sum(r["p95_ns"] >= limit for r in runs) >= 2:
