@@ -78,7 +78,10 @@ def commands(groups):
     setup = groups.add_parser("setup", help="install project-local host instructions only")
     setup.add_argument("runtime", choices=["codex"])
     setup.add_argument("--preview", action="store_true")
-    setup.add_argument("--probe", action="store_true")
+    probes = setup.add_mutually_exclusive_group()
+    probes.add_argument("--probe", action="store_true", help="isolated configuration check, preview only")
+    probes.add_argument("--signed-in", action="store_true",
+                        help="read the trusted signed-in Codex catalogue only, without installing files")
     session = groups.add_parser("session", help="manage the lead's native Codex handoffs",
                                 epilog=CONTRACT)
     session.add_argument("action", choices=["start", "reserve", "started", "finish", "reconcile", "status", "close"])
@@ -90,6 +93,9 @@ def execute(args):
     with Store(args.config_dir) as db:
         if args.group == "setup":
             team = db.get("team", db.bind({})["teamId"])["settings"]
+            if args.signed_in:
+                from .host import signed_in
+                return signed_in(team)
             return install(args.project, team, preview=args.preview, check_host=args.probe)
         from .sessions import transition
         check((args.action == "status") == (args.request is None), "Check the request file argument.")
