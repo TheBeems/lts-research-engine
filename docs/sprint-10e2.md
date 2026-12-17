@@ -1,5 +1,7 @@
 # 10E.2 · Codex-native delegation
 
+> For current session inputs, screening and adaptive specialist reservations, follow [10E.5](sprint-10e5.md). Measurements and request examples below describe the earlier pilot.
+
 In the [private project](sprint-10e1.md), select your team first. Preview an isolated configuration check if Codex is installed.
 
 ```sh

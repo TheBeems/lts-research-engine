@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Private [prospective comparisons](docs/sprint-10e5.md#prospective-comparisons) for the legacy harness and three engine teams or multiple strategies under one team. Observe retains missing costs and withholds rates on incomplete studies.
+
 - An [offline verifier for bounded integer certificates](docs/sprint-10e5.md#certificate-verification) with frozen requirements, exhaustive integer replay and separate reviewer and official verdict status.
 
 - An [exact-path screening command](docs/sprint-10e5.md#screening), opt-in GitHub file refresh, definition-aware reuse checks and private rejection records. Session start and select now require a scoped inventory.
@@ -14,7 +16,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - An [offline public catalogue importer](docs/sprint-10e4b.md#public-discovery-and-private-workspace) for paginated LTS discovery data, including coverage checks and separate handling of truncated previews.
 
-- A [same-thread revision command](docs/sprint-10e4b.md#bounded-thread-reuse) with measured first-turn costs, independent review safeguards and a 4,500-token startup reservation for each fresh specialist.
+- A [same-thread revision command](docs/sprint-10e4b.md#bounded-thread-reuse) with measured first-turn costs, independent review safeguards and the pilot’s former 4,500-token startup reservation, superseded by adaptive holds in 10E.5.
 
 - Direct [Codex usage accounting](docs/sprint-10e4b.md#direct-token-accounting) for lead and worker threads with duplicate protection, cache accounting and explicit holds on missing usage.
 

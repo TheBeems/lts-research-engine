@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10E.3 are complete. S10 remains open. Five rounds closed in 10E.4c. Three reached measured research. Stabilization and prospective comparison tooling are tracked in [10E.5](sprint-10e5.md). Release remains a separate decision. The signed-in catalogue confirms the example model IDs. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10E.3 are complete. S10 remains open. Five rounds closed in 10E.4c. Three reached measured research. Stabilization and prospective comparison tools are implemented in [10E.5](sprint-10e5.md). Release remains a separate decision. The signed-in catalogue confirms the example model IDs. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -180,6 +180,7 @@ Four independent changes cover the offline build. A simulation cannot establish 
 | 10E.5a | Meter from discovery through reporting and adapt startup reservations. Test early stop, duplicate usage and pool boundaries. Measure receipt p95 and tokens. | Implemented |
 | 10E.5b | Screen exact GitHub paths and reuse context, record rejections privately. Test stale heads, page coverage and differing definitions. Compare screening time and response size. | Implemented |
 | 10E.5c | Freeze independent requirements and replay bounded witnesses. Compare against literal small domains, reject tampering and measure cost against hashing. | Implemented for divisor and power sums |
+| 10E.5d | Register matched teams or strategies in Observe. Replay synthetic deadlines, withdrawals, missing costs and scope changes. Measure latency, memory and tokens for 40 roots. | Tooling implemented. Live study pending authorization. |
 | 10E.6 | Independent onboarding, recovery checks and release decision | Deferred |
 
 **10A evidence.** [Install, verify and recover](sprint-10a.md)
@@ -200,7 +201,7 @@ Four independent changes cover the offline build. A simulation cannot establish 
 
 **10E.3 evidence.** [Prior work, source checks and full payload costs](sprint-10e3.md). Recover a synthetic failure, change an assumption and require revalidation. Test source denial before reads, scoped public evidence, isolated review and one approved method. Measure retrieval p95 and complete payloads including expansions.
 
-**Live decision.** Only after separate authorization, record usage coverage and verification scope in five rounds. Pre-register family matching, budgets, outcome windows and stop rules before the comparison. Begin with ten distinct roots per arm as an exploratory sample. Track verified closures, reductions, points, corrections and duplicates per measured allowance, tokens per result and time to first useful finding. Preserve unknowns. Keep learning observational until prospective evidence permits advice. Adaptation, importing prior private history and publication each require a separate decision.
+**Prospective study.** The five pilot rounds are excluded. The comparison tools have been tested offline. A live study requires separate authorization. Pre-register family matching, budgets, outcome windows and stop rules before the comparison. Begin with at least ten distinct roots per arm. Use 40 matched roots for the legacy harness and three engine teams or at least 20 for two strategies with a fixed team. Track verified closures, reductions, points, corrections and duplicates per measured allowance, tokens per result and time to first useful finding. Preserve unknowns. Keep learning observational until prospective evidence permits advice. Adaptation, importing prior private history and publication each require a separate decision.
 
 **Exit evidence.** A release candidate, reproducible scorecard, known limitations and rollback instructions. Ship only verified profiles. Label unmeasured savings as unknown and keep learning in observation mode until the prospective study qualifies it.
 
