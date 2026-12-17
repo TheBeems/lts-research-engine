@@ -13,6 +13,8 @@ The first command launches only an isolated configuration reader. Both preview a
 
 Setup accepts a byte-identical installation and refuses conflicting files. Before changing teams, finish the active session, close Codex and privately back up the generated .codex directory and .agents/skills/lts-delegation. Move only those generated paths aside and repeat setup. Restore the backups with their matching team to roll back. Never replace user-wide configuration.
 
+For the authenticated catalogue check, see [pilot preparation](sprint-10e4b.md).
+
 ## One lead, one ledger
 
 The lead owns native calls. Persistent sessions require writable Vault storage. The ledger lives in vault/sessions.sqlite. Disabling storage stops ledger access immediately. Cancel open threads in the host, then reconcile only after storage access is restored. Use `lts-research --project . session ACTION REQUEST.json` with private request files as described by session help. Keep files under workspace, out of source control. The operator supplies active-host evidence. SQLite serializes reservations and stores hashes of questions and results. Its records do not authenticate a thread or poll the host.

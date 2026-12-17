@@ -138,44 +138,51 @@ def probe(files, team):
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 cwd=Path(tmp).parent, env=env)
 
-        def rpc(number, method, params):
-            body = dict(jsonrpc="2.0", method=method, params=params)
-            if number:
-                body["id"] = number
-            proc.stdin.write(canonical(body) + b"\n")
-            proc.stdin.flush()
-            if not number:
-                return
-            while raw := proc.stdout.readline():
-                reply = parse(raw)
-                if reply.get("id") == number:
-                    check("result" in reply, "Codex capability request failed.")
-                    return reply["result"]
-            raise ConfigError("Host closed during discovery.")
+        def inspect(call, init):
+            check(Path(init["codexHome"]).resolve() == home.resolve(), "Unisolated host.")
+            call(0, "initialized", {})
+            config = call(2, "config/read", {"includeLayers": False})["config"]
+            models = call(3, "model/list", {"includeHidden": False})
+            available = {m["id"]: [e["reasoningEffort"] for e in m["supportedReasoningEfforts"]]
+                         for m in models["data"]}
+            result = assess(files, team, config, available, config.get("mcp_servers"))
+            return dict(result, modelCount=len(available), moreModels=bool(models.get("nextCursor")),
+                        configuredServers=len(config.get("mcp_servers") or {}))
+        return communicate(proc, inspect)
 
-        with ThreadPoolExecutor(1) as pool:
-            def call(*args):
-                return pool.submit(rpc, *args).result(timeout=12)
+
+def communicate(proc, inspect):
+    """Bound each read-only RPC and reap the host, including on invalid replies."""
+    def rpc(number, method, params):
+        body = dict(jsonrpc="2.0", method=method, params=params)
+        if number:
+            body["id"] = number
+        proc.stdin.write(canonical(body) + b"\n")
+        proc.stdin.flush()
+        if not number:
+            return
+        while raw := proc.stdout.readline():
+            reply = parse(raw)
+            if reply.get("id") == number:
+                check("result" in reply, "Codex capability request failed.")
+                return reply["result"]
+        raise ConfigError("Host closed during discovery.")
+
+    with ThreadPoolExecutor(1) as pool:
+        def call(*args):
+            return pool.submit(rpc, *args).result(timeout=12)
+        try:
+            init = call(1, "initialize", dict(clientInfo=dict(name="lts_research", title="LTS", version="1"),
+                                              capabilities=dict(experimentalApi=True)))
+            return inspect(call, init)
+        except TimeoutError as exc:
+            proc.kill()
+            raise ConfigError("Codex capability timeout.") from exc
+        finally:
+            proc.stdin.close()
             try:
-                init = call(1, "initialize", dict(clientInfo=dict(name="lts_research", title="LTS", version="1"),
-                                                  capabilities=dict(experimentalApi=True)))
-                check(Path(init["codexHome"]).resolve() == home.resolve(), "Unisolated host.")
-                call(0, "initialized", {})
-                config = call(2, "config/read", {"includeLayers": False})["config"]
-                models = call(3, "model/list", {"includeHidden": False})
-                available = {m["id"]: [e["reasoningEffort"] for e in m["supportedReasoningEfforts"]]
-                             for m in models["data"]}
-                result = assess(files, team, config, available, config.get("mcp_servers"))
-                return dict(result, modelCount=len(available), moreModels=bool(models.get("nextCursor")),
-                            configuredServers=len(config.get("mcp_servers") or {}))
-            except TimeoutError as exc:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
                 proc.kill()
-                raise ConfigError("Codex capability timeout.") from exc
-            finally:
-                proc.stdin.close()
-                try:
-                    proc.wait(timeout=3)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait()
-                proc.stdout.close()
+                proc.wait()
+            proc.stdout.close()

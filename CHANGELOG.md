@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Opt-in [signed-in Codex model discovery](docs/sprint-10e4b.md) checks model IDs and reasoning levels alongside the isolated configuration probe.
+
 - A [Vault-first research command and project skill](docs/sprint-10e3.md) that check prior failures, assumptions and artifacts, select one approved method and optionally search SQLite, Hawktalktech and public Wiki sources. Local preparation measured 7.10 ms p95 on 1,001 synthetic attempts.
 
 - Project-local [Codex setup and specialist handoffs](docs/sprint-10e2.md) with an isolated capability check, role-specific settings, durable reservations, independent review briefs and host-reported usage.
