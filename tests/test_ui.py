@@ -42,7 +42,9 @@ class LocalEditor(unittest.TestCase):
                         {"X-Session":"other"}, {"Content-Type":"text/plain"}]:
             self.call("boot",headers=headers,status=403)
         self.assertFalse(self.directory.exists())
-        self.call("boot", {"junk":"x"*140000}, status=413)
+        # Reject the declared length before reading any body. Sending a large unread body
+        # can reset the Windows socket before the client receives the 413 status.
+        self.call("boot", headers={"Content-Length":"140000"}, status=413)
         self.assertFalse(self.directory.exists())
 
     def test_settings_share_revisions(self):

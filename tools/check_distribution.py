@@ -60,6 +60,9 @@ def check(stage, launchers):
                 f"raise SystemExit(distribution('lts-research-engine').entry_points['{name}'].load()())")
         return [python, "-I", "-c", code]
 
+    project = [*entry("lts-research"), "--project", "research"]
+    fresh = json.loads(call(*entry("lts-research"), "init", "research", "--pilot"))
+    assert fresh["history"] == "ready" and json.loads(call(*project, "doctor")) == fresh
     cli = [*entry("lts-research"), "--config-dir", "settings"]
     assert json.loads(call(*cli, "snapshot", "sample", "--output", "sample.json"))["discovered"] == 5
     call(*cli, "catalogue", "build", "sample.json", "--output", "catalogue.sqlite")

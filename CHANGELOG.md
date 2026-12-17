@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- [Private research projects](docs/sprint-10e1.md) with their own Research AGENTS.md, isolated settings, optional pilot history and offline diagnostics. The development checkout keeps its engineering instructions.
+
 - A paired [offline team comparison](docs/sprint-10d.md) on 30 synthetic roots, a separate exhaustive checker, a fresh-process recovery test and installed-package validation on Windows and Ubuntu.
 
 - A [local workspace](docs/sprint-10c.md) for visual team editing, independent run settings, offline plans, read-only Vault recovery and evidence insights. Opening personal profiles and teams took 62.4 and 75.9 ms p95 respectively in a 100-entry Edge test.

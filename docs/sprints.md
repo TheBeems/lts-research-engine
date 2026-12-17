@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10D are complete. S10 stays open for 10E. Live evaluation and a release require a separate decision. The Wiki read path is working. Live model dispatch needs separate runtime validation because the isolated host did not advertise two example model IDs. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10D are complete. S10 remains open through 10E.6. Live evaluation and a release require a separate decision. The Wiki read path is working. Live model dispatch needs separate runtime validation because the isolated host did not advertise two example model IDs. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -169,7 +169,12 @@ Four independent changes cover the offline build. A simulation cannot establish 
 | 10B | Local browser application and visual profile editor | [Implemented](sprint-10b.md) |
 | 10C | Team editor, research controls, dashboard, Vault and insights | [Implemented](sprint-10c.md) |
 | 10D | Cross-platform integration, offline team evaluation and stability | [Implemented](sprint-10d.md) |
-| 10E | Separately authorized live evaluation and release decision | Deferred |
+| 10E.1 | Private research workspace, research instructions and local diagnostics | [Implemented](sprint-10e1.md) |
+| 10E.2 | Codex-native roles, bounded delegation and usage reporting | Planned |
+| 10E.3 | Vault-first research, local search, authorized providers and method selection | Planned |
+| 10E.4 | Five separately authorized live pilot rounds with real usage and recovery | Deferred |
+| 10E.5 | Prospectively compare the old harness and three teams on distinct matched roots | Deferred |
+| 10E.6 | Independent onboarding, recovery checks and release decision | Deferred |
 
 **10A evidence.** [Install, verify and recover](sprint-10a.md)
 
@@ -178,6 +183,14 @@ Four independent changes cover the offline build. A simulation cannot establish 
 **10C evidence.** [Configure a team and explore local research](sprint-10c.md)
 
 **10D evidence.** [Offline team evaluation and stability](sprint-10d.md)
+
+**10E.1 evidence.** [Create and check an isolated research workspace](sprint-10e1.md). Verify new paths, refusal to overwrite, separate configuration, instruction tokens and initialization and doctor p95.
+
+**10E.2 test plan.** Check actual host capabilities separately from delegation. Reject unsupported models, inherited access, stale revisions and budget overruns. Measure start and result processing, brief tokens and missing usage. Keep unsupported live validation explicit.
+
+**10E.3 test plan.** Recover a synthetic failure, change an assumption and require revalidation. Test source denial before reads, scoped public evidence, isolated review and one approved method. Measure retrieval p95 and complete payloads including expansions.
+
+**Live decision.** Only after separate authorization, record usage coverage and verification scope in five rounds. Pre-register family matching, budgets, outcome windows and stop rules before the comparison. Begin with ten distinct roots per arm as an exploratory sample. Track verified closures, reductions, points, corrections and duplicates per measured allowance, tokens per result and time to first useful finding. Preserve unknowns. Keep learning observational until prospective evidence permits advice. Adaptation, importing prior private history and publication each require a separate decision.
 
 **Exit evidence.** A release candidate, reproducible scorecard, known limitations and rollback instructions. Ship only verified profiles. Label unmeasured savings as unknown and keep learning in observation mode until the prospective study qualifies it.
 
