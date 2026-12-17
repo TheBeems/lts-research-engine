@@ -96,10 +96,10 @@ def select_target(state, run, req):
     state.update(**pin_target(run, req), discoveryTurn=req["finalTurn"], discoveryCost=cost(measured))
 
 
-def reserve(state, run, req, now, ledger):
+def reserve(state, run, req, now, ledger, root):
     check(state["target"] is not None, "Select a target first.")
     fields(req, ("session", "role", "question", "tokens", "seconds", "balance", "snapshot"),
-           ("after", "blocker", "exceptional"))
+           ("after", "blocker", "exceptional", "candidate"))
     role = text(req["role"])
     check(role != "lead" and role in state["eligible"], "Worker unavailable or missing role grant.")
     worker = run["team"]["workers"][role]
@@ -122,6 +122,13 @@ def reserve(state, run, req, now, ledger):
     check(not any(t["question"] == qid and t["status"] in ("ok", "running") for t in tasks.values()),
           "Duplicate investigation.")
     review = role == "proof_reviewer"
+    candidate_sha = None
+    if "candidate" in req or (review and state["mode"] == "quick"):
+        from .preflight import candidate
+        check(review, "Only independent review accepts a candidate.")
+        candidate_sha = candidate(root, state, req.get("candidate"))
+        check(not any(t.get("candidateDigest") == candidate_sha and t["status"] == "ok"
+                      for t in tasks.values()), "Reuse the completed review of this digest.")
     pool = state["tokens"]*(2 if review else 7)//10
     used = 0 if review else state["leadTokens"]
     used += sum(t.get("cost") if t.get("cost") is not None else t["reserved"]
@@ -139,6 +146,8 @@ def reserve(state, run, req, now, ledger):
                       startupTokens=startup, workTokens=req["tokens"],
                       deadline=deadline, model=worker["model"], effort=worker["reasoningEffort"])
     # Reviewer input never contains the caller's question, proposal, Vault or transcript.
+    if candidate_sha:
+        tasks[key]["candidateDigest"] = candidate_sha
     brief = dict(task=key, session=state["id"], target=row["id"], revision=row["revision"], pin=row["pin"],
                  statement=row["statement"], definitions=row["definitions"], source=row["source"],
                  question="Derive requirements from the original question independently." if review else question,
@@ -307,7 +316,7 @@ def _transition(db, root, action, req, clock):
                 elif action == "select":
                     select_target(state, run, req)
                 elif action == "reserve":
-                    dispatch = reserve(state, run, req, now, ledger)
+                    dispatch = reserve(state, run, req, now, ledger, root)
                 else:
                     update(state, run, action, req, now)
                     if action == "close" and state.get("archiveBinding"):

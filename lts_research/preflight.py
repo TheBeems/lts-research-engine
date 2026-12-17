@@ -1,0 +1,85 @@
+"""Cheap static triage only. No Lean execution and no verdict."""
+import re
+
+from .config import check, fields
+from .ledger import digest
+from .project import local
+from .targets import text
+
+LIMIT = 2000
+HEADER = re.compile(r"^def\s+H([1-9])\s*:\s*Prop\s*:=\s*", re.M)
+BOUNDARY = re.compile(r"^[ \t]*(?:(?:def|theorem|lemma|end|namespace|open|section|variable)\b|@\[)", re.M)
+BLOCK = re.compile(r"/-|-/")
+TOKEN = re.compile(r'--[^\n]*|/-|"(?s:(?:\\.|[^"\\])*)"|«[^»]*»|["«]')
+
+
+def uncomment(source):
+    """Preserve quoted markers and drop nested Lean comments before measuring."""
+    pieces, pos = [], 0
+    while match := TOKEN.search(source, pos):
+        pieces.append(source[pos:match.start()])
+        value = match[0]
+        pos = match.end()
+        if value == "/-":
+            depth = 1
+            for mark in BLOCK.finditer(source, pos):
+                depth += 1 if mark[0] == "/-" else -1
+                if not depth:
+                    pos = mark.end()
+                    break
+            check(not depth, "Unterminated block comment.")
+        elif not value.startswith("--"):
+            check(len(value) > 1, "Unterminated quoted token.")
+            pieces.append(value)
+    return "".join(pieces) + source[pos:]
+
+
+def inspect(body, reduction=False):
+    check(0 < len(body) <= 524288, "Unsupported draft size.")
+    code = uncomment(body.decode("utf-8-sig").replace("\r\n", "\n"))
+    headers = list(HEADER.finditer(code))
+    issues, lengths = [], {}
+    if reduction or headers:
+        numbers = [int(h[1]) for h in headers]
+        if not 2 <= len(numbers) <= 4 or numbers != list(range(1, len(numbers)+1)):
+            issues.append("Expected two to four consecutive definitions starting at H1.")
+        for h in headers:
+            end = BOUNDARY.search(code, h.end())
+            block = code[h.end():end.start() if end else None].strip()
+            key = "H"+h[1]
+            lengths[key] = len(block)
+            if not block:
+                issues.append(key+" has no body.")
+            if len(block) > LIMIT:
+                issues.append(f"{key} spans {len(block)} characters (limit {LIMIT}). "
+                              "Move intervening private helpers above H1 or shorten the hypothesis.")
+        if not re.search(r"^theorem\s+main\b", code, re.M):
+            issues.append("Missing reduction theorem main.")
+    elif not re.search(r"\btheorem\b", code):
+        issues.append("Missing proof theorem.")
+    if re.search(r"\b(?:sorry|admit)\b", code):
+        issues.append("Unfinished proof placeholder.")
+    return dict(sha256=digest(body), lengths=lengths, issues=issues, passed=not issues, verified=False)
+
+
+def require(body, reduction=False):
+    result = inspect(body, reduction)
+    check(result["passed"], " ".join(result["issues"]))
+    return result["sha256"]
+
+
+def candidate(root, state, data):
+    """Keep the proposed answer and its filename out of the blind review message."""
+    check(isinstance(data, dict), "Defer review until a screened candidate is available.")
+    fields(data, ("file", "pin", "sha256"))
+    check(data["pin"] == state["pin"], "Review candidate targets a different declaration.")
+    path = local(root, text(data["file"]))
+    check(path.is_file() and path.suffix in (".lean", ".md") and 0 < path.stat().st_size <= 524288,
+          "Use a bounded project-local proposal.")
+    raw = path.read_bytes()
+    check(data["sha256"] == digest(raw), "Review candidate changed.")
+    if path.suffix == ".lean":
+        require(raw, bool(re.search(r"\.R[1-9][0-9]*\.lean$", path.name)))
+    else:
+        text(raw.decode("utf-8"))
+    return data["sha256"]

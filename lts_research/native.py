@@ -68,7 +68,9 @@ points, total agent limit and host. host requires models (model to list of reaso
 limit (including lead), thread, model, effort, isolated=true, cancellation=true,
 extraCreditsDisabled=true. Use actual host evidence only. Subsequent requests include session.
 reserve adds role, question, tokens, seconds, balance, snapshot and optionally after (completed
-task IDs), blocker or exceptional. Reserve adds at least 12500 context tokens per new thread.
+task IDs), blocker or exceptional. In quick mode defer proof_reviewer until a candidate survives
+screening. Include candidate with file (project-relative .lean or .md), pin (target) and sha256
+(exact bytes). Use research preflight for Lean. No draft reaches the first reviewer message. Reserve adds at least 12500 context tokens per new thread.
 Use discover before the first lead turn (start without snapshot, inventory or target). Stream lead events
 through coordination and reporting. select requires session, snapshot, inventory, target, finalTurn and balance.
 revise requires session, task, thread, finalTurn, snapshot, balance and delta. The first reviewer
