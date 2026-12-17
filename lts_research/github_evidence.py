@@ -36,6 +36,50 @@ def unpack(raw, info, scope):
         raise ConfigError("Unreadable verdict archive.") from exc
 
 
+def authorize_read(permissions):
+    access = permissions() if callable(permissions) else permissions
+    route = access["roles"].get("lead", {}).get("operations", {}).get("verification.read", {})
+    check(access["network"] is True and access["providers"].get("github-evidence") == "eligible"
+          and route.get("primary") == "github-evidence", "Enable verification.read for the lead.")
+
+
+def refresh_inventory(permissions, evidence, get=github):
+    """Refresh only enumerated PRs. Never infer candidate coverage from search results."""
+    def read(path):
+        authorize_read(permissions)
+        return parse(get(path))
+
+    def main():
+        check(read("git/ref/heads/main")["object"]["sha"] == evidence["revision"],
+              "Upstream main changed. Refresh the target snapshot.")
+
+    def identity(pr):
+        check(pr["base"]["repo"]["full_name"] == UPSTREAM and pr["number"] == number,
+              "Wrong repository or PR number.")
+        return dict(number=number, baseSha=pr["base"]["sha"], head=pr["head"]["sha"], base=pr["base"]["ref"],
+                    state="merged" if pr["merged"] else pr["state"], changed=pr["changed_files"])
+
+    main()
+    for row in evidence["pulls"]:
+        number = row["number"]
+        check(positive(number), "Invalid PR number.")
+        url = f"pulls/{number}"
+        before = identity(read(url))
+        check(before["head"] == row["head"] and before["state"] == row["state"]
+              and before["base"] == row["base"] and positive(before["changed"])
+              and before["changed"] <= 3000, "PR changed or file coverage unavailable.")
+        files = []
+        for offset in range(0, before["changed"], 100):
+            batch = read(f"{url}/files?per_page=100&page={offset//100+1}")
+            check(isinstance(batch, list) and len(batch) == min(100, before["changed"]-offset),
+                  "Incomplete PR page.")
+            files.extend({k: f[k] for k in ("filename", "status", "previous_filename") if k in f}
+                         for f in batch)
+        check(before == identity(read(url)), "PR changed during refresh.")
+        row.update(before, filesBase=before["baseSha"], filesHead=before["head"], files=files)
+    main()
+
+
 class GitHub:
     """One explicit poll per call. Reuse immutable file metadata within a pinned session."""
     def __init__(self, permissions, scope, run, attempt, get=github):
@@ -49,10 +93,7 @@ class GitHub:
         self.checked_base = None
 
     def authorize(self):
-        access = self.permissions() if callable(self.permissions) else self.permissions
-        route = access["roles"].get("lead", {}).get("operations", {}).get("verification.read", {})
-        check(access["network"] is True and access["providers"].get("github-evidence") == "eligible"
-              and route.get("primary") == "github-evidence", "Enable verification.read for the lead.")
+        authorize_read(self.permissions)
 
     def read(self, path, *, binary=False):
         self.authorize()

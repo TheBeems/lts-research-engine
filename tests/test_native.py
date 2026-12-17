@@ -22,11 +22,17 @@ class Native(unittest.TestCase):
         self.team = self.db.get("team", "balanced")["settings"]
         self.snapshot = self.root/"workspace/pinned.json"
         self.snapshot.write_bytes(canonical(dict(snapshot=demo(), sha256=fingerprint(demo()))))
+        from lts_research.verification import UPSTREAM
+        self.inventory = dict(repository=UPSTREAM, revision=demo()["revision"], snapshot=fingerprint(demo()),
+                              target="catalogue/alpha", path="proofs/alpha.lean", mainPresent=False,
+                              coverage=dict(open=True, closed=True, merged=True, batches=True), total=0, pulls=[])
+        self.screen = self.root/"workspace/inventory.json"
+        self.screen.write_bytes(canonical(self.inventory))
         self.now = 100
         self.host = dict(models={k: list(v) for k, v in MODELS.items()}, limit=3, thread="lead-1",
                          model="gpt-6.3-astra", effort="high", isolated=True, cancellation=True,
                          extraCreditsDisabled=True)
-        self.start = dict(host=self.host, snapshot=str(self.snapshot), target="catalogue/alpha", seconds=600,
+        self.start = dict(host=self.host, inventory=str(self.screen), snapshot=str(self.snapshot), target="catalogue/alpha", seconds=600,
                           tokens=65000, leadTokens=2000, balance=75, reserve=35, limit=4, authorized=True)
         self.usage = dict(input=250, cached=50, output=100)
 

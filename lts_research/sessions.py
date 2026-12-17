@@ -43,13 +43,16 @@ def pin_target(run, request):
     require_snapshot(run["permissions"])
     graph, pin = read_snapshot(Path(text(request["snapshot"])))
     key = text(request["target"])
-    check(graph.explain(key)["eligible"], "Target blocked.")
-    return dict(target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"])
+    from .screen import evaluate
+    evidence = parse(Path(text(request["inventory"])).read_bytes())
+    result = evaluate(graph, key, pin, evidence, strategy=run["searchStrategy"])
+    check(result["eligible"], "Target screening failed. Run screen for details.")
+    return dict(screen=result["evidence"], target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"])
 
 
 def opening(run, request, now, discover=False):
     required = ("host", "seconds", "tokens", "leadTokens", "balance", "reserve", "limit", "authorized")
-    fields(request, required if discover else required + ("snapshot", "target"))
+    fields(request, required if discover else required + ("snapshot", "target", "inventory"))
     check(request["authorized"] is True, "Research authorization required.")
     host = request["host"]
     fields(host, ("models", "limit", "thread", "model", "effort", "isolated", "cancellation",
@@ -84,7 +87,7 @@ def opening(run, request, now, discover=False):
 
 
 def select_target(state, run, req):
-    fields(req, ("session", "snapshot", "target", "balance", "finalTurn"))
+    fields(req, ("session", "snapshot", "target", "inventory", "balance", "finalTurn"))
     check(state.get("discovery") and state["target"] is None, "Target already selected.")
     measured = meter.settle(state, None, req["finalTurn"])
     check(measured is not None and state["meter"]["status"] == "completed",
@@ -219,7 +222,7 @@ def report(state):
     lead = state.get("leadCost") if state["closed"] else state.get("meter", {}).get("charged")
     discovery = state.get("discoveryCost") if state["target"] else lead
     coordination = None if lead is None or discovery is None else lead - discovery
-    return dict(discoveryTokens=discovery, coordinationTokens=coordination,
+    return dict(screen=state.get("screen"), discoveryTokens=discovery, coordinationTokens=coordination,
                 metered=sum(m["charged"] for m in meters), meteredCached=sum(m["cached"] for m in meters),
                 session=state["id"], target=state["target"], revision=state["revision"],
                 profile=state["profile"], team=state["team"], mode=state["mode"], strategy=state["strategy"],

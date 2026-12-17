@@ -21,6 +21,8 @@ def parser():
     project.commands(root, groups)
     from . import native
     native.commands(groups)
+    from . import screen
+    screen.commands(groups)
     editor.commands(root, groups)
     from . import ui_cli
     ui_cli.commands(groups)
@@ -157,6 +159,11 @@ def main(argv=None):
         if args.project is not None:
             args.config_dir = project.settings(args.project)
             args.project = args.project.resolve()
+        if args.group == "screen":
+            from .screen import execute
+            output = execute(args)
+            print(json.dumps(output))
+            return 0 if output["eligible"] else 2
         if args.group in ("setup", "session"):
             from .native import execute
             output = execute(args)
