@@ -158,7 +158,8 @@ def prepare(args, run, transport=None):
             source = SQLite(args.catalogue)
             search = Search(source, run, reader, "local", reads)
             item = search.call("detail", {"id": args.id})["item"]
-            check(source.revision == graph.revision and item["record"] == row, "Stale SQLite record.")
+            check(source.revision == graph.revision and item.get("record") == row,
+                  "A matching target catalogue is required. Discovery listings cannot verify a target.")
             result["catalogue"] = source.pin
             if args.local_query:
                 result["related"] = search.call("search", dict(query=args.local_query, size=3))

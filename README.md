@@ -6,7 +6,7 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). The ai
 
 [Record and resume private research](docs/sprint-06.md) · [Plan and review experiments](docs/sprint-07.md) · [Check a file verdict](docs/sprint-08.md) · [Evaluate decisions locally](docs/sprint-09.md)
 
-[Prepare a Vault-first research decision](docs/sprint-10e3.md) · [Set up native Codex delegation](docs/sprint-10e2.md) · [Research instructions](examples/research/AGENTS.md)
+[Prepare a private pilot](docs/sprint-10e4b.md) · [Prepare a Vault-first research decision](docs/sprint-10e3.md) · [Set up native Codex delegation](docs/sprint-10e2.md) · [Research instructions](examples/research/AGENTS.md)
 
 ## Choose your own setup
 

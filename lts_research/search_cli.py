@@ -16,13 +16,13 @@ from .store import Store, config_home
 def commands(groups):
     group = groups.add_parser("catalogue", help="offline index and read-only providers")
     tasks = group.add_subparsers(dest="action", required=True)
-    for name in ("build", "search", "detail", "serve"):
+    for name in ("build", "index-public", "search", "detail", "serve"):
         cmd = tasks.add_parser(name)
         cmd.add_argument("file", type=Path)
         cmd.add_argument("--profile", dest="profileId")
         cmd.add_argument("--role", default="researcher")
         cmd.add_argument("--pin")
-        if name == "build":
+        if name in ("build", "index-public"):
             cmd.add_argument("--output", type=Path, required=True)
         else:
             cmd.add_argument("--provider", choices=("sqlite", "snapshot", "hawktalk"))
@@ -94,6 +94,16 @@ def execute(args):
         db = stack.enter_context(Store(args.config_dir or config_home()))
         overrides = {"profileId": args.profileId} if args.profileId else {}
         run = db.bind(overrides)
+        if args.action == "index-public":
+            from .public import listing
+            authorize(run, args.role, "sqlite")
+            check(args.pin is None, "A listing cannot supply a research snapshot pin.")
+            check(not args.output.exists() and not args.output.is_symlink(), "Choose a new public database.")
+            source = listing(args.file)
+            with args.output.open("xb"):
+                pass
+            return dict(build(args.output, source), scope="discovery-only",
+                        adjusted=sum(r["previewAdjusted"] for r in source.rows))
         if args.action == "build":
             prefs = authorize(run, args.role, "sqlite")
             return build(args.output, from_snapshot(args.file, args.pin), prefs["incrementalSync"])
