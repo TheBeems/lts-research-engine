@@ -27,6 +27,10 @@ Prediction was that exact deduplication would preserve every changed diagnostic 
 
 S07 had no verifier. Forwarding 100 identical rejections followed by one change cost 12,730 payload tokens. Two reader briefs cost 200, with zero traffic on the other 99. Charge the same 24 follow-up tokens in each arm for 12,754 versus 224 total (98.2% less). This is a scripted message comparison. No live token savings are inferred.
 
+## Review follow-up
+
+Recheck the current network, provider and lead grants before every GET. A retained instance accepts a current permission callback or a mutable grant map. The CLI reloads the pinned profile ID before each request. Tests revoke access between polls and during a poll. All 68 Python tests and the historical check passed again. Rerun p95 was 42.21 ms for replay and 0.005 ms unchanged with the same token audit.
+
 ## Reproduce
 
 Windows 11 ARM64, Snapdragon X X1E80100, 16 GiB. See the [benchmark protocol](benchmark-protocol.md) for the sample rules and cached o200k_base audit. The JSON includes medians, p95, maxima and process peak memory. Use an unused output path.

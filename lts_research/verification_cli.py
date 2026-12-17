@@ -32,7 +32,11 @@ def execute(args):
         check(not any((args.head, args.path, args.run, args.attempt)), "Separate replay from live reads.")
         return replay(parse(args.replay.read_bytes()), **roles)
     scope = Scope(args.pr, args.head, args.path)
-    adapter = GitHub(run["permissions"], scope, args.run, args.attempt)
+    def current_permissions():
+        with Store(args.config_dir or config_home()) as settings:
+            return settings.bind({"profileId": run["profileId"], "teamId": run["teamId"]})["permissions"]
+
+    adapter = GitHub(current_permissions, scope, args.run, args.attempt)
     ledger = Outcomes(scope, **roles)
     event, delay = adapter.poll()
     brief = ledger.observe(event)

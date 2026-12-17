@@ -39,9 +39,8 @@ def unpack(raw, info, scope):
 class GitHub:
     """One explicit poll per call. Reuse immutable file metadata within a pinned session."""
     def __init__(self, permissions, scope, run, attempt, get=github):
-        route = permissions["roles"].get("lead", {}).get("operations", {}).get("verification.read", {})
-        check(permissions["network"] and route.get("primary") == "github-evidence",
-              "Enable verification.read for the lead.")
+        self.permissions = permissions
+        self.authorize()
         check(positive(run) and positive(attempt), "Select a run and attempt.")
         self.scope, self.run, self.attempt = scope, run, attempt
         self.get = get
@@ -49,7 +48,14 @@ class GitHub:
         self.previous = None
         self.checked_base = None
 
+    def authorize(self):
+        access = self.permissions() if callable(self.permissions) else self.permissions
+        route = access["roles"].get("lead", {}).get("operations", {}).get("verification.read", {})
+        check(access["network"] is True and access["providers"].get("github-evidence") == "eligible"
+              and route.get("primary") == "github-evidence", "Enable verification.read for the lead.")
+
     def read(self, path, *, binary=False):
+        self.authorize()
         self.requests += 1
         data = self.get(path)
         return data if binary else parse(data)

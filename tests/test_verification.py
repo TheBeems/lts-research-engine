@@ -123,6 +123,25 @@ class Adapter(unittest.TestCase):
                 GitHub(self.access, SCOPE, 1, 1, self.get).poll()
             source[field] = original
 
+    def test_revocation_between_polls(self):
+        adapter = GitHub(self.access, SCOPE, 1, 1, self.get)
+        adapter.poll()
+        count = len(self.calls)
+        self.access["network"] = False
+        with self.assertRaises(ConfigError):
+            adapter.poll()
+        self.assertEqual(len(self.calls), count)
+
+    def test_revocation_mid_poll(self):
+        def read(path):
+            result = self.get(path)
+            self.access["roles"].clear()
+            return result
+        adapter = GitHub(lambda: self.access, SCOPE, 1, 1, read)
+        with self.assertRaises(ConfigError):
+            adapter.poll()
+        self.assertEqual(self.calls, ["pulls/123"])
+
     def test_disabled_no_reads(self):
         for access in (dict(self.access, network=False), dict(self.access, roles={})):
             with self.assertRaises(ConfigError):
