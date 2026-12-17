@@ -39,6 +39,8 @@ See the [orchestration design](docs/orchestration.md) and [Codex examples](examp
 
 [Install, verify and recover](docs/sprint-10a.md)
 
+[Edit profiles in your browser](docs/sprint-10b.md)
+
 ## Current prototype
 
 [Public Wiki reads and Codex previews](docs/sprint-05.md) are optional. Inspect a team offline with `python -m lts_research codex preview --team balanced`. The isolated host probe reports unsupported models without selecting replacements.

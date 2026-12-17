@@ -166,12 +166,14 @@ Deliver four independently tested changes. Keep the parent sprint open for separ
 | Part | Scope | Status |
 |---|---|---|
 | 10A | Portable CLI, optional read-only MCP, installation and recovery | [Implemented](sprint-10a.md) |
-| 10B | Local browser application and visual profile editor | Planned |
+| 10B | Local browser application and visual profile editor | [Implemented](sprint-10b.md) |
 | 10C | Team editor, research controls, dashboard, Vault and insights | Planned |
 | 10D | Cross-platform integration, offline team evaluation and stability | Planned |
 | 10E | Separately authorized live evaluation and release decision | Deferred |
 
 **10A evidence.** [Install, verify and recover](sprint-10a.md)
+
+**10B evidence.** [Edit profiles in your browser](sprint-10b.md)
 
 **Exit evidence.** A release candidate, reproducible scorecard, known limitations and rollback instructions. Ship only verified profiles. Label unmeasured savings as unknown and keep learning in observation mode until the prospective study qualifies it.
 
