@@ -1,6 +1,6 @@
 # Research engine design
 
-**Architecture · 17 December 2026.** A user chooses which sources the engine may consult, which skills each agent may read, what history to retain and how much detail to return. The [CLI editor](docs/modules.md#cli) saves profiles and teams, previews access and pins run choices locally. The [target resolver](docs/targets.md) checks offline evidence and previews bounded task dependencies. The offline benchmarks and advisory method comparison are implemented. Provider execution, orchestration and the visual editor remain planned.
+**Architecture · 17 December 2026.** A user chooses which sources the engine may consult, which skills each agent may read, what history to retain and how much detail to return. The [CLI editor](docs/modules.md#cli) saves profiles and teams, previews access and pins run choices locally. The [target resolver](docs/targets.md) checks offline evidence and previews bounded task dependencies. The offline benchmarks and advisory method comparison are implemented. The [visual editor](docs/sprint-10c.md), [Codex-native handoffs](docs/sprint-10e2.md) and [Vault-first preparation with scoped providers](docs/sprint-10e3.md) are available. Live team evaluation remains pending.
 
 ## 1. Save a toolkit and choose how to use it
 

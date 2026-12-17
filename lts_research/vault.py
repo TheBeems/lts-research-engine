@@ -158,6 +158,13 @@ class Vault:
         for ref, in self.db.execute("SELECT ref FROM records ORDER BY seq"):
             yield ref
 
+    def recent(self, key, limit=6):
+        """Newest target references, including one lookahead. Does not require the FTS projection."""
+        rows = self.db.execute("""SELECT ref FROM records
+            WHERE json_extract(CAST(data AS TEXT), '$.target.id')=?
+            ORDER BY seq DESC LIMIT ?""", (key, limit))
+        return [r for r, in rows]
+
     def checkpoint(self):
         return self.db.execute("SELECT seq,ref FROM records ORDER BY seq DESC LIMIT 1").fetchone() or (0, "")
 

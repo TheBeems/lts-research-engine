@@ -55,6 +55,9 @@ def initialize(directory, pilot=False):
         (root/name).mkdir(mode=0o700, parents=True, exist_ok=False)
     content = GUIDE.read_text(encoding="utf-8").encode()
     (root/"AGENTS.md").write_bytes(content)
+    skill = root/".agents/skills/lts-research"
+    skill.mkdir(mode=0o700)
+    (skill/"SKILL.md").write_bytes((BASE/"research/method.md").read_text("utf-8").encode())
     (root/".gitignore").write_bytes(b"*\n")
     with Store(root/".lts/settings") as db:
         run = db.bind({"profileId": "deep-research"} if pilot else {}, action="select")

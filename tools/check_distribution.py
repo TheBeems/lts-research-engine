@@ -67,6 +67,10 @@ def check(stage, launchers):
     assert json.loads(call(*project, "session", "status"))["session"] is None
     cli = [*entry("lts-research"), "--config-dir", "settings"]
     assert json.loads(call(*cli, "snapshot", "sample", "--output", "sample.json"))["discovered"] == 5
+    brief = json.loads(call(*project, "research", "prepare", "sample.json", "catalogue/alpha",
+                            "--assumptions", "0 < n", "--source-role", "scout", "--skill", "auto"))
+    assert brief["history"]["status"] == "empty" and brief["guide"]["skill"] == "template/mathematical-research"
+    assert (stage/"research/.agents/skills/lts-research/SKILL.md").is_file()
     call(*cli, "catalogue", "build", "sample.json", "--output", "catalogue.sqlite")
     call(*cli, "codex", "preview", "--team", "advanced", "--stage", "codex")
     call(*cli, "profile", "new", "Installed blank")

@@ -10,11 +10,15 @@ from .target_cli import read_snapshot, require_snapshot
 
 def commands(groups):
     tasks = groups.add_parser("research").add_subparsers(dest="action", required=True)
-    for name in ("next", "draft", "review", "simulate"):
+    for name in ("next", "draft", "review", "simulate", "prepare"):
         cmd = tasks.add_parser(name)
         cmd.add_argument("snapshot", type=Path)
         cmd.add_argument("id")
-        cmd.add_argument("--profile", dest="profileId")
+        if name != "prepare":
+            cmd.add_argument("--profile", dest="profileId")
+        if name == "prepare":
+            from .prepare import options
+            options(cmd)
         if name == "next":
             cmd.add_argument("case", type=Path)
             cmd.add_argument("--skill")
@@ -40,6 +44,9 @@ def execute(args):
     with Store(args.config_dir or config_home()) as settings:
         run = settings.bind({k: vars(args)[k] for k in ("profileId", "teamId") if vars(args).get(k)},
                             limit=getattr(args, "cap", 5))
+    if args.action == "prepare":
+        from .prepare import prepare
+        return prepare(args, run)
     permissions = run["permissions"]
     recipient = {"review": "reviewer", "draft": "formalizer"}.get(args.action)
     reader = None
