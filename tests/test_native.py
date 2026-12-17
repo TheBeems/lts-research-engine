@@ -149,3 +149,27 @@ class Native(unittest.TestCase):
         self.assertEqual(state["tasks"][key]["status"], "quarantined")
         with self.assertRaises(ConfigError):
             self.worker(question="Alternative")
+
+    def test_storage_policy_precedes_persistence(self):
+        install(self.root, self.team)
+        settings = self.db.get("profile", "deep-research")["settings"]
+        disabled = self.db.save("profile", dict(settings, name="No history", storage="none", learning="off"))
+        for profile in (disabled["id"], "quick-research"):
+            self.db.bind({"profileId": profile}, action="select")
+            with self.assertRaisesRegex(ConfigError, "writable"):
+                self.call("start", **self.start)
+            self.assertFalse((self.root/"vault/sessions.sqlite").exists())
+
+    def test_delayed_usage_reconciles_once(self):
+        self.begin()
+        key = self.worker()
+        self.finish(key, usage=None)
+        request = dict(session=self.sid, task=key, usage=self.usage)
+        state = self.call("reconcile", **request)
+        self.assertEqual(state["known"], 300)
+        with self.assertRaises(ConfigError):
+            self.call("reconcile", **request)
+        other = self.worker(question="Another route")
+        self.finish(other, usage=None)
+        state = self.call("reconcile", session=self.sid, task=other, usage=dict(input=601, cached=0, output=0))
+        self.assertEqual(state["tasks"][other]["status"], "quarantined")

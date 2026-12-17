@@ -15,7 +15,7 @@ Setup accepts a byte-identical installation and refuses conflicting files. Befor
 
 ## One lead, one ledger
 
-The lead owns native calls. Use `lts-research --project . session ACTION REQUEST.json` with private request files as described by session help. Keep files under workspace, out of source control. The operator supplies active-host evidence. SQLite serializes reservations and stores hashes of questions and results. Its records do not authenticate a thread or poll the host.
+The lead owns native calls. Persistent sessions require writable Vault storage. The ledger lives in vault/sessions.sqlite. Disabling storage stops ledger access immediately. Cancel open threads in the host, then reconcile only after storage access is restored. Use `lts-research --project . session ACTION REQUEST.json` with private request files as described by session help. Keep files under workspace, out of source control. The operator supplies active-host evidence. SQLite serializes reservations and stores hashes of questions and results. Its records do not authenticate a thread or poll the host.
 
 | Action | Decision |
 |---|---|
@@ -23,6 +23,7 @@ The lead owns native calls. Use `lts-research --project . session ACTION REQUEST
 | reserve | Recheck selection, role, deadline, balance, snapshot and successful dependencies. Supply a bounded question. Use only a blocker or allowed exceptional Persistent opening for strategy. |
 | started | After one native launch confirm the actual thread, model, effort and isolation. Cancel on any mismatch. An uncertain launch blocks further reservations. |
 | finish | Confirm termination. Charge failed and cancelled work too. Quarantine late, changed-selection or over-budget success. Never infer independent verification from a reply. |
+| reconcile | Record delayed complete usage once for a stopped task before closing. An overrun keeps further dispatch blocked. |
 | status | Omit the file. Reconcile unresolved threads with the host before resuming. |
 | close | Supply the actual lead-only counters and remaining allowance after all threads stop. Archive the final report privately before the next start. |
 
@@ -30,8 +31,8 @@ Lead and research share 70% of tokens, review receives 20% and 10% remains for c
 
 ## Evidence
 
-Windows ARM64, Python 3.14. Reproduce with the [synthetic fixture](../tests/test_native.py) and a single reusable pilot project. Measure start, reserve and finish with perf_counter_ns around each transition, confirm a start in between and close each session. The first cycle took 17.4, 18.5 and 19.4 ms respectively. After five warmups, 100 cycles measured 108, 100 and 89 ms p95. These are local transactions in an open process, excluding provider latency. A concurrent package build and tests produced p95 up to 121 ms.
+Windows ARM64, Python 3.14. Reproduce with the [synthetic fixture](../tests/test_native.py) and a single reusable pilot project. Measure start, reserve and finish with perf_counter_ns around each transition, confirm a start in between and close each session. The first cycle took 11.0, 10.0 and 9.8 ms respectively. After five warmups, 100 cycles measured 14.5, 13.6 and 13.0 ms p95. These are local transactions in an open process, excluding provider latency. An earlier settings-database prototype reached 108 ms p95 on start in a separate run. Timing conditions varied.
 
-The reducer brief measured 176 o200k_base tokens inside a 245-token reservation envelope. The role TOML measured 119, the on-demand guide 595 and the complete canonical one-worker finish response 456. These sizes overlap when content is reused. They exclude host schemas, instructions and model turns. Live cost and savings remain unknown.
+The reducer brief measured 180 o200k_base tokens inside a 255-token reservation envelope. The role TOML measured 119, the on-demand guide 606 and the complete canonical one-worker finish response 460. Generated IDs affect counts. These sizes overlap when content is reused. They exclude host schemas, instructions and model turns. Live cost and savings remain unknown.
 
 The isolated app-server accepted the lead configuration and listed eight models and zero MCP servers. Only the CI reader matched its requested model and effort. The Balanced lead and six other roles were unsupported in that probe. This does not establish authenticated runtime support. A Windows temporary-directory lock prompted a longer bounded cleanup retry. Tests cover synthetic host receipts, concurrent access through a second connection, closed and expired work, unsupported settings, review isolation, cost gaps and a package installation outside the checkout. Live launches and pilot rounds remain deferred.

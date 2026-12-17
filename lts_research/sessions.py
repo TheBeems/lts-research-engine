@@ -1,11 +1,14 @@
 """Single-writer ledger for Codex-native work. The host owns start, stop and usage evidence."""
+from contextlib import closing
 from pathlib import Path
+import sqlite3
 from time import time
 from uuid import uuid4
 
 from .config import check, fields, parse
 from .ledger import Usage, canonical, digest
 from .native import files_for, inspect
+from .project import local
 from .target_cli import read_snapshot, require_snapshot
 from .targets import text
 
@@ -28,8 +31,7 @@ def cost(data):
     return None if counters is None else counters[0]+counters[2]
 
 
-def current(db, root):
-    run = db.bound({})
+def current(db, root, run):
     team = db.get("team", run["teamId"])
     check(team["digest"] == run["teamDigest"], "Team changed.")
     inspect(root, files_for(team["settings"]))
@@ -129,9 +131,21 @@ def update(state, run, action, req, now):
         state.update(closed=True, end=now, closing=balance(req["balance"]), leadCost=cost(req["usage"]),
                      leadUsage=req["usage"])
         return
-    check(action in ("started", "finish"), "Unknown transition.")
+    check(action in ("started", "finish", "reconcile"), "Unknown transition.")
     task = tasks.get(text(req.get("task")))
     check(task is not None, "Unknown task.")
+    if action == "reconcile":
+        fields(req, ("session", "task", "usage"))
+        value = cost(req["usage"])
+        check(task["status"] not in ("running", "reserved") and task["cost"] is None and value is not None,
+              "Reconcile a terminated task with complete counters once.")
+        original = task["usage"] or {}
+        check(all(n is None or req["usage"][key] == n for key, n in original.items()),
+              "Existing usage counters changed.")
+        task.update(cost=value, usage=req["usage"], overrun=value > task["reserved"])
+        if task["overrun"] and task["status"] == "ok":
+            task["status"] = "quarantined"
+        return
     if action == "started":
         fields(req, ("session", "task", "thread", "model", "effort", "balance", "isolated"))
         check(all(t["status"] != "running" or now < t["deadline"] for t in tasks.values())
@@ -187,29 +201,33 @@ def transition(db, root, action, req, clock=time):
     check(isinstance(req, dict), "Invalid session request.")
     with db.db:
         db.db.execute("BEGIN IMMEDIATE")
-        db.db.execute("CREATE TABLE IF NOT EXISTS research_sessions(id TEXT PRIMARY KEY, data BLOB)")
-        row = db.db.execute("SELECT data FROM research_sessions ORDER BY rowid DESC LIMIT 1").fetchone()
-        state = parse(row[0]) if row else None
-        now = clock()
-        if action == "status":
-            return report(state) if state else {"session": None}
-        run = None
-        if action in ("start", "reserve", "started") or req.get("status") == "ok":
-            run = current(db, root)
-        dispatch = None
-        if action == "start":
-            check(state is None or state["closed"], "Close the previous session.")
-            state = opening(run, req, now)
-            db.db.execute("INSERT INTO research_sessions VALUES(?,?)", (state["id"], canonical(state)))
-        else:
-            check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
-            if action in ("reserve", "started"):
-                check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")
-                check(state["start"] <= now < state["deadline"] and balance(req["balance"]) > state["reserve"],
-                      "Time or allowance exhausted.")
-            if action == "reserve":
-                dispatch = reserve(state, run, req, now)
+        selection = db.bound({})
+        check(selection["permissions"]["storage"] == "vault", "Persistent sessions require writable storage.")
+        with closing(sqlite3.connect(local(root, "vault/sessions.sqlite"))) as ledger, ledger:
+            ledger.execute("BEGIN IMMEDIATE")
+            ledger.execute("CREATE TABLE IF NOT EXISTS research_sessions(id TEXT PRIMARY KEY, data BLOB)")
+            row = ledger.execute("SELECT data FROM research_sessions ORDER BY rowid DESC LIMIT 1").fetchone()
+            state = parse(row[0]) if row else None
+            now = clock()
+            if action == "status":
+                return report(state) if state else {"session": None}
+            run = None
+            if action in ("start", "reserve", "started") or req.get("status") == "ok":
+                run = current(db, root, selection)
+            dispatch = None
+            if action == "start":
+                check(state is None or state["closed"], "Close the previous session.")
+                state = opening(run, req, now)
+                ledger.execute("INSERT INTO research_sessions VALUES(?,?)", (state["id"], canonical(state)))
             else:
-                update(state, run, action, req, now)
-            db.db.execute("UPDATE research_sessions SET data=? WHERE id=?", (canonical(state), state["id"]))
-        return dispatch or report(state)
+                check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
+                if action in ("reserve", "started"):
+                    check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")
+                    check(state["start"] <= now < state["deadline"] and balance(req["balance"]) > state["reserve"],
+                          "Time or allowance exhausted.")
+                if action == "reserve":
+                    dispatch = reserve(state, run, req, now)
+                else:
+                    update(state, run, action, req, now)
+                ledger.execute("UPDATE research_sessions SET data=? WHERE id=?", (canonical(state), state["id"]))
+            return dispatch or report(state)

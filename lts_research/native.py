@@ -70,7 +70,7 @@ extraCreditsDisabled=true. Use actual host evidence only. Subsequent requests in
 reserve adds role, question, tokens, seconds, balance, snapshot and optionally after (completed
 task IDs), blocker or exceptional. started adds task, thread, model, effort, balance and
 isolated=true. finish adds task, terminated=true, status (ok, cancelled or failed), result text
-on success and usage. close adds balance and lead-only usage. Usage is null if unknown or
+on success and usage. reconcile adds task and delayed complete usage once. close adds balance and lead-only usage. Usage is null if unknown or
 an object with input (including cached reads), cached and output. status takes no file."""
 
 
@@ -81,7 +81,7 @@ def commands(groups):
     setup.add_argument("--probe", action="store_true")
     session = groups.add_parser("session", help="manage the lead's native Codex handoffs",
                                 epilog=CONTRACT)
-    session.add_argument("action", choices=["start", "reserve", "started", "finish", "status", "close"])
+    session.add_argument("action", choices=["start", "reserve", "started", "finish", "reconcile", "status", "close"])
     session.add_argument("request", type=Path, nargs="?", help="local JSON request, omitted for status")
 
 
