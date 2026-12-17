@@ -113,12 +113,12 @@ def temporary_home():
     try:
         yield directory.name
     finally:
-        for i in range(12):
+        for i in range(48):
             try:
                 directory.cleanup()
                 break
             except PermissionError:
-                if i == 11:
+                if i == 47:
                     raise
                 sleep(0.25)
 

@@ -1,0 +1,96 @@
+"""Codex owns native tool calls. The engine supplies role files and an auditable handoff."""
+from pathlib import Path
+import tomllib
+
+from .codex_preview import BASE, CONFIG, generate, probe
+from .config import check, parse
+from .project import local
+from .store import Store
+
+GUIDE = ".agents/skills/lts-delegation/SKILL.md"
+
+
+def files_for(team):
+    files = generate(team)
+    del files["AGENTS.md"]
+    # Include the trigger in the lead context even if skill auto-selection is disabled.
+    files[CONFIG] = ('developer_instructions = "For LTS delegation first read '
+                     '.agents/skills/lts-delegation/SKILL.md. Only the lead may reserve work. '
+                     'Never launch a specialist without an engine reservation."\n' + files[CONFIG])
+    for key in list(files):
+        if key != CONFIG:
+            files[key] = 'sandbox_mode = "read-only"\n' + files[key]
+        tomllib.loads(files[key])
+    files[GUIDE] = (BASE/"research"/"delegation.md").read_text("utf-8")
+    return files
+
+
+def inspect(root, files):
+    for name, value in files.items():
+        path = local(root, name)
+        check(path.is_file() and path.read_bytes() == value.encode(), "Missing or changed Codex setup.")
+    folder = local(root, ".codex/agents")
+    found = {p.name for p in folder.glob("*.toml")}
+    check(found == {Path(k).name for k in files if k.startswith(".codex/agents/")},
+          "Unrecognized project agents.")
+
+
+def install(root, team, *, preview=False, check_host=False):
+    files = files_for(team)
+    paths = {name: local(root, name) for name in files}
+    existing = local(root, ".codex").exists() or local(root, GUIDE).parent.exists()
+    result = dict(files=sorted(files), applied=False, existing=existing, launch=False)
+    if check_host:
+        result["host"] = probe({**{k: v for k, v in files.items() if k != GUIDE},
+                                "AGENTS.md": local(root, "AGENTS.md").read_text("utf-8")}, team)
+    if preview or check_host:
+        result["conflicts"] = [k for k, p in paths.items() if p.exists() and
+                               (not p.is_file() or p.read_bytes() != files[k].encode())]
+        return result
+    if existing:
+        inspect(root, files)
+    else:
+        # Never replace personal settings. Publish the activation file last.
+        (root/".codex").mkdir(mode=0o700)
+        for name in sorted(files, key=lambda n: n == CONFIG):
+            path = paths[name]
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with path.open("xb") as handle:
+                handle.write(files[name].encode())
+        inspect(root, files)
+        result["applied"] = True
+    return result
+
+
+CONTRACT = """Supply a JSON object in a private local file. start requires authorized=true,
+snapshot (path), target, seconds, tokens, leadTokens, balance and reserve in weekly percentage
+points, total agent limit and host. host requires models (model to list of reasoning levels),
+limit (including lead), thread, model, effort, isolated=true, cancellation=true,
+extraCreditsDisabled=true. Use actual host evidence only. Subsequent requests include session.
+reserve adds role, question, tokens, seconds, balance, snapshot and optionally after (completed
+task IDs), blocker or exceptional. started adds task, thread, model, effort, balance and
+isolated=true. finish adds task, terminated=true, status (ok, cancelled or failed), result text
+on success and usage. reconcile adds task and delayed complete usage once. close adds balance and lead-only usage. Usage is null if unknown or
+an object with input (including cached reads), cached and output. status takes no file."""
+
+
+def commands(groups):
+    setup = groups.add_parser("setup", help="install project-local host instructions only")
+    setup.add_argument("runtime", choices=["codex"])
+    setup.add_argument("--preview", action="store_true")
+    setup.add_argument("--probe", action="store_true")
+    session = groups.add_parser("session", help="manage the lead's native Codex handoffs",
+                                epilog=CONTRACT)
+    session.add_argument("action", choices=["start", "reserve", "started", "finish", "reconcile", "status", "close"])
+    session.add_argument("request", type=Path, nargs="?", help="local JSON request, omitted for status")
+
+
+def execute(args):
+    check(args.project is not None, "Select a research project with --project.")
+    with Store(args.config_dir) as db:
+        if args.group == "setup":
+            team = db.get("team", db.bind({})["teamId"])["settings"]
+            return install(args.project, team, preview=args.preview, check_host=args.probe)
+        from .sessions import transition
+        check((args.action == "status") == (args.request is None), "Check the request file argument.")
+        return transition(db, args.project, args.action, parse(args.request.read_bytes()) if args.request else {})

@@ -170,7 +170,7 @@ Four independent changes cover the offline build. A simulation cannot establish 
 | 10C | Team editor, research controls, dashboard, Vault and insights | [Implemented](sprint-10c.md) |
 | 10D | Cross-platform integration, offline team evaluation and stability | [Implemented](sprint-10d.md) |
 | 10E.1 | Private research workspace, research instructions and local diagnostics | [Implemented](sprint-10e1.md) |
-| 10E.2 | Codex-native roles, bounded delegation and usage reporting | Planned |
+| 10E.2 | Codex-native roles, bounded delegation and usage reporting | [Implemented](sprint-10e2.md) |
 | 10E.3 | Vault-first research, local search, authorized providers and method selection | Planned |
 | 10E.4 | Five separately authorized live pilot rounds with real usage and recovery | Deferred |
 | 10E.5 | Prospectively compare the old harness and three teams on distinct matched roots | Deferred |
@@ -186,7 +186,7 @@ Four independent changes cover the offline build. A simulation cannot establish 
 
 **10E.1 evidence.** [Create and check an isolated research workspace](sprint-10e1.md). Verify new paths, refusal to overwrite, separate configuration, instruction tokens and initialization and doctor p95.
 
-**10E.2 test plan.** Check actual host capabilities separately from delegation. Reject unsupported models, inherited access, stale revisions and budget overruns. Measure start and result processing, brief tokens and missing usage. Keep unsupported live validation explicit.
+**10E.2 evidence.** [Host check, shared limits and measured native handoffs](sprint-10e2.md). Check actual host capabilities separately from delegation. Reject unsupported models, inherited access, stale revisions and budget overruns. Measure start and result processing, brief tokens and missing usage. Keep unsupported live validation explicit.
 
 **10E.3 test plan.** Recover a synthetic failure, change an assumption and require revalidation. Test source denial before reads, scoped public evidence, isolated review and one approved method. Measure retrieval p95 and complete payloads including expansions.
 
