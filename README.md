@@ -4,7 +4,7 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). The ai
 
 [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions/0001-delivery.md)
 
-[Record and resume private research](docs/sprint-06.md) · [Plan and review experiments](docs/sprint-07.md)
+[Record and resume private research](docs/sprint-06.md) · [Plan and review experiments](docs/sprint-07.md) · [Check a file verdict](docs/sprint-08.md)
 
 ## Choose your own setup
 
@@ -73,6 +73,7 @@ python -m lts_research bench verify --suite S04 --offline
 python -m lts_research bench verify --suite S05 --offline
 python -m lts_research bench verify --suite S06 --offline
 python -m lts_research bench verify --suite S07 --offline
+python -m lts_research bench verify --suite S08 --offline
 ```
 
 The [offline runner](docs/benchmark-protocol.md#offline-runner) generates and checks target, search and agent fixtures. It compares optional metrics against mandatory budget accounting. See the [scorecard](docs/sprint-01.md) for measured costs and limits.

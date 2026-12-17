@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 17 December 2026, [previous plan c2d43c7](https://github.com/TheBeems/lts-research-engine/tree/c2d43c7d8f92052351568e9546f6622a21ec4784). S00 through S07 are complete. S08–S10 remain three planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. The Wiki read path is working. S07 needs separate runtime validation because the isolated host did not advertise two example model IDs. The estimate covers the simulated fallback. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan ca35299](https://github.com/TheBeems/lts-research-engine/tree/ca35299f0250cad8bef6bb0ec0d439b85e156231). S00 through S08 are complete. S09–S10 remain two planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. The Wiki read path is working. S07 needs separate runtime validation because the isolated host did not advertise two example model IDs. The estimate covers the simulated fallback. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -20,13 +20,13 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | [x] | [S05](#s05) | [Scorecard](sprint-05.md) · Retrieve live Wiki evidence and preview a Codex team | S04 |
 | [x] | [S06](#s06) | [Scorecard](sprint-06.md) · Resume an interrupted investigation from a private Vault | S03 |
 | [x] | [S07](#s07) | [Scorecard](sprint-07.md) · Coordinate a bounded team, review a result and test optional Lean diagnostics | S05, S06 |
-| [ ] | [S08](#s08) | Match an official verdict to the precise file and attempt | S03, S07 |
+| [x] | [S08](#s08) | [Scorecard](sprint-08.md) · Match an official verdict to the precise file and attempt | S03, S07 |
 | [ ] | [S09](#s09) | Compare strategies without changing live decisions | S07, S08 |
 | [ ] | [S10](#s10) | Edit a team and compare three configurations end to end | S01–S09 |
 
-The numbers in S08–S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
+The numbers in S09–S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
 
-Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S08–S10 describe proposed interfaces.
+Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S09–S10 describe proposed interfaces.
 
 <a name="s00"></a>
 ## S00 · Engineering foundation
@@ -137,7 +137,7 @@ Keep [all four choices](../examples/run.json) independent. Bind the profile and 
 - **Performance.** Replay 10,000 events in under 2 s p95 and process an unchanged observation in under 10 ms p95 locally. Reuse unchanged heads. Record API requests and backoff separately from processing time. Report time from the first changed observation to a useful interpretation separately from polling latency.
 - **Token efficiency.** Feed 100 identical polls followed by one changed diagnostic. Require zero model calls and zero model-facing tokens for duplicates after initialization. Target at least 80% fewer tokens than forwarding every observation. Preserve the exact diagnostic and evidence pointer on change. Require at most one initial brief per unique changed diagnostic and include follow-up costs.
 
-**Exit evidence.** An idempotent outcome ledger with no false acceptances or double counts. No workflow trigger, local Lean execution, claim or submission is part of this sprint.
+**Exit evidence.** [Candidate f180f24](https://github.com/TheBeems/lts-research-engine/commit/f180f24db9a65d2121804c313cde4f9308945fe9) · [Scorecard](sprint-08.md) · [Measurements](sprint-08-results.json). Replaying 10,000 events took 45.61 ms p95. Unchanged observations took 0.013 ms p95 with zero model traffic. The synthetic trace fell from 12,754 to 224 tokens. One public per-file verdict matched.
 
 <a name="s09"></a>
 ## S09 · Learning from attempts without changing live decisions

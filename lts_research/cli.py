@@ -26,6 +26,8 @@ def parser():
     vault_cli.commands(groups)
     from . import research_cli
     research_cli.commands(groups)
+    from . import verification_cli
+    verification_cli.commands(groups)
     snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
     incoming = snapshots.add_parser("import", help="validate and pin a local JSON snapshot")
     incoming.add_argument("file", type=Path)
@@ -133,6 +135,12 @@ def main(argv=None):
         if args.group == "research":
             from . import research_cli
             result = research_cli.execute(args)
+            if result is not None:
+                sys.stdout.buffer.write(canonical(result) + b"\n")
+            return 0
+        if args.group == "verification":
+            from . import verification_cli
+            result = verification_cli.execute(args)
             if result is not None:
                 sys.stdout.buffer.write(canonical(result) + b"\n")
             return 0

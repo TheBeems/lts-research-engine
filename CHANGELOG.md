@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Read-only GitHub evidence for exact upstream math files, scoped outcome replay, deterministic polling delays and deduplicated CI reader handoffs. Local diagnostics cannot establish acceptance.
+
 - Shared snapshot route checks for research, target and Vault commands, including pre-read role validation for research.
 
 - Static research beta with individually selected reading cards, one active experiment, draft and review handoffs, a shared-ledger team simulator and simulated Lean diagnostics. Local execution stays off.
@@ -34,6 +36,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
 
 ### Performance
+
+- [Sprint 08](docs/sprint-08.md) suppressed 99 repeated observations in a 101-poll replay and retained the exact changed message. Simulated traffic fell 98.2%.
 
 - [Sprint 07](docs/sprint-07.md) cut synthetic guide traffic by 74.4% and whole handoff traffic by 29.9%. No live model or Lean timings.
 
