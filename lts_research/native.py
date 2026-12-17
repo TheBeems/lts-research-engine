@@ -71,7 +71,8 @@ reserve adds role, question, tokens, seconds, balance, snapshot and optionally a
 task IDs), blocker or exceptional. started adds task, thread, model, effort, balance and
 isolated=true. finish adds task, terminated=true, status (ok, cancelled or failed), result text
 on success and usage. reconcile adds task and delayed complete usage once. close adds balance and lead-only usage. Usage is null if unknown or
-an object with input (including cached reads), cached and output. status takes no file."""
+an object with input (including cached reads), cached and output. For metered finish and close,
+drain host events and include finalTurn with the last turn ID. status takes no file."""
 
 
 def commands(groups):

@@ -128,9 +128,9 @@ def reserve(state, run, req, now):
 def update(state, run, action, req, now):
     tasks = state["tasks"]
     if action == "close":
-        fields(req, ("session", "usage", "balance"))
+        fields(req, ("session", "usage", "balance"), ("finalTurn",))
         check(not any(t["status"] in ("running", "reserved") for t in tasks.values()), "Stop open threads.")
-        req = dict(req, usage=meter.settle(state, req["usage"]))
+        req = dict(req, usage=meter.settle(state, req["usage"], req.get("finalTurn")))
         state.update(closed=True, end=now, closing=balance(req["balance"]), leadCost=cost(req["usage"]),
                      leadUsage=req["usage"])
         return
@@ -166,12 +166,12 @@ def update(state, run, action, req, now):
               and req["isolated"] is True, "Host mismatch. Cancel and reconcile this reservation.")
         task.update(status="running", thread=thread, started=now)
         return
-    fields(req, ("session", "task", "status", "usage", "terminated"), ("result",))
+    fields(req, ("session", "task", "status", "usage", "terminated"), ("result", "finalTurn"))
     check(task["status"] in ("reserved", "running") and req["terminated"] is True,
           "Record termination once after the thread stops.")
     status = req["status"]
     check(status in ("cancelled", "failed", "ok"), "Invalid task outcome.")
-    req = dict(req, usage=meter.settle(task, req["usage"]))
+    req = dict(req, usage=meter.settle(task, req["usage"], req.get("finalTurn")))
     if status == "ok" and "meter" in task:
         check(task["meter"]["status"] == "completed" and req["usage"] is not None,
               "Incomplete or interrupted host result.")

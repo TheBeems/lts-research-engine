@@ -64,10 +64,7 @@ def ingest(state, event):
     if kind == "usage":
         previous = Usage(**meter["total"])
         value.delta(previous)  # Reject decreases and impossible cached increments.
-        check(not meter["measured"] or meter["status"] == "open" or value == previous,
-              "Conflicting final counters.")
-        if value != previous:
-            meter.update(total=values(value), measured=True)
+        meter.update(total=values(value), measured=True)
     elif kind != "open":
         check(meter["status"] in ("open", kind), "Conflicting turn completion.")
         meter["status"] = kind
@@ -85,11 +82,13 @@ def guard(state):
                   "Meter exceeded or missing final counters. Stop and reconcile.")
 
 
-def settle(owner, supplied):
+def settle(owner, supplied, final_turn):
     meter = owner.get("meter")
     if not meter:
+        check(final_turn is None, "No metered turn to confirm.")
         return supplied
     check(meter["status"] != "open", "Wait for turn completion.")
+    check(final_turn == meter["turn"], "Drain the host stream and confirm finalTurn before settlement.")
     measured = usage(meter)
     check(supplied is None or measured == supplied, "Manual counters conflict with the meter.")
     return measured

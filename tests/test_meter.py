@@ -46,14 +46,14 @@ class Meter(unittest.TestCase):
         self.send("usage", totals(240, 40, 60), "b")
         self.send("completed", turn="b")
         with self.assertRaises(ConfigError):
-            self.f.finish(self.task)
-        result = self.f.finish(self.task, usage=None)
+            self.f.finish(self.task, finalTurn="b")
+        result = self.f.finish(self.task, finalTurn="b", usage=None)
         self.assertNotIn("private transcript", str(result))
         self.assertEqual(result["known"], 260)
         self.send("start", thread="lead-1")
         self.send("usage", totals(300, 30, 55), thread="lead-1")
         self.send("completed", thread="lead-1")
-        closed = self.f.call("close", session=self.f.sid, usage=None, balance=60)
+        closed = self.f.call("close", session=self.f.sid, usage=None, balance=60, finalTurn="a")
         self.assertEqual(closed["tokens"], 365)
         self.assertEqual(closed["metered"], 365)
         self.assertEqual(closed["cached"], 50)
@@ -64,14 +64,14 @@ class Meter(unittest.TestCase):
         with self.assertRaises(ConfigError):
             self.f.worker(role="wiki_scout", question="Another question")
         with self.assertRaises(ConfigError):
-            self.f.finish(self.task, usage=None)
+            self.f.finish(self.task, finalTurn="a", usage=None)
         self.send("usage", totals(130))
-        self.assertEqual(self.f.finish(self.task, usage=None, status="cancelled")["known"], 150)
+        self.assertEqual(self.f.finish(self.task, finalTurn="a", usage=None, status="cancelled")["known"], 150)
 
     def test_missing_stays_unknown(self):
         self.send("start")
         self.send("interrupted")
-        result = self.f.finish(self.task, usage=None, status="cancelled")
+        result = self.f.finish(self.task, finalTurn="a", usage=None, status="cancelled")
         self.assertIsNone(result["tokens"])
         self.assertEqual(result["held"], 2500)
 
@@ -89,7 +89,7 @@ class Meter(unittest.TestCase):
         with self.assertRaises(ConfigError):
             self.f.worker(role="wiki_scout", question="Another question")
         self.send("completed")
-        state = self.f.finish(self.task, usage=None)
+        state = self.f.finish(self.task, finalTurn="a", usage=None)
         self.assertEqual(state["tasks"][self.task]["status"], "quarantined")
 
     def test_partial_history_cannot_be_erased(self):
@@ -98,9 +98,27 @@ class Meter(unittest.TestCase):
         self.send("completed")
         self.send("start", turn="b")
         self.send("interrupted", turn="b")
-        self.f.finish(self.task, usage=None, status="cancelled")
+        self.f.finish(self.task, finalTurn="b", usage=None, status="cancelled")
         with self.assertRaises(ConfigError):
             self.f.call("reconcile", session=self.f.sid, task=self.task,
                         usage=dict(input=0, cached=0, output=0))
         result = self.f.call("reconcile", session=self.f.sid, task=self.task, usage=self.f.usage)
         self.assertEqual(result["known"], 300)
+
+    def test_intermediate_receipt_can_advance_before_drain(self):
+        self.send("start")
+        self.send("usage", totals(100))
+        self.send("completed")
+        with self.assertRaises(ConfigError):
+            self.f.finish(self.task, usage=None)
+        self.send("usage", totals(200))
+        state = self.f.finish(self.task, usage=None, finalTurn="a")
+        self.assertEqual(state["known"], 220)
+
+    def test_zero_receipt_is_not_missing(self):
+        self.send("start")
+        self.send("interrupted")
+        zero = dict(inputTokens=0, cachedInputTokens=0, outputTokens=0, totalTokens=0)
+        self.assertFalse(self.send("usage", zero)["pending"])
+        state = self.f.finish(self.task, status="cancelled", finalTurn="a", usage=None)
+        self.assertEqual(state["tasks"][self.task]["cost"], 0)
