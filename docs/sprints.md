@@ -187,7 +187,7 @@ Four independent changes cover the offline build. A simulation cannot establish 
 
 **10D evidence.** [Offline team evaluation and stability](sprint-10d.md)
 
-**10E.4b evidence.** [Signed-in catalogue and isolated baseline](sprint-10e4b.md). Validate missing efforts, pagination, authentication, absence of model turns and probe latency.
+**10E.4b evidence.** The [usage adapter](sprint-10e4b.md#direct-token-accounting) replays cumulative notifications across processes and checks interrupted turns. [Signed-in catalogue and isolated baseline](sprint-10e4b.md). Validate missing efforts, pagination, authentication, absence of model turns and probe latency.
 
 **10E.1 evidence.** [Create and check an isolated research workspace](sprint-10e1.md). Verify new paths, refusal to overwrite, separate configuration, instruction tokens and initialization and doctor p95.
 

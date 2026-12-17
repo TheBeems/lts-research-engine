@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Direct [Codex usage accounting](docs/sprint-10e4b.md#direct-token-accounting) for lead and worker threads with duplicate protection, cache accounting and explicit holds on missing usage.
+
 - Opt-in [signed-in Codex model discovery](docs/sprint-10e4b.md) checks model IDs and reasoning levels alongside the isolated configuration probe.
 
 - A [Vault-first research command and project skill](docs/sprint-10e3.md) that check prior failures, assumptions and artifacts, select one approved method and optionally search SQLite, Hawktalktech and public Wiki sources. Local preparation measured 7.10 ms p95 on 1,001 synthetic attempts.

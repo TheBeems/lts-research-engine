@@ -159,7 +159,9 @@ def main(argv=None):
             args.project = args.project.resolve()
         if args.group in ("setup", "session"):
             from .native import execute
-            print(json.dumps(execute(args)))
+            output = execute(args)
+            if output is not None:
+                print(json.dumps(output))
             return 0
         if args.group == "ui":
             from .ui_cli import execute
