@@ -64,6 +64,16 @@ class Learning(unittest.TestCase):
         self.assertEqual(settle(dict(self.d,scope=None), [dict(past[0],event="no-progress")],
                                 13000)["verdict"],"no-progress")
 
+    def test_known_cost_floor_with_incomplete_counters(self):
+        for inputs, outputs, floor in ((1000, 500, 1500), (1000, None, 1000), (None, 500, 500)):
+            for cached in (None, 100):
+                item = dict(self.item, usage=dict(input=inputs, output=outputs, cached=cached))
+                with self.assertRaises(ConfigError):
+                    capture(self.run, item, dict(self.d, teamTokens=floor-1))
+                for total in (None, floor):
+                    obs = capture(self.run, item, dict(self.d, teamTokens=total))
+                    self.assertEqual(obs["decision"]["teamTokens"], total)
+
     def test_repeat_key(self):
         for field in ("mechanism","falsifier"):
             item = copy.deepcopy(self.item)

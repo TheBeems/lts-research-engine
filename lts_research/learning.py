@@ -47,8 +47,9 @@ def capture(run, item, decision):
     selections(decision["eligible"], skills, "eligible guide")
     choice(decision["arm"], decision["eligible"], "chosen guide")
     usage = item["usage"]
-    if decision["teamTokens"] is not None and None not in usage.values():
-        check(decision["teamTokens"] >= usage["input"] + usage["output"], "Missing worker cost.")
+    if decision["teamTokens"] is not None:
+        known = sum(usage[k] for k in ("input", "output") if usage[k] is not None)
+        check(decision["teamTokens"] >= known, "Missing worker cost.")
     versions = {s: fingerprint(card(s)) for s in sorted(decision["eligible"])}
     cohort = dict(context(run), role=role, model=actor["model"], effort=actor["effort"], versions=versions)
     return dict(v=1, decision=decision, cohort=cohort, profile=run["profileId"],
