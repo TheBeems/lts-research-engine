@@ -57,6 +57,15 @@ class Shared(unittest.TestCase):
     def sync(self):
         return shared.sync(self.root, CFG, self.src)
 
+    def test_nested_target_stays_with_its_problem(self):
+        self.src.add("research-vault", PATH, canonical(dict(ROW, id="q", target="catalogue/alpha/R1")))
+        self.src.add("main", "evidence/reductions/alpha.R1/archive.json",
+                     canonical(dict(path="reductions/alpha.R1.lean", sha256="a"*64, status="historical")))
+        self.sync()
+        for target in ("catalogue/alpha", "catalogue/alpha/R1/H2", "extra/alpha/R2", "alpha.R1.lean"):
+            self.assertEqual(len(shared.history(self.root, CFG, target)["matches"]), 2)
+        self.assertFalse(shared.history(self.root, CFG, "catalogue/beta/R1")["matches"])
+
     def test_incremental_and_transaction(self):
         self.assertEqual(self.sync()["fetched"], 1)
         self.assertEqual(self.sync()["fetched"], 0)
@@ -97,6 +106,8 @@ class Shared(unittest.TestCase):
             self.assertTrue(shared.brief(self.root, P, "alpha")["matches"])
         with self.assertRaises(ConfigError):
             shared.redact(dict(ROW, outcome="lease=example"))
+        with self.assertRaises(ConfigError):
+            shared.redact(dict(ROW, failure="github_pat_example"))
         with self.assertRaises(ConfigError):
             shared.redact(dict(ROW, raw="private"))
 
@@ -171,6 +182,10 @@ class Shared(unittest.TestCase):
         pr = dict(merged=True, merge_commit_sha="1"*40, base=dict(ref="main", repo=dict(full_name=CFG["repo"])))
         self.src.api = lambda k: pr if k.startswith("/pulls/") else dict(parents=[dict(sha="3"*40)])
         self.assertFalse(archive_cli.contribution(self.src, args)["publicAuthorized"])
+        self.src.add("main", "evidence/other/archive.json", b"unrelated")
+        with self.assertRaises(ConfigError):
+            archive_cli.contribution(self.src, args)
+        del self.src.trees["1"*40]["evidence/other/archive.json"]
         pr["merged"] = False
         with self.assertRaises(ConfigError):
             archive_cli.contribution(self.src, args)
@@ -187,6 +202,9 @@ class Shared(unittest.TestCase):
         state = dict(id="synthetic", target="alpha", revision="4"*40, mode="quick", strategy="quick-wins",
                      start=12, end=48, raw="private", lead="secret")
         row = shared.checkpoint(state, ROW, None)
+        long_target = "catalogue/alpha" + "/R1"*700
+        compact = shared.checkpoint(dict(state, target=long_target), None, None)
+        self.assertEqual(compact["target"], "sha256-" + digest(long_target.encode()))
         self.assertNotIn(b"secret", canonical(row))
         self.assertIsNone(row["tokens"])
         self.assertEqual(shared.submit_round(self.src, row)["pr"], 2)

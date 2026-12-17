@@ -92,7 +92,8 @@ def contribution(source, args):
         for index in ("contributions/README.md", "solutions/README.md"):
             original = source.blob(tree[index])
             row = f"\n- [{path}](../{code}) · [Private review](../{record}) · Public status unconfirmed.\n"
-            files[index] = original + row.encode()
+            if row.encode() not in original:
+                files[index] = original + row.encode()
         return source.proposal(MAIN, head, "review/" + digest(path.encode() + body)[:24],
                                "docs(vault): archive " + path, files)
     check(args.pr > 0 and tree.get(code) == blob_id(body) and record in tree, "Exact archive required.")
@@ -108,8 +109,7 @@ def contribution(source, args):
     after = source.tree(merge)
     before = source.tree(commit["parents"][0]["sha"])
     changed = {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
-    check({code, record} <= changed and
-          not any(p.startswith("contributions/") and p.endswith(".lean") and p != code for p in changed)
+    check({code, record} <= changed <= {code, record, "contributions/README.md", "solutions/README.md"}
           and after.get(record) == tree[record] and after.get(code) == tree[code]
           and source.head(MAIN) == head, "Stale or mixed archive evidence.")
     return dict(archiveVerified=True, publicAuthorized=False, path=path, sha256=digest(body), merge=merge)

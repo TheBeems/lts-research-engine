@@ -37,12 +37,10 @@ def remote(cfg, permissions):
     return Remote(cfg["repo"], cfg["id"])
 
 
-def key(target):
-    return target.split("/")[-1].removesuffix(".lean")
-
-
 def problem(target):
-    return re.split(r"\.(?:R|H)\d+(?:\.|$)", key(target), maxsplit=1)[0]
+    parts = target.split("/")
+    stem = parts[1] if len(parts) > 1 and parts[0] in ("catalogue", "extra") else parts[-1]
+    return re.split(r"\.(?:R|H)\d+(?:\.|$)", stem.removesuffix(".lean"), maxsplit=1)[0]
 
 
 def extract(path, raw):
@@ -174,7 +172,7 @@ def redact(summary):
     check(isinstance(summary["lemmas"], list) and len(summary["lemmas"]) <= 6, "Invalid lemma list.")
     for value in [summary[k] for k in HINTS[:-1]] + summary["lemmas"]:
         check(isinstance(value, str) and 0 < len(value) <= 500 and value.isprintable()
-              and not re.search(r"(?i)(?:gh[pousr]_|github_pat_|bearer |lease[=:]|[A-Z]:[\\/]|/users/|/home/|token=)",
+              and not re.search(r"(?i)(?:gh[pousr]_|github[-_ ]pat|bearer |lease[=:]|[A-Z]:[\\/]|/users/|/home/|token=)",
                                 value), "Provide only sanitized research notes.")
     return summary
 
@@ -190,7 +188,9 @@ def checkpoint(state, summary, tokens):
         row.update(redact(summary))
     else:
         row.update(method=state["strategy"], outcome="Closed without research notes", lemmas=[])
-    check(re.fullmatch(r"[a-zA-Z0-9_./-]{1,250}", row["target"]), "Unsupported target.")
+    if len(row["target"]) > 2048:
+        row["target"] = "sha256-" + digest(row["target"].encode())
+    check(re.fullmatch(r"[a-zA-Z0-9_./-]+", row["target"]), "Unsupported target.")
     return row
 
 
