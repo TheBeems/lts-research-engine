@@ -17,6 +17,7 @@ class Payloads:
         self.hash = sha256()
         self.costs = Counter()
         self.encode = encode
+        self.trial_costs = {}
 
     def add(self, label, value):
         raw = value if isinstance(value, bytes) else canonical(value)
@@ -69,7 +70,8 @@ def suite(name):
     return import_module("." + SUITES[name] + "_bench", __package__)
 
 
-SUITES = {"S04": "search", "S05": "discovery", "S06": "vault", "S07": "research", "S08": "verification", "S09": "learning"}
+SUITES = {"S04": "search", "S05": "discovery", "S06": "vault", "S07": "research", "S08": "verification", "S09": "learning",
+          "S10": "evaluation"}
 
 
 def run(args, write):
@@ -96,4 +98,7 @@ if __name__ == "__main__":
     # Run only with an already cached encoding in the separate audit environment.
     import tiktoken
     payloads = suite(sys.argv[1]).payloads(tiktoken.get_encoding("o200k_base").encode_ordinary)
-    print(dict(sha256=payloads.hash.hexdigest(), tokens=dict(payloads.costs)))
+    report = dict(sha256=payloads.hash.hexdigest(), tokens=dict(payloads.costs))
+    if payloads.trial_costs:
+        report["perTrial"] = payloads.trial_costs
+    print(report)

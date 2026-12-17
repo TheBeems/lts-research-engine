@@ -95,7 +95,7 @@ async function preview() {
   delete $('access').dataset.ready;
   $('access').textContent='Checking permissions…';
   try {
-    const p=await api('preview',{kind:kind(),settings:draft,source:boot.selected.digest});
+    const p=await api('preview',{kind:kind(),settings:draft,source:boot.selected.profileDigest});
     if(id!==previewId||!$('access')) return;
     if(screen==='teams') {
       const current=boot.profiles.find(p=>p.id===boot.selected.profileId);
@@ -179,7 +179,14 @@ async function save(name) {
   const before=JSON.stringify(draft);
   const ticket=++page;
   const result=await api('save',data);
-  boot=await api('boot');
+  // The committed revision is authoritative even when a refresh would fail.
+  // Navigation fetches a fresh list. Never mutate another screen's state.
+  if(ticket===page) {
+    const item={id:result.id,revision:result.revision,name:result.settings.name,template:false};
+    const items=boot[screen], index=items.findIndex(i=>i.id===result.id);
+    if(index===-1) items.push(item);
+    else items[index]=item;
+  }
   if(ticket!==page || before!==JSON.stringify(draft)) {
     if(record?.id===result.id) record=result;
     notify('Earlier edits saved. More changes are pending.');
@@ -197,8 +204,12 @@ function copy() {
 $('cancel').onclick=()=>$('modal').close();
 $('form').onsubmit=async e=>{
   e.preventDefault();
+  const submit=$('form').querySelector('[type=submit]');
+  if(submit.disabled)return;
+  submit.disabled=true;
   try {await save($('name').value);$('modal').close()}
   catch(err){$('modalError').textContent=err.message}
+  finally {submit.disabled=false}
 };
 $('view').onchange=e=>run(async()=>{
   if(!editors.includes(screen))return;

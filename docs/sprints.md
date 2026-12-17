@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 are complete. S10 remains a planned one-week product sprint for one developer, including tests and review. Treat this as a capacity estimate. The Wiki read path is working. Live model dispatch needs separate runtime validation because the isolated host did not advertise two example model IDs. The estimate covers the simulated fallback. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10D are complete. S10 stays open for 10E. Live evaluation and a release require a separate decision. The Wiki read path is working. Live model dispatch needs separate runtime validation because the isolated host did not advertise two example model IDs. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -22,11 +22,11 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | [x] | [S07](#s07) | [Scorecard](sprint-07.md) · Coordinate a bounded team, review a result and test optional Lean diagnostics | S05, S06 |
 | [x] | [S08](#s08) | [Scorecard](sprint-08.md) · Match an official verdict to the precise file and attempt | S03, S07 |
 | [x] | [S09](#s09) | [Scorecard](sprint-09.md) · Compare strategies without changing live decisions | S07, S08 |
-| [ ] | [S10](#s10) | Edit a team and compare three configurations end to end | S01–S09 |
+| [ ] | [S10](#s10) | [Offline scorecard](sprint-10d.md) · Live evaluation and release deferred | S01–S09 |
 
-The numbers in S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
+The numbers in S10 are the **original acceptance targets**. The completed offline comparison measures synthetic payloads. Real agent costs remain unknown. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
 
-Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S10 describes proposed interfaces.
+Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. The working local interfaces are documented under 10A–10D.
 
 <a name="s00"></a>
 ## S00 · Engineering foundation
@@ -161,14 +161,14 @@ Keep [all four choices](../examples/run.json) independent. Bind the profile and 
 
 ### Sprint 10 delivery
 
-Deliver four independently tested changes. Keep the parent sprint open for separate live validation and a release decision. A simulation cannot establish live model savings.
+Four independent changes cover the offline build. A simulation cannot establish live model savings. The parent sprint remains open for a separately authorized live trial and release decision.
 
 | Part | Scope | Status |
 |---|---|---|
 | 10A | Portable CLI, optional read-only MCP, installation and recovery | [Implemented](sprint-10a.md) |
 | 10B | Local browser application and visual profile editor | [Implemented](sprint-10b.md) |
 | 10C | Team editor, research controls, dashboard, Vault and insights | [Implemented](sprint-10c.md) |
-| 10D | Cross-platform integration, offline team evaluation and stability | Planned |
+| 10D | Cross-platform integration, offline team evaluation and stability | [Implemented](sprint-10d.md) |
 | 10E | Separately authorized live evaluation and release decision | Deferred |
 
 **10A evidence.** [Install, verify and recover](sprint-10a.md)
@@ -176,6 +176,8 @@ Deliver four independently tested changes. Keep the parent sprint open for separ
 **10B evidence.** [Edit profiles in your browser](sprint-10b.md)
 
 **10C evidence.** [Configure a team and explore local research](sprint-10c.md)
+
+**10D evidence.** [Offline team evaluation and stability](sprint-10d.md)
 
 **Exit evidence.** A release candidate, reproducible scorecard, known limitations and rollback instructions. Ship only verified profiles. Label unmeasured savings as unknown and keep learning in observation mode until the prospective study qualifies it.
 

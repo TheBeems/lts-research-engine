@@ -31,6 +31,8 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 <a name="offline-runner"></a>
 ### Offline runner
 
+[S10D](sprint-10d.md) compares complete offline workflows and reports each team separately. Use the same three commands with `--suite S10`. The one-hour [stability run](../lts_research/soak.py) is separate.
+
 [S09](sprint-09.md) covers learning in observation mode. Use the offline verify, compare and report commands with `--suite S09`.
 
 [S08](sprint-08.md) covers official evidence and separate outcomes. Use the offline verify, compare and report commands with `--suite S08`.
