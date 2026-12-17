@@ -92,6 +92,21 @@ class Screening(unittest.TestCase):
             self.assertEqual(db.read(ref)["facts"]["level"], "none")
             self.assertNotIn("filesHead", db.blob(db.read(ref)["artifact"]).decode())
 
+    def test_incomplete_snapshot_rejection_is_recoverable(self):
+        from lts_research.config import fingerprint
+        from lts_research.targets import Graph
+        doc = dict(v=1, revision=self.graph.revision, pageCount=2,
+                   pages=[dict(number=1, rows=[self.graph.rows[self.key]])])
+        graph, pin = Graph(doc), fingerprint(doc)
+        result = evaluate(graph, self.key, pin, self.e | dict(snapshot=pin))
+        self.assertIn("missing-page", result["reasons"])
+        with self.assertRaises(ConfigError):
+            graph.open(self.key)
+        ref = record(self.f.root, self.f.db.bind({}), graph, self.key, pin, result)
+        with archive(self.f.root/"vault/history", "vault-read") as db:
+            self.assertIn("missing-page", db.read(ref)["facts"]["observedBreak"])
+            self.assertEqual(db.read(ref)["target"]["snapshot"], pin)
+
     def test_opt_in_paged_reads_and_drift(self):
         perms = dict(network=True, providers={"github-evidence": "eligible"},
                      roles={"lead": dict(operations={"verification.read": {"primary": "github-evidence"}})})

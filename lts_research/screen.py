@@ -105,7 +105,8 @@ def record(root, run, graph, key, pin, result):
     from .project import local
     from .vault import actor, archive, target
     check(not result["eligible"], "Only screen failures can be recorded.")
-    current = target(graph.open(key), pin, "Screening only. Recheck all current evidence.")
+    # A missing page invalidates research, but the inspected row still identifies the rejection.
+    current = target(graph.rows[key], pin, "Screening only. Recheck all current evidence.")
     raw = canonical(result)
     facts = dict(mechanism="preflight screening", scope=result["path"],
                  falsifier="Conflicting path, scope or unavailable evidence",
