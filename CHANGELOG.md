@@ -47,6 +47,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Fixed
 
+- Team previews continue to check current profile grants after saving a new revision of the selected team.
+
 - A saved profile or team could still appear unsaved when the following list refresh failed. The editor now uses the committed revision from the save response.
 
 ### Performance

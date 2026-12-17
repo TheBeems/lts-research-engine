@@ -63,6 +63,8 @@ On the first 10D [Windows Edge run](https://github.com/TheBeems/lts-research-eng
 
 A later Windows CI run showed “Unsaved edits” after Save as. The log did not identify the failing request. A controlled browser test reproduced the symptom by allowing the save to commit and failing the following list refresh. Both editors now display the committed revision directly. The regression test intercepts the follow-up refresh, checks the save response and confirms the same ID in the browser and CLI. This covers the reproduced failure without attributing the original timeout to an unobserved cause.
 
+The follow-up test also updates a selected personal team in place. Its access preview checks the current profile digest, so a change to the team alone cannot incorrectly invalidate the profile. A real grant change still requires reopening the editor. Applying run settings continues to require the complete preview digest.
+
 ## One-hour engine session
 
 The [stability test](../lts_research/soak.py) ran on Windows for 3600.04 seconds, finishing 3,581 cycles and 17,905 requests with 3,581 underlying fetches. It rotated all three templates, changed the query across 256 rows and cancelled a gap every seventh cycle. The cache reached 64 of 64 entries. Peak process memory was 40.74 MiB. The engine finished with zero errors, pending fetches or orphan worker threads.

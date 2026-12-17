@@ -56,7 +56,7 @@ class Workspace:
             settings = validated(kind, data["settings"])
             if kind == "team":
                 run = self.selection(db)
-                check(data.get("source") == run["digest"], "Profile changed. Reopen Teams.")
+                check(data.get("source") == run["profileDigest"], "Profile changed. Reopen Teams.")
                 return team_access(settings, run["permissions"], **self.limits)
             return resolve_profile(settings)
         if action == "save":

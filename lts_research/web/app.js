@@ -95,7 +95,7 @@ async function preview() {
   delete $('access').dataset.ready;
   $('access').textContent='Checking permissions…';
   try {
-    const p=await api('preview',{kind:kind(),settings:draft,source:boot.selected.digest});
+    const p=await api('preview',{kind:kind(),settings:draft,source:boot.selected.profileDigest});
     if(id!==previewId||!$('access')) return;
     if(screen==='teams') {
       const current=boot.profiles.find(p=>p.id===boot.selected.profileId);

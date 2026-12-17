@@ -204,6 +204,12 @@ class Demo:
             p.get_by_role("button",name="Dark mode").click()
             p.set_viewport_size({"width":390, "height":844})
             self.shot(p,"teams-dark")
+            p.get_by_label("Concurrent agents").select_option("1")
+            p.get_by_role("button", name="Save changes", exact=True).click()
+            expect(p.locator("#badge")).to_have_text("Revision 2")
+            expect(p.locator("#access")).to_have_attribute("data-ready", key)
+            expect(p.locator("#access")).to_contain_text("1 of 1")
+            assert self.command("team","show",key)["settings"]["maxActiveAgents"] == 1
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
         return key
 

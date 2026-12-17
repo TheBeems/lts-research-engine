@@ -120,7 +120,7 @@ class LocalEditor(unittest.TestCase):
 
     def test_team_preview_rejects_stale_profile_grants(self):
         boot = self.call("boot")
-        req = dict(kind="team",settings=boot["baseTeam"],source=boot["selected"]["digest"])
+        req = dict(kind="team",settings=boot["baseTeam"],source=boot["selected"]["profileDigest"])
         self.assertIsNone(self.call("preview",req)["workers"]["proof_reviewer"]["moduleRole"])
         with Store(self.directory) as db:
             db.bind(dict(profileId="deep-research"),action="select")
