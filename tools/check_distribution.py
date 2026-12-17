@@ -89,7 +89,7 @@ def check(stage, launchers):
         origin = ui.stdout.readline().strip().split("/#")[0]
         assert origin.startswith("http://127.0.0.1:")
         opener = build_opener(ProxyHandler({}))
-        for resource in ("/", "/ui.css", "/labels.js", "/app.js"):
+        for resource in ("/", "/ui.css", "/labels.js", "/app.js", "/shared.js", "/teams.js", "/views.js"):
             with opener.open(origin+resource, timeout=5) as reply:
                 assert reply.status == 200 and reply.read()
     finally:

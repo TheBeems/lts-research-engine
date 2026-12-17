@@ -37,9 +37,11 @@ Choose [Solo](examples/teams/solo.json) for one lead, [Balanced](examples/teams/
 
 See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The preview adapter is available. Model dispatch remains outside the preview.
 
-[Install, verify and recover](docs/sprint-10a.md)
+## Try the local workspace
 
-[Edit profiles in your browser](docs/sprint-10b.md)
+From the checkout with Python 3.11 or newer, run `python -m lts_research ui`. Open the private link in your browser. The demo uses synthetic targets. Explore the dashboard, change **Profiles** and **Teams**, then apply your choices in **Research**. Simulations start no workers. Stop the server with Ctrl+C.
+
+[Install, verify and recover](docs/sprint-10a.md) · [Edit profiles in your browser](docs/sprint-10b.md) · [Configure a team and explore local research](docs/sprint-10c.md)
 
 ## Current prototype
 

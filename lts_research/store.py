@@ -32,6 +32,14 @@ def run_choices(data):
     return data
 
 
+def team_access(team, access, *, models=(), limit=5):
+    roster = resolve_team(team, unavailable=models, limit=limit)
+    for name, worker in roster["workers"].items():
+        role = "lead" if name == "lead" else WORKERS[name]
+        worker["moduleRole"] = role if role in access["roles"] else None
+    return roster
+
+
 def record(kind, key, revision, value, source):
     return {"id": key, "revision": revision, "kind": kind, "source": source,
             "schemaVersion": 2 if kind == "profile" else 1,
@@ -162,7 +170,7 @@ class Store:
             raise ConfigError("Import name collision. No changes saved.") from exc
         return imported
 
-    def bind(self, changes, *, action="preview", document=None, unavailable=(), models=(), limit=5):
+    def bind(self, changes, *, action="preview", document=None, unavailable=(), models=(), limit=5, expected=None):
         """Read both revisions in one snapshot. Bind explicitly to preserve the preview."""
         choice(action, ("preview", "select", "bind"), "run action")
         with self.db:
@@ -174,16 +182,14 @@ class Store:
             profile = self.get("profile", selected["profileId"])
             team = self.get("team", selected["teamId"])
             access = resolve_profile(profile["settings"], unavailable=unavailable)
-            roster = resolve_team(team["settings"], unavailable=models, limit=limit)
-            for name, worker in roster["workers"].items():
-                role = "lead" if name == "lead" else WORKERS[name]
-                worker["moduleRole"] = role if role in access["roles"] else None
+            roster = team_access(team["settings"], access, models=models, limit=limit)
             result = dict(selected, profileRevision=profile["revision"], teamRevision=team["revision"],
                           profileDigest=profile["digest"], teamDigest=team["digest"],
                           moduleDigest=fingerprint(access), team=roster, permissions=access,
                           missingInputs=requirements(selected["searchStrategy"], access),
                           adapter="offline-preview-v1", execution=False)
             result["digest"] = fingerprint(result)
+            check(expected is None or expected == result["digest"], "Settings changed. Preview the selection again.")
             if action != "preview":
                 self.db.execute("INSERT OR REPLACE INTO selection VALUES(1,?)", (canonical(selected),))
             if action == "bind":

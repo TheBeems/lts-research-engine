@@ -4,7 +4,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from unittest.mock import patch
 
+from lts_research.workspace_data import usage
 from lts_research.store import Store
 from lts_research.ui_cli import create
 
@@ -64,3 +66,62 @@ class LocalEditor(unittest.TestCase):
         self.call("read", {"kind":"profile","file":"settings.sqlite3"},status=400)
         self.call("start", {"kind":"profile"},status=400)
         self.call("save", {"kind":"unknown","settings":{}},status=400)
+
+    def test_select_requires_current_preview(self):
+        new = self.call("save", dict(kind="team", settings=self.call("boot")["solo"] | {"name":"My solo"}))
+        choices = dict(teamId=new["id"],profileId="formalization",researchMode="quick",
+                       searchStrategy="counterexample")
+        preview = self.call("run", dict(choices=choices))
+        self.call("save",dict(kind="team",settings=new["settings"] | {"name":"Revised"},
+                              id=new["id"],revision=1))
+        self.call("select",dict(choices=choices,digest=preview["digest"]),status=400)
+        self.assertEqual(self.call("boot")["selected"]["teamId"],"balanced")
+        updated = self.call("run", dict(choices=choices))
+        self.assertEqual(self.call("select",dict(choices=choices,digest=updated["digest"])), updated)
+        self.assertFalse(updated["execution"])
+
+    def test_denial_precedes_private_file_access(self):
+        self.server.workspace.vault = self.directory
+        self.server.workspace.snapshot = self.directory/"unknown"
+        app = self.call("boot")
+        key = self.call("save",dict(kind="profile",settings=app["blank"]))["id"]
+        with Store(self.directory) as db:
+            run = db.bind(dict(profileId=key), action="select")
+        request = dict(digest=run["digest"])
+        with patch("lts_research.workspace_data.archive") as open_archive, \
+                patch("lts_research.workspace_data.read_snapshot") as open_snapshot:
+            self.call("history",request,status=400)
+            self.call("research",dict(request,action="search"),status=400)
+            self.call("dashboard",dict(digest=app["selected"]["digest"]),status=400)
+            self.assertIn("catalogueIssue",self.call("dashboard",request))
+            open_archive.assert_not_called()
+            open_snapshot.assert_not_called()
+
+    def test_exact_pins_required_to_simulate(self):
+        data = dict(digest=self.call("boot")["selected"]["digest"])
+        cat = self.call("research",dict(data,action="search"))
+        request = dict(data, action="simulate", tokens=6000, seconds=900,
+                       target=cat["rows"][0]["id"])
+        for bad in (None, "0"*64):
+            self.call("research",dict(request,pin=bad),status=400)
+        result = self.call("research",dict(request,pin=cat["pin"]))
+        self.assertTrue(result["simulated"])
+        self.assertIsNone(result["official"])
+        self.assertEqual(result["independentReview"],"pending")
+
+    def test_usage_excludes_cache_and_missing_counters(self):
+        class Records:
+            def read(self, ref):
+                return dict(actor=dict(role="lead"), facts=dict(level="none",mechanism="test"),
+                            usage=dict(input=100,output=8,cached=ref))
+        with patch("lts_research.workspace_data.recent",return_value=[None,25]):
+            data = usage(Records())
+            self.assertEqual((data["known"],data["sample"],data["tokens"]),(1,2,83))
+
+    def test_team_preview_rejects_stale_profile_grants(self):
+        boot = self.call("boot")
+        req = dict(kind="team",settings=boot["baseTeam"],source=boot["selected"]["digest"])
+        self.assertIsNone(self.call("preview",req)["workers"]["proof_reviewer"]["moduleRole"])
+        with Store(self.directory) as db:
+            db.bind(dict(profileId="deep-research"),action="select")
+        self.call("preview",req,status=400)
