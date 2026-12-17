@@ -37,6 +37,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Performance
 
+- [Sprint 08](docs/sprint-08.md) suppressed 99 repeated observations in a 101-poll replay and retained the exact changed message. Simulated traffic fell 98.2%.
+
 - [Sprint 07](docs/sprint-07.md) cut synthetic guide traffic by 74.4% and whole handoff traffic by 29.9%. No live model or Lean timings.
 
 - [Sprint 06](docs/sprint-06.md) verified the selected 1 MiB artifact in 5.70 ms p95 on resume. The synthetic handoff saved 49.2% through the next test.

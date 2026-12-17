@@ -31,6 +31,8 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 <a name="offline-runner"></a>
 ### Offline runner
 
+[S08](sprint-08.md) covers official evidence and separate outcomes. Use the offline verify, compare and report commands with `--suite S08`.
+
 [S07](sprint-07.md) covers static research, team simulation and isolated review. Use the offline verify, compare and report commands with `--suite S07`.
 
 [S06](sprint-06.md) covers private vault and reliable recovery. Use the offline verify, compare and report commands with `--suite S06`.
