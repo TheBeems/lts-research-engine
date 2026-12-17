@@ -39,6 +39,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Performance
 
+- [Sprint 09](docs/sprint-09.md) measured 0.88–3.66% paired median overhead across four synthetic traces. Observation adds zero prompt tokens and makes no live change.
+
 - [Sprint 08](docs/sprint-08.md) suppressed 99 repeated observations in a 101-poll replay and retained the exact changed message. Simulated traffic fell 98.2%.
 
 - [Sprint 07](docs/sprint-07.md) cut synthetic guide traffic by 74.4% and whole handoff traffic by 29.9%. No live model or Lean timings.

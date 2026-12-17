@@ -31,6 +31,8 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 <a name="offline-runner"></a>
 ### Offline runner
 
+[S09](sprint-09.md) covers learning in observation mode. Use the offline verify, compare and report commands with `--suite S09`.
+
 [S08](sprint-08.md) covers official evidence and separate outcomes. Use the offline verify, compare and report commands with `--suite S08`.
 
 [S07](sprint-07.md) covers static research, team simulation and isolated review. Use the offline verify, compare and report commands with `--suite S07`.
@@ -90,6 +92,8 @@ For any reduction target calculate `100 × (baseline total − candidate total) 
 ## 5. Separate faster software from better research
 
 **Offline evaluation.** Reserve at least 30 unseen tasks across at least five problem families for S10, separate from development fixtures. Split by root, shared construction and time. Keep all descendants of one root on the same side. A reviewer who did not author the route scores completion and critical omissions from the original question before seeing which configuration produced the answer. Count cancellations and timeouts. Do not treat a replayed verdict as a newly solved problem.
+
+The [S09 evaluation plan](prospective-v1.md) freezes the planning assumptions. Advice remains disabled.
 
 **Prospective evaluation.** Before S09 advice can influence decisions, define the primary objective, minimum useful effect, sample size justified by pilot variability, fixed review date, stopping rule and handling of delayed verdicts. Use distinct eligible roots, stratified by family and difficulty and randomized under equal allowances. Never duplicate a live claim. The prototype's illustrative minimum of 20 roots per arm is not a study-size calculation. Separate accepted reductions from root closures and track whether a reduction belongs to a live branch.
 

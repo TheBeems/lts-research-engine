@@ -1,0 +1,153 @@
+{
+  "version": "v24.24.0",
+  "replay": {
+    "n": 20,
+    "median_ns": 27819800,
+    "p95_ns": 32310600,
+    "max_ns": 42695700
+  },
+  "indexed": {
+    "n": 100,
+    "median_ns": 400,
+    "p95_ns": 1200,
+    "max_ns": 12800
+  },
+  "status": "prospective review only",
+  "heldOut": {
+    "baseline": {
+      "assigned": 2500,
+      "wins": 500,
+      "tokens": 10000000,
+      "allowance": 2500,
+      "repeats": 0,
+      "perToken": 0.00005,
+      "perPoint": 0.2
+    },
+    "candidate": {
+      "assigned": 2500,
+      "wins": 1500,
+      "tokens": 10000000,
+      "allowance": 2500,
+      "repeats": 0,
+      "perToken": 0.00015,
+      "perPoint": 0.6
+    }
+  },
+  "families": [
+    {
+      "family": "partition",
+      "status": "retain",
+      "reason": "insufficient balanced evidence",
+      "baseline": {
+        "assigned": 20,
+        "wins": 8,
+        "tokens": 90000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.00008888888888888889,
+        "perPoint": 0.4
+      },
+      "candidate": {
+        "assigned": 20,
+        "wins": 4,
+        "tokens": 80000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.00005,
+        "perPoint": 0.2
+      }
+    },
+    {
+      "family": "geometry",
+      "status": "retain",
+      "reason": "insufficient balanced evidence",
+      "baseline": {
+        "assigned": 20,
+        "wins": 8,
+        "tokens": 90000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.00008888888888888889,
+        "perPoint": 0.4
+      },
+      "candidate": {
+        "assigned": 20,
+        "wins": 8,
+        "tokens": 80000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.0001,
+        "perPoint": 0.4
+      }
+    },
+    {
+      "family": "sequence",
+      "status": "retain",
+      "reason": "insufficient balanced evidence",
+      "baseline": {
+        "assigned": 20,
+        "wins": 8,
+        "tokens": 90000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.00008888888888888889,
+        "perPoint": 0.4
+      },
+      "candidate": {
+        "assigned": 20,
+        "wins": 12,
+        "tokens": 80000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.00015,
+        "perPoint": 0.6
+      }
+    },
+    {
+      "family": "order",
+      "status": "retain",
+      "reason": "insufficient balanced evidence",
+      "baseline": {
+        "assigned": 20,
+        "wins": 8,
+        "tokens": 90000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.00008888888888888889,
+        "perPoint": 0.4
+      },
+      "candidate": {
+        "assigned": 20,
+        "wins": 12,
+        "tokens": 80000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.00015,
+        "perPoint": 0.6
+      }
+    },
+    {
+      "family": "graph",
+      "status": "retain",
+      "reason": "insufficient balanced evidence",
+      "baseline": {
+        "assigned": 20,
+        "wins": 8,
+        "tokens": 90000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.00008888888888888889,
+        "perPoint": 0.4
+      },
+      "candidate": {
+        "assigned": 20,
+        "wins": 4,
+        "tokens": 80000,
+        "allowance": 20,
+        "repeats": 1,
+        "perToken": 0.00005,
+        "perPoint": 0.2
+      }
+    }
+  ]
+}
