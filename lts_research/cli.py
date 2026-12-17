@@ -28,6 +28,8 @@ def parser():
     research_cli.commands(groups)
     from . import verification_cli
     verification_cli.commands(groups)
+    from . import learning_cli
+    learning_cli.commands(groups)
     snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
     incoming = snapshots.add_parser("import", help="validate and pin a local JSON snapshot")
     incoming.add_argument("file", type=Path)
@@ -126,27 +128,10 @@ def write_report(args, report):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
-        if args.group == "vault":
-            from . import vault_cli
-            result = vault_cli.execute(args)
-            if result is not None:
-                sys.stdout.buffer.write(canonical(result) + b"\n")
-            return 0
-        if args.group == "research":
-            from . import research_cli
-            result = research_cli.execute(args)
-            if result is not None:
-                sys.stdout.buffer.write(canonical(result) + b"\n")
-            return 0
-        if args.group == "verification":
-            from . import verification_cli
-            result = verification_cli.execute(args)
-            if result is not None:
-                sys.stdout.buffer.write(canonical(result) + b"\n")
-            return 0
-        if args.group in ("catalogue", "wiki", "codex"):
-            from . import search_cli, discovery_cli
-            output = (search_cli if args.group == "catalogue" else discovery_cli).execute(args)
+        if args.group in ("vault", "research", "verification", "learning", "catalogue", "wiki", "codex"):
+            from importlib import import_module
+            module = {"catalogue": "search", "wiki": "discovery", "codex": "discovery"}.get(args.group, args.group)
+            output = import_module("." + module + "_cli", __package__).execute(args)
             if output is not None:
                 sys.stdout.buffer.write(canonical(output) + b"\n")
             return 0

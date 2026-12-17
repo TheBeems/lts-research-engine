@@ -1,0 +1,109 @@
+{
+  "result": {
+    "cases": {
+      "lookup": [
+        {
+          "max_ns": 1500,
+          "median_ns": 800.0,
+          "n": 100,
+          "p95_ns": 900
+        }
+      ],
+      "replay": [
+        {
+          "max_ns": 375566800,
+          "median_ns": 284835950.0,
+          "n": 20,
+          "p95_ns": 352972700
+        }
+      ]
+    },
+    "checks": {
+      "audit": {
+        "sha256": "5275cd21739e7f61e1db9d09eea1581c89b62ca897ff17fce039be552ee31ad4",
+        "tokens": {
+          "simulated": 71
+        }
+      },
+      "liveChanges": false,
+      "observationPromptTokens": 0,
+      "policy": "observe",
+      "seed": 173
+    },
+    "environment": {
+      "cpu": "ARM64",
+      "os": "win32",
+      "python": "3.14.3"
+    },
+    "measurements": {
+      "trace": {
+        "advanced-2": {
+          "observe": {
+            "max_ns": 24223700,
+            "median_ns": 18992800.0,
+            "n": 20,
+            "p95_ns": 23892900
+          },
+          "off": {
+            "max_ns": 33170000,
+            "median_ns": 18624600.0,
+            "n": 20,
+            "p95_ns": 20792200
+          },
+          "pairedMedianPct": 3.6633674888318923
+        },
+        "advanced-4": {
+          "observe": {
+            "max_ns": 23723500,
+            "median_ns": 19371600.0,
+            "n": 20,
+            "p95_ns": 22553300
+          },
+          "off": {
+            "max_ns": 28636100,
+            "median_ns": 18865000.0,
+            "n": 20,
+            "p95_ns": 22437300
+          },
+          "pairedMedianPct": 3.081638780161755
+        },
+        "balanced-2": {
+          "observe": {
+            "max_ns": 21639500,
+            "median_ns": 17784250.0,
+            "n": 20,
+            "p95_ns": 20402100
+          },
+          "off": {
+            "max_ns": 28404000,
+            "median_ns": 17620000.0,
+            "n": 20,
+            "p95_ns": 20023900
+          },
+          "pairedMedianPct": 0.8774531513477069
+        },
+        "balanced-4": {
+          "observe": {
+            "max_ns": 21366300,
+            "median_ns": 18175950.0,
+            "n": 20,
+            "p95_ns": 20853700
+          },
+          "off": {
+            "max_ns": 27191800,
+            "median_ns": 17177850.0,
+            "n": 20,
+            "p95_ns": 23139000
+          },
+          "pairedMedianPct": 3.278423813364084
+        }
+      }
+    },
+    "passed": true,
+    "peak_rss_bytes": 110174208,
+    "revision": "cc4c86c9c2c00ae605fab50177796e3a2e7fe994",
+    "suite": "S09",
+    "v": 1
+  },
+  "sha256": "1e0d89c4bd85ea930ac78572c5fb3818106e7368f9fcfeae7b5595c711defc1d"
+}

@@ -1,6 +1,6 @@
 # LTS Research Engine implementation plan
 
-**Planning baseline** — 17 December 2026, [previous plan ca35299](https://github.com/TheBeems/lts-research-engine/tree/ca35299f0250cad8bef6bb0ec0d439b85e156231). S00 through S08 are complete. S09–S10 remain two planned one-week product sprints for one developer, including tests and review. Treat this as a capacity estimate. The Wiki read path is working. S07 needs separate runtime validation because the isolated host did not advertise two example model IDs. The estimate covers the simulated fallback. Collecting enough independent research outcomes may take longer.
+**Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 are complete. S10 remains a planned one-week product sprint for one developer, including tests and review. Treat this as a capacity estimate. The Wiki read path is working. Live model dispatch needs separate runtime validation because the isolated host did not advertise two example model IDs. The estimate covers the simulated fallback. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.
 
@@ -21,12 +21,12 @@ Mark a box only after attaching a commit and the completed sprint scorecard. Dep
 | [x] | [S06](#s06) | [Scorecard](sprint-06.md) · Resume an interrupted investigation from a private Vault | S03 |
 | [x] | [S07](#s07) | [Scorecard](sprint-07.md) · Coordinate a bounded team, review a result and test optional Lean diagnostics | S05, S06 |
 | [x] | [S08](#s08) | [Scorecard](sprint-08.md) · Match an official verdict to the precise file and attempt | S03, S07 |
-| [ ] | [S09](#s09) | Compare strategies without changing live decisions | S07, S08 |
+| [x] | [S09](#s09) | [Scorecard](sprint-09.md) · Compare strategies without changing live decisions | S07, S08 |
 | [ ] | [S10](#s10) | Edit a team and compare three configurations end to end | S01–S09 |
 
-The numbers in S09–S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
+The numbers in S10 are **proposed acceptance targets**. S01 froze workloads and S02 recorded the first calibration. Record a missed target as a miss. Preserve the old threshold and rationale when revising a future target. Correctness, privacy and verification requirements apply even if a faster or shorter result would otherwise pass.
 
-Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S09–S10 describe proposed interfaces.
+Each sprint ends with a working demo, automated regression cases, a baseline comparison and one release decision. Use the [shared protocol](benchmark-protocol.md) for measurements and the [PR checklist](../.github/pull_request_template.md) for every change. S10 describes proposed interfaces.
 
 <a name="s00"></a>
 ## S00 · Engineering foundation
@@ -148,7 +148,7 @@ Keep [all four choices](../examples/run.json) independent. Bind the profile and 
 - **Performance.** Replay 10,000 decisions in under 3 s p95 and produce an indexed recommendation under 50 ms p95. Measure overhead with scoring off versus observation enabled. Target under 5% extra elapsed time on the fixed research trace. Measure scoring overhead by team size and number of eligible alternatives.
 - **Token efficiency.** Observation runs outside the model and adds zero prompt tokens. For a simulated advice view, cap the initial recommendation at 150 tokens plus a reference. Compare full-session spend, repeated experiments and verified progress on held-out families. A shorter failed attempt is not a win. Compare verified outcomes per total team token and per measured allowance point. Charge failures to the original assignment.
 
-**Exit evidence.** A report identifying which cases have sufficient evidence, which remain uncertain and why. Freeze the [prospective evaluation](benchmark-protocol.md#prospective) before offering learned advice. Keep the baseline if evidence is insufficient.
+**Exit evidence.** [Candidate cc4c86c](https://github.com/TheBeems/lts-research-engine/commit/cc4c86c9c2c00ae605fab50177796e3a2e7fe994) · [Scorecard](sprint-09.md) · [Measurements](sprint-09-results.json). Replaying 10,000 private decisions took 353 ms p95. Paired median observation overhead was 0.88–3.66%. Observation added zero prompt tokens. All five unseen synthetic families retained the baseline.
 
 <a name="s10"></a>
 ## S10 · Distribution and end-to-end evaluation

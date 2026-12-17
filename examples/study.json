@@ -1,0 +1,12 @@
+{
+  "experiment": "demo",
+  "family": "finite",
+  "objective": "reduction",
+  "policyVersion": "frozen-v1",
+  "baseline": "template/mathematical-research",
+  "candidate": "template/finite-certificates",
+  "split": 50,
+  "cutoff": 100,
+  "tokenCap": 6000,
+  "secondsCap": 900
+}

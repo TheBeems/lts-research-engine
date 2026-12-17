@@ -1,5 +1,5 @@
 {
-  "worker": "synthetic-author", "role": "lead", "task": "alpha-1",
+  "worker": "synthetic-author", "role": "reducer", "task": "alpha-1",
   "facts": {
     "mechanism": "enumerate small naturals",
     "scope": "positive n only",

@@ -29,6 +29,7 @@ def commands(groups):
         if name == "record":
             cmd.add_argument("entry", type=Path)
             cmd.add_argument("artifact", type=Path)
+            cmd.add_argument("--decision", type=Path)
             cmd.add_argument("--team", dest="teamId")
 
 
@@ -54,6 +55,11 @@ def execute(args):
             data = args.artifact.read_bytes()
             item = dict(v=1, target=current, actor=person, artifact=digest(data),
                         facts=entry["facts"], usage=entry["usage"])
+            if args.decision:
+                from .learning import capture, enabled
+                from .config import check
+                check(enabled(run), "Learning disabled.")
+                item["observation"] = capture(run, item, parse(args.decision.read_bytes()))
             return dict(attempt=db.append(item, data), artifact=item["artifact"])
         if action == "rebuild":
             return dict(indexed=db.rebuild())

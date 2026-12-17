@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Opt-in observation records, time-split outcome replay and a local evaluation bridge to the frozen policy. Proposals carry regression cases and rollback versions. No live choice or permission changes.
+
 - Read-only GitHub evidence for exact upstream math files, scoped outcome replay, deterministic polling delays and deduplicated CI reader handoffs. Local diagnostics cannot establish acceptance.
 
 - Shared snapshot route checks for research, target and Vault commands, including pre-read role validation for research.
@@ -36,6 +38,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
 
 ### Performance
+
+- [Sprint 09](docs/sprint-09.md) measured 0.88–3.66% paired median overhead across four synthetic traces. Observation adds zero prompt tokens and makes no live change.
 
 - [Sprint 08](docs/sprint-08.md) suppressed 99 repeated observations in a 101-poll replay and retained the exact changed message. Simulated traffic fell 98.2%.
 
