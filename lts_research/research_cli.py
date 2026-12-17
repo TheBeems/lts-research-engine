@@ -2,10 +2,10 @@ from pathlib import Path
 
 from .config import check, parse
 from .editor import positive
-from .research import Review, draft, experiment
+from .research import Review, draft, experiment, select
 from .scheduler import simulate
 from .store import Store, config_home
-from .target_cli import read_snapshot
+from .target_cli import read_snapshot, require_snapshot
 
 
 def commands(groups):
@@ -18,6 +18,7 @@ def commands(groups):
         if name == "next":
             cmd.add_argument("case", type=Path)
             cmd.add_argument("--skill")
+            cmd.add_argument("--source-role")
             cmd.add_argument("--role", default="researcher")
         if name == "draft":
             cmd.add_argument("body", type=Path)
@@ -40,7 +41,15 @@ def execute(args):
         run = settings.bind({k: vars(args)[k] for k in ("profileId", "teamId") if vars(args).get(k)},
                             limit=getattr(args, "cap", 5))
     permissions = run["permissions"]
-    check(permissions["providers"]["snapshot"] == "eligible", "Enable snapshots.")
+    recipient = {"review": "reviewer", "draft": "formalizer"}.get(args.action)
+    reader = None
+    if args.action == "next":
+        recipient = args.role
+        reader = args.source_role or recipient
+        select(permissions, recipient, args.skill)
+    if recipient is not None:
+        check(recipient in permissions["roles"], "Missing research role.")
+    require_snapshot(permissions, reader)
     graph, pin = read_snapshot(args.snapshot)
     row = graph.open(args.id)
     if args.action == "next":

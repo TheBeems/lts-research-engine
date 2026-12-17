@@ -1,4 +1,8 @@
 import unittest
+from unittest.mock import patch
+from lts_research.cli import parser
+from lts_research.research_cli import execute
+from lts_research.config import EMPTY
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -45,6 +49,22 @@ class Research(unittest.TestCase):
         result = experiment(Graph(data), self.key+"/r/x", case, ACCESS)
         self.assertEqual(result["obligation"], self.key+"/r/y")
         self.assertEqual(result["issue"], "openSibling")
+
+    def test_snapshot_grant_precedes_input_reads(self):
+        with TemporaryDirectory() as tmp, Store(Path(tmp)) as store:
+            blank = store.save("profile", dict(EMPTY, providers=["snapshot"], name="No routes"))
+            for profile, tail in [(blank["id"], ["simulate", "pin", "id", "--tokens", "6000",
+                                                "--seconds", "900"]),
+                                  ("quick-research", ["next", "pin", "id", "case", "--role", "lead"]),
+                                  ("deep-research", ["next", "pin", "id", "case"]),
+                                  ("quick-research", ["draft", "pin", "id", "body"]),
+                                  ("quick-research", ["review", "pin", "id", "--author", "a",
+                                                      "--reviewer", "b"])]:
+                args = parser().parse_args(["--config-dir", tmp, "research", *tail, "--profile", profile])
+                with patch("lts_research.research_cli.read_snapshot") as read:
+                    with self.assertRaises(ConfigError):
+                        execute(args)
+                    read.assert_not_called()
 
     def test_isolation_and_digest(self):
         row = self.graph.open(self.key)
