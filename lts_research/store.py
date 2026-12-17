@@ -175,27 +175,33 @@ class Store:
         choice(action, ("preview", "select", "bind"), "run action")
         with self.db:
             self.db.execute("BEGIN" if action == "preview" else "BEGIN IMMEDIATE")
-            previous = self.db.execute("SELECT data FROM selection WHERE id=1").fetchone()
-            default = parse(previous[0]) if previous else DEFAULTS
-            current = run_choices(document) if document is not None else default
-            selected = run_choices(current | changes)
-            profile = self.get("profile", selected["profileId"])
-            team = self.get("team", selected["teamId"])
-            access = resolve_profile(profile["settings"], unavailable=unavailable)
-            roster = team_access(team["settings"], access, models=models, limit=limit)
-            result = dict(selected, profileRevision=profile["revision"], teamRevision=team["revision"],
-                          profileDigest=profile["digest"], teamDigest=team["digest"],
-                          moduleDigest=fingerprint(access), team=roster, permissions=access,
-                          missingInputs=requirements(selected["searchStrategy"], access),
-                          adapter="offline-preview-v1", execution=False)
-            result["digest"] = fingerprint(result)
-            check(expected is None or expected == result["digest"], "Settings changed. Preview the selection again.")
-            if action != "preview":
-                self.db.execute("INSERT OR REPLACE INTO selection VALUES(1,?)", (canonical(selected),))
-            if action == "bind":
-                result["runId"] = uuid4().hex
-                self.db.execute("INSERT INTO runs VALUES(?,?)", (result["runId"], canonical(result)))
-            return result
+            return self.bound(changes, action=action, document=document, unavailable=unavailable,
+                              models=models, limit=limit, expected=expected)
+
+    def bound(self, changes, *, action="preview", document=None, unavailable=(), models=(), limit=5, expected=None):
+        """Resolve under the caller's transaction, including during atomic session reservations."""
+        check(self.db.in_transaction, "Open a settings transaction first.")
+        previous = self.db.execute("SELECT data FROM selection WHERE id=1").fetchone()
+        default = parse(previous[0]) if previous else DEFAULTS
+        current = run_choices(document) if document is not None else default
+        selected = run_choices(current | changes)
+        profile = self.get("profile", selected["profileId"])
+        team = self.get("team", selected["teamId"])
+        access = resolve_profile(profile["settings"], unavailable=unavailable)
+        roster = team_access(team["settings"], access, models=models, limit=limit)
+        result = dict(selected, profileRevision=profile["revision"], teamRevision=team["revision"],
+                      profileDigest=profile["digest"], teamDigest=team["digest"],
+                      moduleDigest=fingerprint(access), team=roster, permissions=access,
+                      missingInputs=requirements(selected["searchStrategy"], access),
+                      adapter="offline-preview-v1", execution=False)
+        result["digest"] = fingerprint(result)
+        check(expected is None or expected == result["digest"], "Settings changed. Preview the selection again.")
+        if action != "preview":
+            self.db.execute("INSERT OR REPLACE INTO selection VALUES(1,?)", (canonical(selected),))
+        if action == "bind":
+            result["runId"] = uuid4().hex
+            self.db.execute("INSERT INTO runs VALUES(?,?)", (result["runId"], canonical(result)))
+        return result
 
     def historical(self, key):
         row = self.db.execute("SELECT data FROM runs WHERE id=?", (key,)).fetchone()

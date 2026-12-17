@@ -6,6 +6,8 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). The ai
 
 [Record and resume private research](docs/sprint-06.md) · [Plan and review experiments](docs/sprint-07.md) · [Check a file verdict](docs/sprint-08.md) · [Evaluate decisions locally](docs/sprint-09.md)
 
+[Set up native Codex delegation](docs/sprint-10e2.md) · [Research instructions](examples/research/AGENTS.md)
+
 ## Choose your own setup
 
 Start from an empty selection or copy one of three [example profiles](examples/profiles.json). Select individual modules and skills, preview access and save the combination under your own name. The [architecture](DESIGN.md) keeps four choices separate.

@@ -1,0 +1,215 @@
+"""Single-writer ledger for Codex-native work. The host owns start, stop and usage evidence."""
+from pathlib import Path
+from time import time
+from uuid import uuid4
+
+from .config import check, fields, parse
+from .ledger import Usage, canonical, digest
+from .native import files_for, inspect
+from .target_cli import read_snapshot, require_snapshot
+from .targets import text
+
+
+def positive(n):
+    check(type(n) is int and 0 < n <= 2**53-1, "Expected a positive whole number.")
+    return n
+
+
+def balance(n):
+    check(type(n) in (float, int) and 0 <= n <= 100, "Supply the measured weekly percentage.")
+    return n
+
+
+def cost(data):
+    if data is None:
+        return None
+    fields(data, ("input", "cached", "output"))
+    counters = Usage(**data).totals()
+    return None if counters is None else counters[0]+counters[2]
+
+
+def current(db, root):
+    run = db.bound({})
+    team = db.get("team", run["teamId"])
+    check(team["digest"] == run["teamDigest"], "Team changed.")
+    inspect(root, files_for(team["settings"]))
+    return run
+
+
+def opening(run, request, now):
+    fields(request, ("host", "snapshot", "target", "seconds", "tokens", "leadTokens",
+                     "balance", "reserve", "limit", "authorized"))
+    check(request["authorized"] is True, "Research authorization required.")
+    host = request["host"]
+    fields(host, ("models", "limit", "thread", "model", "effort", "isolated", "cancellation",
+                  "extraCreditsDisabled"))
+    check(host["isolated"] is True and host["extraCreditsDisabled"] is True
+          and host["cancellation"] is True, "Unconfirmed isolation, cancellation or spending limits.")
+    workers = run["team"]["workers"]
+    check(isinstance(host["models"], dict), "Missing active host capabilities.")
+    eligible = []
+    for role, worker in workers.items():
+        efforts = host["models"].get(worker["model"], [])
+        if (worker["status"] == "eligible" and isinstance(efforts, list)
+                and worker["reasoningEffort"] in efforts
+                and (role in ("lead", "ci_reader") or worker["moduleRole"])):
+            eligible.append(role)
+    lead = workers["lead"]
+    check("lead" in eligible and host["model"] == lead["model"]
+          and host["effort"] == lead["reasoningEffort"], "Effective lead settings unavailable or mismatched.")
+    seconds, budget = positive(request["seconds"]), positive(request["tokens"])
+    check(seconds <= 3600 and positive(request["leadTokens"]) <= budget*7//10, "Invalid lead budget.")
+    check(balance(request["balance"]) > balance(request["reserve"]), "Reserve reached.")
+    require_snapshot(run["permissions"])
+    graph, pin = read_snapshot(Path(text(request["snapshot"])))
+    key = text(request["target"])
+    check(graph.explain(key)["eligible"], "Target blocked.")
+    return dict(id=uuid4().hex, digest=run["digest"], team=run["teamId"], profile=run["profileId"],
+                mode=run["researchMode"], strategy=run["searchStrategy"], eligible=eligible,
+                limit=min(positive(host["limit"]), positive(request["limit"]), run["team"]["effectiveLimit"]),
+                lead=text(host["thread"]), model=lead["model"], effort=lead["reasoningEffort"],
+                target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"],
+                start=now, deadline=now+seconds, tokens=budget, leadTokens=request["leadTokens"],
+                reserve=request["reserve"], opening=request["balance"], tasks={}, closed=False)
+
+
+def reserve(state, run, req, now):
+    fields(req, ("session", "role", "question", "tokens", "seconds", "balance", "snapshot"),
+           ("after", "blocker", "exceptional"))
+    role = text(req["role"])
+    check(role != "lead" and role in state["eligible"], "Worker unavailable or missing role grant.")
+    worker = run["team"]["workers"][role]
+    tasks = state["tasks"]
+    question = text(req["question"])
+    check(len(question) <= 1500, "Use a bounded question.")
+    if role == "strategist":
+        check((req.get("exceptional") is True and worker["allowOpeningPlan"] and state["mode"] == "persistent")
+              or (req.get("blocker") and text(req["blocker"])), "Strategist needs a blocker.")
+    after = req.get("after", [])
+    check(isinstance(after, list) and all(isinstance(t, str) and t in tasks and tasks[t]["status"] == "ok" for t in after),
+          "Unresolved dependency.")
+    check(not any(t["status"] == "reserved" or t.get("overrun") or
+                  (t["status"] != "running" and t.get("cost") is None) for t in tasks.values()),
+          "Reconcile previous dispatch or usage first.")
+    active = [t for t in tasks.values() if t["status"] == "running"]
+    check(len(active)+1 < state["limit"] and all(t["role"] != role for t in active), "No free slot.")
+    check(all(now < t["deadline"] for t in active), "Cancel expired work first.")
+    qid = digest(" ".join(question.casefold().split()).encode())
+    check(not any(t["question"] == qid and t["status"] in ("ok", "running") for t in tasks.values()),
+          "Duplicate investigation.")
+    review = role == "proof_reviewer"
+    pool = state["tokens"]*(2 if review else 7)//10
+    used = 0 if review else state["leadTokens"]
+    used += sum(t.get("cost") if t.get("cost") is not None else t["reserved"]
+                for t in tasks.values() if (t["role"] == "proof_reviewer") == review)
+    check(used+positive(req["tokens"]) <= pool, "Protect review and closeout tokens.")
+    deadline = now+positive(req["seconds"])
+    check(deadline <= state["start"]+(state["deadline"]-state["start"])*(.9 if review else .7),
+          "Protect review and closeout time.")
+    graph, _ = read_snapshot(Path(text(req["snapshot"])), state["snapshot"])
+    row = graph.open(state["target"])
+    key = uuid4().hex
+    tasks[key] = dict(role=role, question=qid, status="reserved", reserved=req["tokens"], after=after,
+                      deadline=deadline, model=worker["model"], effort=worker["reasoningEffort"])
+    # Reviewer input never contains the caller's question, proposal, Vault or transcript.
+    brief = dict(task=key, session=state["id"], target=row["id"], revision=row["revision"], pin=row["pin"],
+                 statement=row["statement"], definitions=row["definitions"], source=row["source"],
+                 question="Derive requirements from the original question independently." if review else question,
+                 tokens=req["tokens"], deadline=deadline, evidenceOnly=True)
+    return dict(agent_type="lts_"+role, fork_turns="none", message=canonical(brief).decode(),
+                task=key, deadline=deadline, expectedModel=worker["model"],
+                expectedEffort=worker["reasoningEffort"], dispatched=False)
+
+
+def update(state, run, action, req, now):
+    tasks = state["tasks"]
+    if action == "close":
+        fields(req, ("session", "usage", "balance"))
+        check(not any(t["status"] in ("running", "reserved") for t in tasks.values()), "Stop open threads.")
+        state.update(closed=True, end=now, closing=balance(req["balance"]), leadCost=cost(req["usage"]),
+                     leadUsage=req["usage"])
+        return
+    check(action in ("started", "finish"), "Unknown transition.")
+    task = tasks.get(text(req.get("task")))
+    check(task is not None, "Unknown task.")
+    if action == "started":
+        fields(req, ("session", "task", "thread", "model", "effort", "balance", "isolated"))
+        check(all(t["status"] != "running" or now < t["deadline"] for t in tasks.values())
+              and not any(t.get("overrun") or (t["status"] not in ("running", "reserved")
+                          and t.get("cost") is None) for t in tasks.values()), "Reconcile open work.")
+        check(task["status"] == "reserved" and now < task["deadline"], "Not an active reservation.")
+        thread = text(req["thread"])
+        check(thread != state["lead"] and not any(t.get("thread") == thread for t in tasks.values()),
+              "Use a fresh specialist thread.")
+        check(task["model"] == req["model"] and task["effort"] == req["effort"]
+              and req["isolated"] is True, "Host mismatch. Cancel and reconcile this reservation.")
+        task.update(status="running", thread=thread, started=now)
+        return
+    fields(req, ("session", "task", "status", "usage", "terminated"), ("result",))
+    check(task["status"] in ("reserved", "running") and req["terminated"] is True,
+          "Record termination once after the thread stops.")
+    status = req["status"]
+    check(status in ("cancelled", "failed", "ok"), "Invalid task outcome.")
+    charge = cost(req["usage"])
+    overrun = charge is not None and charge > task["reserved"]
+    if status == "ok":
+        check(task["status"] == "running", "Missing host start confirmation.")
+        task["resultDigest"] = digest(text(req.get("result")).encode())
+        if now >= task["deadline"] or run is None or run["digest"] != state["digest"] or overrun:
+            status = "quarantined"
+    task.update(status=status, finished=now, cost=charge, overrun=overrun, usage=req["usage"])
+
+
+def report(state):
+    tasks = state["tasks"]
+    totals = [state.get("leadCost"), *(t.get("cost") for t in tasks.values())]
+    known = sum(v for v in totals if v is not None)
+    usage = [state.get("leadUsage"), *(t.get("usage") for t in tasks.values())]
+    cached = sum(u["cached"] for u in usage) if None not in totals else None
+    held = sum(t["reserved"] for t in tasks.values() if t.get("cost") is None)
+    if state.get("leadCost") is None:
+        held += state["leadTokens"]
+    return dict(session=state["id"], target=state["target"], revision=state["revision"],
+                profile=state["profile"], team=state["team"], mode=state["mode"], strategy=state["strategy"],
+                snapshot=state["snapshot"], pin=state["pin"], digest=state["digest"],
+                start=state["start"], end=state.get("end"), opening=state["opening"],
+                closing=state.get("closing"), reserve=state["reserve"], budget=state["tokens"],
+                limit=state["limit"], deadline=state["deadline"], closed=state["closed"],
+                eligible=state["eligible"], tasks=tasks, usageSource="host-reported",
+                known=known, cached=cached, tokens=known if None not in totals else None, held=held,
+                overrun=known > state["tokens"] or any(t.get("overrun") for t in tasks.values())
+                or (state.get("leadCost") or 0) > state["leadTokens"],
+                independentReview="pending", official=None)
+
+
+def transition(db, root, action, req, clock=time):
+    """Serialize reservations across lead restarts. A lost response cannot create another worker."""
+    check(isinstance(req, dict), "Invalid session request.")
+    with db.db:
+        db.db.execute("BEGIN IMMEDIATE")
+        db.db.execute("CREATE TABLE IF NOT EXISTS research_sessions(id TEXT PRIMARY KEY, data BLOB)")
+        row = db.db.execute("SELECT data FROM research_sessions ORDER BY rowid DESC LIMIT 1").fetchone()
+        state = parse(row[0]) if row else None
+        now = clock()
+        if action == "status":
+            return report(state) if state else {"session": None}
+        run = None
+        if action in ("start", "reserve", "started") or req.get("status") == "ok":
+            run = current(db, root)
+        dispatch = None
+        if action == "start":
+            check(state is None or state["closed"], "Close the previous session.")
+            state = opening(run, req, now)
+            db.db.execute("INSERT INTO research_sessions VALUES(?,?)", (state["id"], canonical(state)))
+        else:
+            check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
+            if action in ("reserve", "started"):
+                check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")
+                check(state["start"] <= now < state["deadline"] and balance(req["balance"]) > state["reserve"],
+                      "Time or allowance exhausted.")
+            if action == "reserve":
+                dispatch = reserve(state, run, req, now)
+            else:
+                update(state, run, action, req, now)
+            db.db.execute("UPDATE research_sessions SET data=? WHERE id=?", (canonical(state), state["id"]))
+        return dispatch or report(state)
