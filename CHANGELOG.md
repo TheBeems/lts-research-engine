@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added an [offline field study planner and scorer](docs/sprint-10e5h.md#real-lts-field-study) for paired LTS obligations with pinned sources, blinded review and separate accounting for unmatched work.
+
 - Added [Standard-speed cost estimates and efficiency metrics](docs/sprint-10e5h.md#cost-aware-adaptive-reasoning) to offline telemetry. In [four live comparison cycles](docs/sprint-10e5h.md#matched-results), Sol High had the lowest estimated credit cost and Astra Medium to High the shortest review time. Weekly usage could not be attributed to individual models.
 
 - Added a 60-item synthetic review benchmark, isolated five-policy evaluation and per-verdict quality and token accounting. [Live screen and holdout](docs/sprint-10e5h.md#five-variant-results) covered 24 items per policy. Astra Medium to High had the lowest measured cost with 24 correct verdicts. Production defaults are unchanged.

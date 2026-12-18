@@ -1,5 +1,20 @@
 # Sprint 10E.5h · Reasoning effort and cache efficiency
 
+## Real LTS field study
+
+Sprint 10E.5h.6 compares **authors** on exact hypotheses in public LTS reduction proposals. The earlier synthetic experiment tested review. Freeze a fresh roster before opening model answers. Predict that Sol High (B) costs fewer estimated Standard credits per valid result and that Astra Medium → High (E) uses fewer net tokens. Record model time, cache composition and correctness separately. Any missed assumption, wrong endpoint or uncovered case can disqualify an answer.
+
+### Replay offline
+
+Run `python -m lts_research.field_study targets.json` for the plan. Add `--evidence evidence.json --reviews reviews.json` for the paired report. Neither command starts an agent. Keep input files private. The [synthetic test](../tests/test_field_study.py) includes a complete example.
+
+1. Supply an even JSON array of unique targets. Each object carries `target` (exact declaration ID), `revision` (proposal head), `statement` and `reduction` (Git blob IDs) and `digest` (SHA-256 of the UTF-8 prompt extract with LF endings). Record the upstream revision separately. Recheck source hashes before dispatch. The plan binds the ordered roster, prompts, schedule and policies.
+2. With separate research authorization, use fresh threads at Standard speed. Run B then E on the first half, E then B on the second. Use the module's `RULES`, `ROUTE` plus extract, then `SOLVE`. Only E receives `RETRY` at Max when the first solution reports GAP. Keep the two or three turns on the same thread. Honor the predeclared time, token and allowance limits. Stop on a changed window, unexpected settings or unconfirmed receipt. Never rerun an uncertain turn automatically.
+3. Save `plan` and an ordered `runs` array. Extend each planned job with opaque unique `thread` and `answer` IDs, weekly percentages remaining `before` and `after`, reset epoch seconds `reset`, first solution label `initial` and `turns`. For each turn record unique `id`, confirmed `model`, `effort`, `speed` (standard), `durationMs`, `input` including `cached`, `output` including optional `reasoning`, and `net`. Preserve incomplete work and consumption separately in the private journal.
+4. Derive a rubric independently. Shuffle anonymous final answers within each target and map answer IDs to `proof`, `refutation`, `finite-verified`, `partial`, `open` or `invalid`. Require both a correct exhaustive method and independent full computation for finite credit. The scorer trusts the review and the host evidence. It cannot authenticate either.
+
+Only pairs with two grades enter comparisons. All supplied completed runs count towards total cost. Report reviewed proofs and refutations separately from checked finite procedures. A valid result concerns one hypothesis. Root solutions, official acceptances and awards need their own evidence. The primary operational measures are verified awards and accepted contributions per attributable weekly percentage point. Keep both unknown until outcomes settle and account usage is isolated. Integer meter movements during tasks or between them are descriptive. Keep learning on Observe and policy recommendations advisory.
+
 ## Cost-aware adaptive reasoning
 
 The reference reviewer is B (GPT-6.2 Sol High for both turns). The speed candidate is E (GPT-6.3 Astra Medium then High, using Max only for unresolved items). The hypothesis is that B will use fewer estimated credits per correct verdict and E will be faster. Check invalid proposals accepted, valid proposals rejected and unresolved proposals before comparing efficiency. Keep this advisory and leave production settings and learning unchanged.
