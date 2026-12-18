@@ -389,7 +389,7 @@ def _transition(db, root, action, req, clock):
                     fields(req, ("session", "event"))
                     dispatch = meter.ingest(state, req["event"])
                 elif action == "revise":
-                    dispatch = reuse.revise(state, req, now)
+                    dispatch = reuse.revise(state, req, now, root)
                 elif action == "select":
                     select_target(state, run, req)
                 elif action == "reserve":

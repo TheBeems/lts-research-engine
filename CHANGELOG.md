@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Send one bounded candidate after blind review and use digest-checked diffs for corrections on the same thread. See [Sprint 10E.5g.3](docs/sprints.md).
+
 - Release a worker hold only on explicit host confirmation of a drained, unused assignment. Report remaining holds by cause. See [Sprint 10E.5g.2](docs/sprints.md).
 
 - Block short helpers interleaved with reduction hypotheses before review or private staging. See [Sprint 10E.5g.1](docs/sprints.md).

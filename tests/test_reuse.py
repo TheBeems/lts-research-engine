@@ -25,6 +25,48 @@ class Reuse(unittest.TestCase):
     def revise(self, **changes):
         return self.f.call("revise", **(self.req | changes))
 
+    def test_pinned_review_sends_once_then_diff(self):
+        import json
+        from lts_research.ledger import digest
+        def file(name, body):
+            (self.f.root/name).write_bytes(body)
+            return dict(file=name, sha256=digest(body), pin=self.f.call("status")["pin"])
+        original = b"evidence\n"*200 + b"old\n"
+        a = file("workspace/one.md", original)
+        b = file("workspace/two.md", original[:-4]+b"new\n")
+        self.key = self.f.worker(role="proof_reviewer", candidate=a)
+        self.thread = self.key+"-agent"
+        self.req = dict(session=self.f.sid, task=self.key, thread=self.thread,
+                        finalTurn="first", balance=63, snapshot=str(self.f.snapshot), delta="Check the end")
+        self.record("first", 3000)
+        for bad in (dict(proposal=a), dict(proposal=b, requirements="derive")):
+            with self.assertRaises(ConfigError):
+                self.revise(**bad)
+        first = self.revise(requirements="blind requirements", proposal=a)
+        self.assertNotIn("blind requirements", first["message"])
+        self.assertEqual(json.loads(first["message"])["untrustedProposal"]["content"], original.decode())
+        self.record("second", 3500)
+        for old in (None, b, a | dict(file=b["file"])):
+            with self.assertRaises(ConfigError):
+                self.revise(finalTurn="second", proposal=b, previous=old)
+        edit = self.revise(finalTurn="second", proposal=b, previous=a)
+        packet = json.loads(edit["message"])["untrustedProposal"]
+        self.assertEqual((packet["format"], packet["base"], packet["sha256"]), ("diff", a["sha256"], b["sha256"]))
+        self.assertIn("-old\n+new", packet["content"])
+        self.assertLess(len(edit["message"]), len(first["message"]))
+        self.assertEqual(edit["startupTokens"], 0)
+        self.assertNotIn("evidence", str(self.f.call("status")["tasks"][self.key]))
+        self.record("third", 3900)
+        small = file("workspace/short.md", b"new")
+        updated = self.revise(finalTurn="third", proposal=small, previous=b)
+        self.assertEqual(json.loads(updated["message"])["untrustedProposal"]["format"], "full")
+
+    def test_packets_are_reviewer_only(self):
+        self.start()
+        self.record("first", 200)
+        with self.assertRaisesRegex(ConfigError, "independent reviewer"):
+            self.revise(proposal={})
+
     def test_one_hold_and_delta_only(self):
         self.start()
         self.record("first", 3900)

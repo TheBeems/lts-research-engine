@@ -80,7 +80,7 @@ def require(body, reduction=False):
     return result["sha256"]
 
 
-def candidate(root, state, data):
+def proposal_bytes(root, state, data):
     """Keep the proposed answer and its filename out of the blind review message."""
     check(isinstance(data, dict), "Defer review until a screened candidate is available.")
     fields(data, ("file", "pin", "sha256"))
@@ -94,4 +94,9 @@ def candidate(root, state, data):
         require(raw, bool(re.search(r"\.R[1-9][0-9]*\.lean$", path.name)))
     else:
         text(raw.decode("utf-8"))
+    return raw
+
+
+def candidate(root, state, data):
+    proposal_bytes(root, state, data)
     return data["sha256"]
