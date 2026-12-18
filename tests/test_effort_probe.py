@@ -127,6 +127,28 @@ class Experiment(unittest.TestCase):
         self.assertEqual((row["effort"], row["totals"]["input"]), ("medium", 125))
         self.assertNotIn(b'"effort"', proc.stdin.getvalue())
 
+    def test_interim_counters_are_not_a_final_receipt(self):
+        from queue import Empty
+        proc = type("FakeProcess", (), dict(stdin=io.BytesIO()))()
+        def receipt(n):
+            return dict(method="thread/tokenUsage/updated", params=dict(threadId="a", turnId="t",
+                        tokenUsage=dict(total=totals(n))))
+        events = [
+            dict(id=1, result=dict(turn=dict(id="t"))),
+            dict(method="turn/started", params=dict(threadId="a", turn=dict(id="t"))),
+            receipt(100),
+            dict(method="item/completed", params=dict(threadId="a", turnId="t",
+                 item=dict(type="agentMessage", text="NONE 15"))),
+            dict(method="turn/completed", params=dict(threadId="a", turn=dict(id="t", status="completed"))),
+            dict(id=2, result=dict(thread=dict(id="a", model="m", reasoningEffort="high")))]
+        host = ProbeHost(proc, ".")
+        with patch.object(host.messages, "get", side_effect=events+[receipt(400), Empty()]):
+            self.assertEqual(host.turn("a", "m", "high", "plain", 500)["totals"]["input"], 400)
+        host = ProbeHost(proc, ".")
+        with patch.object(host.messages, "get", side_effect=events+[Empty()]), self.assertRaises(ConfigError):
+            host.turn("a", "m", "high", "plain", 500)
+        self.assertIsNotNone(host.active)
+
     def test_stop_if_host_expands_access(self):
         host = ProbeHost(None, ".")
         result = dict(model="m", reasoningEffort="high", approvalPolicy="never", serviceTier="default",

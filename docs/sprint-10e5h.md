@@ -28,6 +28,8 @@ Use the last complete JSONL snapshot. Expect the original marker on a continuing
 
 The host must be signed in, with no paid credits available. Check the weekly balance before each thread and turn. Stop on the reserve, window change, unsupported settings, unexpected access, failed recall, incomplete receipts, timeout or insufficient headroom. Reserve 15,000 net tokens before each turn and stop new work after 25 minutes. Interrupt on a reported overrun. Counts arrive asynchronously and the host cannot enforce an exact provider-side token ceiling. Do not start when an absolute invoice cap is required.
 
+The host must supply usage after the last answer or completion. The adapter keeps the current turn bound across the settings reply and drains late events until 250 ms of quiet within five seconds. This is a bounded check on an ordered stream. A missing terminal receipt or a subsequent unbound event stops the experiment.
+
 Exit 2 indicates a partial budget or time stop. An error or pending journal entry needs reconciliation. Treat observed costs as a lower bound. Never automatically repeat a lost request. Keep the journal and include earlier spending before approving a further trial. To roll back, stop using the standalone probe. Production defaults stay fixed.
 
 The historical baseline and synthetic fixtures validate accounting and failure handling. A live signed-in preflight verified both catalogues. Model behaviour and cache savings remain unverified until there is sufficient allowance for the live experiment.

@@ -38,12 +38,14 @@ class ProbeHost:
         self.proc.stdin.write(canonical(body) + b"\n")
         self.proc.stdin.flush()
 
-    def receive(self, deadline):
+    def receive(self, deadline, *, drain=False):
         try:
             delay = deadline - monotonic()
             check(delay > 0, "Expired probe.")
             msg = self.messages.get(timeout=delay)
         except Empty as exc:
+            if drain:
+                return False
             raise ConfigError("Host timeout.") from exc
         check(msg and "error" not in msg, "Host unavailable.")
         method = msg.get("method")
@@ -110,6 +112,7 @@ class ProbeHost:
             check(item["type"] in ("reasoning", "agentMessage", "userMessage"), "Unexpected item.")
             if item["type"] == "agentMessage" and method == "item/completed":
                 turn["answer"] += item["text"]
+                turn["terminalUsage"] = False
         elif method == "turn/completed":
             check(data["turn"]["status"] == "completed", "Unfinished turn.")
             turn["done"] = True
@@ -119,6 +122,8 @@ class ProbeHost:
             if "last" in turn:
                 u.delta(turn["last"])
             turn.update(last=u, totals=dict(**values(u), reasoning=raw["reasoningOutputTokens"]))
+            # Only a receipt after the last answer or completion can close this tool-free turn.
+            turn["terminalUsage"] = bool(turn.get("done") or turn.get("answer"))
             if u.input - u.cached + u.output > turn["limit"]:
                 self.send("turn/interrupt", dict(threadId=turn["thread"], turnId=tid))
                 raise ConfigError("Token ceiling exceeded.")
@@ -130,10 +135,18 @@ class ProbeHost:
             params["effort"] = effort
         tid = self.call("turn/start", params)["turn"]["id"]
         deadline = monotonic() + 90
-        while not row.get("done") or "totals" not in row:
+        while not row.get("done"):
             check(self.receive(deadline) is None, "Stray reply.")
         r = self.call("thread/read", dict(threadId=thread, includeTurns=False))["thread"]
         check(r["id"] == thread and row["started"] == tid, "Thread or turn mismatch.")
+        # A settings reply is not a usage barrier. Keep the turn bound while draining.
+        deadline = monotonic() + 5
+        while not row.get("terminalUsage"):
+            check(self.receive(deadline) is None, "Missing terminal usage.")
+        while True:
+            check(monotonic() + 0.25 < deadline, "Unsettled host stream.")
+            if self.receive(monotonic() + 0.25, drain=True) is False:
+                break
         self.active = None
         return dict(id=tid, model=r["model"], effort=r["reasoningEffort"],
                     answer=row["answer"], totals=row["totals"])
