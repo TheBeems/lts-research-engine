@@ -4,6 +4,8 @@ Start with the [sprint plan](docs/sprints.md) and the [engineering rules](AGENTS
 
 ## Run the existing tests
 
+Pull requests always check the title, diff and changelog. Changes limited to README.md, CONTRIBUTING.md, DESIGN.md, CHANGELOG.md and Markdown under docs/ stop there. Other paths, including packaged instructions, run the full engine suite followed by Ubuntu and Windows distribution and browser tests. The package jobs wait for engine success to avoid unnecessary runner time on early failures. Pushes to main verify installation and S01 outside the checkout. Use the PR checks for full coverage before merging.
+
 Use Git, Node.js 24 and Python 3.11 or newer. No package installation, API keys, model calls, database, MCP server or Lean toolchain are required for source tests. Run from the repository root.
 
 ```sh

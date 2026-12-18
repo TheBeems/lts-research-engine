@@ -15,23 +15,33 @@ jobs:
     name: Engine checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
       - name: Check PR title, whitespace and changelog
+        id: scope
         if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: sh tools/check-pr.sh "$PR_TITLE" "$BASE_SHA" "$HEAD_SHA"
+        run: |
+          scope=$(sh tools/check-pr.sh "$PR_TITLE" "$BASE_SHA" "$HEAD_SHA")
+          case "$scope" in
+            full=true|full=false) echo "$scope" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Invalid check scope" >&2; exit 1 ;;
+          esac
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.full == 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
       - name: Test direct push guard
+        if: steps.scope.outputs.full == 'true'
         run: |
           set -eu
           topic='HEAD a refs/heads/topic b'
@@ -42,8 +52,10 @@ jobs:
             exit 1
           fi
       - name: Run offline Node tests
+        if: steps.scope.outputs.full == 'true'
         run: node --test
       - name: Run offline Python tests and verify S01 through S10
+        if: steps.scope.outputs.full == 'true'
         run: |
           python3 -B -m unittest discover -s tests -v
           python3 -B -m lts_research bench verify --suite S01 --offline
@@ -57,12 +69,14 @@ jobs:
           python3 -B -m lts_research bench verify --suite S09 --offline
           python3 -B -m lts_research bench verify --suite S10 --offline
       - name: Smoke-test the packaged console entry point outside the checkout
+        if: github.event_name == 'push' || steps.scope.outputs.full == 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/engine"
           "$RUNNER_TEMP/engine/bin/python" -m pip install --no-deps .
           cp examples/targets.json "$RUNNER_TEMP/targets.json"
           cd "$RUNNER_TEMP"
           engine/bin/lts-research bench verify --suite S01 --offline
+          if [ "$GITHUB_EVENT_NAME" = push ]; then exit 0; fi
           engine/bin/lts-research bench verify --suite S02 --offline
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" profile explain deep-research --role scout
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" snapshot import targets.json --output pinned.json
@@ -81,6 +95,8 @@ jobs:
           engine/bin/lts-research --config-dir "$RUNNER_TEMP/settings" learning export history "$GITHUB_WORKSPACE/examples/study.json" "$GITHUB_WORKSPACE/examples/receipts.json" --profile deep-research | node "$GITHUB_WORKSPACE/shadow.mjs"
   distribution:
     name: Package on ${{ matrix.os }}
+    needs: checks
+    if: needs.checks.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     strategy:

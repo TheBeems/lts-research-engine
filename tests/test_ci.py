@@ -1,0 +1,69 @@
+"""Regression checks for CI selection and distribution privacy."""
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+from tools.check_distribution import inspect
+
+SCRIPT = Path(__file__).resolve().parents[1] / "tools/check-pr.sh"
+
+
+class DeliveryChecks(unittest.TestCase):
+    def test_detector_source_and_private_values(self):
+        with TemporaryDirectory() as tmp:
+            wheel = Path(tmp) / "example.whl"
+            name = "lts_research/sample.py"
+
+            def scan(data):
+                with ZipFile(wheel, "w") as archive:
+                    archive.writestr(name, data)
+                return inspect(wheel, {name})
+
+            self.assertEqual(scan("pattern = 'github_pat_|bearer'")["files"], 1)
+            for value in ("github_pat_" + "x", "GITHUB_PAT_" + "x"*30, "/home/example/data"):
+                with self.subTest(value=value), self.assertRaises(AssertionError):
+                    scan(value)
+
+    @unittest.skipUnless(shutil.which("sh"), "POSIX shell required, exercised by Ubuntu CI")
+    def test_pr_scope(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.name=Test", "-c",
+                    "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+                    *args], cwd=root, text=True).strip()
+
+            def change(path):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text("Example\n", encoding="utf-8")
+                git("add", ".")
+                git("commit", "-qm", "test")
+
+            def scope(base="HEAD~1", title="test: sample"):
+                return subprocess.check_output(["sh", SCRIPT.as_posix(), title, base, "HEAD"],
+                                               cwd=root, stderr=subprocess.PIPE, text=True).strip()
+
+            git("init", "-q")
+            change("engine.py")
+            log = root / "CHANGELOG.md"
+            log.write_text("## Unreleased\n")
+            change("docs/nested/guide.md")
+            self.assertEqual(scope(), "full=false")
+            for base, title in (("missing", "test: sample"), ("HEAD~1", "invalid")):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    scope(base, title)
+            change("README.md")
+            with self.assertRaises(subprocess.CalledProcessError):
+                scope()
+            for path in ("examples/research/AGENTS.md", "docs/demo.py", ".github/workflows/ci.yml"):
+                log.write_text(log.read_text() + "Change\n")
+                change(path)
+                self.assertEqual(scope(), "full=true")
+            log.write_text(log.read_text() + "Move\n")
+            (root / "engine.py").rename(root / "docs/moved.md")
+            change("DESIGN.md")
+            self.assertEqual(scope(), "full=true")
