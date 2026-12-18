@@ -20,6 +20,36 @@ Before live use, verify authorization, reserve, remaining allowance and signed-i
 
 The private journal includes final model responses for reason inspection. Keep it outside version control. The model-blind scorer uses only case labels and final verdicts. Count OK on an invalid argument as a missed error and BAD on a valid one as a false rejection. UNSURE earns no credit. Report these separately. Missing or malformed responses make the comparison incomplete. Net includes initial and continuation input less cache reads plus all output, including reasoning. Durations sum model turns and exclude host setup. Report cold-start sensitivity separately because fresh threads may still share provider caches. Do not select a default from a single screen. Roll back by discontinuing the standalone command.
 
+### Five-variant results
+
+On 18 December 2026 we ran both evaluation panels on the signed-in Codex host. Each contained one valid and one invalid argument in each of six families. The screen (seed 17, D E C A B) cost 47,666 net tokens. We then used the same policies, rubric and escalation rule on a previously untouched holdout (seed 18, B D C E A). We gave it only the remaining 102,334 tokens. The screen predates the explicit split flag. Its original case and protocol digests match the screen plan in [the merged implementation](https://github.com/TheBeems/lts-research-engine/commit/1ac423dda0e8e522bd56edffee6705fd7034b3a3).
+
+| Policy | Screen correct / net | Holdout correct / net | Total correct | Total net | Net per correct | Seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 12 / 26,228 | 12 / 19,808 | 24/24 | 46,036 | 1,918 | 326.36 |
+| B | 12 / 3,570 | 12 / 3,252 | 24/24 | 6,822 | 284 | 53.25 |
+| C | 12 / 11,644 | 12 / 2,455 | 24/24 | 14,099 | 587 | 41.46 |
+| D | 11 / 3,993 | 12 / 2,167 | 23/24 | 6,160 | 268 | 52.83 |
+| E | 12 / 2,231 | 12 / 2,134 | 24/24 | 4,365 | 182 | 25.88 |
+
+Every policy caught all 12 invalid proposals. None rejected a valid one. Only D escalated. On screen item 08, it recognized the transitivity type but questioned whether the unqualified lemma was imported. High and then Max added 1,640 net tokens and 26.20 seconds without settling this. The rubric asked about type and mathematical validity, so we kept the original OK key and scored UNSURE as unresolved. Excluding that item gives all five 23/23, with E still cheapest at observed costs. This tests static reasoning only.
+
+We checked the two panel digests, re-parsed the final labels against separately enumerated invalid IDs and reconciled all 22 turn records on ten distinct threads. Requested and observed model and effort matched throughout, including D's four settings on one thread. All follow-ups stayed on the original thread. There were no missing replies or retries. The live holdout cost 29,816 net tokens. Both panels together used 77,482 of 150,000 net tokens and 499.78 seconds of model turns. Weekly allowance rounded to 18% remaining at both endpoints with an authorized zero floor. This does not imply free usage. No paid credits, local Lean or LTS submissions were involved.
+
+| Policy | Input | Cached | Output | Of which reasoning | Startup cache | Follow-up cache | Net without startup hits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 49,656 | 19,642 | 16,022 | 15,001 | 0.00% | 65.46% | 46,036 |
+| B | 41,235 | 36,794 | 2,381 | 1,433 | 87.30% | 90.99% | 23,974 |
+| C | 40,568 | 28,218 | 1,749 | 807 | 43.65% | 93.89% | 22,675 |
+| D | 61,935 | 57,919 | 2,144 | 1,173 | 87.30% | 96.41% | 23,312 |
+| E | 32,489 | 29,076 | 952 | 120 | 84.41% | 94.29% | 17,677 |
+
+The last column adds first-turn cached input back to observed net while holding every other counter fixed. This is a sensitivity calculation. We did not force a cold cache. E used 90.5% fewer net tokens than A and 36.0% fewer than B. Those differences shrink to 61.6% and 26.3% without startup hits. B and C even reverse order. A missed both startup caches. Different models also received different amounts of host context, so these results compare whole policies and cannot isolate a causal effort effect.
+
+**Decision.** Keep production defaults and learning unchanged. Prioritize E for another blinded trial with B as the fixed Sol reference and C as the same-effort Sol comparison. Max produced no additional correct verdict here. Neither C nor E invoked its Max fallback, so the value of escalation remains unknown. Correct labels can also hide differences in explanation quality. For example, on holdout item 01 only A and E supplied a concrete bounded counterexample to the expectation claim. Score decisive evidence separately in the next trial. Include longer near-correct arguments, explicit import assumptions, multiple randomized orders and fresh held-out cases. These 24 items are now exposed. Ten threads on short examples cannot establish equivalence or justify a production switch.
+
+We kept all 36 development fixtures offline. For planning, the average panel cost without startup hits was 66,837, including 47,181 first-turn input tokens. Keeping that input fixed and tripling the rest for a single 36-item block gives roughly 106,149 net tokens across five policies, before extra prompt length or dispatch headroom. That exceeds the 72,518 remaining. This extrapolation is uncertain and gives no spending authority.
+
 ## Reviewer startup and follow-up cache
 
 Hypothesis. A fixed reviewer instruction block and an evidence-first message with host identifiers kept outside the prompt improve first-turn reuse. Keep the same Sol 6.2 Max effort, stable role instructions, empty tool and skill lists, and isolated fresh threads for each case. Test the message layout separately. No context is carried between assignments. Every second turn must remain on its original thread.

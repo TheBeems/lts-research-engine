@@ -87,6 +87,26 @@ class Screen(unittest.TestCase):
         self.assertEqual([k for k,v in rows.items() if v["verdict"] == "BAD"],
                          ["02", "03", "05", "06", "10", "12"])
 
+    def test_holdout_witnesses_and_frozen_key(self):
+        # Seed 18. Both sign events are certain, yet X = Y uniform on {1, 2}
+        # has nonzero variance. Compare 4 E[XY] and 4 E[X]E[Y] exactly.
+        values = (1, 2)
+        self.assertTrue(all(x > 0 for x in values))
+        self.assertNotEqual(2*sum(x*x for x in values), sum(values)**2)
+        # Conjugating (12) by (123) gives (23), outside <(12)>.
+        cycle, swap = (1, 2, 0), (1, 0, 2)
+        conjugate = tuple(cycle[swap[cycle.index(i)]] for i in range(3))
+        self.assertEqual(conjugate, (0, 2, 1))
+        self.assertNotIn(conjugate, ((0, 1, 2), swap))
+        # The proposed witness 104 fails the digit sum premise.
+        self.assertEqual(sum(map(int, "104")) % 9, 5)
+        # Other refutations: evens vs odds, x^3 at zero, p(n) := n = 1, Q in R.
+        rows = cases("holdout", 18)
+        self.assertEqual([k for k, v in rows.items() if v["verdict"] == "BAD"],
+                         ["01", "02", "03", "05", "08", "10"])
+        self.assertEqual(plan(18, "holdout")["casesDigest"],
+                         "5f5d09c88dd012d37afcf39943d0683d49d993ee1bfed1178d4ffb709ea6e96b")
+
     def test_only_doubt_triggers_escalation(self):
         host = ScreenHost()
         snapshots = []
