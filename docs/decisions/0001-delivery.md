@@ -12,7 +12,9 @@ The engine has a single maintainer and a private repository. We want an auditabl
 
 ## Decision
 
-Use squash merges only, default to the PR title, leave the default commit body blank and delete merged branches automatically. The author reviews the final diff and resolves any feedback. Check the latest head and merge that SHA only when all checks succeed. The read-only [CI workflow](../../.github/workflows/ci.yml) runs on PRs into `main` and on the resulting push. It needs no project secrets or model calls.
+Use squash merges only, default to the PR title, leave the default commit body blank and delete merged branches automatically. The author reviews the final diff and resolves any feedback. Check the latest head and merge that SHA only when all required checks succeed.
+
+On 18 December 2026 two PRs stalled waiting for hosted runners. We moved routine checks to [local verification](../../tools/verify-pr.sh) and retained the read-only [CI workflow](../../.github/workflows/ci.yml) for manual cross-platform validation. The workflow needs no project secrets or model calls. This reduces queue dependence at the cost of automatic cross-platform coverage. To restore that coverage, reintroduce the PR and push triggers and verify a run before making hosted checks mandatory.
 
 ### Local push guard
 
@@ -28,6 +30,8 @@ test ! -e "$hook" && test ! -L "$hook" &&
 The copy rejects updates and deletions targeting `refs/heads/main`, including a refspec from a differently named local branch and pushes containing multiple refs. Refresh it explicitly after reviewing a change. Other clones, the web interface, the API and clients that skip hooks remain outside this control.
 
 ### Server policy when supported
+
+The proposal below is inactive. Do not apply it while the workflow is manual.
 
 Inspect existing rules and permissions first. Preserve stricter rules. For an unprotected `main`, require pull requests, apply the rule to administrators, require branches to be current and require **Engine checks** from GitHub Actions. Require conversation resolution and linear history. Keep force pushes and deletion disabled. Allow zero mandatory external approvals for the solo maintainer. Revisit this when another reviewer is available.
 
