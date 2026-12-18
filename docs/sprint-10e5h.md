@@ -23,6 +23,36 @@ Only after authorization, add `--live --output private/new-study.jsonl` with a f
 
 On the prior 22 recorded turns, plain aggregation took 22.3 µs median. Adding all four metrics took 106.1 µs median, 180.9 µs p95 and 1,496 traced peak bytes across a separate allocation check. A simulated 12-thread cycle took 8.58 ms median. No model calls were used for these timings.
 
+### Matched results
+
+18 December 2026. [Implementation](https://github.com/TheBeems/lts-research-engine/pull/43) · [Aggregate measurements and SHA-256](sprint-10e5h5-results.json). The policy comparison used Standard speed and isolated Codex threads. We checked the recorded design against the plan, matched both question and proposal digests, independently parsed the final responses and reconciled requested settings, distinct thread and turn IDs, net totals and estimated charges. Only aggregate counts are committed. The JSON uses the benchmark envelope with a study-specific reference digest. The digest covers all planned panels, policy definitions and prompts.
+
+Four cycles completed with 24 matched pairs, 48 threads, 96 turns and 576 verdicts. Each policy saw 180 distinct questions and 108 deliberate repeats. The 36 development items recur in each cycle. The 144 generated items share six templates. No repeated item was counted as independent evidence of generalization.
+
+| Measured outcome | B · Sol High | E · Astra Medium → High |
+| --- | ---: | ---: |
+| Correct / assessed | 288/288 | 288/288 |
+| Missed invalid / rejected valid / unresolved | 0 / 0 / 0 | 0 / 0 / 0 |
+| Uncached input / cached input | 131,008 / 356,356 | 40,141 / 347,062 |
+| Output, including reasoning | 20,671 | 11,438 |
+| Reasoning subset | 9,534 | 1,372 |
+| Net tokens | 151,679 | 51,579 |
+| Net per correct verdict | 526.66 | 179.09 |
+| Estimated Standard credits | 12.60904 | 22.93682 |
+| Estimated credits per correct verdict | 0.04378 | 0.07964 |
+| Model seconds | 479.205 | 312.831 |
+| Correct per hour of model turns | 2,164 | 3,314 |
+| First-turn / follow-up cache | 52.36% / 92.28% | 85.25% / 93.75% |
+| Estimated credits without first-turn hits | 18.42760 | 53.28818 |
+
+B had a lower estimated credit cost in every matched pair, saving 45.0% overall. E took 34.7% less model time and used 66.0% fewer net tokens. Restricting the comparison to first exposures gives the same direction with 45.4% lower estimated cost for B and 28.0% less time for E. Nine B starts and no E starts had zero cached input. The sensitivity row reprices startup hits as uncached while keeping outputs and subsequent cache hits fixed. No cold-start time comparison is possible for E.
+
+**Weekly result is inconclusive.** One visible account-wide point was consumed, from 17% remaining to 16%. The boundary fell during the first Sol panel of cycle three. The mechanical figure of 288 correct per observed point for B and null for E describes where the counter moved. It cannot attribute that point to B or establish zero usage for E. There are no official LTS awards in this synthetic study. Neither the credit ratio nor the time ratio establishes a weekly savings rate.
+
+**Run integrity.** The closing allowance check for thread 39 stopped after both Astra replies were recorded. The precise host error was unavailable. The original journal was preserved. We verified all 39 completed sets of replies, the plan, settings, absence of an outstanding request and the first 153,463 net tokens. Two fresh reads confirmed 16% in the same window. We recorded the delayed observation separately and sent only the nine outstanding panels, respecting the original deadline and remaining budget. No model turn was repeated for recovery. The complete run used 203,258 of 300,000 net tokens, 35.54586 estimated credits and 1,035 seconds elapsed including recovery. No paid credits, LTS submissions or local Lean were used.
+
+**Decision.** Prefer Sol High for cost-sensitive review and Astra Medium → High for time-sensitive review in further experiments. Keep the existing production settings. Neither policy made a label error and Astra never requested Max. This sample cannot distinguish difficult-proof quality or the value of escalation. For weekly efficiency, observe normal workloads in separate model windows across several meter movements, log other account activity and compare officially awarded points only after outcomes settle. Do not spend extra allowance solely to move the meter.
+
 ## Five reviewer variants
 
 Hypothesis. A cheaper requirements pass with selective escalation can reduce measured net tokens per correct verdict without missing more invalid proofs. Compare the following policies in isolated, ephemeral, tool-free Codex threads. Keep production settings unchanged.
