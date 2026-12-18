@@ -1,9 +1,11 @@
 """Direct, local adapter for a trusted, ordered Codex app-server notification stream."""
 import sys
+from time import time_ns
 
 from .config import check, parse
 from .ledger import Usage, canonical, count
 from .targets import text
+from .telemetry import delta
 
 
 def counters(raw):
@@ -54,21 +56,34 @@ def ingest(state, event):
     if kind == "open":
         if not meter:
             initial = base or values(Usage(0, 0, 0))
-            meter = owner["meter"] = dict(base=initial, total=initial, seen=[])
+            initial_reasoning = state.get("leadReasoning") if owner is state else 0
+            meter = owner["meter"] = dict(base=initial, total=initial, seen=[], reasoning=initial_reasoning)
         if turn not in meter["seen"]:
             check(not meter["seen"] or usage(meter) is not None, "Reconcile the previous turn.")
             check(not meter.get("overrun"), "Reservation exceeded.")
             if meter["seen"] and "workTokens" in owner and owner.get("lastRevision") != meter["turn"]:
                 owner["unapprovedRevision"] = True
+            meter.update(turnBase=meter["total"], reasoningBase=meter.get("reasoning"),
+                         startedMs=time_ns() // 1_000_000)
+            meter.setdefault("records", []).append(dict(turnId=turn, first=not meter["seen"],
+                                                        effectiveEffort=None, status="open", durationMs=None))
             meter["seen"].append(turn)
             meter.update(status="open", measured=False, turn=turn)
     check(meter and meter["turn"] == turn, "Missing or stale turn start.")
     if kind == "usage":
         previous = Usage(**meter["total"])
         value.delta(previous)  # Reject decreases and impossible cached increments.
-        meter.update(total=values(value), measured=True)
+        reasoning = event["params"]["tokenUsage"]["total"].get("reasoningOutputTokens")
+        if meter.get("records"):
+            delta(meter["total"], values(value), meter.get("reasoning"), reasoning)
+            meter["records"][-1].update(delta(meter["turnBase"], values(value),
+                                              meter["reasoningBase"], reasoning))
+        meter.update(total=values(value), measured=True, reasoning=reasoning)
     elif kind != "open":
         check(meter["status"] in ("open", kind), "Conflicting turn completion.")
+        if meter.get("records") and meter["status"] == "open":
+            elapsed = time_ns() // 1_000_000 - meter["startedMs"]
+            meter["records"][-1].update(status=kind, durationMs=elapsed if elapsed >= 0 else None)
         meter["status"] = kind
     uncached, cached, output = Usage(**meter["total"]).delta(Usage(**meter["base"])).totals()
     meter.update(charged=uncached+output, cached=cached, overrun=uncached+output > limit)

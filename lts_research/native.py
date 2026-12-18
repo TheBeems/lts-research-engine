@@ -100,7 +100,7 @@ def commands(groups):
                         help="read the trusted signed-in Codex catalogue only, without installing files")
     session = groups.add_parser("session", help="manage the lead's native Codex handoffs",
                                 epilog=CONTRACT)
-    session.add_argument("action", choices=["discover", "select", "start", "reserve", "revise", "started", "finish", "unused", "recover", "reconcile", "status", "close", "meter"])
+    session.add_argument("action", choices=["discover", "select", "start", "reserve", "revise", "started", "finish", "unused", "recover", "reconcile", "status", "turns", "confirm", "close", "meter"])
     session.add_argument("--session", help="session ID for meter, reading trusted app-server JSONL on stdin")
     session.add_argument("request", type=Path, nargs="?", help="local JSON request, omitted for status")
 
@@ -121,5 +121,5 @@ def execute(args):
             check(args.request is None and args.session, "Use session meter --session ID with stdin.")
             return pipe(db, args.project, args.session, sys.stdin.buffer)
         check(args.session is None, "--session is for the meter only.")
-        check((args.action == "status") == (args.request is None), "Check the request file argument.")
+        check((args.action in ("status", "turns")) == (args.request is None), "Check the request file argument.")
         return transition(db, args.project, args.action, parse(args.request.read_bytes()) if args.request else {})

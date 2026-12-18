@@ -80,6 +80,7 @@ def opening(run, request, now, discover=False):
                 mode=run["researchMode"], strategy=run["searchStrategy"], eligible=eligible,
                 limit=min(positive(host["limit"]), positive(request["limit"]), run["team"]["effectiveLimit"]),
                 leadBaseline=meter.values(meter.counters(host["counterBaseline"])) if "counterBaseline" in host else None,
+                leadReasoning=host.get("counterBaseline", {"reasoningOutputTokens": 0}).get("reasoningOutputTokens"),
                 lead=text(host["thread"]), model=lead["model"], effort=lead["reasoningEffort"],
                 **target, discovery=discover,
                 start=now, deadline=now+seconds, tokens=budget, leadTokens=request["leadTokens"],
@@ -288,7 +289,9 @@ def update(state, run, action, req, now):
 
 
 def report(state):
-    tasks = state["tasks"]
+    tasks = {k: dict(t, meter={f: v for f, v in t["meter"].items()
+                              if f not in ("records", "turnBase", "startedMs", "reasoningBase", "reasoning")})
+             if "meter" in t else t for k, t in state["tasks"].items()}
     totals = [state.get("leadCost"), *(t.get("cost") for t in tasks.values())]
     known = sum(v for v in totals if v is not None)
     usage = [state.get("leadUsage"), *(t.get("usage") for t in tasks.values())]
@@ -362,6 +365,9 @@ def _transition(db, root, action, req, clock):
             row = ledger.execute("SELECT data FROM research_sessions ORDER BY rowid DESC LIMIT 1").fetchone()
             state = parse(row[0]) if row else None
             now = clock()
+            if action == "turns":
+                from .telemetry import session
+                return session(state) if state else {"session": None}
             if action == "status":
                 return report(state) if state else {"session": None}
             run = None
@@ -388,6 +394,9 @@ def _transition(db, root, action, req, clock):
                 if action == "meter":
                     fields(req, ("session", "event"))
                     dispatch = meter.ingest(state, req["event"])
+                elif action == "confirm":
+                    from .telemetry import confirm
+                    dispatch = confirm(state, req)
                 elif action == "revise":
                     dispatch = reuse.revise(state, req, now, root)
                 elif action == "select":

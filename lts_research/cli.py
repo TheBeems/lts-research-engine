@@ -21,6 +21,9 @@ def parser():
     project.commands(root, groups)
     from . import native
     native.commands(groups)
+    history = groups.add_parser("telemetry", help="replay private perRole reports offline")
+    history.add_argument("reports", type=Path, nargs="+")
+    history.add_argument("--details", action="store_true")
     from . import screen
     screen.commands(groups)
     editor.commands(root, groups)
@@ -168,6 +171,10 @@ def main(argv=None):
             output = execute(args)
             print(json.dumps(output))
             return 0 if output["eligible"] else 2
+        if args.group == "telemetry":
+            from .telemetry import replay
+            print(json.dumps(replay(args.reports, args.details)))
+            return 0
         if args.group in ("setup", "session"):
             from .native import execute
             output = execute(args)
