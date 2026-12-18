@@ -4,13 +4,13 @@ These are static, project-scoped examples for a separate, trusted research works
 
 ## Choose one variant
 
-[Balanced](../teams/balanced.json) is the proposed starting point. The complete [Advanced example](.codex/config.toml) shows every specialist from the [proof harness](https://github.com/TheBeems/lts-proof-harness/tree/ff7bf0059540d1450fc2d531a067e532747f7ba5/.codex). Each row describes the final contents of a **new** project, with [research instructions](AGENTS.md) at the root.
+[Balanced](../../lts_research/templates/teams/balanced.json) is the proposed starting point. The complete [Advanced example](.codex/config.toml) shows every specialist from the [proof harness](https://github.com/TheBeems/lts-proof-harness/tree/ff7bf0059540d1450fc2d531a067e532747f7ba5/.codex). Each row describes the final contents of a **new** project, with [research instructions](../../lts_research/templates/codex/AGENTS.md) at the root.
 
 | Team | Project `.codex/config.toml` | Project `.codex/agents/` | Limit including lead |
 |---|---|---|---:|
-| [Solo](../teams/solo.json) | [Solo configuration](variants/solo/config.toml) | Empty. Delegation disabled. | 1 |
-| [Balanced](../teams/balanced.json) | [Balanced configuration](variants/balanced/config.toml) | Use the [shared definitions](.codex/agents/) except for the reviewer. Select the [High reviewer](variants/balanced/lts_proof_reviewer.toml) instead. | 3 |
-| [Advanced](../teams/advanced.json) | [Advanced configuration](.codex/config.toml) | All seven [definitions](.codex/agents/), including the Max reviewer | 5 |
+| [Solo](../../lts_research/templates/teams/solo.json) | [Solo configuration](variants/solo/config.toml) | Empty. Delegation disabled. | 1 |
+| [Balanced](../../lts_research/templates/teams/balanced.json) | [Balanced configuration](variants/balanced/config.toml) | Use the [shared definitions](../../lts_research/templates/codex/agents/) except for the reviewer. Select the [High reviewer](variants/balanced/lts_proof_reviewer.toml) instead. | 3 |
+| [Advanced](../../lts_research/templates/teams/advanced.json) | [Advanced configuration](.codex/config.toml) | All seven [definitions](../../lts_research/templates/codex/agents/), including the Max reviewer | 5 |
 
 Use one definition per name. For an existing project, review a proposed diff first and preserve unrelated configuration. Do not copy these files into a global Codex directory or overwrite existing instructions. An installed team has no authority to spend a budget.
 

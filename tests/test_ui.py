@@ -26,7 +26,10 @@ class LocalEditor(unittest.TestCase):
     def call(self, action, data=None, headers=None, status=200):
         client = http.client.HTTPConnection(self.server.host, timeout=5)
         try:
-            client.request("POST", "/api", json.dumps(dict(action=action, data=data or {})),
+            # Denied requests are rejected before the body is read. An unread payload can
+            # reset the Windows socket before the status reaches the client.
+            body = b"" if status in (403, 413) else json.dumps(dict(action=action, data=data or {}))
+            client.request("POST", "/api", body,
                            {"Origin":self.server.origin, "X-Session":self.server.key,
                             "Content-Type":"application/json"} | (headers or {}))
             response = client.getresponse()

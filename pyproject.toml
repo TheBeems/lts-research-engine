@@ -15,11 +15,12 @@ lts-research-mcp = "lts_research.cli:mcp"
 
 [tool.setuptools]
 include-package-data = false
-packages = ["lts_research", "lts_research.templates"]
+packages = ["lts_research", "lts_research.templates", "lts_research.skills"]
 
 [tool.setuptools.package-dir]
-"lts_research.templates" = "examples"
+"lts_research.skills" = ".agents/skills"
 
 [tool.setuptools.package-data]
 lts_research = ["reference.json", "web/*.html", "web/*.css", "web/*.js"]
-"lts_research.templates" = ["profiles.json", "teams/*.json", "codex/AGENTS.md", "research/AGENTS.md", "research/delegation.md", "research/method.md", "codex/.codex/agents/*.toml"]
+"lts_research.templates" = ["profiles.json", "teams/*.json", "codex/AGENTS.md", "research/AGENTS.md", "codex/agents/*.toml"]
+"lts_research.skills" = ["*/SKILL.md"]

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const { schemaVersion, profiles } = JSON.parse(readFileSync(new URL('profiles.json', import.meta.url)));
+const { schemaVersion, profiles } = JSON.parse(readFileSync(new URL('../lts_research/templates/profiles.json', import.meta.url)));
 const run = JSON.parse(readFileSync(new URL('run.json', import.meta.url)));
 const teamIds = ['solo', 'balanced', 'advanced'];
 const modes = ['quick', 'focused', 'persistent'];

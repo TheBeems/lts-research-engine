@@ -14,9 +14,10 @@ from .config import ConfigError, check, parse, validated
 from .ledger import canonical, digest
 
 BASE = Path(__file__).with_name("templates")
-if not BASE.exists():
-    BASE = BASE.parent.parent / "examples"
-EXAMPLES = BASE / "codex"
+CODEX = BASE / "codex"
+SKILLS = BASE.parent / "skills"
+if not SKILLS.is_dir():
+    SKILLS = BASE.parent.parent / ".agents/skills"
 CONFIG = ".codex/config.toml"
 
 
@@ -29,11 +30,11 @@ def generate(team):
     if slots:
         conf.extend([f"max_concurrent_threads_per_session = {slots}",
                      'default_subagent_model = "gpt-6.2-sol"', 'default_subagent_reasoning_effort = "medium"'])
-    files = {CONFIG: "\n".join(conf) + "\n", "AGENTS.md": (EXAMPLES / "AGENTS.md").read_text("utf8")}
+    files = {CONFIG: "\n".join(conf) + "\n", "AGENTS.md": (CODEX / "AGENTS.md").read_text("utf8")}
     if slots:
         for role, worker in sorted(settings["specialists"].items()):
             path = ".codex/agents/lts_" + role + ".toml"
-            raw = (EXAMPLES / path).read_text("utf8")
+            raw = (CODEX / "agents" / Path(path).name).read_text("utf8")
             template = tomllib.loads(raw)
             check(template["name"] == "lts_" + role, "Wrong agent template.")
             for key, field in (("model", "model"), ("model_reasoning_effort", "reasoningEffort")):

@@ -140,8 +140,6 @@ def name_key(name):
 
 def templates():
     folder = Path(__file__).with_name("templates")
-    if not folder.exists():
-        folder = folder.parent.parent / "examples"
     profiles = parse((folder / "profiles.json").read_bytes())["profiles"]
     teams = {}
     for key in ("solo", "balanced", "advanced"):

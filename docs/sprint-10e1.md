@@ -10,7 +10,7 @@ lts-research --project . run preview
 lts-research --project . ui
 ```
 
-Open this directory as its own project. Use the project flag on every command to avoid using global settings. A separate [Research AGENTS.md](../examples/research/AGENTS.md) covers the protocol, Vault checks, scientific method, delegation, budget decisions and verification. The [engineering guide](../AGENTS.md) stays in the source checkout. Check for inherited instructions before any assignment. See [OpenAI's project instruction lookup](https://developers.openai.com/codex/guides/agents-md/).
+Open this directory as its own project. Use the project flag on every command to avoid using global settings. A separate [Research AGENTS.md](../lts_research/templates/research/AGENTS.md) covers the protocol, Vault checks, scientific method, delegation, budget decisions and verification. The [engineering guide](../AGENTS.md) stays in the source checkout. Check for inherited instructions before any assignment. See [OpenAI's project instruction lookup](https://developers.openai.com/codex/guides/agents-md/).
 
 The default selection uses Quick research, Balanced, Focused and One Proof Away. The optional pilot selects Deep research with observation enabled and creates an empty vault/history archive. It grants no live authorization. Both keep local Lean, paid extra credits and publication off. The .lts directory holds the project marker and settings. The workspace directory is for local inputs. Store experiments, proofs and reports separately. No existing records, user configuration or credentials are copied. The project ignores every file in Git. That safeguard does not provide encryption.
 

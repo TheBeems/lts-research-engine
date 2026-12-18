@@ -1,5 +1,9 @@
 # LTS Research Engine
 
+**Install LTS Research** · Ask your agent to [install a private project](INSTALL.md). It can use the [installation skill](.agents/skills/lts-install/SKILL.md).
+
+**Start LTS research** · Open that project and give your agent this instruction, or say **Work on LTS <exact ID or path>**. The [research skill](.agents/skills/lts-research/SKILL.md) checks readiness, screening and prior work. Tracked sessions need a host that supplies scoped usage events. Guided installations enable supervised public submission.
+
 A local research assistant for [Left to Solve](https://lefttosolve.com/). The aim is to help researchers find relevant prior work, test promising methods and spend fewer tokens revisiting failed approaches.
 
 [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions/0001-delivery.md)
@@ -8,13 +12,13 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). The ai
 
 [Screen a target and meter a round](docs/sprint-10e5.md) · [Check a certificate](docs/sprint-10e5.md#certificate-verification) · [Compare teams and strategies](docs/sprint-10e5.md#prospective-comparisons)
 
-[Prepare a private pilot](docs/sprint-10e4b.md) · [Prepare a Vault-first research decision](docs/sprint-10e3.md) · [Set up native Codex delegation](docs/sprint-10e2.md) · [Research instructions](examples/research/AGENTS.md)
+[Prepare a private pilot](docs/sprint-10e4b.md) · [Prepare a Vault-first research decision](docs/sprint-10e3.md) · [Set up native Codex delegation](docs/sprint-10e2.md) · [Research instructions](lts_research/templates/research/AGENTS.md)
 
 ## Choose your own setup
 
 To share research across workspaces, [connect a private GitHub Vault](docs/sprint-10e5e.md). Local-only operation remains the default.
 
-Start from an empty selection or copy one of three [example profiles](examples/profiles.json). Select individual modules and skills, preview access and save the combination under your own name. The [architecture](DESIGN.md) keeps four choices separate.
+Start from an empty selection or copy one of three [example profiles](lts_research/templates/profiles.json). Select individual modules and skills, preview access and save the combination under your own name. The [architecture](DESIGN.md) keeps four choices separate.
 
 | Choice | What it controls | Example |
 |---|---|---|
@@ -39,7 +43,7 @@ See the [example run](examples/run.json). Switch from One Proof Away to Countere
 
 ### Research teams
 
-Choose [Solo](examples/teams/solo.json) for one lead, [Balanced](examples/teams/balanced.json) for up to three active agents or [Advanced](examples/teams/advanced.json) for up to five. Balanced is the default for new selections. Only assign specialists when their work could change the next decision. A team cannot enable tools or grant independent verification.
+Choose [Solo](lts_research/templates/teams/solo.json) for one lead, [Balanced](lts_research/templates/teams/balanced.json) for up to three active agents or [Advanced](lts_research/templates/teams/advanced.json) for up to five. Balanced is the default for new selections. Only assign specialists when their work could change the next decision. A team cannot enable tools or grant independent verification.
 
 See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The preview adapter is available. Model dispatch remains outside the preview.
 

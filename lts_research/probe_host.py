@@ -20,6 +20,7 @@ class ProbeHost:
     turn_timeout = 90
     deadline = None
     on_usage = None
+    on_event = None
 
     def __init__(self, process, folder):
         self.proc, self.cwd = process, str(folder)
@@ -108,6 +109,8 @@ class ProbeHost:
     def observe(self, method, data):
         turn = self.active
         check(turn and data["threadId"] == turn["thread"], "Unbound event.")
+        if self.on_event and not method.startswith("item/"):
+            self.on_event(dict(method=method, params=data))
         if method == "turn/started":
             check(not turn.get("started"), "Duplicate turn.")
             turn.update(started=data["turn"]["id"])

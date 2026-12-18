@@ -2,7 +2,7 @@
 from pathlib import Path
 import tomllib
 
-from .codex_preview import BASE, CONFIG, generate, probe
+from .codex_preview import CONFIG, SKILLS, generate, probe
 from .config import check, parse
 from .project import local
 from .store import Store
@@ -21,7 +21,7 @@ def files_for(team):
         if key != CONFIG:
             files[key] = 'sandbox_mode = "read-only"\n' + files[key]
         tomllib.loads(files[key])
-    files[GUIDE] = (BASE/"research"/"delegation.md").read_text("utf-8")
+    files[GUIDE] = (SKILLS/"lts-delegation/SKILL.md").read_bytes().decode("utf-8")
     return files
 
 

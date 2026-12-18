@@ -6,6 +6,9 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added [guided installation](INSTALL.md), discoverable project skills, private settings and staged upgrades. [Sprint 10E.6](docs/sprint-10e6.md) checks readiness, starts a metered lead and enables supervised public submission by default for guided projects.
+- Session recovery requires an open session within the current host limits. A reduction handoff checks the exact reduction file as well as the target proof.
+
 - Recorded the [larger LTS role trial](docs/sprint-10e5h.md#paired-role-results) and verified the private Vault round trip. Both policies scored 8/12 on author tasks and 6/6 on reviews. Sol used 46.9% fewer estimated credits on eight matched author pairs. Five interrupted turns prevent an all-in cost comparison.
 
 - Added [role-specific comparisons](docs/sprint-10e5h.md#role-and-vault-study), a private Vault metrics exchange, independent reviewer prompts, first-turn cache sensitivity and exact attribution of verified LTS awards. Advice remains optional.

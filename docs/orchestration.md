@@ -14,7 +14,7 @@ A team can be created from scratch or copied, named, saved, renamed, duplicated,
 
 ## Team templates
 
-| Assignment | [Solo](../examples/teams/solo.json) | [Balanced](../examples/teams/balanced.json) | [Advanced](../examples/teams/advanced.json) |
+| Assignment | [Solo](../lts_research/templates/teams/solo.json) | [Balanced](../lts_research/templates/teams/balanced.json) | [Advanced](../lts_research/templates/teams/advanced.json) |
 |---|---|---|---|
 | Lead | Sol High | Astra High | Astra High |
 | Wiki scout | — | Sol Medium | Sol Medium |

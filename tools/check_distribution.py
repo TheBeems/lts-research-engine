@@ -23,8 +23,10 @@ def inspect(wheel, tracked):
             if ".dist-info/" in name:
                 assert re.fullmatch(r"lts_research_engine-[^/]+\.dist-info/(METADATA|WHEEL|RECORD|entry_points.txt|top_level.txt)", name), name
             else:
-                origin = name.replace("lts_research/templates/", "examples/")
+                origin = name.replace("lts_research/skills/", ".agents/skills/")
                 assert origin in tracked and name.startswith("lts_research/"), name
+                if origin.startswith(".agents/skills/"):
+                    assert z.read(name) == (ROOT/origin).read_bytes()
                 assert Path(name).suffix in {".py", ".json", ".toml", ".md", ".html", ".js", ".css", ".svg"}
             content = z.read(name).decode()
             assert not re.search(r"(?i)([a-z]:[\\/]+users[\\/]|/home/[\w.-]+/|/Users/[\w.-]+/|github_pat_\w|gh[pousr]_[\w]{20}|-----BEGIN .*PRIVATE KEY|TheBeems)", content), name
@@ -35,13 +37,18 @@ def check(stage, launchers):
     tracked = set(subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0"))
     src = stage/"src"
     for name in tracked:
-        if name.startswith(("examples/", "lts_research/")) or name == "pyproject.toml":
+        if name.startswith((".agents/skills/", "lts_research/")) or name == "pyproject.toml":
             (src/name).parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(ROOT/name, src/name)
     subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "-q",
                     "--wheel-dir", "wheels", str(src)], cwd=stage, check=True)
     wheel, = (stage/"wheels").glob("*.whl")
     report = inspect(wheel, tracked)
+    if launchers:
+        from check_onboarding import verify
+        onboarding = stage/"onboarding"
+        onboarding.mkdir()
+        report["onboarding"] = verify(onboarding, wheel)
     venv = stage/"venv"
     subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
     windows = sys.platform == "win32"
@@ -61,6 +68,15 @@ def check(stage, launchers):
         return [python, "-I", "-c", code]
 
     project = [*entry("lts-research"), "--project", "research"]
+    guided = [*entry("lts-research"), "--project", "guided"]
+    install = [*entry("lts-research"), "install", "guided", "--tokens", "65000"]
+    assert json.loads(call(*install))["created"] and not json.loads(call(*install))["created"]
+    ready = json.loads(call(*guided, "ready"))
+    assert ready["policy"]["publicSubmission"] and not ready["publicAuthorized"]
+    assert ready["status"] == "awaiting-host" and ready["profile"] == "Research"
+    for skill in ("lts-research", "lts-delegation", "lts-install"):
+        name = f".agents/skills/{skill}/SKILL.md"
+        assert (stage/"guided"/name).read_bytes() == (ROOT/name).read_bytes()
     fresh = json.loads(call(*entry("lts-research"), "init", "research", "--pilot"))
     assert fresh["history"] == "ready" and json.loads(call(*project, "doctor")) == fresh
     assert json.loads(call(*project, "setup", "codex"))["applied"]
