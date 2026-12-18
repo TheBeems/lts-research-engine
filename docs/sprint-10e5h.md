@@ -32,7 +32,16 @@ The host must supply usage after the last answer or completion. The adapter keep
 
 Exit 2 indicates a partial budget or time stop. An error or pending journal entry needs reconciliation. Treat observed costs as a lower bound. Never automatically repeat a lost request. Keep the journal and include earlier spending before approving a further trial. To roll back, stop using the standalone probe. Production defaults stay fixed.
 
-The historical baseline and synthetic fixtures validate accounting and failure handling. A live signed-in preflight verified both catalogues. Model behaviour and cache savings remain unverified until there is sufficient allowance for the live experiment.
+## First live pilot
+
+18 December 2026, seed 17. The operator explicitly selected zero reserve for this experiment. Exhausted quota remains a hard stop. The probe completed 24 of 42 turns on 12 threads. The 15,000-token headroom stopped dispatch at 53,357 net tokens within the 60,000 cap. All 24 setting, arithmetic and marker checks passed. Across 247,792 input tokens, 194,782 were cached. Output included 19 reasoning tokens out of 347. No proof quality inference follows.
+
+| Model | Follow-up cache A | Follow-up cache B | B minus A net tokens | Extra fresh thread costs |
+| --- | ---: | ---: | ---: | ---: |
+| Astra 6.3 | 89.049% | 89.040% | +4 | E minus A +1,483 |
+| Sol 6.2 | 90.787% | 90.806% | −12 | F minus B +18,656 |
+
+Both hosts inherited Medium in G. The two fresh follow-ups in Sol F each missed cache entirely. These are single observations. Astra F, Sol E and both C and D arms were not reached. The pilot supports testing reviewer startup independently of changing the effort setting.
 
 ## Per-turn measurements
 

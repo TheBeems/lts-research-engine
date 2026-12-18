@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Allowed an explicitly selected zero reserve in the isolated probe. The default remains 20%. Exhaustion, unknown quota and paid credits still block dispatch. Recorded the [bounded live pilot](docs/sprint-10e5h.md#first-live-pilot).
+
 - Added an opt-in synthetic Codex probe for per-turn effort, inheritance, context isolation and cache comparisons with guarded private journaling. See [Sprint 10E.5h.2](docs/sprints.md).
 
 - Added local turn measurements, optional effort confirmation and offline replay with separate first and follow-up costs. See [Sprint 10E.5h.1](docs/sprints.md).

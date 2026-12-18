@@ -94,6 +94,14 @@ class Experiment(unittest.TestCase):
         self.assertEqual(self.attempts[-1]["used"], 220)
         self.assertEqual(self.attempts[-1]["stop"], "unconfirmed")
 
+    def test_explicit_zero_reserve_still_rejects_exhaustion(self):
+        self.host.balance = 1
+        self.assertEqual(run(self.host, self.plan[:1], 0, lambda _: None)["stop"], "complete")
+        self.host.balance = 0
+        with self.assertRaises(ConfigError):
+            run(self.host, self.plan, 0, lambda _: None)
+        self.assertEqual(self.host.calls, 3)
+
     def test_limit_crossed_before_dispatch_or_changed_window(self):
         begin = self.host.start
         def drop(*args):
