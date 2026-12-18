@@ -1,5 +1,17 @@
 # Sprint 10E.5g · Research operations
 
+## Descriptive outcome replay
+
+Use `learning outcomes observations.json` in Observe with Vault storage. Supply all completed rounds in chronological order, including unsuccessful work. Use Unix seconds, elapsed weekly percentage points and measured net team tokens with consistent accounting. Keep unknown costs null. This example reports no submissions.
+
+```json
+{"cutoff":500,"rounds":[{"id":"a","started":200,"ended":300,"allowance":0.25,"tokens":3000,"contributions":[]}]}
+```
+
+For each submission supply `root` (such as `extra/sample`), `revision`, `scope` and `receipts` as in [the executable example](../tests/test_comparison.py). Record one final head per PR. A receipt contains `at` and an `event` for exactly that scope. Obtain the evidence from trusted adapters. Replay does not authenticate receipts. Keep each award's stable, unique receipt ID in its evidence field and include any released credit once within that award. Use the latest cumulative amount for the PR, with a higher sequence for changes. Choose comparable follow-up windows and replay again after delayed evidence arrives.
+
+Acceptance and merge alone confer neither points nor closure. Count each confirmed closed root once across the input. Require active LTS closure evidence for the revision, official file acceptance and merge. Positive points also require LTS attribution and a points receipt. A recorded zero is explicit. Confirmed subtotals include only available evidence. The points total remains null while awards are pending. Rates use the full cost across rounds and stay null for missing or zero denominators. This retrospective report cannot establish a causal improvement or change a policy. Use the registered comparison for prospective studies. To roll back, retain inputs and stop using the report.
+
 ## Resume individual delivery
 
 An authorized host tracks an original mathematical contribution **before** handing it to the external publisher. The journal stores identities and recovery state in the private project's vault. It does not publish, claim, rerun CI or trigger fork workflows. This module has no signing or write credentials. Supply a JSON file with the following fields. Replace both digest placeholders with actual lowercase hexadecimal strings.

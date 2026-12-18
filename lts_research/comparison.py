@@ -95,11 +95,15 @@ def score(row, assignment, spec, as_of):
     over = (row["minimumBalance"] is not None and row["minimumBalance"] < FLOOR
             or seconds is not None and (seconds > spec["secondsCap"] or start + seconds > cutoff)
             or row["tokens"] is not None and row["tokens"] > spec["tokenCap"])
+    return dict(row, over=over, **evidence(row, start, cutoff, as_of))
+
+
+def evidence(row, start, cutoff, as_of):
     if row["scope"] is not None:
         fields(row["scope"], ("repository", "pr", "path", "head"))
     scope = Scope(**row["scope"]) if row["scope"] is not None else None
     ledger = Outcomes(scope) if scope else None
-    root = assignment["root"].split("/")[1]
+    root = row["root"].split("/")[1]
     if scope:
         prefix = re.escape(root) + r"(?:\.R[1-9]\d*\.H[1-9]\d*)*"
         check(re.fullmatch("proofs/" + prefix + r"\.lean", scope.path)
@@ -141,7 +145,9 @@ def score(row, assignment, spec, as_of):
     reduction = (eligible and scope.path.startswith("reductions/")
                  and "branch" in active and not active["branch"][1])
     points = state.get("points", {}).get("value")
-    return dict(row, over=over, accepted=accepted, closure=closure, reduction=reduction,
+    return dict(accepted=accepted, merged=merged, eligible=eligible, closure=closure, reduction=reduction,
+                credited=state.get("attribution", {}).get("value") == "credited",
+                award=state.get("points", {}).get("evidence"),
                 points=points if type(points) is int else None,
                 known=closure or reduction or (failed and not state and not active)
                 or verdict == "rejected" or (row["duplicate"] and not scope),

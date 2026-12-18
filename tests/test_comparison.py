@@ -9,6 +9,7 @@ import unittest
 from lts_research.comparison import compare, register
 from lts_research.config import ConfigError, fingerprint
 from lts_research.ledger import canonical
+from lts_research.outcomes import outcomes
 from lts_research.store import Store
 from lts_research.verification import Scope
 
@@ -178,3 +179,71 @@ class Comparison(unittest.TestCase):
         result = run("compare", plan, data, "--digest", digest)
         self.assertEqual(result["pending"], 20)
         self.assertFalse(result["windowClosed"])
+        data.write_bytes(canonical(history()))
+        self.assertEqual(run("outcomes", data)["confirmedPoints"], 2)
+
+
+def history():
+    row = observation(dict(root="extra/sample", configuration={}, revision="r1", arm="test"))
+    entry = {k: row[k] for k in ("root", "revision", "scope", "receipts")}
+    entry["receipts"].append(dict(at=450, event=dict(kind="attribution", source="lts", sequence=1,
+        scope=row["scope"], evidence="credit", value="credited")))
+    return dict(cutoff=500, rounds=[
+        dict(id="first", started=200, ended=300, allowance=0.25, tokens=3000, contributions=[entry]),
+        dict(id="empty", started=300, ended=350, allowance=0.25, tokens=1000, contributions=[])])
+
+
+class OutcomeReplay(unittest.TestCase):
+    def test_denominators_include_unsuccessful_work(self):
+        result = outcomes(history(), 500)
+        self.assertEqual(result["perPercentagePoint"], dict(confirmedClosures=2, confirmedPoints=4, points=4))
+        self.assertEqual(result["per100kTokens"]["points"], 50)
+        for cost in (None, 0):
+            spec = history()
+            for item in spec["rounds"]:
+                item.update(allowance=cost, tokens=cost)
+            result = outcomes(spec, 500)
+            self.assertIsNone(result["perPercentagePoint"]["points"])
+            self.assertIsNone(result["per100kTokens"]["confirmedClosures"])
+
+    def test_credit_lag_withdrawal_and_explicit_zero(self):
+        spec = history()
+        entry = spec["rounds"][0]["contributions"][0]
+        result = outcomes(dict(spec, cutoff=420), 500)
+        self.assertEqual((result["confirmedClosures"], result["credited"], result["points"]), (1, 0, None))
+        receipts = entry["receipts"]
+        receipts.append(dict(at=490, event=dict(receipts[2]["event"], active=False)))
+        receipts.append(dict(at=490, event=dict(receipts[4]["event"], sequence=2, value="withdrawn")))
+        result = outcomes(spec, 500)
+        self.assertEqual((result["confirmedClosures"], result["pendingAwards"]), (0, 1))
+        receipts[3]["event"]["value"] = 0
+        self.assertEqual(outcomes(spec, 500)["points"], 0)
+
+    def test_single_root_multiple_contributions(self):
+        spec = history()
+        entries = spec["rounds"][0]["contributions"]
+        other = history()["rounds"][0]["contributions"][0]
+        entries.append(other)
+        with self.assertRaises(ConfigError):
+            outcomes(spec, 500)
+        other["scope"].update(pr=8, path="reductions/sample.R1.lean")
+        other["receipts"][0]["event"]["files"][0]["path"] = other["scope"]["path"]
+        with self.assertRaises(ConfigError):
+            outcomes(spec, 500)
+        other["receipts"][3]["event"]["evidence"] = "distinct"
+        result = outcomes(spec, 500)
+        self.assertEqual((result["confirmedClosures"], result["points"]), (1, 4))
+        other["receipts"].clear()
+        result = outcomes(spec, 500)
+        self.assertEqual((result["confirmedPoints"], result["points"]), (2, None))
+
+    def test_reject_incomplete_scope_or_costs(self):
+        for change in (dict(id="first"), dict(started=299), dict(allowance=True), dict(tokens=-1)):
+            spec = history()
+            spec["rounds"][1].update(change)
+            with self.assertRaises(ConfigError):
+                outcomes(spec, 500)
+        spec = history()
+        spec["rounds"][0]["contributions"][0]["root"] = "extra/other"
+        with self.assertRaises(ConfigError):
+            outcomes(spec, 500)
