@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added local turn measurements, optional effort confirmation and offline replay with separate first and follow-up costs. See [Sprint 10E.5h.1](docs/sprints.md).
+
 - Added offline `learning outcomes` for Observe. Include unsuccessful work and preserve missing receipts and denominators. See [Sprint 10E.5g.5](docs/sprints.md).
 
 - Resume interrupted individual PR tracking from a private journal. Reconcile missing responses and diverging GitHub heads using opt-in reads. See [Sprint 10E.5g.4](docs/sprints.md).
