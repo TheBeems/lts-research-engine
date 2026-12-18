@@ -86,14 +86,24 @@ def assess(targets, evidence, reviews):
     results = {a: [] for a in POLICIES}
     previous = None
     gap = 0
+    timeouts = Counter()
     for job, run in zip(jobs, runs):
         check(count(run["window"]) and all(run[k] == v for k, v in job.items()),
               "Wrong packet, window or order.")
-        check(identifier(run["thread"]) and run["thread"] not in threads, "Thread reuse.")
-        threads.add(run["thread"])
+        status = run.get("status", "completed")
+        check(status in ("completed", "timeout"), "Unknown task status.")
+        timeout = status == "timeout"
+        thread = run["thread"]
+        if thread is not None or not timeout:
+            check(identifier(thread) and thread not in threads, "Thread reuse.")
+            threads.add(thread)
         arm, answer = job["arm"], run["answer"]
-        check(identifier(answer) and answer not in unique, "Repeated response identifier.")
-        unique.add(answer)
+        if timeout:
+            check(answer is None, "A timeout has no final response.")
+            timeouts[arm] += 1
+        else:
+            check(identifier(answer) and answer not in unique, "Repeated response identifier.")
+            unique.add(answer)
         before, after = count(run["before"]), count(run["after"])
         if previous is None:
             previous = before
@@ -103,10 +113,14 @@ def assess(targets, evidence, reviews):
         previous = after
         rows = run["turns"]
         model, *levels = POLICIES[arm]
-        check(run["initial"] in ("PROOF", "REFUTATION", "FINITE", "GAP"), "Missing label.")
-        expected = len(levels) if run["initial"] == "GAP" else 2
-        check(isinstance(rows, list) and len(rows) == expected,
-              "Incomplete task or unexpected escalation.")
+        check(isinstance(rows, list), "Expected turn receipts.")
+        if timeout:
+            label = "GAP" if len(rows) == 2 else None
+            check(len(rows) < len(levels) and run["initial"] == label, "Invalid timeout.")
+        else:
+            check(run["initial"] in ("PROOF", "REFUTATION", "FINITE", "GAP"), "Missing label.")
+            expected = len(levels) if run["initial"] == "GAP" else 2
+            check(len(rows) == expected, "Incomplete task or unexpected escalation.")
         for t, effort in zip(rows, levels):
             check(identifier(t["id"]) and t["id"] not in turns and t["model"] == model
                   and t["effort"] == effort and t["speed"] == "standard", "Wrong turn.")
@@ -115,7 +129,7 @@ def assess(targets, evidence, reviews):
                 count(t[name])
             if t.get("reasoning") is not None:
                 check(count(t["reasoning"]) <= t["output"], "Invalid reasoning count.")
-        grade = reviews.get(answer)
+        grade = None if timeout else reviews.get(answer)
         check(grade is None or grade in GRADES, "Unknown review grade.")
         results[arm].append((job["packet"], grade, before-after, rows))
     check(set(reviews) <= unique, "Unbound review.")
@@ -125,7 +139,9 @@ def assess(targets, evidence, reviews):
     report = dict(plan=frozen["plan"], pairs=len(common), unmatched=len(runs)-2*len(common),
                   complete=len(common) == len(targets), outsideTasks=gap,
                   allMeasuredNet=measured["net"],
-                  allEstimatedCredits=measured["estimatedCredits"], policies={})
+                  measuredCredits=measured["estimatedCredits"],
+                  allEstimatedCredits=None if timeouts else measured["estimatedCredits"],
+                  unmeteredTimeouts=dict(timeouts), policies={})
     for arm, values in results.items():
         subset = [v for v in values if v[0] in common]
         if not subset:

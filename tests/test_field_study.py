@@ -63,6 +63,27 @@ class FieldStudy(unittest.TestCase):
         with self.assertRaises(ValueError):
             assess(targets, evidence, {})
 
+    def test_timeout_keeps_measured_work_and_later_pairs(self):
+        targets, evidence, reviews = sample()
+        run = evidence["runs"][1]
+        run["turns"].pop()
+        run.update(status="timeout", answer=None, thread=None)
+        with self.assertRaises(ValueError):
+            assess(targets, evidence, reviews)
+        del reviews["1"]
+        report = assess(targets, evidence, reviews)
+        self.assertEqual(report["unmeteredTimeouts"], {"E": 1})
+        self.assertEqual((report["pairs"], report["unmatched"]), (1, 2))
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["allMeasuredNet"], 270)
+        self.assertGreater(report["measuredCredits"], report["policies"]["E"]["estimatedCredits"])
+        self.assertIsNone(report["allEstimatedCredits"])
+        for change in (dict(initial="PROOF"), dict(answer="lost"), dict(status="unknown")):
+            with self.assertRaises(ValueError):
+                assess(targets, dict(evidence, runs=evidence["runs"][:1] + [dict(run, **change)]), {})
+        run.update(turns=[], initial=None)
+        self.assertEqual(assess(targets, evidence, reviews)["allMeasuredNet"], 210)
+
     def test_pins_and_bindings(self):
         targets, evidence, reviews = sample()
         for change in (dict(revision="bad"), dict(target="test1"), dict(digest="0"*63+"1")):
