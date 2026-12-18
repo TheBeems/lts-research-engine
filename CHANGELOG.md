@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Compared two author policies on [eight real LTS hypotheses](docs/sprint-10e5h.md#real-lts-results). Both passed seven matched tasks. Sol High used fewer estimated credits. Astra Medium to High used fewer net tokens on the matched tasks. A Max timeout left one result incomplete and total usage unknown. Learning and production routing remain unchanged.
+
 - Added an [offline field study planner and scorer](docs/sprint-10e5h.md#real-lts-field-study) for paired LTS obligations with pinned sources, blinded review and separate accounting for unmatched work. A timed-out turn leaves total costs unknown and preserves later complete pairs.
 
 - Added [Standard-speed cost estimates and efficiency metrics](docs/sprint-10e5h.md#cost-aware-adaptive-reasoning) to offline telemetry. In [four live comparison cycles](docs/sprint-10e5h.md#matched-results), Sol High had the lowest estimated credit cost and Astra Medium to High the shortest review time. Weekly usage could not be attributed to individual models.
