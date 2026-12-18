@@ -79,6 +79,19 @@ class Demo:
             print(json.dumps(dict(kind=kind, n=len(elapsed), median_ms=median(elapsed),
                                   p95_ms=sorted(elapsed)[94], max_ms=max(elapsed))))
 
+    def save_revision(self, page, button, revision):
+        with page.expect_response(lambda r: r.url.endswith("/api")
+                                  and r.request.post_data_json["action"] == "save") as pending:
+            button.click()
+        response = pending.value
+        assert response.ok, (response.status, response.json().get("error"))
+        saved = response.json()
+        assert saved["revision"] == revision, (saved["revision"], revision)
+        expect(page.locator("#modal")).to_be_hidden()
+        expect(page.locator("#badge")).to_have_text(f"Revision {revision}")
+        expect(page.locator("#pick")).to_have_value(saved["id"])
+        return saved["id"]
+
     def save_copy(self, page, name):
         # A committed revision must be visible even when the subsequent list refresh fails.
         def reject_refresh(route):
@@ -90,16 +103,8 @@ class Demo:
         page.route("**/api", reject_refresh)
         try:
             page.locator("#name").fill(name)
-            with page.expect_response(lambda r: r.url.endswith("/api")
-                                      and r.request.post_data_json["action"] == "save") as pending:
-                page.locator("dialog").get_by_role("button", name="Save", exact=True).click()
-            response = pending.value
-            assert response.ok, (response.status, response.json().get("error"))
-            saved = response.json()
-            expect(page.locator("#modal")).to_be_hidden()
-            expect(page.locator("#badge")).to_have_text("Revision 1")
-            expect(page.locator("#pick")).to_have_value(saved["id"])
-            return saved["id"]
+            return self.save_revision(page, page.locator("dialog").get_by_role(
+                "button", name="Save", exact=True), 1)
         except Exception:
             print("Save dialog error", page.locator("#modalError").text_content(), file=sys.stderr)
             raise
@@ -205,8 +210,8 @@ class Demo:
             p.set_viewport_size({"width":390, "height":844})
             self.shot(p,"teams-dark")
             p.get_by_label("Concurrent agents").select_option("1")
-            p.get_by_role("button", name="Save changes", exact=True).click()
-            expect(p.locator("#badge")).to_have_text("Revision 2")
+            saved_id = self.save_revision(p, p.get_by_role("button", name="Save changes", exact=True), 2)
+            assert saved_id == key
             expect(p.locator("#access")).to_have_attribute("data-ready", key)
             expect(p.locator("#access")).to_contain_text("1 of 1")
             assert self.command("team","show",key)["settings"]["maxActiveAgents"] == 1

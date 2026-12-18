@@ -4,6 +4,10 @@ Start with the [sprint plan](docs/sprints.md) and the [engineering rules](AGENTS
 
 ## Run the existing tests
 
+After reviewing the change, fetch the base and run `sh tools/verify-pr.sh "type: actual PR title" origin/main` on the clean PR head. Use Git Bash on Windows and set `PYTHON` if the interpreter is not named python. Record the printed base, head and scope. The script checks title, diff and changelog. Changes limited to README.md, CONTRIBUTING.md, DESIGN.md, CHANGELOG.md and Markdown under docs/ stop there. Other paths, including packaged instructions, also run the push guard, Node 24 and Python tests and ten offline benchmark suites. Run the relevant integration checks for changes to packaging or the UI.
+
+GitHub Actions runs only by manual dispatch. For additional cross-platform coverage select the reviewed branch under Actions → CI → Run workflow. Check the actual SHA. The full hosted suite includes package launchers on Ubuntu and Windows and Chrome and Edge browser tests. Local results cannot attest to those environments.
+
 Use Git, Node.js 24 and Python 3.11 or newer. No package installation, API keys, model calls, database, MCP server or Lean toolchain are required for source tests. Run from the repository root.
 
 ```sh
@@ -30,8 +34,8 @@ The suites cover the advisory policy, configuration examples, offline accounting
 2. Implement one outcome, test it and inspect the diff. Use synthetic fixtures. Document compatibility, data migrations and rollback when relevant. Use the [decision template](docs/decisions/template.md) for durable choices with substantial alternatives.
 3. Update [Unreleased](CHANGELOG.md#unreleased) in every PR. Describe the effect in plain language. Group related work and include a PR or evidence link where useful. Keep implementation details in the diff.
 4. Push the topic branch and open a PR against `main`. Use a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) title such as `feat(profiles): save a personal profile` or `perf(search): reuse identical catalogue reads`. Use a lowercase type, optional scope, optional `!` for a breaking change and a short description. Explain migration for breaking changes.
-5. Complete the [PR template](.github/pull_request_template.md). Review the full diff, resolve comments and verify the latest head. **Engine checks** runs the Node suites, tests the guard and checks PR titles and changelog changes. A title edit triggers another check. If checks are missing, pending or failing, investigate before merging.
-6. Squash-merge the verified head when authorized. Preserve the PR title and number. Confirm the result on `main`, the post-merge check and automatic deletion of the remote branch. Refresh the local checkout with a fast-forward.
+5. Complete the [PR template](.github/pull_request_template.md). Review the full diff, resolve comments and verify the latest head and title locally. Repeat after edits. Investigate any missing required evidence, pending checks or failures before merging.
+6. Squash-merge the verified head when authorized. Preserve the PR title and number. Confirm the result on `main` and automatic deletion of the remote branch. Refresh the local checkout with a fast-forward and smoke-test the merged CLI with S01.
 
 The [delivery decision](docs/decisions/0001-delivery.md) describes the GitHub settings and their enforcement limits. Keep repository changes separate from LTS research submissions.
 

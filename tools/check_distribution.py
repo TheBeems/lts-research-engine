@@ -27,7 +27,7 @@ def inspect(wheel, tracked):
                 assert origin in tracked and name.startswith("lts_research/"), name
                 assert Path(name).suffix in {".py", ".json", ".toml", ".md", ".html", ".js", ".css", ".svg"}
             content = z.read(name).decode()
-            assert not re.search(r"(?i)([a-z]:[\\/]+users[\\/]|/home/[\w.-]+/|/Users/[\w.-]+/|github_pat_|gh[pousr]_[\w]{20}|-----BEGIN .*PRIVATE KEY|TheBeems)", content), name
+            assert not re.search(r"(?i)([a-z]:[\\/]+users[\\/]|/home/[\w.-]+/|/Users/[\w.-]+/|github_pat_\w|gh[pousr]_[\w]{20}|-----BEGIN .*PRIVATE KEY|TheBeems)", content), name
     return dict(files=len(names), bytes=wheel.stat().st_size, sha256=sha256(wheel.read_bytes()).hexdigest())
 
 

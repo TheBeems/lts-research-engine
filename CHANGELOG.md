@@ -91,6 +91,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Changed
 
+- Run PR checks locally by default. Keep GitHub Actions available on demand for Ubuntu and Windows coverage. Verify both editor saves against the returned revision and distinguish a token prefix in detector code from a token value.
+
 - Updated [S01–S10](docs/sprints.md#s01) and the benchmark plan for orchestration. The run example moves to v2 with a separate `teamId`. Older examples without a team are intended to open in Solo.
 - Replaced four technical presets with Quick research, Deep research and Formalization examples. The design separates personal profiles, research mode and search strategy, and defaults local Lean execution to off. [Profile contract](https://github.com/TheBeems/lts-research-engine/commit/ae90685cfd68b85c0ef3f80e91b8c2284e50cbfe)
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
