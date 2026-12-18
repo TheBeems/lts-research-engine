@@ -146,7 +146,7 @@ def handoff(root, spec, evidence, get, clock=time):
     expected = blob(root, spec)
     fields(evidence, ("revision", "observedAt", "leaseUntil", "target", "review", "screen",
                       "deskClear", "workflowSafe", "protocolCurrent", "authorized", "stop"),
-           ("archive",))
+           ("archive", "reductionInventory"))
     now = clock()
     check(0 <= now-evidence["observedAt"] <= 300 and now < evidence["leaseUntil"]
           and evidence["stop"] is False and all(evidence[k] is True for k in
@@ -172,6 +172,14 @@ def handoff(root, spec, evidence, get, clock=time):
     check(evidence["screen"]["main"] == revision, "Refresh delivery evidence.")
     decision, _ = choose(root, run, evidence["target"], evidence["screen"])
     check(decision, "Target screening blocked delivery.")
+    if path.startswith("reductions/"):
+        from .screen import evaluate
+        from .target_cli import read_snapshot
+        graph, pin = read_snapshot(Path(decision["snapshot"]))
+        inventory = evidence.get("reductionInventory")
+        check(inventory and evaluate(graph, decision["target"], pin, inventory,
+                                    strategy=run["searchStrategy"], reduction_path=path)["eligible"],
+              "Supply a complete, clear inventory for this exact reduction file.")
     state = journal(root, "track", spec)
     check(state["stage"] != "closed" and not state["pr"] and state["nextRead"] <= now,
           "Reconcile the existing delivery before proceeding.")
@@ -181,9 +189,11 @@ def handoff(root, spec, evidence, get, clock=time):
     check(comparison["merge_base_commit"]["sha"] == revision and len(files) == 1
           and files[0]["filename"] == path and files[0]["status"] == "added"
           and files[0]["sha"] == expected, "Require a single exact added file on current main.")
-    check(get(UPSTREAM, "git/ref/heads/main")["object"]["sha"] == revision
+    check(inspect(spec, expected, state, get)[0] == "repeat-preflight"
+          and policy(root)["publicSubmission"] and blob(root, spec) == expected
+          and get(UPSTREAM, "git/ref/heads/main")["object"]["sha"] == revision
           and clock() < evidence["leaseUntil"] and clock()-evidence["observedAt"] <= 300,
-          "Main or lease changed. Repeat preflight.")
+          "Delivery state changed. Repeat preflight.")
     return dict(publicSubmission=True, submitted=False, origin="original", batch=False, key=state["key"],
                 repository=UPSTREAM, base="main", head=spec["owner"]+":"+spec["branch"],
                 sha=spec["head"], path=path, sha256=spec["sha256"], action="lead-individual-pr")

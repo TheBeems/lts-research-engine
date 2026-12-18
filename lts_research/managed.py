@@ -129,17 +129,21 @@ def serve(root, db, data, stream, emit):
     check(data["policy"]["tokens"] and req["tokens"] <= data["policy"]["tokens"], "Check project budget.")
     active = onboarding.last(root)
     assigned = data["target"]
+    if "resume" in hello:
+        check(active and not active["closed"] and hello["resume"] == active["id"],
+              "No matching open session. A resume request cannot start a new round.")
     if active and not active["closed"]:
+        effective = sessions.opening(run, req, now, True)
         check(hello.get("resume") == active["id"] and active["lead"] == req["host"]["thread"]
               and active["digest"] == run["digest"] and active["deadline"] > now
               and active["model"] == req["host"]["model"] and active["effort"] == req["host"]["effort"]
-              and active["tokens"] <= req["tokens"] and active["limit"] <= req["limit"]
+              and active["tokens"] <= req["tokens"] and active["limit"] <= effective["limit"]
+              and active["deadline"] <= effective["deadline"] and active["leadTokens"] <= req["leadTokens"]
               and active["reserve"] >= req["reserve"] and req["balance"] > active["reserve"]
               and (assigned in (None, active["target"]) or
                    active["target"] and assigned == ".".join(active["target"].split("/")[1:]))
               and not active.get("transportLost"),
               "Reconcile the current session, host and target. Do not start a replacement.")
-        sessions.opening(run, req, now, True)
         meter.guard(active)
         state = sessions.report(active)
         emit(dict(resumed=True, state=state))

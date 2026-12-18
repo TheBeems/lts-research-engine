@@ -149,10 +149,15 @@ class Guided(unittest.TestCase):
         self.assertEqual(out[0]["research"]["target"],"catalogue/beta")
         with self.assertRaises(ConfigError):
             self.stream("beta",[hello()])
+        with self.assertRaises(ConfigError):
+            self.stream("beta",[hello() | dict(resume="sid",seconds=5)])
         out = self.stream("catalogue/beta",[hello() | dict(resume="sid"),
                   dict(action="close",session="sid",balance=40,finalTurn="first",drained=True)])
         self.assertTrue(out[0]["resumed"])
         self.assertEqual(out[-1]["tokens"],140)
+        with self.assertRaisesRegex(ConfigError, "resume request"):
+            self.stream(None,[hello() | dict(resume="sid")])
+        self.assertTrue(setup.last(self.root)["closed"])
 
     def test_refuse_stale_unmetered_unauthorized_and_over_budget(self):
         setup.install(self.root,self.opts)
@@ -189,6 +194,15 @@ class Guided(unittest.TestCase):
             return dict(ref="refs/heads/work/test",object=dict(sha=spec["head"]))
         result = handoff(self.root,spec,e,get)
         self.assertFalse(result["submitted"] or result["batch"])
+        def moved(repo,url):
+            if url.startswith("compare/"):
+                result = get(repo,url)
+                (self.root/spec["file"]).write_bytes(raw+b"-- changed\n")
+                return result
+            return get(repo,url)
+        with self.assertRaisesRegex(ConfigError, "Draft changed"):
+            handoff(self.root,spec,e,moved)
+        (self.root/spec["file"]).write_bytes(raw)
         for bad in [dict(authorized=False),dict(leaseUntil=0),dict(stop=True),dict(workflowSafe=False),
                     dict(review=review|dict(reviewer="author"))]:
             with self.assertRaises(ConfigError):
@@ -196,6 +210,27 @@ class Guided(unittest.TestCase):
         setup.save(self.root,setup.policy(self.root)|dict(publicSubmission=False))
         with self.assertRaises(ConfigError):
             handoff(self.root,spec,e,get)
+
+    def test_reduction_handoff_requires_separate_path_coverage(self):
+        setup.install(self.root,self.opts)
+        raw = b"def H1 : Prop := True\ndef H2 : Prop := True\ntheorem main : True := trivial\n"
+        path = "reductions/alpha.R1.lean"
+        (self.root/"proofs/alpha.R1.lean").write_bytes(raw)
+        spec = dict(owner="example",branch="work/test",head="b"*40,origin="original",
+                    path=path,file="proofs/alpha.R1.lean",sha256=digest(raw))
+        review = dict(path=path,sha256=spec["sha256"],revision=SHA,author="author",reviewer="other",
+                      review="approved",scope="exact",verification="static")
+        data = packet()
+        target = "catalogue/alpha"
+        e = dict(authorized=True,observedAt=time(),leaseUntil=time()+300,target=target,
+                 revision=SHA,review=review,screen=data,deskClear=True,workflowSafe=True,
+                 protocolCurrent=True,stop=False)
+        inventory = data["inventories"][target] | dict(path=path)
+        duplicate = dict(number=3,base="main",baseSha=SHA,filesBase=SHA,head="c"*40,filesHead="c"*40,
+                         state="open",changed=1,files=[dict(filename=path,status="added")])
+        for bad in (None, inventory | dict(mainPresent=True), inventory | dict(total=1,pulls=[duplicate])):
+            with self.assertRaisesRegex(ConfigError, "exact reduction"):
+                handoff(self.root,spec,e | dict(reductionInventory=bad),self.fail)
 
     def test_agent_intake_preserves_real_coverage_and_pins(self):
         from lts_research.intake import stage
@@ -230,10 +265,11 @@ class Guided(unittest.TestCase):
 
         class Fake:
             count = 0
+            reset = int(time()) + 3600
 
             def limits(self):
                 return dict(rateLimits=dict(credits=dict(hasCredits=False),
-                            secondary=dict(usedPercent=25,windowDurationMins=10080,resetsAt=int(time())+3600)))
+                            secondary=dict(usedPercent=25,windowDurationMins=10080,resetsAt=self.reset)))
 
             def start(self,*args):
                 return "lead"

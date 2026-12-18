@@ -40,10 +40,15 @@ def compare(source, target, revision):
     return differences
 
 
-def evaluate(graph, key, pin, evidence, *, strategy=None):
+def evaluate(graph, key, pin, evidence, *, strategy=None, reduction_path=None):
     fields(evidence, ("repository", "revision", "snapshot", "target", "path", "mainPresent",
                       "coverage", "total", "pulls"), ("reuse",))
     path = proof_path(key)
+    if reduction_path is not None:
+        stem = ".".join(key.split("/")[1:])
+        check(re.fullmatch("reductions/" + re.escape(stem) + r"\.R[1-9][0-9]*\.lean", reduction_path),
+              "Wrong reduction path.")
+        path = reduction_path
     check(evidence["repository"] == UPSTREAM and evidence["revision"] == graph.revision
           and evidence["snapshot"] == pin and evidence["target"] == key and evidence["path"] == path,
           "Wrong repository, snapshot, revision or proof path.")
