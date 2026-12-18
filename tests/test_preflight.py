@@ -12,6 +12,17 @@ def sample(second, helper=""):
 
 
 class Preflight(TestCase):
+    def test_short_helpers_must_precede_the_entire_hypothesis_group(self):
+        for helper in ("private theorem t : True := trivial", "lemma l : True := trivial",
+                       "private noncomputable def x := 1", "@[simp] theorem t : True := trivial"):
+            raw = sample("B", helper + "\n")
+            self.assertIn("H2 contains", inspect(raw)["issues"][0])
+            mid = sample("B").replace(b"def H2", helper.encode()+b"\ndef H2")
+            self.assertIn("H1 contains", inspect(mid)["issues"][0])
+            self.assertTrue(inspect(helper.encode()+b"\n"+sample("B"))["passed"])
+        self.assertTrue(inspect(sample("\n  B", "/- private theorem x -/\n"))["passed"])
+        self.assertFalse(inspect(sample("A").replace(b":= A\n", b":=\n"))["passed"])
+
     def test_lengths_and_private_boundary(self):
         helper = "private theorem aux : A := " + "x"*2000 + "\n"
         bad = inspect(sample("B", helper), True)
