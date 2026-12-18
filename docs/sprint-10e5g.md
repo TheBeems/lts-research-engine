@@ -1,5 +1,19 @@
 # Sprint 10E.5g · Research operations
 
+## Resume individual delivery
+
+An authorized host tracks an original mathematical contribution **before** handing it to the external publisher. The journal stores identities and recovery state in the private project's vault. It does not publish, claim, rerun CI or trigger fork workflows. This module has no signing or write credentials. Supply a JSON file with the following fields. Replace both digest placeholders with actual lowercase hexadecimal strings.
+
+```json
+{"origin":"original","owner":"example","branch":"work/test","head":"40 hex digits","path":"proofs/test.lean","file":"proofs/test.lean","sha256":"64 hex digits"}
+```
+
+1. Run `delivery track spec.json` with the exact intended commit and file. Repeating the same request returns the current job. A correction has a new head and key.
+2. On restart read `delivery status`. For the active revision run `delivery resume KEY` after a lost reply and before retrying. This opt-in operation requires lead verification.read. It automatically recovers an existing PR number, checks the fork ref, upstream head, base and single added blob and stores the next step. It never trusts a title. On temporary failures the host can call resume again after nextRead (Unix seconds, 15 to 300 seconds of backoff). No reads occur during the delay.
+3. For monitor, follow the exact PR and official artifact. Closed is terminal. Await-sync, check-fork, unavailable or conflict require reconciliation. A repeat-preflight result only indicates a branch without a visible matching PR. Search every relevant upstream path and history again and check lease, workflows, private gate and current authorization before any publication. A stale list or an empty result never authorizes a retry.
+
+The journal is advisory. One writer owns each external submission. All GitHub requests here are GET requests. Roll back by discontinuing the optional journal and retaining it as evidence.
+
 ## Compact independent review
 
 Reserve the reviewer with the exact candidate. Keep the first turn blind. Require a completed, measured requirements turn before the first disclosure. Use `session revise request.json` with the usual session, task, thread, finalTurn, snapshot and balance fields. Include requirements on the first revision only. Use this extension to the request.
