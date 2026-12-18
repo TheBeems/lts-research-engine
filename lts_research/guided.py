@@ -76,7 +76,7 @@ def describe(root, db, subject, target):
         files = native.files_for(team)
         native.inspect(root, files)
         if native.connected(root, files):
-            enabled = all(access["providers"].get(key) == "eligible" for key in ("hawktalk", "wiki-mcp"))
+            enabled = native.compatible(access)
             add("mcp", "ok" if enabled else "blocked", "Project MCP registrations found. Availability untested.",
                 "Check host tools." if enabled else "Disconnect the servers before using this profile.")
         else:

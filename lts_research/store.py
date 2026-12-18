@@ -8,6 +8,7 @@ from .config import (MODES, STRATEGIES, TEMPLATES, WORKERS, ConfigError, check, 
                      fields, fingerprint, name_key, parse, requirements, resolve_profile,
                      resolve_team, validated)
 from .ledger import canonical
+from .mcp_config import guard
 
 DEFAULTS = dict(schemaVersion=2, profileId="quick-research", teamId="balanced",
                 researchMode="focused", searchStrategy="one-proof-away")
@@ -49,6 +50,7 @@ def record(kind, key, revision, value, source):
 class Store:
     def __init__(self, directory):
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.directory = directory.resolve()
         self.db = sqlite3.connect(directory / "settings.sqlite3", isolation_level=None)
         try:
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
@@ -97,6 +99,12 @@ class Store:
             items.append({"id": key, "revision": head, "template": False, "name": parse(data)["name"]})
         return items
 
+    def _guard_profile(self, kind, key, value=None):
+        if kind == "profile":
+            row = self.db.execute("SELECT data FROM selection WHERE id=1").fetchone()
+            if row and parse(row[0])["profileId"] == key:
+                guard(self.directory, resolve_profile(value) if value else None)
+
     def _insert(self, kind, value, source, key=None, expected=None):
         value = validated(kind, value)
         label = name_key(value["name"])
@@ -109,6 +117,7 @@ class Store:
         else:
             check(key not in TEMPLATES[kind], "Template is immutable. Use save-as.")
             check(type(expected) is int and expected > 0, "Provide the current revision.")
+            self._guard_profile(kind, key, value)
             revision = expected + 1
             changed = self.db.execute("""
                 UPDATE items SET label=?,head=?
@@ -134,6 +143,7 @@ class Store:
         check(key not in TEMPLATES[kind], "Template is immutable.")
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
+            self._guard_profile(kind, key)
             changed = self.db.execute("""
                 UPDATE items SET label=NULL WHERE kind=? AND id=? AND head=? AND label IS NOT NULL
             """, (kind, key, expected))
@@ -197,6 +207,7 @@ class Store:
         result["digest"] = fingerprint(result)
         check(expected is None or expected == result["digest"], "Settings changed. Preview the selection again.")
         if action != "preview":
+            guard(self.directory, access)
             self.db.execute("INSERT OR REPLACE INTO selection VALUES(1,?)", (canonical(selected),))
         if action == "bind":
             result["runId"] = uuid4().hex

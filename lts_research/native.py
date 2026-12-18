@@ -7,6 +7,7 @@ import tomllib
 
 from .codex_preview import CODEX, CONFIG, SKILLS, generate, probe
 from .config import check, parse
+from .mcp_config import MARKER, compatible
 from .project import local
 from .store import Store
 
@@ -46,6 +47,7 @@ def files_for(team):
 
 def server_config():
     template = (CODEX / "mcp.toml").read_text("utf8")
+    check(template.startswith("\n" + MARKER + "\n"), "Missing managed configuration marker.")
     return template.replace('command = "python"', "command = " + json.dumps(sys.executable, ensure_ascii=False))
 
 
@@ -96,24 +98,35 @@ def install(root, team, *, preview=False, check_host=False):
     return result
 
 
-def register(root, team, access, enable, preview):
-    """Only add or remove the reviewed project block. Never edit user-wide settings."""
+def register(root, db, enable, preview):
+    """Serialize host registration with profile edits. Disconnect independently of the roster."""
     from .onboarding import require_closed
 
     require_closed(root)
-    files = files_for(team)
-    inspect(root, files)
-    was_enabled = connected(root, files)
-    if enable:
-        check(all(access["providers"].get(key) == "eligible" for key in ("hawktalk", "wiki-mcp")),
-              "Both external providers must be enabled in the selected profile.")
+    path = local(root, CONFIG)
+    block = server_config().encode()
+    original = path.read_bytes()
+    was_enabled = block in original
+    if not enable and was_enabled:
+        check(original.count(block) == 1, "Ambiguous managed registration.")
+        updated = original.replace(block, b"", 1)
+        before = tomllib.loads(original.decode()).get("mcp_servers", {})
+        for key, value in tomllib.loads(block.decode())["mcp_servers"].items():
+            check(before.get(key) == value, "Managed MCP configuration changed.")
+        tomllib.loads(updated.decode())
+    else:
+        run = db.bound({})
+        files = files_for(db.get("team", run["teamId"])["settings"])
+        inspect(root, files)
+        if enable:
+            check(compatible(run["permissions"]), "Profile must allow both external MCP tool lists.")
+        updated = original if was_enabled or not enable else original + block
+        tomllib.loads(updated.decode())
     changed = was_enabled != enable
     if changed and not preview:
-        path = local(root, CONFIG)
-        new = files[CONFIG] + (server_config() if enable else "")
-        tomllib.loads(new)
+        check(path.read_bytes() == original, "Configuration changed during registration.")
         with NamedTemporaryFile(dir=path.parent, delete=False) as out:
-            out.write(new.encode())
+            out.write(updated)
         Path(out.name).replace(path)
     return dict(applied=changed and not preview, mcpRegistered=was_enabled if preview else enable,
                 requested=enable, launch=False)
@@ -168,10 +181,11 @@ def execute(args):
     check(args.project is not None, "Select a research project with --project.")
     with Store(args.config_dir) as db:
         if args.group == "setup":
-            run = db.bind({})
-            team = db.get("team", run["teamId"])["settings"]
             if args.connect_mcp or args.disconnect_mcp:
-                return register(args.project, team, run["permissions"], args.connect_mcp, args.preview)
+                with db.db:
+                    db.db.execute("BEGIN IMMEDIATE")
+                    return register(args.project, db, args.connect_mcp, args.preview)
+            team = db.get("team", db.bind({})["teamId"])["settings"]
             if args.signed_in:
                 from .host import signed_in
                 return signed_in(team)

@@ -1,4 +1,5 @@
 
+# LTS Research Engine managed MCP
 [mcp_servers.lts-mcp]
 command = "python"
 args = ["-I", "-B", "-m", "lts_mcp.server", "--role", "solver"]

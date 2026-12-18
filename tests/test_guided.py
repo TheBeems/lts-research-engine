@@ -134,10 +134,27 @@ class Guided(unittest.TestCase):
         self.assertTrue(setup.upgrade(self.root, self.other, {}, True)["applied"])
         self.assertEqual((self.other / ".codex/config.toml").read_bytes(), path.read_bytes())
         with Store(project.settings(self.root)) as db:
-            db.bind(dict(profileId="quick-research"), action="select")
-        self.cli(*args, "--connect-mcp", expected=1)
+            active = db.bind({})["profileId"]
+            for action in ("select", "bind"):
+                with self.assertRaisesRegex(ConfigError, "Disconnect"):
+                    db.bind(dict(profileId="quick-research"), action=action)
+            self.assertEqual(db.bind({})["profileId"], active)
+            profile = db.get("profile", active)
+            with self.assertRaisesRegex(ConfigError, "Disconnect"):
+                db.save("profile", dict(profile["settings"], network=False), key=active, expected=1)
+            with self.assertRaisesRegex(ConfigError, "Disconnect"):
+                db.delete("profile", active, 1, True)
+            self.assertEqual(db.get("profile", active), profile)
+            db.bind(dict(teamId="solo"), action="select")
         self.assertTrue(self.cli(*args, "--disconnect-mcp")["applied"])
         self.assertEqual(path.read_bytes(), before)
+        with Store(project.settings(self.root)) as db:
+            db.bind(dict(profileId="quick-research"), action="select")
+        self.cli(*args, "--connect-mcp", expected=1)
+        other = self.other / ".codex/config.toml"
+        other.write_bytes(other.read_bytes() + b"\n[personal]\nkeep = true\n")
+        self.cli("--project", self.other, "setup", "codex", "--disconnect-mcp")
+        self.assertEqual(other.read_bytes(), before + b"\n[personal]\nkeep = true\n")
         path.write_bytes(before+b"# personal")
         self.cli(*args, "--disconnect-mcp", expected=1)
         self.assertEqual(path.read_bytes(), before+b"# personal")
