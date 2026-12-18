@@ -1,5 +1,25 @@
 # Sprint 10E.5h · Reasoning effort and cache efficiency
 
+## Five reviewer variants
+
+Hypothesis. A cheaper requirements pass with selective escalation can reduce measured net tokens per correct verdict without missing more invalid proofs. Compare the following policies in isolated, ephemeral, tool-free Codex threads. Keep production settings unchanged.
+
+| Variant | Model | Independent requirements | Review | Unresolved cases only |
+| --- | --- | --- | --- | --- |
+| A | GPT-6.2 Sol | Max | Max | None |
+| B | GPT-6.2 Sol | High | High | None |
+| C | GPT-6.2 Sol | Medium | High | Max |
+| D | GPT-6.2 Sol | Low | Medium | High then Max |
+| E | GPT-6.3 Astra | Medium | High | Max |
+
+The synthetic [case bank](../lts_research/review_cases.py) has ten examples each for lemma transfer, reduction, gaps, witnesses, static Lean diagnostics and strategy. It includes sanitized analogues of earlier indexing, predicate mismatch, natural subtraction, aggregate versus pointwise and finite extrapolation errors. No private problem file, model response or original Vault note is bundled. Each item has a frozen answer and grading reason. The balanced screen contains twelve examples, development has 36 disjoint examples and holdout has twelve. Keep evaluation cases and their grades out of prompts during development. These are short, curated tasks. They cannot establish proof acceptance, live scientific yield or performance on an unseen field.
+
+Preview a fixed plan with `python -m lts_research.review_screen --split screen --seed 17`. The plan records the case and protocol digests and randomized order. Arm identity and grades are unavailable to each reviewer. All five receive identical questions and proposals in the same order. Only a complete, measured requirements answer unlocks proposals. Each arm handles a block of cases in one context. A follow-up sees only the IDs it marked UNSURE, on that same thread. Neither the answer key nor the other arms influence escalation. Keep all retries and corrections in the cost. Cases within a thread share context and are not independent replications.
+
+Before live use, verify authorization, reserve, remaining allowance and signed-in settings. Supply `--live --output private/new-run.jsonl` with a fresh private destination. Use `--reserve` in weekly percentage points and `--cap` for the **remaining** authorized net tokens across all splits. The default reserve is 20 and the per-invocation maximum is 150,000. Run one journal at a time. Never reuse the full cap after an earlier run. The same 15,000-token headroom and asynchronous accounting limitations as the effort probe apply. Stop new turns after 45 minutes. A review turn has a six-minute host timeout. A transport or settings failure requires reconciliation. Never automatically repeat a pending request.
+
+The private journal includes final model responses for reason inspection. Keep it outside version control. The model-blind scorer uses only case labels and final verdicts. Count OK on an invalid argument as a missed error and BAD on a valid one as a false rejection. UNSURE earns no credit. Report these separately. Missing or malformed responses make the comparison incomplete. Net includes initial and continuation input less cache reads plus all output, including reasoning. Durations sum model turns and exclude host setup. Report cold-start sensitivity separately because fresh threads may still share provider caches. Do not select a default from a single screen. Roll back by discontinuing the standalone command.
+
 ## Reviewer startup and follow-up cache
 
 Hypothesis. A fixed reviewer instruction block and an evidence-first message with host identifiers kept outside the prompt improve first-turn reuse. Keep the same Sol 6.2 Max effort, stable role instructions, empty tool and skill lists, and isolated fresh threads for each case. Test the message layout separately. No context is carried between assignments. Every second turn must remain on its original thread.

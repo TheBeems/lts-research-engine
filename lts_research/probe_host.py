@@ -17,6 +17,8 @@ from .meter import counters, values
 
 
 class ProbeHost:
+    turn_timeout = 90
+
     def __init__(self, process, folder):
         self.proc, self.cwd = process, str(folder)
         self.messages = Queue()
@@ -134,7 +136,7 @@ class ProbeHost:
         if effort is not None:
             params["effort"] = effort
         tid = self.call("turn/start", params)["turn"]["id"]
-        deadline = monotonic() + 90
+        deadline = monotonic() + self.turn_timeout
         while not row.get("done"):
             check(self.receive(deadline) is None, "Stray reply.")
         r = self.call("thread/read", dict(threadId=thread, includeTurns=False))["thread"]

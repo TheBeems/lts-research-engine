@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added a 60-item synthetic review benchmark, isolated five-policy evaluation and per-verdict quality and token accounting. See [Sprint 10E.5h.4](docs/sprints.md).
+
 - Added an optional stable reviewer layout and paired synthetic cache experiment. Retained the original default after the pilot. See [Sprint 10E.5h.3](docs/sprints.md).
 
 - Allowed an explicitly selected zero reserve in the isolated probe. The default remains 20%. Exhaustion, unknown quota and paid credits still block dispatch. Recorded the [bounded live pilot](docs/sprint-10e5h.md#first-live-pilot).
