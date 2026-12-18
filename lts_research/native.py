@@ -74,7 +74,9 @@ screening. Include candidate with file (project-relative .lean or .md), pin (tar
 Use discover before the first lead turn (start without snapshot, inventory or target). Stream lead events
 through coordination and reporting. select requires session, snapshot, inventory, target, finalTurn and balance.
 revise requires session, task, thread, finalTurn, snapshot, balance and delta. The first reviewer
-revision also requires independent requirements. started adds task, thread, model, effort, balance and
+revision also requires independent requirements. For compact review supply proposal (candidate
+format) and a delta of up to 400 characters. Corrections also need previous (same format).
+Send the returned message to the same reviewer. started adds task, thread, model, effort, balance and
 isolated=true. finish adds task, terminated=true, status (ok, cancelled or failed), result text
 on success and usage. reconcile adds task and delayed complete usage once. close adds balance and lead-only usage. Usage is null if unknown or
 an object with input (including cached reads), cached and output. For metered finish and close,
