@@ -21,6 +21,66 @@ Use `adaptive.trial` with a disposable tool-free probe host, explicit arm and pi
 - Save pending starts, cumulative usage notifications, confirmed receipts and terminal status. `adaptive.recover(events)` reads a single ordered trial stream. It keeps the latest counter value and confirmed cost separately. Never sum cumulative snapshots. A missing terminal receipt leaves total usage unknown. The adapter requests interruption when a started turn is still active. Close the host, reconcile and never blindly retry. No intermediate usage is recoverable if the host emitted none.
 - Freeze recommendations and assess them on later roots. Run both arms on identical packets, randomize or counterbalance starting order and grade anonymized answers. Compute the advisory selection from the corresponding measured runs. This reuses observations and cannot establish how a standalone routed run would cache prompts. Report official awards and acceptances per weekly point only after separate authorization, exact evidence and allowance isolation.
 
+## Adaptive trial results
+
+**Sol High remained the least expensive policy.** On five roots where both models started, selecting the Vault's preferred run would have cut elapsed task time by 18.3% versus Sol and used 29.6% fewer net tokens. It would also have cost 26.6% more estimated credits. The policies produced the same four valid results. The historical recommendations were replayed on held-out runs, without a third live arm.
+
+| Five common starts | Sol High | Astra Medium → High | Vault selection |
+| --- | ---: | ---: | ---: |
+| Valid / started | 4/5 | 4/5 | 4/5 |
+| Measured net tokens | 37,666 | ≥ 13,374 | 26,506 |
+| Estimated credits on receipts | 4.273 | ≥ 8.406 | 5.410 |
+| Summed task time | 248.0 s | 216.9 s | 202.6 s |
+| Timeouts | 0 | 1 | 0 |
+
+Task time includes setup inside the task, allowance checks, route decisions and waits until completion or cutoff. The timed-out turn has no terminal usage, so Astra's token and credit figures are lower bounds. The allowance guard stopped Sol before A388408. We excluded that root from the paired comparison. All six scheduled targets, missing data and both comparison subsets are in the [aggregate report](sprint-10e5h7-results.json).
+
+On the **four fully completed pairs** each policy returned two correct refutations, one informal proof and one verified finite procedure. Sol used 21,235 net tokens and 2.454 estimated credits against Astra's 8,974 and 5.083. Sol cost 51.7% less. Astra took 86.9 seconds against 145.4 seconds. The different mix of hard tasks and initial cache hits precludes a trend claim across sprints. Initial cache misses affected Sol on A084562 and A160433 and Astra on A388408.
+
+### Interruption and coverage
+
+The study opened at 15% remaining. The account reached 14% before the first model start and 13% before the last scheduled Sol thread. The guard prevented that dispatch. Of twelve scheduled jobs, eleven started and ten finished. The 22 confirmed turns used 65,093 net tokens and 20.337 estimated Standard credits. One Max retry remains unmetered. Supporting roles and total token usage remain unknown. No paid credits or public submissions were used. Official acceptance and awards remain unknown. Weekly efficiency remains unattributable.
+
+Astra High on A160433 proposed counting survivors after a sieve in place of its first interval argument. An independent decision authorized a different step and a specific falsifier. The retry timed out at 45 seconds. The host emitted no usage event inside that retry. We recovered both earlier receipts and preserved the High answer for separate review. The previous trial allowed 420 seconds on a different problem. The new retry limit is 375 seconds shorter. One timeout cannot establish the value of Max. On A388408 the remaining time was below the required 45 seconds and no retry started.
+
+The Vault choice was frozen before dispatch. The first implementation grouped dotted IDs correctly but could confuse slash-delimited hypotheses with separate roots. The reviewed implementation uses the repository's shared problem parser. Replaying all six recommendations reproduced the original design digest.
+
+### Design and interpretation
+
+On 18 December 2026 we selected six first hypotheses from existing R1 reductions on [the pinned upstream revision](https://github.com/lefttosolve2/open-math-agents/tree/6cac15c98bf21ca9a191d806099caecc94a8a3ee). Each root is distinct from the eight in the previous trial. The holdout is a deliberate mix of edge cases, finite verification, a structural proof and challenging number theory. A brief already flagged the zero case on A084562. These are new benchmark inputs for the two policies. Previously known mathematics earns no new credit here.
+
+The operator checked the statements, briefs, Wiki frontier and Git blobs. Author packets contained the statement namespace and exact H1, assembled as in the previous field study. They excluded desk notes, earlier attempts, grader criteria, Vault text and competing answers. A reviewer derived a rubric before seeing anonymized answers. Static feasibility review checked separate sibling obligations. Local Lean stayed off.
+
+We froze 14 fully metered, independently reviewed task outcomes from 10E.5h.6 in an isolated local Vault. Five matched historical pairs used structural deduction and two used finite enumeration. The unmatched pair was excluded. Before dispatch, we chose to maximize verified results, then minimize credit estimates on structural tasks and time on finite tasks. This selected Sol High on four tasks and Astra Medium → High on A084562 and A162417. Six lookups over those records took 8.99 ms median and 11.59 ms p95 over 100 warm passes on the corrected version with 38,773 bytes peak traced Python allocations. Advice used zero model tokens.
+
+We scheduled both policies on six inputs in counterbalanced blocks of three. Each started task used a fresh tool-free thread and cumulative metering. The budget was 150 seconds and 20,000 net tokens per task, including any independently approved Max attempt of up to 45 seconds. The study allowed 160,000 measured author tokens and no further starts at 13% remaining. The private controller flushed journal events to disk, preserved interruptions and closed the host between jobs. The advisory column reuses the observed run for each preselected policy. Standalone cache behavior could differ.
+
+The author window lasted 604.4 seconds within a 19.4-minute research round. Astra's sixth task added 14,053 net tokens, 7.658 estimated credits and 124.5 seconds outside the comparison. The ten fully measured outcomes were retained in the isolated local trial Vault. The incomplete retry and missing dispatch remain in the journal.
+
+### Independently checked mathematics
+
+- [A084562.R1.H1](https://github.com/lefttosolve2/open-math-agents/blob/6cac15c98bf21ca9a191d806099caecc94a8a3ee/reductions/oeis-a084562.R1.lean) excludes zero from its proposed list. Zero is even and has zero partitions into two odd primes. Independent checks of all 1,001 even inputs through 2,000 found zero as the sole discrepancy. This says nothing against the original upper bound of 68.
+- [A350856.R1.H1](https://github.com/lefttosolve2/open-math-agents/blob/6cac15c98bf21ca9a191d806099caecc94a8a3ee/reductions/oeis-a350856.R1.lean) demands a prime triple in every interval of some fixed width C. The C+1 integers starting at (C+2)! + 2 are all composite. This refutes the bounded-gap hypothesis and leaves infinitude open.
+- [A162417.R1.H1](https://github.com/lefttosolve2/open-math-agents/blob/6cac15c98bf21ca9a191d806099caecc94a8a3ee/reductions/oeis-a162417.R1.lean) compares consecutive primes bracketing each square for n from 2 through 100. Two independent computations agreed on all 99 triples. The smallest margin in the strict inequality was 2. The tail above 100 requires another argument.
+- [A390228.R1.H1](https://github.com/lefttosolve2/open-math-agents/blob/6cac15c98bf21ca9a191d806099caecc94a8a3ee/reductions/oeis-a390228.R1.lean) requires one modulus separating a finite prefix. The coefficient argument must justify increasing the truncation and strict growth. It leaves primality of the least discriminator open.
+- [A160433.R1.H1](https://github.com/lefttosolve2/open-math-agents/blob/6cac15c98bf21ca9a191d806099caecc94a8a3ee/reductions/oeis-a160433.R1.lean) needs a nonempty set of bad offsets and primality of the first offset above one. Establishing only the former does not prove the lower bound.
+- [A388408.R1.H1](https://github.com/lefttosolve2/open-math-agents/blob/6cac15c98bf21ca9a191d806099caecc94a8a3ee/reductions/oeis-a388408.R1.lean) requires excluding every exponent other than two. A periodic argument must also cover the higher exponents congruent to two, even though the two primes at exponent two are allowed.
+
+### Partial result on A388408
+
+Astra's modular sieve bounds the upper density of possible counterexamples by **95/966**, about 9.83%. For odd k one of the two numbers is divisible by 5. At zero, 129 is composite. For even k = 2n with n positive, exclude n congruent to r modulo m using each triple (divisor, m, r) below.
+
+```text
+(7,3,2) (17,4,3) (11,5,3) (19,9,7) (23,11,3) (31,15,6) (43,21,0)
+(47,23,21) (71,35,14) (89,22,10) (113,28,14) (137,34,33) (401,100,9)
+```
+
+For each divisor, both 9^m and 128 · 9^r are congruent to either 1 or −1. This gives a proper divisor of at least one candidate throughout the class. Explicit enumeration and independent inclusion-exclusion using the Chinese remainder theorem both leave 5,329,500 out of 27,096,300 residues for n. Multiply by one half for the density among all k. The surviving classes still contain infinitely many exponents. The brief records earlier covering attempts. We make no novelty claim.
+
+### Decision
+
+Retain Sol High for credit-sensitive experiments. Test Astra on bounded tasks with a time objective. Keep the 45-second ceiling and require a justified change of method before any further Max experiment. The advisory selection cost more than Sol and had no quality advantage here. Keep Observe and production defaults unchanged. Before a policy change, compare larger samples with balanced cache starts and separate task families. Collect acceptance and point evidence only for independently authorized, settled contributions.
+
 ## Real LTS field study
 
 Sprint 10E.5h.6 compares **authors** on exact hypotheses in public LTS reduction proposals. The earlier synthetic experiment tested review. Freeze a fresh roster before opening model answers. Predict that Sol High (B) costs fewer estimated Standard credits per valid result and that Astra Medium → High (E) uses fewer net tokens. Record model time, cache composition and correctness separately. Any missed assumption, wrong endpoint or uncovered case can disqualify an answer.

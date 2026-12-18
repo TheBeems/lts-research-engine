@@ -1,0 +1,269 @@
+{
+  "result": {
+    "allAuthors": {
+      "allCredits": null,
+      "allNet": null,
+      "awardedPoints": null,
+      "cacheRatio": 0.7866305034973592,
+      "cached": 154296,
+      "confirmedMaxTurns": 0,
+      "correct": 8,
+      "correctPerObservedPoint": null,
+      "decisions": 1,
+      "durationMs": 501626,
+      "elapsedMs": 589398,
+      "input": 196148,
+      "maxAttempts": 1,
+      "measuredCredits": 20.3365825,
+      "measuredNet": 65093,
+      "observedWeeklyDrop": null,
+      "output": 23241,
+      "pointsPerObservedPoint": null,
+      "rateCard": "codex-standard-2026-12-18",
+      "reasoning": 15944,
+      "snapshots": 22,
+      "started": 11,
+      "tasks": 12,
+      "timedOut": 1,
+      "tokenStops": 0,
+      "turns": 22
+    },
+    "allRolesNet": null,
+    "awards": null,
+    "commonStarts": {
+      "B": {
+        "allCredits": 4.2725925,
+        "allNet": 37666,
+        "confirmedMaxTurns": 0,
+        "correct": 4,
+        "durationMs": 237785,
+        "elapsedMs": 248008,
+        "measuredCredits": 4.2725925,
+        "measuredNet": 37666,
+        "started": 5,
+        "tasks": 5,
+        "timedOut": 0,
+        "turns": 10
+      },
+      "E": {
+        "allCredits": null,
+        "allNet": null,
+        "confirmedMaxTurns": 0,
+        "correct": 4,
+        "durationMs": 140912,
+        "elapsedMs": 216872,
+        "measuredCredits": 8.40645,
+        "measuredNet": 13374,
+        "started": 5,
+        "tasks": 5,
+        "timedOut": 1,
+        "turns": 10
+      },
+      "advice": {
+        "allCredits": 5.41013,
+        "allNet": 26506,
+        "confirmedMaxTurns": 0,
+        "correct": 4,
+        "durationMs": 192778,
+        "elapsedMs": 202561,
+        "measuredCredits": 5.41013,
+        "measuredNet": 26506,
+        "started": 5,
+        "tasks": 5,
+        "timedOut": 0,
+        "turns": 10
+      }
+    },
+    "coverage": {
+      "nPeriod": 27096300,
+      "surviving": 5329500,
+      "upperDensity": "95/966"
+    },
+    "elapsedSeconds": 604.4,
+    "finiteChecks": [
+      {
+        "rows": 99,
+        "sha256": "78fc0ef065683ef456f1004572c6e531579425eefde42b03b0aea6a7ac1ba40c"
+      },
+      {
+        "rows": 1001,
+        "sha256": "da0c7f0c7df8c214936816d691527c732e3fee5e9a549064e90c9b932063f17d"
+      }
+    ],
+    "learning": "Observe",
+    "matchedOnly": {
+      "B": {
+        "allCredits": 2.4540825,
+        "allNet": 21235,
+        "confirmedMaxTurns": 0,
+        "correct": 4,
+        "durationMs": 137131,
+        "elapsedMs": 145426,
+        "measuredCredits": 2.4540825,
+        "measuredNet": 21235,
+        "started": 4,
+        "tasks": 4,
+        "timedOut": 0,
+        "turns": 8
+      },
+      "E": {
+        "allCredits": 5.08262,
+        "allNet": 8974,
+        "confirmedMaxTurns": 0,
+        "correct": 4,
+        "durationMs": 80205,
+        "elapsedMs": 86864,
+        "measuredCredits": 5.08262,
+        "measuredNet": 8974,
+        "started": 4,
+        "tasks": 4,
+        "timedOut": 0,
+        "turns": 8
+      },
+      "advice": {
+        "allCredits": 3.59162,
+        "allNet": 10075,
+        "confirmedMaxTurns": 0,
+        "correct": 4,
+        "durationMs": 92124,
+        "elapsedMs": 99979,
+        "measuredCredits": 3.59162,
+        "measuredNet": 10075,
+        "started": 4,
+        "tasks": 4,
+        "timedOut": 0,
+        "turns": 8
+      }
+    },
+    "observedAuthorDrop": 1,
+    "observedRoundDrop": 2,
+    "officialAcceptances": null,
+    "paidCredits": 0,
+    "policies": {
+      "B": {
+        "allCredits": null,
+        "allNet": null,
+        "confirmedMaxTurns": 0,
+        "correct": 4,
+        "durationMs": 237785,
+        "elapsedMs": 248008,
+        "measuredCredits": 4.2725925,
+        "measuredNet": 37666,
+        "started": 5,
+        "tasks": 6,
+        "timedOut": 0,
+        "turns": 10
+      },
+      "E": {
+        "allCredits": null,
+        "allNet": null,
+        "confirmedMaxTurns": 0,
+        "correct": 4,
+        "durationMs": 263841,
+        "elapsedMs": 341390,
+        "measuredCredits": 16.06399,
+        "measuredNet": 27427,
+        "started": 6,
+        "tasks": 6,
+        "timedOut": 1,
+        "turns": 12
+      },
+      "advice": {
+        "allCredits": null,
+        "allNet": null,
+        "confirmedMaxTurns": 0,
+        "correct": 4,
+        "durationMs": 192778,
+        "elapsedMs": 202561,
+        "measuredCredits": 5.41013,
+        "measuredNet": 26506,
+        "started": 5,
+        "tasks": 6,
+        "timedOut": 0,
+        "turns": 10
+      }
+    },
+    "preRetryGrade": "partial",
+    "reference": "773b6b6d0ab782882b993763f7003c353382c74c0928937da22c3b55d5419d9e",
+    "revision": "6cac15c98bf21ca9a191d806099caecc94a8a3ee",
+    "stop": "allowance before final dispatch",
+    "submissions": 0,
+    "suite": "10E.5h.7",
+    "targets": [
+      {
+        "choice": "E",
+        "digest": "99be1ffcffc69670975ce99b80647c57f03d9a5521956752e7c7808181623807",
+        "grades": {
+          "B": "refutation",
+          "E": "refutation"
+        },
+        "reduction": "ee2b9735c7c88ef0a86ab4744c0a840fb55a6a6c",
+        "revision": "6cac15c98bf21ca9a191d806099caecc94a8a3ee",
+        "statement": "26f4defd5503ae824935b660ed1d8d760fd16871",
+        "target": "oeis-a084562.R1.H1"
+      },
+      {
+        "choice": "B",
+        "digest": "ce642c9bcb9920609e80973207648a703a7dd78c89e47977abab5bb2c793d845",
+        "grades": {
+          "B": "refutation",
+          "E": "refutation"
+        },
+        "reduction": "af1a89a4279a7dd764b46391b7456ff39e3a0ea9",
+        "revision": "6cac15c98bf21ca9a191d806099caecc94a8a3ee",
+        "statement": "52c60a9d8242a9a8b81a96d117428f6d6cb6899b",
+        "target": "oeis-a350856.R1.H1"
+      },
+      {
+        "choice": "B",
+        "digest": "64e1ed93e6e96274eee5bb1de581a59c9e297215cad17145e3286a8986e3adf3",
+        "grades": {
+          "B": "partial",
+          "E": "timeout"
+        },
+        "reduction": "e9f0728d8bf30652aa0dd962a90ceaa052468a8a",
+        "revision": "6cac15c98bf21ca9a191d806099caecc94a8a3ee",
+        "statement": "c34feee70706d5cd8c76982b6dda79f68b477cec",
+        "target": "oeis-a160433.R1.H1"
+      },
+      {
+        "choice": "B",
+        "digest": "8ee39a95661711e783e60576d84d18bbe7aa26c0a1d00308fff170f6d66eda6f",
+        "grades": {
+          "B": "proof",
+          "E": "proof"
+        },
+        "reduction": "b2664545c9635fdc3ec4a46a690a87a72d19f624",
+        "revision": "6cac15c98bf21ca9a191d806099caecc94a8a3ee",
+        "statement": "0155c80fec52b1ea5a2ff0ed796e566277c43610",
+        "target": "oeis-a390228.R1.H1"
+      },
+      {
+        "choice": "E",
+        "digest": "c47b00acab602dd7b0f86fcbcfd72e6ca2b6b4ab02e38d57f7042fc34a3099af",
+        "grades": {
+          "B": "finite-verified",
+          "E": "finite-verified"
+        },
+        "reduction": "14a578d8140b69bc3baa497e6f3bd85201ae5364",
+        "revision": "6cac15c98bf21ca9a191d806099caecc94a8a3ee",
+        "statement": "5e2c4b4aca65d0f11809fd9b1c94596c8b45840b",
+        "target": "oeis-a162417.R1.H1"
+      },
+      {
+        "choice": "B",
+        "digest": "5f51e32f6c9b525803e737ed5b3f7334c0417b8af08af2fdd274754c01d8d731",
+        "grades": {
+          "B": "not-started",
+          "E": "partial"
+        },
+        "reduction": "737981b3449d664ba4a535cb20cd0f4c442988dc",
+        "revision": "6cac15c98bf21ca9a191d806099caecc94a8a3ee",
+        "statement": "c973e2ac93fa1c9bec518693fc32def8a3cb3baa",
+        "target": "oeis-a388408.R1.H1"
+      }
+    ],
+    "v": 1
+  },
+  "sha256": "af01b43a6fb78bab624204b183c503753bdcf65a4e26f53970431baf81fac532"
+}
