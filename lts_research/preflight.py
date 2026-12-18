@@ -7,7 +7,11 @@ from .project import local
 from .targets import text
 
 LIMIT = 2000
-HEADER = re.compile(r"^def\s+H([1-9])\s*:\s*Prop\s*:=\s*", re.M)
+HEADER = re.compile(r"^def\s+H([1-9])\s*:\s*Prop\s*:=[ \t]*", re.M)
+DECLARATION = re.compile(
+    r"^[ \t]*(?:(?:private|protected|noncomputable|unsafe|partial|local|scoped)\s+)*"
+    r"(?:theorem|lemma|def|abbrev|instance|example|structure|class|axiom|opaque|inductive|"
+    r"namespace|end|open|section|variable|attribute|set_option)\b|^[ \t]*@\[", re.M)
 BOUNDARY = re.compile(r"^[ \t]*(?:(?:def|theorem|lemma|end|namespace|open|section|variable)\b|@\[)", re.M)
 BLOCK = re.compile(r"/-|-/")
 TOKEN = re.compile(r'--[^\n]*|/-|"(?s:(?:\\.|[^"\\])*)"|«[^»]*»|["«]')
@@ -53,8 +57,16 @@ def inspect(body, reduction=False):
             if len(block) > LIMIT:
                 issues.append(f"{key} spans {len(block)} characters (limit {LIMIT}). "
                               "Move intervening private helpers above H1 or shorten the hypothesis.")
-        if not re.search(r"^theorem\s+main\b", code, re.M):
+        main = re.search(r"^theorem\s+main\b", code, re.M)
+        if not main:
             issues.append("Missing reduction theorem main.")
+        elif headers and main.start() < headers[-1].start():
+            issues.append("Place theorem main after all hypotheses.")
+        elif headers:
+            # A short private helper also leaks into the upstream displayed step.
+            for h, stop in zip(headers, [x.start() for x in headers[1:]] + [main.start()]):
+                if DECLARATION.search(code, h.end(), stop):
+                    issues.append(f"H{h[1]} contains an intervening declaration. Move helpers above H1.")
     elif not re.search(r"\btheorem\b", code):
         issues.append("Missing proof theorem.")
     if re.search(r"\b(?:sorry|admit)\b", code):

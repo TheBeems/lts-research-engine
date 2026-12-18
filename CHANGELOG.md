@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Block short helpers interleaved with reduction hypotheses before review or private staging. See [Sprint 10E.5g.1](docs/sprints.md).
+
 - Explicit `session recover` for terminated, drained host streams. Retain the reservation and aggregate lower bounds until final usage is known.
 
 - [Candidate-first review in quick mode and static Lean preflight](docs/sprint-10e5f.md#candidate-first-review-and-static-triage). Quick reviewers now require a pinned proposal. Private staging repeats the check.
