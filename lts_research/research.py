@@ -3,23 +3,12 @@ from dataclasses import dataclass
 
 from .config import check, fields, fingerprint
 from .ledger import digest
+from .skill_files import Descriptions
 from .vault import strings
 
 TEMPLATE = "2c0408a399f9380611f7f0c9a0436dd36676fb08"
 LEAN4 = "3f913c66251b8712bb58e6ce83a453fa96e3f94f"
-# Locally authored, reviewed reading cards for the pinned references in docs/evidence.md.
-CARDS = {
-    "template/research-triage": "Compare the exact root with earlier attempts. Identify a genuinely new implication.",
-    "template/mathematical-research": "Compare two mechanisms. Predict a discriminating observation and stop on its falsifier.",
-    "template/earlier-together-inside": "Find the first lost estimate. Move the comparison before the lossy operation.",
-    "template/arithmetic-tensor-geometry": "Identify shared arithmetic constraints before bounding factors separately.",
-    "template/finite-certificates": "Bound indices and their values separately. Check every tail and reproduce the coverage.",
-    "template/proof-architecture": "Trace the implication from each leaf to the root and account for every sibling.",
-    "template/lean-formalization": "Match imported names, implicit parameters and the exact declaration before drafting.",
-    "template/research-progress": "Record the first break, evidence scope, surviving claim and next distinct test.",
-    "lean4/draft": "Keep the declaration unchanged. Isolate the smallest missing helper and state its type.",
-    "lean4/review": "Derive requirements before inspecting the draft. Check imports, assumptions and unresolved gaps.",
-}
+CARDS = Descriptions()
 
 
 def card(skill):

@@ -1,4 +1,4 @@
-"""Only lts_find_problems over a dedicated, local lts-mcp 0.1.4 session."""
+"""Only lts_find_problems over a dedicated, local lts-mcp session."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from contextlib import closing, ExitStack
 from hashlib import file_digest
@@ -46,7 +46,9 @@ class Hawktalk:
             stack.callback(self._stop)
             info = self._call("initialize", dict(protocolVersion="2025-06-18", capabilities={},
                                                  clientInfo=dict(name="lts-research", version="1")))
-            check(info["serverInfo"] == dict(name="lts-mcp", version="0.1.4"), "Unsupported lts-mcp.")
+            server = info["serverInfo"]
+            check(server["name"] == "lts-mcp" and server["version"] in ("0.1.4", "0.1.9"),
+                  "Unsupported lts-mcp.")
             self._call("notifications/initialized", {}, notify=True)
             tools = self._call("tools/list", {})["tools"]
             check(any(t["name"] == "lts_find_problems" for t in tools), "Search unavailable.")

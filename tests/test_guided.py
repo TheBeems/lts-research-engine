@@ -3,6 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
 import json
+import sys
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -69,7 +71,7 @@ class Guided(unittest.TestCase):
         self.assertIn("budget",[c["code"] for c in self.cli(*args,"ready",expected=2)["checks"]])
         self.cli(*args,"configure","--tokens","65000")
         data = self.cli(*args,"ready")
-        self.assertEqual((data["profile"],data["team"],data["policy"]["reserve"]),("Research","Balanced",30))
+        self.assertEqual((data["profile"],data["team"],data["policy"]["reserve"]),("Research","Research Five",30))
         self.assertEqual(data["status"],"awaiting-host")
         self.assertTrue(data["delegation"]["review500Fits"])
         self.assertFalse(data["publicAuthorized"])
@@ -86,6 +88,59 @@ class Guided(unittest.TestCase):
         self.assertEqual(setup.policy(self.root)["reserve"],30)
         for k,v in setup.skills().items():
             self.assertEqual((self.root/k).read_bytes(),v)
+
+    def test_markdown_and_five_native_roles(self):
+        from lts_research.skill_files import NAMES, SKILLS
+        setup.install(self.root, self.opts)
+        names = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
+        self.assertEqual(set(NAMES), names)
+        self.assertEqual(len(names), 18)
+        for name in names:
+            path = self.root / ".agents/skills" / name / "SKILL.md"
+            self.assertTrue(path.read_text("utf8").startswith("---\nname: " + name + "\ndescription: "))
+        folder = self.root / ".codex"
+        lead = tomllib.loads((folder / "config.toml").read_text("utf8"))
+        self.assertEqual(lead["agents"]["max_concurrent_threads_per_session"], 4)
+        roles = {"lead": lead}
+        for path in (folder / "agents").glob("*.toml"):
+            roles[path.stem] = tomllib.loads(path.read_text("utf8"))
+        self.assertEqual({k: (v["model"], v["model_reasoning_effort"]) for k,v in roles.items()}, {
+            "lead": ("gpt-6.3-astra", "high"), "lts_wiki_scout": ("gpt-6.2-sol", "medium"),
+            "lts_reducer": ("gpt-6.3-astra", "high"), "lts_lean_formalizer": ("gpt-6.2-sol", "high"),
+            "lts_proof_reviewer": ("gpt-6.2-sol", "max")})
+        (self.root / ".agents/skills/lts-lemma-transfer/SKILL.md").write_text("edited")
+        self.assertIn("setup", [x["code"] for x in self.cli("--project", self.root, "ready", expected=2)["checks"]])
+        self.assertTrue(setup.upgrade(self.root, self.other, {}, False)["conflicts"])
+
+    def test_managed_mcp_registration_is_local_reversible_and_guarded(self):
+        setup.install(self.root, self.opts)
+        path = self.root / ".codex/config.toml"
+        before = path.read_bytes()
+        args = ("--project", self.root, "setup", "codex")
+        with patch("subprocess.Popen", side_effect=AssertionError("unexpected process")):
+            self.assertFalse(self.cli(*args, "--connect-mcp", "--preview")["applied"])
+            self.assertEqual(path.read_bytes(), before)
+            self.assertTrue(self.cli(*args, "--connect-mcp")["applied"])
+            self.assertFalse(self.cli(*args, "--connect-mcp")["applied"])
+            self.assertFalse(self.cli(*args, "--preview")["conflicts"])
+        servers = tomllib.loads(path.read_text("utf8"))["mcp_servers"]
+        self.assertEqual(servers["lts-mcp"], dict(command=sys.executable,
+                                                 args=["-I","-B","-m","lts_mcp.server","--role","solver"],
+                                                 enabled_tools=["lts_find_problems"]))
+        self.assertEqual(servers["wiki-mcp"]["url"], "https://wiki.lefttosolve.com/mcp")
+        from lts_research.discovery import TOOLS
+        self.assertEqual(set(servers["wiki-mcp"]["enabled_tools"]), {"index_info", *TOOLS.values()})
+        self.assertFalse(setup.install(self.root, self.opts)["created"])
+        self.assertTrue(setup.upgrade(self.root, self.other, {}, True)["applied"])
+        self.assertEqual((self.other / ".codex/config.toml").read_bytes(), path.read_bytes())
+        with Store(project.settings(self.root)) as db:
+            db.bind(dict(profileId="quick-research"), action="select")
+        self.cli(*args, "--connect-mcp", expected=1)
+        self.assertTrue(self.cli(*args, "--disconnect-mcp")["applied"])
+        self.assertEqual(path.read_bytes(), before)
+        path.write_bytes(before+b"# personal")
+        self.cli(*args, "--disconnect-mcp", expected=1)
+        self.assertEqual(path.read_bytes(), before+b"# personal")
 
     def test_legacy_and_subject_routes(self):
         project.initialize(self.root)
@@ -133,6 +188,9 @@ class Guided(unittest.TestCase):
                     dict(action="close",session="sid",balance=65,finalTurn="second",drained=True)])
         research = out[4]["research"]
         self.assertEqual(research["target"], "catalogue/beta")
+        self.assertEqual(research["method"], "lts-mathematical-research")
+        self.assertIn(research["guide"]["text"], (self.root / ".agents/skills" /
+                      research["method"] / "SKILL.md").read_text("utf8"))
         self.assertEqual(research["prior"]["status"],"empty")
         self.assertEqual(len(research["rejected"]),1)
         self.assertFalse(research["firstTest"]["verified"])
@@ -276,6 +334,8 @@ class Guided(unittest.TestCase):
             inventory["snapshot"] = fingerprint(p["snapshot"])
         (self.root/"workspace/current.json").write_bytes(canonical(p))
 
+        prompts = []
+
         class Fake:
             count = 0
             reset = int(time()) + 3600
@@ -288,6 +348,7 @@ class Guided(unittest.TestCase):
                 return "lead"
 
             def turn(self,thread,model,effort,prompt,limit):
+                prompts.append(json.loads(prompt))
                 self.count += 1
                 name = str(self.count)
                 for message in turn(name, self.count*120):
@@ -319,6 +380,8 @@ class Guided(unittest.TestCase):
                 status = guided.describe(self.root,db,"math",name)
                 out = []
                 self.assertEqual(conduct(self.root,db,status,False,out.append,fake),0)
+                self.assertIn("# Test one mechanism", prompts[-1]["guide"])
+                self.assertNotIn("prior", prompts[-1])
                 self.assertEqual(out[-1]["tokens"],total)
                 self.assertEqual(out[-1]["target"],"catalogue/beta")
                 self.assertTrue(out[-1]["closed"])

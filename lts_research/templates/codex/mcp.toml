@@ -1,0 +1,9 @@
+
+[mcp_servers.lts-mcp]
+command = "python"
+args = ["-I", "-B", "-m", "lts_mcp.server", "--role", "solver"]
+enabled_tools = ["lts_find_problems"]
+
+[mcp_servers.wiki-mcp]
+url = "https://wiki.lefttosolve.com/mcp"
+enabled_tools = ["index_info", "math_brief", "math_dead_ends", "search_lemmas", "get_declaration", "get_unlocks"]

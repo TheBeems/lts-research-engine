@@ -67,7 +67,7 @@ with Store(project.settings(root)) as db:
     for k in warm:
         measurements[k].update(warm[k])
     return dict(platform=sys.platform, installMs=round(install_ms,2), measured=measurements,
-                host="not launched", usage=None, modelCalls=0, skillCount=3)
+                host="not launched", usage=None, modelCalls=0, skillCount=len(list((project/".agents/skills").glob("*/SKILL.md"))))
 
 
 if __name__ == "__main__":

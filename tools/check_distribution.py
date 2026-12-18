@@ -74,9 +74,12 @@ def check(stage, launchers):
     ready = json.loads(call(*guided, "ready"))
     assert ready["policy"]["publicSubmission"] and not ready["publicAuthorized"]
     assert ready["status"] == "awaiting-host" and ready["profile"] == "Research"
-    for skill in ("lts-research", "lts-delegation", "lts-install"):
-        name = f".agents/skills/{skill}/SKILL.md"
-        assert (stage/"guided"/name).read_bytes() == (ROOT/name).read_bytes()
+    assert ready["team"] == "Research Five"
+    assert len(list((stage/"guided/.codex/agents").glob("*.toml"))) == 4
+    for source in (ROOT/".agents/skills").glob("*/SKILL.md"):
+        assert (stage/"guided"/source.relative_to(ROOT)).read_bytes() == source.read_bytes()
+    for flag in ("--connect-mcp", "--disconnect-mcp"):
+        assert json.loads(call(*guided, "setup", "codex", flag))["applied"]
     fresh = json.loads(call(*entry("lts-research"), "init", "research", "--pilot"))
     assert fresh["history"] == "ready" and json.loads(call(*project, "doctor")) == fresh
     assert json.loads(call(*project, "setup", "codex"))["applied"]

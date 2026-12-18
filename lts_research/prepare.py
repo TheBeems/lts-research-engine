@@ -22,7 +22,7 @@ def options(cmd):
     cmd.add_argument("--catalogue", type=Path, help="also cross-check this SQLite record")
     cmd.add_argument("--local-query", help="explicit local terms for up to three related targets")
     cmd.add_argument("--hawktalk", type=Path, help="prepared local lts-mcp database for related targets")
-    cmd.add_argument("--hawk-python", type=Path, help="trusted Python with lts-mcp 0.1.4")
+    cmd.add_argument("--hawk-python", type=Path, help="trusted Python with lts-mcp 0.1.9 or legacy 0.1.4")
     cmd.add_argument("--attempt", help="inspect a specific local checkpoint")
     cmd.add_argument("--similar", help="private phrase for the optional Vault index")
     cmd.add_argument("--case", type=Path, help="propose a test using a local experiment JSON")

@@ -4,9 +4,10 @@ from pathlib import Path
 import sqlite3
 import stat
 
-from .codex_preview import BASE, SKILLS
+from .codex_preview import BASE
 from .config import check, parse
 from .ledger import canonical, digest
+from .skill_files import installed
 from .store import Store
 from .vault import archive
 
@@ -56,10 +57,12 @@ def initialize(directory, pilot=False):
         (root/name).mkdir(mode=0o700, parents=True, exist_ok=False)
     content = GUIDE.read_text(encoding="utf-8").encode()
     (root/"AGENTS.md").write_bytes(content)
-    for name in ("lts-research", "lts-install"):
-        skill = root/".agents/skills"/name
-        skill.mkdir(mode=0o700)
-        (skill/"SKILL.md").write_bytes((SKILLS/name/"SKILL.md").read_bytes())
+    for name, markdown in installed().items():
+        if name == ".agents/skills/lts-delegation/SKILL.md":
+            continue  # Installed with the Codex reservation workflow.
+        path = root / name
+        path.parent.mkdir(mode=0o700)
+        path.write_bytes(markdown)
     (root/".gitignore").write_bytes(b"*\n")
     with Store(root/".lts/settings") as db:
         run = db.bind({"profileId": "deep-research"} if pilot else {}, action="select")

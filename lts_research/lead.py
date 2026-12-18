@@ -7,6 +7,7 @@ from .effort_probe import allowance
 from .ledger import canonical
 from .planning import rank
 from .project import local
+from .skill_files import markdown
 from .targets import Graph, text
 
 INSTRUCTIONS = (
@@ -112,7 +113,9 @@ def conduct(root, db, data, archive_authorized, emit, connector=None):
             emit(dict(research=brief))
             # The operator sees private prior work locally. The model receives public evidence only.
             answer = ask(dict(target=graph.open(state["target"]), assumptions=result["assumptions"],
-                              tree=result["firstTest"], task="Perform the first useful test and report its limits."))
+                              tree=result["firstTest"],
+                              guide=markdown(brief["method"]) if brief["method"] else None,
+                              task="Perform the first useful test and report its limits."))
             report = dict(session=sid,target=state["target"],revision=state["revision"],pin=state["pin"],
                           answer=text(answer["answer"]),verification="none",independentReview="pending")
             with local(root,"reports/"+sid+".json").open("xb") as out:

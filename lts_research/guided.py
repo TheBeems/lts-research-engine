@@ -73,7 +73,15 @@ def describe(root, db, subject, target):
     if access["storage"] != "vault" or info["history"] != "ready":
         add("history", "blocked", "Tracked sessions require writable history.", "Use a guided private installation.")
     try:
-        native.inspect(root, native.files_for(team))
+        files = native.files_for(team)
+        native.inspect(root, files)
+        if native.connected(root, files):
+            enabled = all(access["providers"].get(key) == "eligible" for key in ("hawktalk", "wiki-mcp"))
+            add("mcp", "ok" if enabled else "blocked", "Project MCP registrations found. Availability untested.",
+                "Check host tools." if enabled else "Disconnect the servers before using this profile.")
+        else:
+            add("mcp", "required", "External MCP servers are managed separately.",
+                "Use lts-install for a connected host or check the authorized engine clients.")
         check(all(project.local(root, k).read_bytes() == v for k,v in setup.skills().items()), "Skill mismatch.")
     except (OSError, ConfigError):
         add("setup", "blocked", "Codex files or project skills are missing or changed.",

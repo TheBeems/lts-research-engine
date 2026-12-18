@@ -25,12 +25,17 @@ def generate(team):
     settings = validated("team", team)
     lead, slots = settings["lead"], settings["maxActiveAgents"] - 1
     model, effort = lead["model"], lead["reasoningEffort"]
-    conf = [f'model = "{model}"', f'model_reasoning_effort = "{effort}"', 'service_tier = "default"',
-            "", "[agents]", "enabled = " + ("true" if slots else "false")]
+    base = (CODEX / "config.toml").read_text("utf8")
+    defaults = tomllib.loads(base)
+    conf = base.replace(f'model = "{defaults["model"]}"', f'model = "{model}"', 1)
+    conf = conf.replace(f'model_reasoning_effort = "{defaults["model_reasoning_effort"]}"',
+                        f'model_reasoning_effort = "{effort}"', 1)
     if slots:
-        conf.extend([f"max_concurrent_threads_per_session = {slots}",
-                     'default_subagent_model = "gpt-6.2-sol"', 'default_subagent_reasoning_effort = "medium"'])
-    files = {CONFIG: "\n".join(conf) + "\n", "AGENTS.md": (CODEX / "AGENTS.md").read_text("utf8")}
+        field = "max_concurrent_threads_per_session"
+        conf = conf.replace(f'{field} = {defaults["agents"][field]}', f'{field} = {slots}')
+    else:
+        conf = conf.split("[agents]")[0] + "[agents]\nenabled = false\n"
+    files = {CONFIG: conf, "AGENTS.md": (CODEX / "AGENTS.md").read_text("utf8")}
     if slots:
         for role, worker in sorted(settings["specialists"].items()):
             path = ".codex/agents/lts_" + role + ".toml"
