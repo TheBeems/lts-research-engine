@@ -66,7 +66,7 @@ class ProbeHost:
             pass
         return result
 
-    def initialize(self, home, models):
+    def initialize(self, home, models, efforts):
         init = self.call("initialize", dict(clientInfo=dict(name="lts_effort", version="1"),
                                             capabilities=dict(experimentalApi=True)))
         check(Path(init["codexHome"]).resolve() == home, "Unexpected Codex home.")
@@ -74,9 +74,9 @@ class ProbeHost:
             if n:
                 return self.call(method, params)
             self.send(method, params, True)
-        team = [dict(model=m, reasoningEffort="high") for m in models]
-        result = catalogue(dict(lead=team[0], specialists=dict(other=team[1])), rpc)
-        check(all(set(("high", "medium", "low", "max")) <= set(result["models"].get(m, []))
+        team = [dict(model=m, reasoningEffort=efforts[0]) for m in models]
+        result = catalogue(dict(lead=team[0], specialists={str(i): w for i, w in enumerate(team[1:])}), rpc)
+        check(all(set(efforts) <= set(result["models"].get(m, []))
                   for m in models), "Required effort unavailable.")
 
     def limits(self):
@@ -153,7 +153,7 @@ class ProbeHost:
 
 
 @contextmanager
-def connect(models):
+def connect(models, efforts=("high", "medium", "low", "max")):
     binary = os.environ.get("CODEX_APP_RUNTIME_CLI_PATH") or shutil.which("codex")
     check(binary and Path(binary).is_absolute() and Path(binary).is_file(), "Missing runtime.")
     home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex").resolve()
@@ -167,7 +167,7 @@ def connect(models):
         try:
             host = ProbeHost(proc, folder)
             Thread(target=host.read, daemon=True).start()
-            host.initialize(home, models)
+            host.initialize(home, models, efforts)
             yield host
         finally:
             try:

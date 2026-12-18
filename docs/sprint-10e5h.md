@@ -1,5 +1,38 @@
 # Sprint 10E.5h · Reasoning effort and cache efficiency
 
+## Reviewer startup and follow-up cache
+
+Hypothesis. A fixed reviewer instruction block and an evidence-first message with host identifiers kept outside the prompt improve first-turn reuse. Keep the same Sol 6.2 Max effort, stable role instructions, empty tool and skill lists, and isolated fresh threads for each case. Test the message layout separately. No context is carried between assignments. Every second turn must remain on its original thread.
+
+### Opt-in handoff
+
+For a screened proposal, add `"reviewLayout":"stable-v1"` to the proof_reviewer session reserve request. The adapter returns reviewContext, its digest and message. Use the fixed developerInstructions once when starting a fresh read-only reviewer. Pass the message as the first user turn. Do not copy the host envelope, caller's question, proposal, Vault or prior transcripts into that turn. Bind the task and session in the host. Keep all existing isolation, budget and role checks. This layout supplies neither tool schemas nor skill bodies. Keep extra evidence on demand through authorized follow-ups. No access is granted by a handoff.
+
+The packet preserves the exact statement, definitions, declaration, revision, source and pin. Oversized messages are refused without truncation. For a larger target select the existing full route deliberately. Use the standard measured requirements turn, session revise, proposal digest and correction protocol. Never assume a cache hit when reserving tokens. The standard message stays the default. To roll back, omit reviewLayout on future reservations.
+
+### Paired synthetic protocol
+
+Preview offline with `python -m lts_research.effort_probe --review-cache --seed 17 --cap 100000`. The usual separate preflight and live authorization rules apply. Supply a new private journal for each authorized run. Four interval exercises are each assigned to both layouts in counterbalanced order. The control serializes the standard fields plus a declaration to match the available evidence. The alternative uses the same packet builder as session reserve. Both use a fresh marker, a common synthetic output instruction and a deliberately incomplete argument withheld until the follow-up. Check the two required boundaries first and then identify the omitted endpoint from the proposal. This narrow exercise does not assess general proof quality.
+
+Only complete matched pairs enter comparisons. Charge all measured turns to the budget, even in unmatched cases. A failed requirement, marker or settings check stops dispatch. The performance targets for the alternative are at least 40% first-turn cache, at least 85% follow-up cache and at most 9,000 median first-turn net tokens. Report targetsMet only with four complete pairs. These checks do not change production defaults.
+
+### Live reviewer observations
+
+18 December 2026, seed 17. The private pilot observed 15 of 16 planned turns on eight isolated threads. The 15,000-token headroom stopped the experiment at 89,711 net tokens within the 100,000 cap. All 15 observed settings and marker checks passed. All seven supplied proposals had the omitted endpoint identified. Both first-turn variants had zero cached tokens in every observed thread. No marker leakage was observed.
+
+| Three complete pairs | Control | Stable |
+| --- | ---: | ---: |
+| First-turn input tokens | 28,969 | 28,851 |
+| First-turn cache | 0% | 0% |
+| Median first-turn net tokens | 10,251 | 10,316 |
+| Follow-up cache | 93.16% | 91.69% |
+| Combined net tokens | 33,891 | 34,267 |
+| Sum of turn durations | 64.95 s | 66.12 s |
+
+The partial fourth pair cost 21,553 net tokens. It is included only in the experiment total. Matched input fell by 118 tokens on first reads, yet total net cost increased by 376 tokens (1.11%). Small samples and variable reasoning costs rule out a reliable savings estimate. The first-read goals were missed in the observed pairs. Keep the default. The results do not isolate an effort effect or a provider caching policy. Before reconsidering the default, compare fixed effort levels on the same blinded tasks with independent quality checks.
+
+For one fixed synthetic marker the initial message was 730 bytes in control and 643 bytes in stable. Warm local construction across 200 runs took 12.9 and 20.6 microseconds median respectively. The process caches only the installed instruction text. It never caches evidence or answers.
+
 ## Synthetic effort probe
 
 Hypothesis. An effort change between turns can retain context on the same thread. Cache reuse may still fall. Falsify the first claim by checking a random per-case marker and the host settings after each turn. Falsify a cache benefit by comparing matched follow-up costs, cache ratios and latency. These arithmetic checks cannot determine proof quality.
