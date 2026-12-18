@@ -1,4 +1,4 @@
-"""Isolated stdio adapter for the fixed synthetic effort experiment."""
+"""Isolated stdio adapter for tool-free effort experiments."""
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -12,12 +12,14 @@ import tomllib
 from .codex_preview import temporary_home
 from .config import ConfigError, check, parse
 from .host import catalogue, command
-from .ledger import canonical
+from .ledger import canonical, digest
 from .meter import counters, values
 
 
 class ProbeHost:
     turn_timeout = 90
+    deadline = None
+    on_usage = None
 
     def __init__(self, process, folder):
         self.proc, self.cwd = process, str(folder)
@@ -42,11 +44,13 @@ class ProbeHost:
 
     def receive(self, deadline, *, drain=False):
         try:
+            if self.deadline is not None:
+                deadline = min(deadline, self.deadline)
             delay = deadline - monotonic()
             check(delay > 0, "Expired probe.")
             msg = self.messages.get(timeout=delay)
         except Empty as exc:
-            if drain:
+            if drain and (self.deadline is None or monotonic() < self.deadline):
                 return False
             raise ConfigError("Host timeout.") from exc
         check(msg and "error" not in msg, "Host unavailable.")
@@ -62,6 +66,7 @@ class ProbeHost:
             self.observe(method, msg["params"])
 
     def call(self, method, params):
+        check(self.deadline is None or monotonic() < self.deadline, "Expired probe.")
         self.send(method, params)
         deadline = monotonic() + 30
         while (result := self.receive(deadline)) is None:
@@ -124,13 +129,23 @@ class ProbeHost:
             if "last" in turn:
                 u.delta(turn["last"])
             turn.update(last=u, totals=dict(**values(u), reasoning=raw["reasoningOutputTokens"]))
+            if self.on_usage:
+                self.on_usage(dict(turn=digest(canonical([turn["thread"], tid])),
+                                   cumulative=turn["totals"].copy()))
             # Only a receipt after the last answer or completion can close this tool-free turn.
             turn["terminalUsage"] = bool(turn.get("done") or turn.get("answer"))
             if u.input - u.cached + u.output > turn["limit"]:
-                self.send("turn/interrupt", dict(threadId=turn["thread"], turnId=tid))
+                self.interrupt()
                 raise ConfigError("Token ceiling exceeded.")
 
+    def interrupt(self):
+        row = self.active
+        if row and row.get("started") and not row.get("done") and not row.get("cancelled"):
+            row["cancelled"] = True
+            self.send("turn/interrupt", dict(threadId=row["thread"], turnId=row["started"]))
+
     def turn(self, thread, model, effort, prompt, limit):
+        check(self.active is None, "Close the interrupted host before another turn.")
         self.active = row = dict(thread=thread, answer="", limit=limit)
         params = dict(threadId=thread, model=model, input=[dict(type="text", text=prompt)])
         if effort is not None:
@@ -149,6 +164,7 @@ class ProbeHost:
             check(monotonic() + 0.25 < deadline, "Unsettled host stream.")
             if self.receive(monotonic() + 0.25, drain=True) is False:
                 break
+        check(self.deadline is None or monotonic() < self.deadline, "Expired probe.")
         self.active = None
         return dict(id=tid, model=r["model"], effort=r["reasoningEffort"],
                     answer=row["answer"], totals=row["totals"])

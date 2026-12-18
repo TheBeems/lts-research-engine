@@ -1,5 +1,26 @@
 # Sprint 10E.5h · Reasoning effort and cache efficiency
 
+## Adaptive field trials
+
+Sprint 10E.5h.7 tests whether an independently approved change of method can justify a Max retry within a fixed task deadline. Expect Sol High to cost less and Astra Medium → High to finish sooner. Check valid results before speed or cost. A missed endpoint, unsupported claim or timeout counts against the scheduled task.
+
+### Vault advice
+
+`python -m lts_research.adaptive ARCHIVE REFS.json ROOT FAMILY METHOD --objective credits` reads an explicit list of private Vault references. Choose `time` for the fastest historical route. The command has no dispatch capability. A disabled archive (`advise(None, ...)`) returns no recommendation and incurs no reads. Learning remains on Observe.
+
+Use `adaptive.record` with an authorized writable local archive, the full Vault pin, family, method, policy, independent grade, Standard-speed turn deltas and frozen study ID. Supply complete paired tasks including failed attempts. Retain timeouts separately. The compact record stores the model, effort sequence, aggregate counters, duration and grade. No prompt or answer text enters the record. Select references before testing new roots and preserve them for rollback. Recompute advice only for subsequent studies.
+
+The scorer checks both blobs and records, matches family, method, exact historical pin, study and policy, excludes the current root and rejects duplicate root/arm entries. It abstains below two distinct pairs, on ties and when neither policy succeeded. Compare number of valid results first, then summed estimated credits or duration at equal sample size. An incomplete pair cannot establish a preference. History quality, grade validity and representativeness require independent review.
+
+### Authorized trial interface
+
+Use `adaptive.trial` with a disposable tool-free probe host, explicit arm and pinned packet. Supply a durable append callback for a new journal per task, an allowance and permission guard that raises on failure, and an independent route decision callback. The operator owns all dispatch and budget decisions. No live CLI or production default is enabled.
+
+- The task has a 150-second default shared across setup, route, solution, decision and retry. Shorter host limits still apply. The guard checks before starting the thread and each turn. The host checks its deadline on RPC sends and waits. External callbacks must return promptly. The 20,000 net token default is enforced at host updates, so late usage can exceed the threshold.
+- Policy E may request Max only following GAP, with at least 45 seconds left, one different method from `METHODS`, a concrete step, a separate falsifying test and explicit approval. The retry has at most 45 seconds. The operator must check substance. Missing approval ends the task without escalation. Policy B stays at High.
+- Save pending starts, cumulative usage notifications, confirmed receipts and terminal status. `adaptive.recover(events)` reads a single ordered trial stream. It keeps the latest counter value and confirmed cost separately. Never sum cumulative snapshots. A missing terminal receipt leaves total usage unknown. The adapter requests interruption when a started turn is still active. Close the host, reconcile and never blindly retry. No intermediate usage is recoverable if the host emitted none.
+- Freeze recommendations and assess them on later roots. Run both arms on identical packets, randomize or counterbalance starting order and grade anonymized answers. Compute the advisory selection from the corresponding measured runs. This reuses observations and cannot establish how a standalone routed run would cache prompts. Report official awards and acceptances per weekly point only after separate authorization, exact evidence and allowance isolation.
+
 ## Real LTS field study
 
 Sprint 10E.5h.6 compares **authors** on exact hypotheses in public LTS reduction proposals. The earlier synthetic experiment tested review. Freeze a fresh roster before opening model answers. Predict that Sol High (B) costs fewer estimated Standard credits per valid result and that Astra Medium → High (E) uses fewer net tokens. Record model time, cache composition and correctness separately. Any missed assumption, wrong endpoint or uncovered case can disqualify an answer.
