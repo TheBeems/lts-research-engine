@@ -48,6 +48,8 @@ class AdaptiveTests(unittest.TestCase):
                 refs = [history(vault, r, a) for r in ("x", "y") for a in "BE"]
                 other = history(vault, "y", "E", revision="changed")
                 failed = history(vault, "x", "B", "invalid")
+                nested = [history(vault, path, arm) for path in
+                          ("catalogue/alpha/r/x", "extra/alpha/r/y") for arm in "BE"]
             with archive(folder, "vault-read") as vault:
                 def choose(ids, root="z", objective="credits"):
                     return advise(vault, ids, "lists", "induction", root, objective)["recommended"]
@@ -55,6 +57,10 @@ class AdaptiveTests(unittest.TestCase):
                 self.assertEqual(choose(refs, objective="time"), "E")
                 self.assertEqual(choose([failed]+refs[1:]), "E")
                 self.assertIsNone(choose(refs, root="x.H2"))
+                self.assertIsNone(choose(nested, root="catalogue/alpha"))
+                self.assertIsNone(choose(nested[:2]+refs[:2], root="alpha.R1.H2.lean"))
+                with self.assertRaises(ConfigError):
+                    choose(nested)
                 self.assertIsNone(choose(refs[:-1]+[other]))
                 self.assertIsNone(advise(vault, refs, "other", "induction", "z")["recommended"])
                 with self.assertRaises(ConfigError):

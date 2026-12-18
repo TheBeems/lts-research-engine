@@ -51,6 +51,9 @@ def advise(vault, refs, family, method, root, objective="credits"):
                   objective=objective, pairs=0)
     if vault is None:
         return result
+    from .shared import problem
+    current = problem(root)
+    check(identifier(current), "Missing root.")
     check(isinstance(refs, list) and all(identifier(ref) for ref in refs), "Invalid references.")
     groups = {}
     for ref in refs:
@@ -64,8 +67,9 @@ def advise(vault, refs, family, method, root, objective="credits"):
               and actor["model"] == POLICIES[arm][0]
               and actor["effort"] in ("/".join(POLICIES[arm][1:3]), "/".join(POLICIES[arm][1:])),
               "Incompatible history.")
-        previous = pin["id"].split(".")[0]
-        if (obs["family"], obs["method"]) != (family, method) or previous == root.split(".")[0]:
+        previous = problem(pin["id"])
+        check(identifier(previous), "Missing historical root.")
+        if (obs["family"], obs["method"]) != (family, method) or previous == current:
             continue
         group = groups.setdefault(previous, {})
         check(arm not in group, "Repeated historical root.")
