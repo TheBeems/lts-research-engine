@@ -17,6 +17,69 @@ Only pairs with two grades enter comparisons. All supplied completed runs count 
 
 If the host times out without a terminal receipt, preserve the original journal. Record `status: "timeout"`, only confirmed turns, a null answer and a null thread if unrecoverable. Use a null initial label before the first solution or GAP for an interrupted retry. Reconcile the shutdown, balance, remaining budget and schedule before any further work. Keep the missing turn unmetered. Both sides of that pair stay out of efficacy metrics, even if an earlier answer can be studied separately. `measuredCredits` covers the receipts available and `allEstimatedCredits` stays null after any such timeout.
 
+## Real LTS results
+
+**Sol High used 59.5% fewer estimated Standard credits on the seven completed pairs. Astra Medium → High used 47.7% fewer net tokens and took 26.6% less model time.** Each policy produced five valid informal proofs and two valid finite procedures on the same seven hypotheses. The hardest pair remained unresolved. Its Max retry timed out. No root problem was closed.
+
+| Matched tasks only | B · Sol High | E · Astra Medium → High |
+| --- | ---: | ---: |
+| Valid / matched | 7/7 | 7/7 |
+| Uncached input / cached input | 21,107 / 119,690 | 9,864 / 101,253 |
+| Output including reasoning | 8,636 | 5,686 |
+| Reasoning subset | 4,517 | 842 |
+| Net tokens | 29,743 | 15,550 |
+| Net per valid result | 4,249 | 2,221 |
+| Estimated credits | 3.514 | 8.671 |
+| Estimated credits per valid result | 0.502 | 1.239 |
+| Summed turn time | 193.374 s | 141.859 s |
+| Median time per task | 26.194 s | 20.032 s |
+
+The direction matches the [synthetic review experiment](#matched-results). Quality on these particular tasks was tied. The authors saw different host overheads and cache states. On the first task B had no initial cache hits while E had 6,656. Omitting that pair in a post-hoc sensitivity check left six valid results each. B used 63.3% fewer estimated credits and E used 28.2% fewer net tokens and 29.0% less model time. Charging all first-turn cache hits at uncached rates instead gives 5.96 versus 17.52 credits on the seven pairs.
+
+### What the timeout cost
+
+Across **all eight tasks**, Sol used 51,640 net tokens, 7.744 estimated credits and 506.2 seconds. Astra used 25,971 measured net tokens and 17.447 estimated credits **before accounting for the unmetered retry**. Its 385.4 seconds of completed turns plus 420 seconds waiting for Max exceeded Sol's total turn time. The complete-pair speed advantage did not carry over to the full run. Only one task triggered Max, so its general value remains uncertain.
+
+The controller stopped on the missing terminal receipt. The ephemeral host shut down. After reconciling the journal and weekly reset, we started only the eight untouched tasks in the second half and kept the original schedule and deadline. We reduced the cumulative measured ceiling to 140,000 to leave room for the missing usage. The 32 metered turns sum to 77,611 net tokens and 25.191 estimated credits. The unknown turn prevents certifying the original total token ceiling. Author elapsed time including recovery was 1,399.7 seconds. The research round including independent review took 30.4 minutes. The account moved from 16% to 15% remaining during the excluded pair.
+
+**Reading the numbers.** The integer meter can move during one window because of earlier work, rounding or activity elsewhere on the account. The model-only numbers include every recorded route, solution and retry with cached input charged once at the discounted rate. They exclude unmetered coordination, independent review and verification. Full-team cost, acceptances per weekly point and points per weekly point are unknown. No existing PR, award or contribution was counted as an outcome of the experiment.
+
+### Reviewed obligations
+
+| Public proposal | Outcome | Scope and remaining work |
+| --- | --- | --- |
+| [A143589.R1.H1](https://github.com/lefttosolve2/open-math-agents/pull/313701) | Both proofs passed review | Expansion length equals the sum of input digits. The uniform imbalance bound remains. |
+| [A364284.R1.H1](https://github.com/lefttosolve2/open-math-agents/pull/313745) | Both finite checks verified | The bounded prime count agrees through 10,000. Two tail hypotheses remain. |
+| [A371904.R1.H1](https://github.com/lefttosolve2/open-math-agents/pull/313626) | Both proofs passed review | At the first appearance of a power of two, its unused exponent is the least admissible choice. Omitted exponents still require the other three hypotheses. |
+| [A330005.R1.H3](https://github.com/lefttosolve2/open-math-agents/pull/313799) | Partial / timed out after partial | The running maximum may still jump by more than one when several chain lengths contribute. |
+| [A350768.R1.H1](https://github.com/lefttosolve2/open-math-agents/pull/313559) | Both proofs passed review | Group positions by equal frequency. Growth and eventual domination remain. |
+| [A056888.R1.H3](https://github.com/lefttosolve2/open-math-agents/pull/313169) | Both finite checks verified | The finite digit-sum histogram agrees. Finiteness and an explicit tail cutoff remain. |
+| [A331022.R1.H1](https://github.com/lefttosolve2/open-math-agents/pull/313381) | Both proofs passed review | Complete each subset of 1 through floor(√k) with one larger part. Eventual nondivisibility remains. |
+| [A064237.R1.H1](https://github.com/lefttosolve2/open-math-agents/pull/313671) | Both proofs passed review | Expand the central binomial coefficient modulo the prime square. The unbounded-primes hypothesis remains. |
+
+On A330005, Sol established the single-half-length case and a bounded prefix. Direct replay through term 101 confirmed record indices 1, 3, 8 and 39. The record of 3 at 39 also covers later scores up to 4. Astra High identified a repeated prefix after a new record. Extending its synchronization argument requires excluding chains that reach back to the square at the doubled prefix. Neither argument controls the sum over several half-lengths at every later record. Both initial answers were reviewed separately from the paired scores.
+
+### Scope and reproducibility
+
+This was a paired author study on 18 December 2026. All eight [upstream statements](https://github.com/lefttosolve2/open-math-agents/tree/3abcede9fffd6347daa16624ddaebd8776d1c29c/statements) were matched to existing open reduction proposals at selection. Each target is one exact hypothesis in a proposal. These proposals came from earlier work and were already known to the team. No proposed reduction was treated as accepted. Neither author was shown earlier answers, the Vault history, the rubric or the other author's work. This small, deliberately selected sample does not estimate the success rate on arbitrary LTS problems.
+
+The [aggregate file](sprint-10e5h6-results.json) includes the statement and reduction blob IDs, proposal heads, normalized packet digests, frozen protocol digest, grades and checksums. Reconstruct each extract from the statement starting at its OMA namespace, trimmed at the ends. Append two LF characters, `Target from separate reduction, with statement namespace opened:`, one LF and the exact H definition through its last nonblank line. Use UTF-8 with LF and no final newline. The envelope hashes the sorted compact JSON result with SHA-256. Private answer text, logs and identifiers are excluded.
+
+The author limit was 320,000 net tokens, 50 minutes from round start and a stop before new work after a three-point drop in the integer weekly meter. The enclosing round allowed 60 minutes including review. Both authors used Standard speed, fresh threads per task, a short route and a solution. The sequence was four B, four E, four E, four B. Ordering balances which policy saw a problem first. It cannot remove caching, shared account activity or differences in reasoning effort. One separate reviewer derived criteria from the statements before reading anonymized answers. A static feasibility review mapped the sibling obligations. No local Lean, public submission, paid credits or changes to production routing were involved.
+
+### Independent finite checks
+
+Two implementations agreed at every index. The first used exact powers and a sieve. The second used decimal digit multiplication and trial division. The hashes in the aggregate use compact JSON arrays of integers in increasing index order. External arithmetic establishes these finite claims. Official verification of a formal proof remains separate.
+
+- **A056888.R1.H3** — Enumerate all 1,200 exponents from 0 to 1,199. Count occurrences of digit sum `9(i+1)` for each of the 99 data indices. All 99 counts match. The bins cover 206 exponents and the remaining 994 are outside the bins. Finiteness and the tail cutoff above this range require separate arguments.
+- **A364284.R1.H1** — For each integer from 1 through 10,000, count primes `p ≤ n` for which both `n ± (p · np(n) − 1)` are prime, using natural subtraction. One implementation discarded offsets above `n−2` because the lower value then fails primality. The other examined all 6,554,833 eligible pairs. The 10,000 counts sum to 335,344. Exactly the 13 specified indices have count one. The tail above 10,000 remains outside the check.
+
+### Recommendation
+
+Use Sol High as the first candidate for credit-sensitive work and Astra Medium → High for time-sensitive, well-bounded tasks. Before Max, require a concrete new route and a time limit proportional to the value of the remaining obligation. The single escalation here consumed more elapsed time than all fourteen matched Astra turns combined.
+
+**Decision.** Keep both policies selectable and learning on Observe. For the next study, draw fresh proposals across unrelated families, balance initial cache state, pair within difficulty and randomize which arm starts each block. Test escalation on multiple unresolved cases with the same per-problem budget. Preserve intermediate answers for blind review. Measure official outcomes only on separately authorized contributions, reconcile exact paths and credit once after settlement and record other account use. Do not spend extra allowance to move the meter.
+
 ## Cost-aware adaptive reasoning
 
 The reference reviewer is B (GPT-6.2 Sol High for both turns). The speed candidate is E (GPT-6.3 Astra Medium then High, using Max only for unresolved items). The hypothesis is that B will use fewer estimated credits per correct verdict and E will be faster. Check invalid proposals accepted, valid proposals rejected and unresolved proposals before comparing efficiency. Keep this advisory and leave production settings and learning unchanged.

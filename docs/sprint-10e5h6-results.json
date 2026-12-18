@@ -1,0 +1,229 @@
+{
+  "result": {
+    "allEstimatedCredits": null,
+    "allMeasuredNet": 77611,
+    "allRolesNet": null,
+    "complete": false,
+    "elapsedSeconds": 1399.7,
+    "finiteChecks": [
+      {
+        "countsSha256": "ceaa88b17c62880c4620cbc82808980a62a31abda042102fe9c73c7e267a184a",
+        "length": 99,
+        "target": "oeis-a056888.R1.H3",
+        "total": 206
+      },
+      {
+        "countsSha256": "8668a2ef2b5b7d0f5ca4df018bf9723c476b8ff6a2d6f205dee50ba48ba8180f",
+        "length": 10000,
+        "target": "oeis-a364284.R1.H1",
+        "total": 335344
+      }
+    ],
+    "learning": "Observe",
+    "measuredCredits": 25.1909025,
+    "measuredTurns": 32,
+    "observedDrop": 1,
+    "officialSubmissions": 0,
+    "outsideTasks": 0,
+    "paidCredits": 0,
+    "pairs": 7,
+    "policies": {
+      "B": {
+        "acceptancesPerObservedPoint": null,
+        "awardedPoints": null,
+        "cacheRatio": 0.8500891354219196,
+        "cached": 119690,
+        "correct": 7,
+        "correctPerHour": 130.31741599180862,
+        "correctPerObservedPoint": null,
+        "creditsPerCorrect": 0.5019392857142857,
+        "durationMs": 193374,
+        "escalations": 0,
+        "estimatedCredits": 3.513575,
+        "grades": {
+          "finite-verified": 2,
+          "proof": 5
+        },
+        "input": 140797,
+        "measuredIncludingUnmatched": {
+          "durationMs": 506218,
+          "estimatedCredits": 7.7439325,
+          "net": 51640
+        },
+        "medianTaskMs": 26194,
+        "net": 29743,
+        "netPerCorrect": 4249.0,
+        "netWithoutStartupHits": 81199,
+        "observedWeeklyDrop": 0,
+        "officialAcceptances": null,
+        "omitFirstPair": {
+          "correct": 6,
+          "durationMs": 173762,
+          "estimatedCredits": 2.7667975,
+          "net": 18613
+        },
+        "output": 8636,
+        "pointsPerObservedPoint": null,
+        "proofsOrRefutations": 5,
+        "rateCard": "codex-standard-2026-12-18",
+        "reasoning": 4517,
+        "startupCached": 51456,
+        "tasks": 7,
+        "turns": 14,
+        "unmatchedGrade": "partial",
+        "unmatchedTurns": 2,
+        "withoutStartupHits": 5.957735
+      },
+      "E": {
+        "acceptancesPerObservedPoint": null,
+        "awardedPoints": null,
+        "cacheRatio": 0.9112287048786414,
+        "cached": 101253,
+        "correct": 7,
+        "correctPerHour": 177.64117891709373,
+        "correctPerObservedPoint": null,
+        "creditsPerCorrect": 1.2387614285714286,
+        "durationMs": 141859,
+        "escalations": 0,
+        "estimatedCredits": 8.67133,
+        "grades": {
+          "finite-verified": 2,
+          "proof": 5
+        },
+        "input": 111117,
+        "measuredIncludingUnmatched": {
+          "durationMs": 385362,
+          "estimatedCredits": 17.44697,
+          "net": 25971
+        },
+        "medianTaskMs": 20032,
+        "net": 15550,
+        "netPerCorrect": 2221.4285714285716,
+        "netWithoutStartupHits": 62142,
+        "observedWeeklyDrop": 0,
+        "officialAcceptances": null,
+        "omitFirstPair": {
+          "correct": 6,
+          "durationMs": 123428,
+          "estimatedCredits": 7.54745,
+          "net": 13372
+        },
+        "output": 5686,
+        "pointsPerObservedPoint": null,
+        "proofsOrRefutations": 5,
+        "rateCard": "codex-standard-2026-12-18",
+        "reasoning": 842,
+        "startupCached": 46592,
+        "tasks": 7,
+        "turns": 14,
+        "unmatchedGrade": "partial",
+        "unmatchedTurns": 2,
+        "withoutStartupHits": 17.52381
+      }
+    },
+    "proposals": [
+      {
+        "digest": "92efa1bfa29035c97c0b0054cd252689cd87828fff2689ff57c66aadaffbcb44",
+        "grades": {
+          "B": "proof",
+          "E": "proof"
+        },
+        "reduction": "f4686ce147e63c0ee41fe4d1a9fc26ad10b92977",
+        "revision": "ab12381af16480ddc267c0dfe913ab3cfcff7958",
+        "statement": "f2b510b2b2d92da9616aa2789c2486d97a93c062",
+        "target": "oeis-a143589.R1.H1"
+      },
+      {
+        "digest": "5c910170c1437e04be27849d16e967efe793abfe76b32a3a2052e303cbacbdbc",
+        "grades": {
+          "B": "finite-verified",
+          "E": "finite-verified"
+        },
+        "reduction": "c46516f1f3ca1b6efcedd56b08e52a9e2347817c",
+        "revision": "354a6ebb632ab8681b1a7eb50a72b204820bb591",
+        "statement": "f5913a5f57775a1bc0d7cd6facd4a2c085406b23",
+        "target": "oeis-a364284.R1.H1"
+      },
+      {
+        "digest": "f2888722cbda3583d70d28485c7239b0db5fc18934d4157c960f0e8123da78a6",
+        "grades": {
+          "B": "proof",
+          "E": "proof"
+        },
+        "reduction": "46b536728e37265f8452e429c4d02676859c9043",
+        "revision": "648b6869e3b9a4c2c2984743816caa16aa3a62f2",
+        "statement": "9a92c5def20f69327f28e8aeebc2ce8fc07fff32",
+        "target": "oeis-a371904.R1.H1"
+      },
+      {
+        "digest": "e2d84204ca50667b32fa6aa4dfa9187d0c3349622091a15527be40473daf09a2",
+        "grades": {
+          "B": "partial",
+          "E": "timeout"
+        },
+        "reduction": "ae59d904f21470f6d385285d1c5f039d0c32d90c",
+        "revision": "44586389f5ca1e7d0843f8caeb50edad6d9ffdfd",
+        "statement": "d7acda85e3e590ed3e173f8213f8e4467837b201",
+        "target": "oeis-a330005.R1.H3"
+      },
+      {
+        "digest": "45f1b99a46b9c3d2cca61d9e36d42df65ab98ab9a492cea90ca8464b8f6896ff",
+        "grades": {
+          "B": "proof",
+          "E": "proof"
+        },
+        "reduction": "6619908209bf99ecbbc6c5cc239f1da62b1cbe05",
+        "revision": "95bca7236921b5468ca1c1f30f1ceab1662d62c2",
+        "statement": "6d13a5d64d0b2b2c76db9019876ed801659155c0",
+        "target": "oeis-a350768.R1.H1"
+      },
+      {
+        "digest": "ddfdef883660307369ec768da9d6d7eaeb7aea9bf2a1f826ac30269ecf93f3e1",
+        "grades": {
+          "B": "finite-verified",
+          "E": "finite-verified"
+        },
+        "reduction": "474697b9e2924b205ba72f79fce35bd3429f7a6e",
+        "revision": "73ae354fe680ccda42dfd258d11b55aceb9fc34a",
+        "statement": "b43e6d2cb3c5a35575eac29d359d5ef067dc4275",
+        "target": "oeis-a056888.R1.H3"
+      },
+      {
+        "digest": "bef272f1f7ad848f07a150698f7cec4dc312e0bd7d53e3ac0fca3a4f69104be3",
+        "grades": {
+          "B": "proof",
+          "E": "proof"
+        },
+        "reduction": "bd000c5ff7165c2f7eeaaa6d9b0729ffc7d8f29f",
+        "revision": "ee92bbd374d4f0ed0ddea6e54e802dd4882d14eb",
+        "statement": "c43f6374d7478c31329d4eaa52e69dcf03ffceba",
+        "target": "oeis-a331022.R1.H1"
+      },
+      {
+        "digest": "5a860aeb2e8766f169ae0bae09b6afaefc8d90ec5ead7c140db315ee26803b03",
+        "grades": {
+          "B": "proof",
+          "E": "proof"
+        },
+        "reduction": "8c0a7fced04e963b8a573b1fed25b869d16914a7",
+        "revision": "917630972b566dee061ce8897b510059e2759b5d",
+        "statement": "ec3361f00339f6122f3e15d43d8bf3fe7acbbb77",
+        "target": "oeis-a064237.R1.H1"
+      }
+    ],
+    "reference": "b78e900aa03ba2df7cf54405b66afcacf3887c36bd5398fc749e0245b479f5bd",
+    "revision": "3abcede9fffd6347daa16624ddaebd8776d1c29c",
+    "suite": "10E.5h.6",
+    "tasksStarted": 16,
+    "timeoutSeconds": 420,
+    "timeoutStage": "E Max",
+    "totalAuthorNet": null,
+    "unmatched": 2,
+    "unmatchedObservedDrop": 1,
+    "unmeteredTimeouts": {
+      "E": 1
+    },
+    "v": 1
+  },
+  "sha256": "2954ea0fe9bff1bb5cf68e3e131cba9f65f711df9ef295228c7da83fccef02e1"
+}
