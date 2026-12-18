@@ -16,12 +16,10 @@ EFFORT = {
 }
 
 
-def rank(graph, run, assigned=None, owner=None, priority=None):
-    """Signals express preferences only. Never change eligibility or the saved strategy."""
-    strategy = run["searchStrategy"]
-    choice(strategy, STRATEGIES, "strategy")
-    if assigned is not None:
-        return dict(strategy=strategy, assigned=True, candidates=[graph.explain(assigned)], missing=[])
+CONTEXT_INPUTS = ("owner evidence", "round report")
+
+
+def missing_inputs(graph, run, owner=None, priority=None):
     missing = list(run["missingInputs"])
     if owner is not None:
         selections(owner, graph.rows, "owner path")
@@ -32,6 +30,16 @@ def rank(graph, run, assigned=None, owner=None, priority=None):
         check(priority, "Empty round priorities.")
         if "round report" in missing:
             missing.remove("round report")
+    return missing
+
+
+def rank(graph, run, assigned=None, owner=None, priority=None):
+    """Signals express preferences only. Never change eligibility or the saved strategy."""
+    strategy = run["searchStrategy"]
+    choice(strategy, STRATEGIES, "strategy")
+    if assigned is not None:
+        return dict(strategy=strategy, assigned=True, candidates=[graph.explain(assigned)], missing=[])
+    missing = missing_inputs(graph, run, owner, priority)
     if missing:
         return dict(strategy=strategy, assigned=False, candidates=[], missing=missing)
     owned = set(owner or [])

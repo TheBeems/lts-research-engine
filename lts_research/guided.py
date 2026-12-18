@@ -80,8 +80,6 @@ def describe(root, db, subject, target):
             "Preview setup codex or a side-by-side upgrade. Preserve personal files.")
     if prefs["tokens"] is None:
         add("budget", "blocked", "No approved token ceiling.", "Use configure --tokens N once.")
-    if run["missingInputs"] and not target:
-        add("inputs", "blocked", ", ".join(run["missingInputs"]), "Supply the required strategy inputs.")
     catalogue = None
     sqlite_allowed = any("sqlite" in [route.get("primary"), *route.get("fallbacks", [])]
                          for role in access["roles"].values()
@@ -95,6 +93,9 @@ def describe(root, db, subject, target):
         except (sqlite3.Error, OSError, ValueError, ConfigError, TypeError):
             add("catalogue", "warning", "Unusable local listing.", "Rebuild into a new file before use.")
     if subject == "math":
+        from .planning import CONTEXT_INPUTS, missing_inputs
+        from .targets import Graph
+        missing = [] if target else run["missingInputs"]
         source = project.local(root, "workspace/current.json")
         if not source.is_file():
             add("evidence", "required", "No current evidence staged for the isolated lead.",
@@ -105,11 +106,17 @@ def describe(root, db, subject, target):
             try:
                 packet = parse(source.read_bytes())
                 current = 0 <= time()-packet["observedAt"] <= 300
+                if current and missing:
+                    missing = missing_inputs(Graph(packet["snapshot"]), run, **packet.get("context", {}))
             except (OSError, ValueError, ConfigError, TypeError, KeyError):
                 current = False
             add("evidence", "ok" if current else "required",
                 "Recent capture. Screening pending." if current else "Stale or invalid capture.",
                 "Recheck the exact assignment and current upstream evidence.")
+        if missing:
+            # A managed controller supplies contextual evidence at selection, after discovery.
+            status = "blocked" if set(missing).difference(CONTEXT_INPUTS) else "required"
+            add("inputs", status, ", ".join(missing), "Supply strategy inputs in the staged or managed packet.")
         from .target_cli import require_snapshot
         try:
             require_snapshot(access, "scout")

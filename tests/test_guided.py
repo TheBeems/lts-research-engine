@@ -250,6 +250,19 @@ class Guided(unittest.TestCase):
         with self.assertRaises(ConfigError):
             stage(self.root,SHA,{1:rows},1,records,0)
 
+    def test_context_can_arrive_at_managed_selection(self):
+        setup.install(self.root,self.opts)
+        with Store(project.settings(self.root)) as db:
+            db.bind(dict(searchStrategy="balanced"), action="select")
+        status = self.cli("--project",self.root,"ready")
+        self.assertEqual(next(c["status"] for c in status["checks"] if c["code"]=="inputs"),"required")
+        data = packet() | dict(context=dict(owner=["catalogue/beta"],priority=["last"]))
+        req = dict(session="sid",action="select",balance=66,measuredAt=time(),drained=True,
+                   finalTurn="first",evidence=data)
+        out = self.stream(None,[hello(), *turn(), req,
+                    dict(action="close",session="sid",balance=65,finalTurn="first",drained=True)])
+        self.assertEqual(out[4]["research"]["target"],"catalogue/beta")
+
     def test_isolated_lead_with_real_meter_and_simulated_transport(self):
         from contextlib import contextmanager
         from lts_research.lead import conduct
@@ -289,10 +302,24 @@ class Guided(unittest.TestCase):
             yield Fake()
 
         with Store(project.settings(self.root)) as db:
+            for strategy in ("own-tree-close", "balanced"):
+                db.bind(dict(searchStrategy=strategy), action="select")
+                status = guided.describe(self.root,db,"math",None)
+                self.assertEqual(status["status"],"awaiting-host")
+                with self.assertRaisesRegex(ConfigError, "missing ranking evidence"):
+                    conduct(self.root,db,status,False,self.fail,self.fail)
+            p["context"] = dict(owner=["catalogue/beta"],priority=["last"])
+            (self.root/"workspace/current.json").write_bytes(canonical(p))
+            for strategy in ("own-tree-close", "balanced"):
+                db.bind(dict(searchStrategy=strategy), action="select")
+                status = guided.describe(self.root,db,"math",None)
+                self.assertFalse(any(c["code"] == "inputs" for c in status["checks"]))
+                self.assertEqual(status["status"],"awaiting-host")
             for name,total in [(None,260),("beta",140)]:
                 status = guided.describe(self.root,db,"math",name)
                 out = []
                 self.assertEqual(conduct(self.root,db,status,False,out.append,fake),0)
                 self.assertEqual(out[-1]["tokens"],total)
+                self.assertEqual(out[-1]["target"],"catalogue/beta")
                 self.assertTrue(out[-1]["closed"])
                 self.assertTrue((self.root/"reports"/(out[-1]["session"]+".json")).is_file())

@@ -21,6 +21,7 @@ INSTRUCTIONS = (
 def conduct(root, db, data, archive_authorized, emit, connector=None):
     """The calling agent supplies current, authorized public evidence. Never read arbitrary prompts."""
     from .probe_host import connect
+    deadline = monotonic()+data["policy"]["seconds"]
     check(not data["privateAutoPR"] or archive_authorized,
           "The configured private PR needs separate authorization before starting.")
     source = local(root, "workspace/current.json")
@@ -36,9 +37,12 @@ def conduct(root, db, data, archive_authorized, emit, connector=None):
                                                for row in graph.rows.values()), "Live input required.")
     assigned = managed.resolve(graph, data["target"])
     run = db.bind({})
+    if not assigned:
+        pool = rank(graph, run, **packet.get("context", {}))
+        check(not pool["missing"], "Supply missing ranking evidence before opening the lead.")
     prefs = data["policy"]
     model, effort = data["lead"]["model"], data["lead"]["reasoningEffort"]
-    deadline = monotonic()+prefs["seconds"]
+    check(monotonic() < deadline, "No research time remains after preparing the pool.")
     with (connector or connect)((model,), (effort,)) as host:
         opening, reset = allowance(host.limits())
         check(opening > prefs["reserve"] and reset > time(), "Reserve reached or stale allowance.")
@@ -86,7 +90,6 @@ def conduct(root, db, data, archive_authorized, emit, connector=None):
 
         try:
             if not assigned:
-                pool = rank(graph,run,**packet.get("context",{}))
                 candidates = [i["id"] for i in pool["candidates"] if i["progress"] == "open"][:5]
                 if not candidates:
                     close(None)
