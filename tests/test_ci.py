@@ -59,7 +59,8 @@ class DeliveryChecks(unittest.TestCase):
             change("README.md")
             with self.assertRaises(subprocess.CalledProcessError):
                 scope()
-            for path in ("examples/research/AGENTS.md", "docs/demo.py", ".github/workflows/ci.yml"):
+            for path in ("lts_research/templates/research/AGENTS.md", ".agents/skills/lts-research/SKILL.md",
+                         "docs/demo.py", ".github/workflows/ci.yml"):
                 log.write_text(log.read_text() + "Change\n")
                 change(path)
                 self.assertEqual(scope(), "full=true")

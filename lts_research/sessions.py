@@ -383,6 +383,12 @@ def _transition(db, root, action, req, clock):
             if action in ("start", "discover"):
                 check(state is None or state["closed"], "Close the previous session.")
                 state = opening(run, req, now, action == "discover")
+                from .onboarding import POLICY, policy
+                if local(root, POLICY).exists():
+                    limits = policy(root)
+                    check(limits["tokens"] is not None and state["tokens"] <= limits["tokens"]
+                          and state["reserve"] >= limits["reserve"] and req["seconds"] <= limits["seconds"],
+                          "Session exceeds the saved limits. Check configure and ready.")
                 from .shared import config
                 binding = config(root)
                 if binding:

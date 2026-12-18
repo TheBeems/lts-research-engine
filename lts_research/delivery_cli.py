@@ -18,6 +18,9 @@ from .verification import UPSTREAM, backoff, positive
 
 def commands(groups):
     actions = groups.add_parser("delivery").add_subparsers(dest="action", required=True)
+    prep = actions.add_parser("prepare", help="prepare a supervised individual PR handoff without publishing")
+    prep.add_argument("spec", type=Path)
+    prep.add_argument("evidence", type=Path)
     actions.add_parser("track").add_argument("spec", type=Path)
     actions.add_parser("status")
     resume = actions.add_parser("resume")
@@ -134,6 +137,58 @@ def journal(root, action, arg=None, *, get=None, clock=time):
         return state
 
 
+def handoff(root, spec, evidence, get, clock=time):
+    """Recheck the proposed file and remote branch. The lead controls public writes."""
+    from .onboarding import policy
+    from .shared import config
+    from .screen import sha
+    check(policy(root)["publicSubmission"], "Public submission disabled for this project.")
+    expected = blob(root, spec)
+    fields(evidence, ("revision", "observedAt", "leaseUntil", "target", "review", "screen",
+                      "deskClear", "workflowSafe", "protocolCurrent", "authorized", "stop"),
+           ("archive",))
+    now = clock()
+    check(0 <= now-evidence["observedAt"] <= 300 and now < evidence["leaseUntil"]
+          and evidence["stop"] is False and all(evidence[k] is True for k in
+          ("authorized", "protocolCurrent", "deskClear", "workflowSafe")),
+          "Check authority, protocol, lease, STOP, desk and workflow triggers.")
+    from .targets import path_parts
+    base = ".".join(path_parts(evidence["target"])[1:])
+    path = spec["path"]
+    check(path == "proofs/"+base+".lean" or re.fullmatch("reductions/"+re.escape(base)+r"\.R[1-9][0-9]*\.lean",path),
+          "Wrong target path.")
+    revision = sha(evidence["revision"])
+    from .archive_cli import review
+    review(evidence["review"], path, local(root,spec["file"]).read_bytes())
+    check(evidence["review"]["revision"] == revision, "Review revision changed.")
+    if config(root):
+        gate = evidence.get("archive", {})
+        check(gate.get("archiveVerified") is True and gate.get("path") == path
+              and gate.get("sha256") == spec["sha256"] and sha(gate.get("merge")),
+              "Verify the exact private archive before delivery.")
+    from .managed import choose
+    with Store(local(root, ".lts/settings")) as db:
+        run = db.bind({})
+    check(evidence["screen"]["main"] == revision, "Refresh delivery evidence.")
+    decision, _ = choose(root, run, evidence["target"], evidence["screen"])
+    check(decision, "Target screening blocked delivery.")
+    state = journal(root, "track", spec)
+    check(state["stage"] != "closed" and not state["pr"] and state["nextRead"] <= now,
+          "Reconcile the existing delivery before proceeding.")
+    check(inspect(spec, expected, state, get)[0] == "repeat-preflight", "Reconcile the exact PR or fork head.")
+    comparison = get(UPSTREAM, "compare/"+revision+"..."+spec["head"])
+    files = comparison["files"]
+    check(comparison["merge_base_commit"]["sha"] == revision and len(files) == 1
+          and files[0]["filename"] == path and files[0]["status"] == "added"
+          and files[0]["sha"] == expected, "Require a single exact added file on current main.")
+    check(get(UPSTREAM, "git/ref/heads/main")["object"]["sha"] == revision
+          and clock() < evidence["leaseUntil"] and clock()-evidence["observedAt"] <= 300,
+          "Main or lease changed. Repeat preflight.")
+    return dict(publicSubmission=True, submitted=False, origin="original", batch=False, key=state["key"],
+                repository=UPSTREAM, base="main", head=spec["owner"]+":"+spec["branch"],
+                sha=spec["head"], path=path, sha256=spec["sha256"], action="lead-individual-pr")
+
+
 def execute(args):
     check(args.project, "Select a private project.")
     def permissions():
@@ -145,6 +200,8 @@ def execute(args):
         authorize_read(permissions)
         return parse(github(url, repository=repo))
     access = permissions()
+    if args.action == "prepare":
+        return handoff(args.project, parse(args.spec.read_bytes()), parse(args.evidence.read_bytes()), read)
     if args.action == "resume":
         authorize_read(access)
     arg = parse(args.spec.read_bytes()) if args.action == "track" else getattr(args, "key", None)

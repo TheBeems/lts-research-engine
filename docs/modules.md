@@ -1,6 +1,6 @@
 # Selecting modules
 
-[Design](../DESIGN.md) · [Example profiles](../examples/profiles.json) · [Evidence and alternatives](evidence.md)
+[Design](../DESIGN.md) · [Example profiles](../lts_research/templates/profiles.json) · [Evidence and alternatives](evidence.md)
 
 The CLI implements settings, permission previews and run selection. The [local browser editor](sprint-10b.md) shares these settings. Live model dispatch remains planned. Preview results reflect declarations only. No adapters, models or credentials are probed.
 
@@ -77,7 +77,7 @@ The editor shows plain names first and technical IDs under details. The CLI and 
 
 * Keep user profiles under the user's local application configuration directory, separate from the Vault and the repository. Saving settings works even with `storage: none`. Store stable ID, display name, revision, schema version and selected settings. Store no tokens, credentials, proof contents or machine-specific command lines.
 * Built-in templates are immutable. Copying produces an independent personal profile. Validate before an atomic save. Reject an empty or conflicting name and detect a stale edit. Rename retains the ID. Support duplicate, reset to the source template, export, import and delete with explicit confirmation. Deleting a profile preserves research history and the record of past runs.
-* Schema v2 uses the [three examples](../examples/profiles.json). Preserve older v1 selections by importing each as a personal copy with Lean off. Surface unknown providers for repair. Never silently replace a user's settings with the closest template. Imported profiles start with local execution off, even if it was enabled on the source machine.
+* Schema v2 uses the [three examples](../lts_research/templates/profiles.json). Preserve older v1 selections by importing each as a personal copy with Lean off. Surface unknown providers for repair. Never silently replace a user's settings with the closest template. Imported profiles start with local execution off, even if it was enabled on the source machine.
 * A run binds the profile ID, revision and effective configuration digest. Ordinary edits affect the next run. Stopping an active module or revoking permission cancels its pending operations and invalidates affected routes immediately.
 
 ### Independent run choices

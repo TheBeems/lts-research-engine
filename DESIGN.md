@@ -27,7 +27,7 @@ The templates do not start agents. **Local Lean execution defaults to off for ev
 
 ### Agent orchestration
 
-The [orchestration contract](docs/orchestration.md) separates the platform-independent scheduler from host adapters. [Solo](examples/teams/solo.json) uses one lead. [Balanced](examples/teams/balanced.json), the proposed default, allows two concurrent specialists. [Advanced](examples/teams/advanced.json) allows four. A larger roster adds options. Start workers only when a distinct question warrants the cost.
+The [orchestration contract](docs/orchestration.md) separates the platform-independent scheduler from host adapters. [Solo](lts_research/templates/teams/solo.json) uses one lead. [Balanced](lts_research/templates/teams/balanced.json), the proposed default, allows two concurrent specialists. [Advanced](lts_research/templates/teams/advanced.json) allows four. A larger roster adds options. Start workers only when a distinct question warrants the cost.
 
 The lead retrieves prior work first, reserves a shared budget and branches only on independent questions. Use deterministic tools for routine work. Check formal feasibility before expensive computation. Give authors concise task briefs and reviewers a clean context. Preserve unresolved independent checks in Solo. On a failed premise, cancel affected tasks and retain their useful evidence and costs.
 

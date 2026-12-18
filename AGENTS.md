@@ -1,5 +1,7 @@
 # Working on LTS Research Engine
 
+For **Install LTS Research** use [.agents/skills/lts-install/SKILL.md](.agents/skills/lts-install/SKILL.md). For **Start LTS research** or an assigned problem use [.agents/skills/lts-research/SKILL.md](.agents/skills/lts-research/SKILL.md) in the selected private project. Keep live work outside this checkout. The following rules cover engine development.
+
 Build a local research assistant that helps people reach independently verified results with less time and fewer tokens. Use English for project files, diagnostics, commits and reviews. Work from this repository's root.
 
 ## Before editing

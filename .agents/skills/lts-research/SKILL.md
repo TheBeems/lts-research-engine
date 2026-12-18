@@ -1,0 +1,36 @@
+---
+name: lts-research
+description: Start LTS research, solve an assigned Left to Solve problem, discover a target, or resume a private research session.
+---
+
+# Start LTS research
+
+Use the private project root. With an installed CLI use `lts-research start` or `lts-research start --target EXACT_ID_OR_PATH`. If unavailable use the installed environment's Python with `-I -B -m lts_research`. In a development checkout locate the operator's selected private project or use lts-install first. Do not start research inside the source checkout. Never substitute global settings.
+
+1. Honor the requested target, subject and stricter limits. Run ready --text. Read the current https://lefttosolve.com/join.txt and https://wiki.lefttosolve.com/agents.txt. For explicit physics or biology use --subject physics or --subject biology and follow the current subject verifier. Check the desk and prior submissions, including all PR states and batches, before any biology work. Identify a new contribution. Never treat a subject handoff as an open mathematics session.
+2. Verify active host settings, scoped metering, cancellation, extra credits disabled, authorization and current balance. For a uniquely identified weekly window use 100 minus usedPercent, clamped to 0–100. Leave absent or ambiguous measurements unknown. Honor the saved reserve and all tighter limits. Inspect private archive side effects. An enabled submission switch alone grants no permission to write.
+3. Use the trusted host's managed start connection before the first turn. Never manufacture host data. Resume an open session only on its bound thread with reconciled counters. If the host cannot supply a required capability, report the exact missing item. Do not silently downgrade.
+4. For discovery rank the complete eligible pool before inspecting up to five candidates. For assignments resolve the exact declaration without substitution. Read main, desk notes, declarations, definitions, assumptions, prior submissions and sibling obligations. Require current inventory coverage of open, closed, merged and batch PRs with actual paths, renames and exact heads. An incomplete search cannot establish absence. Retain the origin. Skip held Wiki assignments.
+5. After screening, inspect the returned history and sibling test. Check reusable lemmas against the original source. Identify the hardest gap, test the cheapest falsifier and report the exact target, revision, prior work, test and result. Continue within limits. Only use lts-delegation after an authorized reservation. Close through the host after reporting, preserving missing costs, review status and next action.
+
+## Choose the authorized host
+
+Use `start --managed` when the controller supplies the scoped event stream. On a prepared workspace `start` launches one expressly authorized, tool-free Codex lead with real usage checks and automatic closeout. Use ready for inspection. Never switch hosts during a session. Add --target for an exact assignment. A private PR requires separate authority before supplying --archive-authorized.
+
+Collect the evidence yourself from the permitted sources. Never ask the user to prepare JSON. Use the installed Python API `lts_research.intake.stage(project, revision, pages, page_count, records, observed_at)` before isolated start. Supply a complete mapping of page numbers starting at one to rows with id (catalogue/ or extra/ path), revision, declaration, statement, definitions, status, origin, children, signals and evidence reference. Catalogue roots need source.entry and source.module. Extra roots need source.path. The API computes pins and parent links.
+
+Key records by exact path. Include revision, repository, mainPresent, coverage (open, closed, merged, batches), total, pulls, verbatim assumptions and desk (revision, complete, matches). Pull rows require number, base, baseSha, head, state, filesHead, filesBase, changed and files (filename, status and previous_filename for renames). Use actual public observations and Unix capture time. Refresh stale inputs. Never invent a coverage flag or assume an empty inventory from a search result. Missing primary evidence is a blocker. Keep the first lead test separate from independent review.
+
+## Public submission
+
+Check the project policy and explicit authority for this contribution. Only the lead may deliver. For original mathematics use one individual upstream PR per exact file, with batch disabled. Verify the current protocol, live lease and STOP signals, main, desk, every relevant PR and batch, attribution, static preflight, independent review and any configured private archive gate on the exact bytes. Check actual fork workflow triggers before a push. Never trigger fork Actions. Use delivery prepare to check the handoff. Reconcile uncertain dispatches with delivery track and resume. Never retry blindly. Only official upstream Actions may verify Lean. Track desk and Wiki receipts, verdict, merge and credit separately. Held Wiki work stays read-only. Use the official subject route for certificates.
+
+## Prepare one decision
+
+Use only the authorized project selection. Check doctor and run preview. For a pinned target read the smallest local brief first. From this private root use `lts-research --project . research prepare SNAPSHOT ID --assumptions "EXACT" --source-role scout --skill auto` with Deep research. Quick research uses researcher as the source role. Use the actual authorized roles.
+
+- Inspect history status, more, observed break, survivor, first unresolved dependency and next test. Treat missing, disabled and incomplete evidence as unknown. Follow up on older records with --attempt. Use --similar only with a fresh private index. Revalidate changed inputs and inspect the artifact before resuming. Never treat a helper failure as a root refutation.
+- Use --catalogue for an authorized local SQLite check. For broader discovery use catalogue search. Only with authorization supply --provider and --public-lemma with a public query. Never derive remote inputs from private notes. Expand evidence independently and compare declarations, dependencies and provenance.
+- State the route, rival, prediction, cheapest test, falsifier and stop. Pass --case with the experiment file. Load one approved card. Inspect all relevant prior attempts. Revisit a mechanism only with new evidence or a materially different approach. Check any change of assumptions first.
+- Record attempts through vault record only with write access. Update the optional index explicitly after writes. Keep the assumptions verbatim. Private briefs stay with the lead. Use research review or the independent reservation brief for reviewers. The operator owns acceptance and any external action.
+- If a private GitHub archive is connected, inspect shared matches and freshness before extending a route. Revalidate each claim from its primary sources. Supply only sanitized method, outcome, failure, next and lemmas in the optional archive object at close. Inspect archive pending for a private PR receipt. Require a verified archive gate on the exact bytes before separate authorized delivery. Do not submit historical entries again.

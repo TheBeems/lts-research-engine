@@ -1,0 +1,262 @@
+from io import BytesIO, StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import time
+import json
+import unittest
+from unittest.mock import patch
+
+from lts_research import guided, managed, onboarding as setup, project, sessions
+from lts_research.cli import main
+from lts_research.config import MODELS, ConfigError, fingerprint
+from lts_research.delivery_cli import blob, handoff
+from lts_research.ledger import canonical, digest
+from lts_research.store import Store
+from lts_research.target_fixture import document, record
+from lts_research.verification import UPSTREAM
+from tests.test_meter import event, totals
+
+SHA = "a"*40
+
+
+def packet():
+    rows = [record("catalogue/"+k, revision=SHA, signals=["last"]) for k in ("alpha","beta")]
+    data = document(rows) | dict(revision=SHA)
+    inventories, desk, assumptions = {}, {}, {}
+    for row in rows:
+        key = row["id"]
+        inventories[key] = dict(repository=UPSTREAM, revision=SHA, snapshot=fingerprint(data),
+                                target=key, path="proofs/"+key.split("/")[1]+".lean", mainPresent=False,
+                                coverage=dict(open=True, closed=True, merged=True, batches=True), total=0, pulls=[])
+        desk[key] = dict(complete=True, matches=[], revision=SHA)
+        assumptions[key] = "0 < n"
+    return dict(snapshot=data, inventories=inventories, desk=desk, main=SHA,
+                assumptions=assumptions, observedAt=time())
+
+
+def hello():
+    host = dict(models={k: list(v) for k,v in MODELS.items()}, limit=4, thread="lead",
+                model="gpt-6.3-astra", effort="high", isolated=True, cancellation=True,
+                extraCreditsDisabled=True)
+    return dict(authorized=True, freshThread=True, meterConnected=True, host=host, protocolChecked=True,
+                balance=80, measuredAt=time())
+
+
+def turn(name="first", n=120):
+    return [event("lead", name, k, totals(n)) for k in ("start", "usage", "completed")]
+
+
+class Guided(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()/"private project"
+        self.other = self.root.with_name("copy")
+        self.opts = dict(tokens=65000)
+
+    def cli(self, *args, expected=0):
+        with patch("sys.stdout", new_callable=StringIO) as out, patch("sys.stderr", new_callable=StringIO) as err:
+            self.assertEqual(main(list(map(str, args))), expected, err.getvalue())
+            return json.loads(out.getvalue()) if out.getvalue() else None
+
+    def test_install_default_preview_idempotency_and_policy(self):
+        self.cli("install", self.root, "--preview")
+        self.assertFalse(self.root.exists())
+        self.assertTrue(self.cli("install", self.root)["created"])
+        self.assertFalse(self.cli("install", self.root)["created"])
+        args = ("--project",self.root)
+        self.assertTrue(self.cli(*args,"doctor")["publication"])
+        self.assertIn("budget",[c["code"] for c in self.cli(*args,"ready",expected=2)["checks"]])
+        self.cli(*args,"configure","--tokens","65000")
+        data = self.cli(*args,"ready")
+        self.assertEqual((data["profile"],data["team"],data["policy"]["reserve"]),("Research","Balanced",30))
+        self.assertEqual(data["status"],"awaiting-host")
+        self.assertTrue(data["delegation"]["review500Fits"])
+        self.assertFalse(data["publicAuthorized"])
+        self.assertIsNone(setup.last(self.root))
+        self.assertEqual(self.cli(*args,"start",expected=2)["status"],"awaiting-host")
+        capped = self.cli(*args,"start","--seconds","120","--reserve","40","--tokens","5000",expected=2)
+        self.assertEqual((capped["policy"]["seconds"],capped["policy"]["reserve"]),(120,40))
+        self.assertFalse(capped["delegation"]["review500Fits"])
+        self.assertEqual(setup.policy(self.root)["seconds"],3600)
+        self.assertIsNone(setup.last(self.root))
+        self.cli(*args, "configure", "--public-submission", "disabled")
+        self.assertFalse(self.cli(*args,"doctor")["publication"])
+        self.cli(*args,"configure","--reserve","-1",expected=1)
+        self.assertEqual(setup.policy(self.root)["reserve"],30)
+        for k,v in setup.skills().items():
+            self.assertEqual((self.root/k).read_bytes(),v)
+
+    def test_legacy_and_subject_routes(self):
+        project.initialize(self.root)
+        status = self.cli("--project",self.root,"ready",expected=2)
+        self.assertTrue({"history","setup","atlas"} <= {x["code"] for x in status["checks"]})
+        setup.install(self.other, self.opts)
+        for name in ("biology","physics"):
+            route = self.cli("--project",self.other,"start","--target",name+"/123",expected=2)
+            self.assertEqual(route["subject"],name)
+            self.assertIn("duplicates",[r["code"] for r in route["checks"]])
+        self.assertIsNone(setup.last(self.other))
+
+    def test_side_by_side_and_conflict(self):
+        setup.install(self.root,self.opts)
+        custom = self.root/"reports/operator.md"
+        custom.write_text("custom")
+        before = (self.root/".lts/settings/settings.sqlite3").read_bytes()
+        self.assertFalse(setup.upgrade(self.root,self.other,{},False)["applied"])
+        self.assertFalse(self.other.exists())
+        self.assertTrue(setup.upgrade(self.root,self.other,{},True)["applied"])
+        self.assertEqual((self.other/"reports/operator.md").read_text(),"custom")
+        self.assertEqual(before,(self.root/".lts/settings/settings.sqlite3").read_bytes())
+        (self.root/".agents/skills/lts-research/SKILL.md").write_text("mine")
+        dest = self.root.with_name("new")
+        self.assertTrue(setup.upgrade(self.root,dest,{},True)["conflicts"])
+        self.assertFalse(dest.exists())
+
+    def stream(self, data, messages, expected=0):
+        out = []
+        with Store(project.settings(self.root)) as db:
+            meta = guided.describe(self.root,db,"math",data)
+            stream = BytesIO(b"".join(canonical(m)+b"\n" for m in messages))
+            with patch("lts_research.sessions.uuid4") as uuid:
+                uuid.return_value.hex = "sid"
+                self.assertEqual(managed.serve(self.root,db,meta,stream,out.append),expected)
+        return out
+
+    def test_discovery_reject_then_select_measure_close(self):
+        setup.install(self.root,self.opts)
+        p = packet()
+        p["desk"]["catalogue/alpha"]["matches"]=[123]
+        req = dict(session="sid",action="select",balance=66,measuredAt=time(),drained=True,
+                   finalTurn="first", evidence=p)
+        out = self.stream(None,[hello(), *turn(), req,*turn("second",200),
+                    dict(action="close",session="sid",balance=65,finalTurn="second",drained=True)])
+        research = out[4]["research"]
+        self.assertEqual(research["target"], "catalogue/beta")
+        self.assertEqual(research["prior"]["status"],"empty")
+        self.assertEqual(len(research["rejected"]),1)
+        self.assertFalse(research["firstTest"]["verified"])
+        self.assertEqual(out[-1]["tokens"],220)
+        self.assertTrue(out[-1]["closed"])
+
+    def test_assignment_resume_no_duplicate_or_substitution(self):
+        setup.install(self.root,self.opts)
+        p = packet()
+        p["inventories"]["catalogue/alpha"]["coverage"]["batches"]=False
+        self.stream("alpha",[hello() | dict(evidence=p)],2)
+        self.assertIsNone(setup.last(self.root))
+        out = self.stream("beta",[hello() | dict(evidence=p),*turn()],2)
+        self.assertEqual(out[0]["research"]["target"],"catalogue/beta")
+        with self.assertRaises(ConfigError):
+            self.stream("beta",[hello()])
+        out = self.stream("catalogue/beta",[hello() | dict(resume="sid"),
+                  dict(action="close",session="sid",balance=40,finalTurn="first",drained=True)])
+        self.assertTrue(out[0]["resumed"])
+        self.assertEqual(out[-1]["tokens"],140)
+
+    def test_refuse_stale_unmetered_unauthorized_and_over_budget(self):
+        setup.install(self.root,self.opts)
+        for bad in [dict(balance=30),dict(authorized=False),dict(measuredAt=0),dict(meterConnected=False),
+                    dict(protocolChecked=False),dict(freshThread=False)]:
+            with self.assertRaises(ConfigError):
+                self.stream(None,[hello() | bad])
+        with self.assertRaises(ConfigError):
+            self.stream("alpha",[hello() | dict(evidence=packet()|dict(observedAt=0))])
+        with Store(project.settings(self.root)) as db, self.assertRaises(ConfigError):
+            sessions.transition(db,self.root,"discover",dict(host=hello()["host"], authorized=True,seconds=600,
+                                balance=90,reserve=10,tokens=65000,limit=1,leadTokens=100))
+        self.assertIsNone(setup.last(self.root))
+
+    def test_supervised_public_route(self):
+        setup.install(self.root,self.opts)
+        raw = b"theorem main : True := trivial\n"
+        (self.root/"proofs/alpha.lean").write_bytes(raw)
+        spec = dict(owner="example",branch="work/test",head="b"*40,origin="original",
+                    path="proofs/alpha.lean",file="proofs/alpha.lean",sha256=digest(raw))
+        review = dict(path=spec["path"],sha256=spec["sha256"],revision=SHA,author="author",reviewer="other",
+                      review="approved",scope="exact",verification="static")
+        e = dict(authorized=True,observedAt=time(),leaseUntil=time()+300,target="catalogue/alpha",
+                 revision=SHA,review=review,screen=packet(),deskClear=True,workflowSafe=True,
+                 protocolCurrent=True,stop=False)
+        def get(repo,url):
+            if url.startswith("pulls?"):
+                return []
+            if url.startswith("compare/"):
+                return dict(merge_base_commit=dict(sha=SHA),files=[
+                    dict(filename=spec["path"],status="added",sha=blob(self.root,spec))])
+            if url == "git/ref/heads/main":
+                return dict(object=dict(sha=SHA))
+            return dict(ref="refs/heads/work/test",object=dict(sha=spec["head"]))
+        result = handoff(self.root,spec,e,get)
+        self.assertFalse(result["submitted"] or result["batch"])
+        for bad in [dict(authorized=False),dict(leaseUntil=0),dict(stop=True),dict(workflowSafe=False),
+                    dict(review=review|dict(reviewer="author"))]:
+            with self.assertRaises(ConfigError):
+                handoff(self.root,spec,e|bad,get)
+        setup.save(self.root,setup.policy(self.root)|dict(publicSubmission=False))
+        with self.assertRaises(ConfigError):
+            handoff(self.root,spec,e,get)
+
+    def test_agent_intake_preserves_real_coverage_and_pins(self):
+        from lts_research.intake import stage
+        setup.install(self.root,self.opts)
+        p = packet()
+        records = {}
+        for k,r in p["inventories"].items():
+            records[k] = {field:r[field] for field in ("revision","repository","mainPresent","coverage","total","pulls")}
+            records[k].update(desk=p["desk"][k],assumptions=p["assumptions"][k])
+        rows = p["snapshot"]["pages"][0]["rows"]
+        rows[0].pop("pin")
+        stage(self.root,SHA,{1:rows},1,records,p["observedAt"])
+        self.assertEqual(json.loads((self.root/"workspace/current.json").read_bytes()),p | {
+            "snapshot":packet()["snapshot"]})
+        with self.assertRaises(ConfigError):
+            stage(self.root,SHA,{1:rows},2,records,p["observedAt"])
+        with self.assertRaises(ConfigError):
+            stage(self.root,SHA,{1:rows},1,records,0)
+
+    def test_isolated_lead_with_real_meter_and_simulated_transport(self):
+        from contextlib import contextmanager
+        from lts_research.lead import conduct
+        from lts_research.targets import row_pin
+        setup.install(self.root,self.opts)
+        p = packet()
+        for row in p["snapshot"]["pages"][0]["rows"]:
+            row["evidence"] = "primary/example"
+            row["pin"] = row_pin(row)
+        for inventory in p["inventories"].values():
+            inventory["snapshot"] = fingerprint(p["snapshot"])
+        (self.root/"workspace/current.json").write_bytes(canonical(p))
+
+        class Fake:
+            count = 0
+
+            def limits(self):
+                return dict(rateLimits=dict(credits=dict(hasCredits=False),
+                            secondary=dict(usedPercent=25,windowDurationMins=10080,resetsAt=int(time())+3600)))
+
+            def start(self,*args):
+                return "lead"
+
+            def turn(self,thread,model,effort,prompt,limit):
+                self.count += 1
+                name = str(self.count)
+                for message in turn(name, self.count*120):
+                    self.on_event(message)
+                return dict(id=name, model=model, effort=effort, answer="Synthetic test.")
+
+            def interrupt(self):
+                pass
+
+        @contextmanager
+        def fake(*args):
+            yield Fake()
+
+        with Store(project.settings(self.root)) as db:
+            for name,total in [(None,260),("beta",140)]:
+                status = guided.describe(self.root,db,"math",name)
+                out = []
+                self.assertEqual(conduct(self.root,db,status,False,out.append,fake),0)
+                self.assertEqual(out[-1]["tokens"],total)
+                self.assertTrue(out[-1]["closed"])
+                self.assertTrue((self.root/"reports"/(out[-1]["session"]+".json")).is_file())

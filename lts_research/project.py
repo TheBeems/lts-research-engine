@@ -4,7 +4,7 @@ from pathlib import Path
 import sqlite3
 import stat
 
-from .codex_preview import BASE
+from .codex_preview import BASE, SKILLS
 from .config import check, parse
 from .ledger import canonical, digest
 from .store import Store
@@ -19,7 +19,7 @@ def commands(root, groups):
     access = root.add_mutually_exclusive_group()
     access.add_argument("--config-dir", type=Path)
     access.add_argument("--project", type=Path, help="use only this research workspace")
-    init = groups.add_parser("init", help="create a private project at an unused path")
+    init = groups.add_parser("init", help="minimal local project without Codex setup. Use install for research")
     init.add_argument("directory", type=Path)
     init.add_argument("--pilot", action="store_true", help="select Deep research and initialize history")
     groups.add_parser("doctor", help="check the project locally without probing services")
@@ -27,6 +27,7 @@ def commands(root, groups):
 
 def local(root, name):
     """Reject links, junctions and redirection at every project path component."""
+    check(not Path(name).anchor, "Expected a project-relative path.")
     path = root
     for part in Path(name).parts:
         check(part not in ("..", ".") and Path(part).name == part, "Invalid project path.")
@@ -55,9 +56,10 @@ def initialize(directory, pilot=False):
         (root/name).mkdir(mode=0o700, parents=True, exist_ok=False)
     content = GUIDE.read_text(encoding="utf-8").encode()
     (root/"AGENTS.md").write_bytes(content)
-    skill = root/".agents/skills/lts-research"
-    skill.mkdir(mode=0o700)
-    (skill/"SKILL.md").write_bytes((BASE/"research/method.md").read_text("utf-8").encode())
+    for name in ("lts-research", "lts-install"):
+        skill = root/".agents/skills"/name
+        skill.mkdir(mode=0o700)
+        (skill/"SKILL.md").write_bytes((SKILLS/name/"SKILL.md").read_bytes())
     (root/".gitignore").write_bytes(b"*\n")
     with Store(root/".lts/settings") as db:
         run = db.bind({"profileId": "deep-research"} if pilot else {}, action="select")
@@ -89,7 +91,9 @@ def settings(directory):
 
 
 def doctor(directory):
+    from .onboarding import policy
     folder = settings(directory)
+    prefs = policy(directory.resolve())
     with Store(folder) as db:
         check(db.db.execute("PRAGMA quick_check").fetchone() == ("ok",), "Damaged settings.")
         run = db.bind({})
@@ -107,5 +111,6 @@ def doctor(directory):
                 history=history, profile=run["profileId"], team=run["teamId"],
                 mode=run["researchMode"], strategy=run["searchStrategy"],
                 localLean=access["localLean"]["effective"], learning=access["learning"],
-                limitMinutes=60, paidCredits=False, publication=False, providers="unprobed",
+                limitMinutes=prefs["seconds"]/60, paidCredits=False, publication=prefs["publicSubmission"],
+                reserve=prefs["reserve"], tokenCap=prefs["tokens"], providers="unprobed",
                 dispatch=False)

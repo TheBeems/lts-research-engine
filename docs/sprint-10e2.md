@@ -11,7 +11,7 @@ lts-research --project . session --help
 lts-research --project . session status
 ```
 
-The first command launches only an isolated configuration reader. Both preview and probe suppress writes to the project. The second explicitly installs the selected [named agents](https://developers.openai.com/codex/subagents/), local configuration and a [delegation skill](../examples/research/delegation.md). It starts no thread. Reopening the project in Codex requires a separate trust decision. Inspect inherited instructions, tools and permissions. A read-only filesystem alone cannot prevent access to private data or tools. Use an evidence-only context for specialists. If the host cannot enforce this, work alone.
+The first command launches only an isolated configuration reader. Both preview and probe suppress writes to the project. The second explicitly installs the selected [named agents](https://developers.openai.com/codex/subagents/), local configuration and a [delegation skill](../.agents/skills/lts-delegation/SKILL.md). It starts no thread. Reopening the project in Codex requires a separate trust decision. Inspect inherited instructions, tools and permissions. A read-only filesystem alone cannot prevent access to private data or tools. Use an evidence-only context for specialists. If the host cannot enforce this, work alone.
 
 Setup accepts a byte-identical installation and refuses conflicting files. Before changing teams, finish the active session, close Codex and privately back up the generated .codex directory and .agents/skills/lts-delegation. Move only those generated paths aside and repeat setup. Restore the backups with their matching team to roll back. Never replace user-wide configuration.
 

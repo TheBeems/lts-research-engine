@@ -1,6 +1,6 @@
 # 10E.3 · Start with earlier research
 
-Use a [private pilot workspace](sprint-10e1.md). A new workspace includes the [research skill](../examples/research/method.md) in .agents/skills/lts-research. It explains how to prepare a decision, inspect a checkpoint and select a method. Existing projects retain their files. They can still use the commands directly. See [Codex skills](https://developers.openai.com/codex/skills/).
+Use a [private pilot workspace](sprint-10e1.md). A new workspace includes the [research skill](../.agents/skills/lts-research/SKILL.md) in .agents/skills/lts-research. It explains how to prepare a decision, inspect a checkpoint and select a method. Existing projects retain their files. They can still use the commands directly. See [Codex skills](https://developers.openai.com/codex/skills/).
 
 ## Rehearse offline
 

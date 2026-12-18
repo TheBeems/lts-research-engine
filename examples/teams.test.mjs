@@ -5,13 +5,13 @@ import test from 'node:test';
 
 const file = path => new URL(path, import.meta.url);
 const read = path => readFileSync(file(path), 'utf8').replaceAll('\r\n', '\n').trim();
-const loadTeam = id => JSON.parse(read('teams/' + id + '.json'));
+const loadTeam = id => JSON.parse(read('../lts_research/templates/teams/' + id + '.json'));
 const specialists = [
   'ci_reader', 'lean_formalizer', 'proof_reviewer', 'reducer',
   'search_engineer', 'strategist', 'wiki_scout'
 ];
 const run = JSON.parse(read('run.json'));
-const agents = 'codex/.codex/agents/';
+const agents = '../lts_research/templates/codex/agents/';
 
 test('new run selects Balanced and the Advanced example has exactly seven named specialists', () => {
   assert.equal(loadTeam(run.teamId).name, 'Balanced');

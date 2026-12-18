@@ -1,0 +1,220 @@
+"""One project-scoped entry. No ambient profile, passive monitoring or automatic dispatch."""
+from pathlib import Path
+import json
+import shutil
+import sqlite3
+import sys
+
+from . import native, onboarding as setup, project, sessions, shared
+from .config import ConfigError, check
+from .ledger import canonical
+from .reuse import STARTUP, startup
+from .store import Store
+
+SUBJECTS = ("math", "physics", "biology")
+
+
+def commands(groups):
+    for name in ("install", "upgrade", "configure"):
+        cmd = groups.add_parser(name, help={"install": "prepare an isolated research project",
+                                          "upgrade": "preview a side-by-side upgrade",
+                                          "configure": "save a closed project's limits"}[name])
+        if name != "configure":
+            cmd.add_argument("directory", type=Path)
+        if name == "install":
+            cmd.add_argument("--preview", action="store_true")
+            cmd.add_argument("--pages", type=Path, help="complete local public discovery capture")
+        if name == "upgrade":
+            cmd.add_argument("--apply", action="store_true", help="create the new copy")
+        cmd.add_argument("--tokens", type=int, help="approved aggregate token ceiling")
+        cmd.add_argument("--reserve", type=float)
+        cmd.add_argument("--seconds", type=int)
+        cmd.add_argument("--public-submission", choices=("enabled", "disabled"))
+    for name in ("ready", "start"):
+        cmd = groups.add_parser(name, help="check the effective project" if name == "ready"
+                                else "start or resume one authorized round on a metered host")
+        cmd.add_argument("--subject", choices=SUBJECTS)
+        cmd.add_argument("--target")
+        cmd.add_argument("--text", action="store_true", help="readable checklist")
+        if name == "start":
+            cmd.add_argument("--tokens", type=int, help="lower this round's aggregate ceiling")
+            cmd.add_argument("--seconds", type=int, help="shorter deadline for this round")
+            cmd.add_argument("--reserve", type=float, help="raise this round's weekly floor")
+            host = cmd.add_mutually_exclusive_group()
+            host.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
+            host.add_argument("--codex", action="store_true", help="use the isolated Codex lead (default for prepared projects)")
+            cmd.add_argument("--archive-authorized", action="store_true", help="allow the configured automatic private archive PR")
+
+
+def subject_for(subject, target):
+    prefix = (target or "").lower().split("/")[0].split(":")[0]
+    inferred = next((s for s in SUBJECTS if prefix == s or prefix.startswith(s+"-")), None)
+    check(not inferred or subject in (None, inferred), "Conflicting target and subject.")
+    return subject or inferred or "math"
+
+
+def describe(root, db, subject, target):
+    run = db.bind({})
+    access = run["permissions"]
+    prefs = setup.policy(root)
+    info = project.doctor(root)
+    state = setup.last(root)
+    active = state and not state["closed"]
+    checks = []
+
+    def add(code, status, why, action):
+        checks.append(dict(code=code, status=status, reason=why, action=action))
+
+    team = db.get("team", run["teamId"])["settings"]
+    profile = db.get("profile", run["profileId"])["settings"]
+    add("local", "ok", "Project guide and SQLite settings match.", "Use project-local commands.")
+    if active:
+        add("resume", "blocked", "A session is open.", "Reconcile the current thread and session before continuing.")
+    if access["storage"] != "vault" or info["history"] != "ready":
+        add("history", "blocked", "Tracked sessions require writable history.", "Use a guided private installation.")
+    try:
+        native.inspect(root, native.files_for(team))
+        check(all(project.local(root, k).read_bytes() == v for k,v in setup.skills().items()), "Skill mismatch.")
+    except (OSError, ConfigError):
+        add("setup", "blocked", "Codex files or project skills are missing or changed.",
+            "Preview setup codex or a side-by-side upgrade. Preserve personal files.")
+    if prefs["tokens"] is None:
+        add("budget", "blocked", "No approved token ceiling.", "Use configure --tokens N once.")
+    if run["missingInputs"] and not target:
+        add("inputs", "blocked", ", ".join(run["missingInputs"]), "Supply the required strategy inputs.")
+    catalogue = None
+    sqlite_allowed = any("sqlite" in [route.get("primary"), *route.get("fallbacks", [])]
+                         for role in access["roles"].values()
+                         for op, route in role["operations"].items() if op == "problem.search")
+    if sqlite_allowed:
+        catalogue = project.local(root, "workspace/discovery.sqlite")
+    if catalogue and catalogue.is_file():
+        try:
+            proof = setup.smoke(catalogue)
+            add("catalogue", "ok", proof["revision"], "Listing only. Verify the current target separately.")
+        except (sqlite3.Error, OSError, ValueError, ConfigError, TypeError):
+            add("catalogue", "warning", "Unusable local listing.", "Rebuild into a new file before use.")
+    if subject == "math":
+        source = project.local(root, "workspace/current.json")
+        if not source.is_file():
+            add("evidence", "required", "No current evidence staged for the isolated lead.",
+                "The agent collects the pinned sources, desk and PR inventory with intake.stage or uses the managed feed.")
+        else:
+            from .config import parse
+            from time import time
+            try:
+                packet = parse(source.read_bytes())
+                current = 0 <= time()-packet["observedAt"] <= 300
+            except (OSError, ValueError, ConfigError, TypeError, KeyError):
+                current = False
+            add("evidence", "ok" if current else "required",
+                "Recent capture. Screening pending." if current else "Stale or invalid capture.",
+                "Recheck the exact assignment and current upstream evidence.")
+        from .target_cli import require_snapshot
+        try:
+            require_snapshot(access, "scout")
+            check("researcher" in access["roles"], "Missing researcher.")
+        except ConfigError:
+            add("sources", "blocked", "Missing snapshot or research role.", "Select the Research profile.")
+        if not target and run["searchStrategy"] == "one-proof-away":
+            atlas = access["roles"].get("scout", {}).get("operations", {}).get("atlas.list", {})
+            if atlas.get("primary") != "wiki-http":
+                add("atlas", "required", "No live atlas route.", "Supply a complete pinned pool via the managed host.")
+        add("target" if target else "discovery", "required", "Current evidence required.",
+            "Resolve the exact assignment and screen it." if target else "Rank the full pool and screen up to five paths.")
+    else:
+        add("contract", "required", "Use the subject verifier.", f"https://lefttosolve.com/{subject}/verify")
+        add("duplicates", "required", "Check desk, past results and all PR states including batches before work.",
+            "Compare the strongest result and identify a new contribution.")
+    tools = ["git", "gh", "codex"] + (["docker", "curl"] if subject != "math" else [])
+    missing = [name for name in tools if not shutil.which(name)]
+    if missing:
+        add("commands", "warning", "Not on PATH: "+", ".join(missing),
+            "Check the selected host and required subject tools in INSTALL.md.")
+    add("host", "required", "Effective settings, cancellation and scoped counters need host evidence.",
+        "Use the managed host connection. A model catalogue alone is insufficient.")
+    add("balance", "required", "A fresh weekly measurement is required.", "Read the weekly window at the decision.")
+    cfg = shared.config(root)
+    if cfg and cfg["autoPR"]:
+        add("privatePR", "warning", "Close attempts a private archive PR.", "Verify authority before opening.")
+    hold = STARTUP
+    reviewer = run["team"]["workers"].get("proof_reviewer")
+    if reviewer and state:
+        from contextlib import closing
+        path = project.local(root, "vault/sessions.sqlite")
+        with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True)) as ledger:
+            if ledger.execute("SELECT 1 FROM sqlite_master WHERE name='starts'").fetchone():
+                hold = startup(ledger, "proof_reviewer", reviewer)
+    fits = bool(reviewer and reviewer["moduleRole"] and (prefs["tokens"] or 0)//5 >= hold+500)
+    return dict(subject=subject, target=target, project=str(root), profile=profile["name"], team=team["name"],
+                limit=run["team"]["effectiveLimit"], lead=team["lead"], mode=run["researchMode"],
+                strategy=run["searchStrategy"], learning=access["learning"], history=info["history"],
+                policy=prefs, localLean=False, paidCredits=False, publicAuthorized=False,
+                privateAutoPR=bool(cfg and cfg["autoPR"]), providerStatus="unprobed",
+                delegation=dict(startupFloor=hold, review500Fits=fits, hostVerified=False),
+                closeout=dict(held=0 if not active else sessions.report(state)["held"], session=state["id"] if active else None),
+                status="blocked" if any(c["status"] == "blocked" for c in checks) else "awaiting-host",
+                checks=checks)
+
+
+def emit(result):
+    print(canonical(result).decode(), flush=True)
+
+
+def execute(args):
+    check(args.config_dir is None, "Use a private project instead of global settings.")
+    group = args.group
+    changes = {k: getattr(args,k) for k in ("tokens","reserve","seconds") if getattr(args,k,None) is not None}
+    if getattr(args,"public_submission",None):
+        changes["publicSubmission"] = args.public_submission == "enabled"
+    if group == "install":
+        check(args.project is None, "Use install DIRECTORY.")
+        emit(setup.install(args.directory, changes, args.pages, args.preview))
+        return 0
+    root = project.project_root(args.project or Path.cwd())
+    check(project.local(root,".lts/project.json").is_file(), "Open the private project or use install DIRECTORY.")
+    if group == "upgrade":
+        result = setup.upgrade(root, args.directory, changes, args.apply)
+        emit(result)
+        return 2 if result["conflicts"] else 0
+    folder = project.settings(root)
+    if group == "configure":
+        setup.require_closed(root)
+        check(project.local(root, setup.POLICY).exists(), "Configure a guided project. Preview upgrade first.")
+        if changes:
+            setup.save(root, setup.policy(root) | changes)
+        emit(setup.policy(root))
+        return 0
+    subject = subject_for(args.subject, args.target)
+    with Store(folder) as db:
+        data = describe(root, db, subject, args.target)
+        if group == "start":
+            p = data["policy"]
+            limits = setup.validate(p | changes)
+            for key in ("tokens","seconds"):
+                if p[key] is not None:
+                    p[key] = min(p[key], limits[key])
+            p["reserve"] = max(p["reserve"], limits["reserve"])
+            data["delegation"]["review500Fits"] &= (p["tokens"] or 0)//5 >= data["delegation"]["startupFloor"]+500
+        if args.text:
+            check(not getattr(args, "managed", False), "Managed requests use JSONL.")
+            print(f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']} [{data['status']}]")
+            print(json.dumps(data["policy"]))
+            for item in data["checks"]:
+                print(item["status"], item["code"], item["reason"], item["action"])
+        else:
+            emit(data)
+        if group == "ready":
+            return 2 if data["status"] == "blocked" else 0
+        if subject != "math":
+            return 2
+        if not args.managed:
+            if data["status"] == "blocked" or any(
+                    c["code"] == "evidence" and c["status"] != "ok" for c in data["checks"]):
+                return 2
+            from .lead import conduct
+            return conduct(root, db, data, args.archive_authorized, emit)
+        if any(c["status"] == "blocked" and c["code"] != "resume" for c in data["checks"]):
+            return 2
+        from .managed import serve
+        return serve(root, db, data, sys.stdin.buffer, emit)
