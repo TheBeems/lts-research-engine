@@ -71,7 +71,7 @@ def compare(rows):
 
 
 def run(host, plan, reserve, save, cap=CAP):
-    check(HEADROOM <= count(cap) <= CAP and 0 < count(reserve) <= 100, "Invalid budget.")
+    check(HEADROOM <= count(cap) <= CAP and count(reserve) <= 100, "Invalid budget.")
     rows, threads, turns = [], set(), set()
     started = monotonic()
     opening, reset = allowance(host.limits())
@@ -162,7 +162,7 @@ def main(argv=None):
     mode.add_argument("--live", action="store_true", help="dispatch synthetic prompts on the signed-in host")
     cli.add_argument("--output", type=Path, help="new private JSONL journal required for live work")
     cli.add_argument("--seed", type=int, default=17)
-    cli.add_argument("--reserve", type=int, default=20, choices=range(1, 101), metavar="PERCENT")
+    cli.add_argument("--reserve", type=int, default=20, choices=range(101), metavar="PERCENT")
     cli.add_argument("--cap", type=int, default=CAP)
     a = cli.parse_args(argv)
     plan = schedule(a.seed)
