@@ -10,6 +10,7 @@ from .config import check
 from .effort_probe import HEADROOM, MODELS, allowance, usage
 from .ledger import canonical, count, digest
 from .review_cases import cases
+from .review_cost import efficiency
 from .review_context import instructions
 from .telemetry import delta, summarize
 
@@ -86,8 +87,9 @@ def report(state):
             results[arm] = dict(metrics=stats, complete=False)
             continue
         score = grade(items, state["answers"][arm])
-        results[arm] = dict(metrics=stats, complete=True, **score,
-                            netPerCorrect=stats["net"]/score["correct"] if score["correct"] else None)
+        metrics = efficiency(rows, score["correct"])
+        results[arm] = dict(metrics=metrics, complete=True, **score,
+                            netPerCorrect=metrics["netPerCorrect"])
     return dict(stop=state["stop"], used=state["used"], pending=state["pending"],
                 comparable=state["stop"] == "complete" and len(state["answers"]) == len(ARMS),
                 variants=results)
@@ -95,13 +97,18 @@ def report(state):
 
 def run(host, seed, reserve, save, cap=CAP, split="screen"):
     check(HEADROOM <= count(cap) <= CAP and count(reserve) <= 100, "Invalid budget.")
-    design = plan(seed, split)
-    items = cases(split, seed)
+    state = run_panel(host, plan(seed, split), cases(split, seed), reserve, save, cap)
+    return report(state)
+
+
+def run_panel(host, design, items, reserve, save, cap, *, stop=None, threads=None):
+    """Run a preselected panel. A study can share its window, deadline and thread set."""
     initial, proposals = prompts(items)
     opening, reset = allowance(host.limits())
     state = dict(plan=design, opening=opening, reset=reset, reserve=reserve, cap=cap,
                  used=0, stop=None, pending=None, turns=[], answers={})
-    threads, turn_ids = set(), set()
+    threads = set() if threads is None else threads
+    turn_ids = set()
     started = monotonic()
 
     def guard():
@@ -114,6 +121,8 @@ def run(host, seed, reserve, save, cap=CAP, split="screen"):
             state["stop"] = "token-headroom"
         elif monotonic()-started > 2700:
             state["stop"] = "time"
+        elif stop:
+            state["stop"] = stop(balance, window)
         return state["stop"] is None
 
     def trial(arm):
@@ -173,13 +182,13 @@ def run(host, seed, reserve, save, cap=CAP, split="screen"):
             balance, window = allowance(host.limits())
             check(abs(window-reset) <= 2, "Weekly window changed.")
             state["remaining"] = balance
-            state["stop"] = "complete" if len(state["answers"]) == len(ARMS) else "missing-format"
+            state["stop"] = "complete" if set(state["answers"]) == set(design["order"]) else "missing-format"
     except Exception:
         state["stop"] = "unconfirmed"
         raise
     finally:
         save(state)
-    return report(state)
+    return state
 
 
 def main(argv=None):

@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added [Standard-speed cost estimates and efficiency metrics](docs/sprint-10e5h.md#cost-aware-adaptive-reasoning) to offline telemetry, plus an opt-in matched comparison of Sol High and adaptive Astra. Actual weekly observations remain separate from estimated credits.
+
 - Added a 60-item synthetic review benchmark, isolated five-policy evaluation and per-verdict quality and token accounting. [Live screen and holdout](docs/sprint-10e5h.md#five-variant-results) covered 24 items per policy. Astra Medium to High had the lowest measured cost with 24 correct verdicts. Production defaults are unchanged.
 
 - Added an optional stable reviewer layout and paired synthetic cache experiment. Retained the original default after the pilot. See [Sprint 10E.5h.3](docs/sprints.md).

@@ -1,5 +1,28 @@
 # Sprint 10E.5h · Reasoning effort and cache efficiency
 
+## Cost-aware adaptive reasoning
+
+The reference reviewer is B (GPT-6.2 Sol High for both turns). The speed candidate is E (GPT-6.3 Astra Medium then High, using Max only for unresolved items). The hypothesis is that B will use fewer estimated credits per correct verdict and E will be faster. Check invalid proposals accepted, valid proposals rejected and unresolved proposals before comparing efficiency. Keep this advisory and leave production settings and learning unchanged.
+
+### Measuring efficiency
+
+`lts-research telemetry run.json --standard-correct 12 --weekly-drop 2 --awarded-points 5` replays private perRole reports offline. The figures in this example are illustrative. Supply the verified correct count across all selected reports at Standard speed. Omit optional measurements if unavailable. Count each official award once, excluding pending or withheld credit. An accepted verdict does not imply a point award. The command trusts these outcome inputs. Use only reconciled reports covering the same period.
+
+- Token efficiency is net tokens per correct result. Net excludes cached input.
+- Cost efficiency is estimated Standard credits per correct result. Apply the [Codex rate card](https://learn.chatgpt.com/docs/pricing#token-rates) dated 18 December 2026. Per million uncached input, cached input and output tokens the rates are 50, 2.5 and 250 for Sol, or 200, 10 and 1,000 for Astra. Reasoning belongs to output. Unknown models or unavailable counts produce a null cost.
+- Weekly efficiency is correct results per observed percentage point. Use awarded LTS points per observed percentage point as the primary research metric once verified points are available. Synthetic runs have no award data.
+- Time efficiency is correct results per hour of summed model turns. Report elapsed time separately for a live study.
+
+A zero denominator yields null. A zero change on the integer weekly meter is below resolution. [Included usage](https://learn.chatgpt.com/docs/pricing#included-usage) depends on the plan and workload. The credit estimate cannot predict an exact weekly percentage. A movement during one panel may include account activity, delayed metering and rounding from earlier panels. Treat it as descriptive only.
+
+### Matched comparison
+
+Preview `python -m lts_research.cost_study --reserve 0` offline. The fixed design alternates B–E–E–B and E–B–B–E. Each block contains three independent twelve-item threads. Both policies receive identical requirements and proposals on matched threads. The first half covers the 36 development items held out of the five-policy run. Subsequent cycles shuffle and repeat those items. The second half uses 36 generated arithmetic arguments per cycle, in six families with independently enumerated checks. Parameters change, templates repeat. A complete cycle gives 72 judgments per policy. Scoring uses final labels, not explanation quality. No external tools, local Lean or LTS activity.
+
+Only after authorization, add `--live --output private/new-study.jsonl` with a fresh private destination. The default reserve is 20. Use the explicitly authorized floor. The maximum is four cycles, 300,000 net tokens, 45 minutes to start new turns or a three-point account drop, whichever comes first. Stop at a complete cycle if both policies show a positive observed drop. The existing 15,000-token headroom and delayed accounting limitations apply. No paid credits. Never retry a pending turn without reconciliation. Include measured unmatched costs in the run total and use only matched panels for comparisons. The journal contains model replies and must stay private. To roll back, omit efficiency flags and discontinue the optional study.
+
+On the prior 22 recorded turns, plain aggregation took 22.3 µs median. Adding all four metrics took 106.1 µs median, 180.9 µs p95 and 1,496 traced peak bytes across a separate allocation check. A simulated 12-thread cycle took 8.58 ms median. No model calls were used for these timings.
+
 ## Five reviewer variants
 
 Hypothesis. A cheaper requirements pass with selective escalation can reduce measured net tokens per correct verdict without missing more invalid proofs. Compare the following policies in isolated, ephemeral, tool-free Codex threads. Keep production settings unchanged.
