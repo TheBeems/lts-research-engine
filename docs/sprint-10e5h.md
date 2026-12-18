@@ -16,4 +16,6 @@ After draining a completed measured turn, a trusted host can pass a JSON file to
 
 Net equals input minus cached plus output. Reasoning is a subset of output. Cache ratio divides summed cached tokens by summed input. Duration sums per-turn elapsed milliseconds, including concurrent work. Native timing measures local receipt intervals. Use first turns to study startup and followUp for continuation. Neither these counters nor a missing weekly measurement determine actual account cost.
 
+For session turns, observed sums available measurements, including provisional readings. Total stays unknown if a participant lacks metering, a counter is missing, a turn is open or records predate telemetry. Inspect unmeteredRoles separately from unavailableTurns because the number of manual turns is unknown. Use session status for settled costs.
+
 Keep detailed records local. No prompts, proposals or reasoning text are exported by these commands. The meter requires no new permission, API or model call. To roll back, retain local reports and use the prior version for new sessions after closing the active one.

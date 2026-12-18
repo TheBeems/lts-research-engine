@@ -56,15 +56,26 @@ def confirm(state, request):
 
 def session(state):
     rows, missing = [], 0
+    unmetered = []
     for worker in (state, *state["tasks"].values()):
         meter = worker.get("meter", {})
         records = meter.get("records", [])
+        if (not meter and not worker.get("neverDispatched")
+                and worker.get("status") != "reserved"):
+            unmetered.append(worker.get("role", "lead"))
         missing += len(meter.get("seen", [])) - len(records)
         for record in records:
             rows.append(dict(record, role=worker.get("role", "lead"), model=worker["model"],
                              threadId=worker.get("thread", state["lead"]),
                              requestedEffort=worker["effort"]))
-    return dict(session=state["id"], unavailableTurns=missing, **report(rows, True))
+    result = report(rows, True)
+    partial = any(r["status"] == "open" or "net" not in r for r in rows)
+    complete = not (partial or missing or unmetered)
+    result["observed"] = summarize([r for r in rows if "net" in r])
+    if not complete:
+        result["total"] = {key: None for key in result["total"]}
+    return dict(session=state["id"], unavailableTurns=missing, unmeteredRoles=unmetered,
+                complete=complete, **result)
 
 
 def replay(paths, details=False):

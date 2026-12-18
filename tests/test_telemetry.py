@@ -65,6 +65,21 @@ class Telemetry(unittest.TestCase):
         self.assertIsNone(run(a, dict(b, reasoning=None))["total"]["reasoning"])
         self.assertIsNone(run()["total"]["net"])
 
+    def test_manual_participant_does_not_disappear(self):
+        f = test_native.Native()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        f.begin()
+        f.finish(f.worker())
+        for kind in ("start", "usage", "completed"):
+            f.call("meter", session=f.sid, event=event("lead-1", "t", kind, totals(100)))
+        self.assertEqual(f.call("status")["known"], 300)
+        result = f.call("turns")
+        self.assertEqual(result["observed"]["net"], 120)
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["unmeteredRoles"], ["reducer"])
+        self.assertIsNone(result["total"]["net"])
+
     def test_old_ledger_coverage(self):
         result = session(dict(id="s", tasks={}, meter=dict(seen=["a", "b"])))
         self.assertEqual(result["unavailableTurns"], 2)
