@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Release a worker hold only on explicit host confirmation of a drained, unused assignment. Report remaining holds by cause. See [Sprint 10E.5g.2](docs/sprints.md).
+
 - Block short helpers interleaved with reduction hypotheses before review or private staging. See [Sprint 10E.5g.1](docs/sprints.md).
 
 - Explicit `session recover` for terminated, drained host streams. Retain the reservation and aggregate lower bounds until final usage is known.
