@@ -38,6 +38,8 @@ def parser():
     research_cli.commands(groups)
     from . import verification_cli
     verification_cli.commands(groups)
+    from . import delivery_cli
+    delivery_cli.commands(groups)
     from . import learning_cli
     learning_cli.commands(groups)
     snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
@@ -176,7 +178,7 @@ def main(argv=None):
             from .ui_cli import execute
             execute(args)
             return 0
-        if args.group in ("vault", "archive", "research", "verification", "learning", "catalogue", "wiki", "codex"):
+        if args.group in ("vault", "archive", "research", "verification", "delivery", "learning", "catalogue", "wiki", "codex"):
             from importlib import import_module
             module = {"catalogue": "search", "wiki": "discovery", "codex": "discovery"}.get(args.group, args.group)
             output = import_module("." + module + "_cli", __package__).execute(args)

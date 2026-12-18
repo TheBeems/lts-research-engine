@@ -10,10 +10,10 @@ from .verification import UPSTREAM, backoff, positive
 MAX = 2_000_000
 
 
-def github(path):
+def github(path, *, repository=UPSTREAM):
     try:
         result = subprocess.run(["gh", "api", "--hostname", "github.com", "--method", "GET",
-                                 f"repos/{UPSTREAM}/{path}"], capture_output=True, timeout=30, check=True)
+                                 f"repos/{repository}/{path}"], capture_output=True, timeout=30, check=True)
     except subprocess.SubprocessError as exc:
         raise ConfigError("GitHub read unavailable. Leave verdict unconfirmed.") from exc
     check(len(result.stdout) <= MAX, "Oversize evidence response.")
