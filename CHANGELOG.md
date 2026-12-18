@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added offline `learning outcomes` for Observe. Include unsuccessful work and preserve missing receipts and denominators. See [Sprint 10E.5g.5](docs/sprints.md).
+
 - Resume interrupted individual PR tracking from a private journal. Reconcile missing responses and diverging GitHub heads using opt-in reads. See [Sprint 10E.5g.4](docs/sprints.md).
 
 - Send one bounded candidate after blind review and use digest-checked diffs for corrections on the same thread. See [Sprint 10E.5g.3](docs/sprints.md).

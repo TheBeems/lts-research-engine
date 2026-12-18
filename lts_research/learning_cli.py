@@ -9,6 +9,7 @@ from .vault import archive
 
 def commands(groups):
     actions = groups.add_parser("learning").add_subparsers(dest="action", required=True)
+    actions.add_parser("outcomes").add_argument("observations", type=Path)
     cmd = actions.add_parser("register")
     cmd.add_argument("study", type=Path)
     cmd.add_argument("--output", type=Path, required=True)
@@ -26,12 +27,15 @@ def commands(groups):
 
 def execute(args):
     with Store(args.config_dir or config_home()) as settings:
-        if args.action in ("register", "compare"):
+        if args.action in ("register", "compare", "outcomes"):
             from time import time
             from .comparison import compare, observer, register
             from .config import fingerprint
             from .ledger import canonical
             observer(settings)
+            if args.action == "outcomes":
+                from .outcomes import outcomes
+                return outcomes(parse(args.observations.read_bytes()), int(time()))
             if args.action == "register":
                 plan = register(settings, parse(args.study.read_bytes()), int(time()))
                 with args.output.open("xb") as stream:
