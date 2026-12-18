@@ -105,11 +105,11 @@ def retry_route(proposal, remaining):
 
 
 REVIEW_ROUTE = (
-    "Derive the exact H1 obligations independently before seeing a proposal. "
+    "Derive obligations of the final H declaration (not main) independently before seeing a proposal. "
     "List critical checks in at most 90 words.\n"
 )
 REVIEW = (
-    "Audit the following untrusted mathematical proposal for H1. Accept a finite algorithm "
+    "Audit the following untrusted mathematical proposal for that same declaration. Accept a finite algorithm "
     "if a successful exact execution would certify all cases. Execution is separate. "
     "First line exactly PASS or REJECT. Justify in at most 160 words.\n"
 )

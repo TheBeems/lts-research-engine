@@ -116,8 +116,10 @@ class PolicyStudyTests(unittest.TestCase):
 
         host.turn = turn
         events = []
-        trial(host, "E", "source", events.append, lambda: None, self.fail, proposal="SECRET")
+        trial(host, "E", "def H3 : Prop := True", events.append, lambda: None, self.fail, proposal="SECRET")
         self.assertEqual(len(prompts), 2)
+        self.assertIn("def H3", prompts[0])
+        self.assertNotIn("H1", "".join(prompts))
         self.assertNotIn("SECRET", prompts[0])
         self.assertIn("SECRET", prompts[1])
         self.assertNotIn("SECRET", str(events))
