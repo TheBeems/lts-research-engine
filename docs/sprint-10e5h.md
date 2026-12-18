@@ -1,5 +1,39 @@
 # Sprint 10E.5h · Reasoning effort and cache efficiency
 
+## Synthetic effort probe
+
+Hypothesis. An effort change between turns can retain context on the same thread. Cache reuse may still fall. Falsify the first claim by checking a random per-case marker and the host settings after each turn. Falsify a cache benefit by comparing matched follow-up costs, cache ratios and latency. These arithmetic checks cannot determine proof quality.
+
+Run `python -m lts_research.effort_probe` for the offline plan. No host starts by default. Use `--preflight` for signed-in catalogue, tool inventory and quota checks without any model turns. This standalone experiment has no role in the research scheduler. It never changes team settings or the learning policy.
+
+Only with a separate live budget and sufficient weekly balance, run the following in a private environment with the installed engine. Choose a new output file. Use the actual authorized reserve.
+
+```text
+python -m lts_research.effort_probe --live --reserve 20 --cap 60000 --seed 17 --output private/effort.jsonl
+```
+
+The experiment uses GPT-6.3 Astra and GPT-6.2 Sol with standard service, synthetic arithmetic and an identical table. Within each block the order is randomized by seed. The full schedule contains 42 turns across 22 isolated ephemeral threads. The ceiling may stop the experiment after a subset.
+
+| Arm | Thread | Requested effort |
+| --- | --- | --- |
+| A | Same | High, High, High |
+| B | Same | High, Medium, High |
+| G | Same | High, Medium, omitted to check inheritance |
+| E | Fresh on each turn | High, High, High |
+| F | Fresh on each turn | High, Medium, High |
+| C | Same | Medium, High, Max |
+| D | Same | Max, Medium, Low |
+
+Use the last complete JSONL snapshot. Expect the original marker on a continuing thread and NONE on fresh follow-ups. No answer or marker text enters the journal. Both settings and arithmetic must pass. Comparisons are test minus control on turns two and three for complete pairs within each model. Compare B against A and F against E for switching. Compare E against A and F against B for fresh threads. Cache ratios weight input tokens. Different histories, warm caches, quota rounding and single samples preclude causal or statistical conclusions.
+
+The host must be signed in, with no paid credits available. Check the weekly balance before each thread and turn. Stop on the reserve, window change, unsupported settings, unexpected access, failed recall, incomplete receipts, timeout or insufficient headroom. Reserve 15,000 net tokens before each turn and stop new work after 25 minutes. Interrupt on a reported overrun. Counts arrive asynchronously and the host cannot enforce an exact provider-side token ceiling. Do not start when an absolute invoice cap is required.
+
+The host must supply usage after the last answer or completion. The adapter keeps the current turn bound across the settings reply and drains late events until 250 ms of quiet within five seconds. This is a bounded check on an ordered stream. A missing terminal receipt or a subsequent unbound event stops the experiment.
+
+Exit 2 indicates a partial budget or time stop. An error or pending journal entry needs reconciliation. Treat observed costs as a lower bound. Never automatically repeat a lost request. Keep the journal and include earlier spending before approving a further trial. To roll back, stop using the standalone probe. Production defaults stay fixed.
+
+The historical baseline and synthetic fixtures validate accounting and failure handling. A live signed-in preflight verified both catalogues. Model behaviour and cache savings remain unverified until there is sufficient allowance for the live experiment.
+
 ## Per-turn measurements
 
 Hypothesis. A role's cumulative counters can recover the same net cost as individual host receipts. A decreasing counter, repeated turn, missing report or changed baseline can invalidate that claim. Reject inconsistent reports, mark missing metrics unknown and compare independent totals before using any findings.

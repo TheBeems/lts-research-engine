@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added an opt-in synthetic Codex probe for per-turn effort, inheritance, context isolation and cache comparisons with guarded private journaling. See [Sprint 10E.5h.2](docs/sprints.md).
+
 - Added local turn measurements, optional effort confirmation and offline replay with separate first and follow-up costs. See [Sprint 10E.5h.1](docs/sprints.md).
 
 - Added offline `learning outcomes` for Observe. Include unsuccessful work and preserve missing receipts and denominators. See [Sprint 10E.5g.5](docs/sprints.md).
