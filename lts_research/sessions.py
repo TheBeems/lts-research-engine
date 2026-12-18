@@ -215,9 +215,19 @@ def update(state, run, action, req, now):
         state.update(closed=True, end=now, closing=balance(req["balance"]), leadCost=cost(req["usage"]),
                      leadUsage=req["usage"])
         return
-    check(action in ("started", "finish", "reconcile"), "Unknown transition.")
+    check(action in ("started", "finish", "reconcile", "unused"), "Unknown transition.")
     task = tasks.get(text(req.get("task")))
     check(task is not None, "Unknown task.")
+    if action == "unused":
+        fields(req, ("session", "task", "thread", "terminated", "drained", "neverDispatched"))
+        check(task["status"] in ("reserved", "running") and req["thread"] == task.get("thread")
+              and "meter" not in task and not task.get("transportLost"),
+              "Only an unused reservation with matching thread evidence can be released.")
+        check(all(req[key] is True for key in ("terminated", "drained", "neverDispatched")),
+              "Confirm termination, drain and absence of any turn request.")
+        task.update(status="cancelled", finished=now, cost=0, overrun=False,
+                    usage=dict(input=0, cached=0, output=0), neverDispatched=True)
+        return
     if action == "reconcile":
         if task.get("transportLost"):
             fields(req, ("session", "task", "usage", "thread", "finalTurn"))
@@ -283,14 +293,18 @@ def report(state):
     known = sum(v for v in totals if v is not None)
     usage = [state.get("leadUsage"), *(t.get("usage") for t in tasks.values())]
     cached = sum(u["cached"] for u in usage) if None not in totals else None
-    held = sum(t["reserved"] for t in tasks.values() if t.get("cost") is None)
-    if state.get("leadCost") is None:
-        held += state["leadTokens"]
+    holds = dict(lead=state["leadTokens"] if state.get("leadCost") is None else 0,
+                 reserved=0, running=0, missingUsage=0)
+    for task in tasks.values():
+        if task.get("cost") is None:
+            status = task["status"]
+            holds[status if status in ("reserved", "running") else "missingUsage"] += task["reserved"]
+    held = sum(holds.values())
     meters = [owner["meter"] for owner in [state, *tasks.values()] if "meter" in owner]
     lead = state.get("leadCost") if state["closed"] else state.get("meter", {}).get("charged")
     discovery = state.get("discoveryCost") if state["target"] else lead
     coordination = None if lead is None or discovery is None else lead - discovery
-    return dict(coverage=coverage(state), leadTransportLost=bool(state.get("transportLost")),
+    return dict(coverage=coverage(state), heldByReason=holds, leadTransportLost=bool(state.get("transportLost")),
                 leadTurn=state.get("meter", {}).get("turn"),
                 screen=state.get("screen"), discoveryTokens=discovery, coordinationTokens=coordination,
                 metered=sum(m["charged"] for m in meters), meteredCached=sum(m["cached"] for m in meters),

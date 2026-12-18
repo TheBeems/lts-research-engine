@@ -74,6 +74,41 @@ class Native(unittest.TestCase):
                    status="ok", result="first gap", usage=self.usage)
         return self.call("finish", **(req | changes))
 
+    def test_attested_unused_releases_only_that_hold(self):
+        self.begin()
+        key = self.worker()
+        ticket = self.call("reserve", **(self.task | dict(role="wiki_scout", question="Find sources")))
+        req = dict(session=self.sid, task=key, thread=key+"-agent", terminated=True,
+                   drained=True, neverDispatched=True)
+        for change in (dict(terminated=False), dict(drained=1), dict(neverDispatched=False),
+                       dict(thread=None), dict(thread="other")):
+            with self.assertRaises(ConfigError):
+                self.call("unused", **(req | change))
+        released = self.call("unused", **req)
+        self.assertEqual(released["heldByReason"]["reserved"], ticket["reserved"])
+        self.assertTrue(released["tasks"][key]["neverDispatched"])
+        with self.assertRaises(ConfigError):
+            self.call("unused", **req)
+        self.call("unused", **(req | dict(task=ticket["task"], thread=None)))
+        closed = self.call("close", session=self.sid, usage=self.usage, balance=35)
+        self.assertEqual((closed["held"], closed["tokens"]), (0, 300))
+        self.assertEqual(closed["coverage"]["missingFinal"], 0)
+
+    def test_no_inference_from_missing_or_incomplete_events(self):
+        from tests.test_meter import event, totals
+        self.begin()
+        key = self.worker()
+        self.finish(key, status="cancelled", usage=None)
+        status = self.call("status")
+        self.assertEqual(status["heldByReason"]["missingUsage"], 13000)
+        self.assertIsNone(status["tokens"])
+        self.call("reconcile", session=self.sid, task=key, usage=self.usage)
+        second = self.worker()
+        self.call("meter", session=self.sid, event=event(second+"-agent", "t", "start", totals(0, 0)))
+        with self.assertRaises(ConfigError):
+            self.call("unused", session=self.sid, task=second, thread=second+"-agent",
+                      terminated=True, drained=True, neverDispatched=True)
+
     def test_setup_idempotent_and_non_destructive(self):
         self.assertFalse(install(self.root, self.team, preview=True)["applied"])
         self.assertFalse((self.root/".codex").exists())
