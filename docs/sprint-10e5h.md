@@ -1,5 +1,37 @@
 # Sprint 10E.5h · Reasoning effort and cache efficiency
 
+## Paired role results
+
+On 18 December 2026 both policies returned eight valid answers on twelve author targets. Each passed all six controls and two of the six cases without a matching pinned proof file. Both also judged all six fixed proposals correctly with sound reasons. **No new official contribution or award was measured.** The private study tests research and review behavior. It cannot estimate a rate of accepted submissions.
+
+The [aggregate report](sprint-10e5h8-results.json) binds the study digest and [upstream revision](https://github.com/lefttosolve2/open-math-agents/tree/8fdc1aa75fda4b2569375a918fc94dd3cbafa6be). All twelve R1.H1 roots were disjoint from the previous fourteen. The trial retained the original H1-specific reviewer prompts throughout. The merged interface generalizes the wording to the selected hypothesis. The three invalid proposals included an unjustified application of Bertrand, a forbidden endpoint and a zero witness.
+
+### Comparable tasks
+
+The eight author pairs and six reviewer pairs below have complete counters on both sides. Model time is the sum of confirmed turn durations. Credits use the frozen Standard rate card. Net tokens equal input less cached input plus output.
+
+| Role | Policy | Valid on matched pairs | Net tokens | Model seconds | Estimated credits | Initial cache hits | Score |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Author | Sol High twice | 8/8 | 54,123 | 385.30 | 6.221 | 5/8 | 95.84 |
+| Author | Astra Medium then High | 8/8 | 18,706 | 201.19 | 11.711 | 8/8 | 91.09 |
+| Reviewer | Sol High twice | 6/6 | 29,045 | 104.87 | 2.527 | 5/6 | 96.00 |
+| Reviewer | Astra Medium then High | 6/6 | 9,835 | 70.83 | 4.327 | 6/6 | 91.07 |
+
+At equal full-result count Sol cost 46.9% less for author work and 41.6% less for review. Astra used 65.4% and 66.1% fewer net tokens and took 47.8% and 32.5% less model time respectively. Across all author starts initial cache hits were 8/12 and 12/12. Repricing only the first-turn cache hits at full input rates yields 8.361 versus 22.017 author credits and 4.272 versus 11.915 reviewer credits. Sol remains the advisory choice for both roles. This sensitivity calculation cannot simulate cold latency.
+
+### Work outside complete pairs
+
+- Sol timed out on four author tasks. Astra timed out on one of those and returned three partial arguments on the others. Both timed out on A302334. The sublinear exceptional-set argument on A175402 leaves individual exponents open. A187563 still needs a uniform twin-prime estimate. A204814 lacks a proof of the required additive bound. These partial results earn zero in the full-result count.
+- Two independent exact implementations matched 6,349 ordered witnesses on four finite targets. A164338 covered all 5,000 seeds by index 60. Its source already mentions this range. R2 has a separate 300-seed step. The A239546 reduction also describes a prior proof. Neither result establishes novelty or closes its parent.
+- The 38 jobs took 1,546 seconds including two primers. The research round including discovery and review took 32.6 minutes. Of 76 attempted turns, 71 returned final counters. Measured totals across jobs are **lower bounds** of 156,302 net tokens and 37.993 estimated credits, including 12,040 primer tokens. Five interrupted turns lack final totals. Lead and specialist usage are unavailable. The observed balance moved from 12% to 10% during concurrent work. No per-model weekly cost follows. Paid extra credits were zero.
+- Replaying all 256 persisted prefixes of the per-task measurement streams preserved the last confirmed counters and kept interrupted totals unknown. The first in-memory pass took 5.015 ms and the median of 50 warm passes was 5.635 ms. This checks accounting after a cut, without testing automatic process recovery.
+- Private Vault readback reproduced the digest and advice from 64 rows. The earlier 24 reviewed observations were augmented from original evidence with one partial result, two interruptions and one unstarted job. The current 36 scored jobs exclude primers. Historical author advice from eleven complete pairs favored Sol. There was no prior reviewer recommendation.
+- The [official profile](https://lefttosolve.com/a/TheBeems#proofs) and [second page](https://lefttosolve.com/a/TheBeems?proofs=2#proofs) recorded eleven verified steps, 18 awarded points and 74 held. All eleven paths were present on the pinned upstream tree. Some PR file-list requests failed. No record maps to this private trial. Held points, review accuracy and historical acceptance never count as new awards.
+
+### Longer runs
+
+Use supervised rounds of at most 60 minutes. Recheck balance, stop conditions, exact source pins, previous attempts and lease state before each round. Preserve a closeout margin. Start with Sol for bounded work and routine review. Consider Astra for a different method on difficult cases where a partial result has value. Keep Observe and require a separate authorization for delivery. Test host restart, lost final usage, duplicate dispatch and budget enforcement across rounds before unattended operation. Validate a real submission cohort before optimizing for points. No production default changes.
+
 ## Role and Vault study
 
 Sprint 10E.5h.8 asks whether the cheaper policy retains quality on unfamiliar problems and whether the same choice works for review. A missed endpoint, an unsupported proof or a wrong review verdict can disprove that expectation. Primary outcomes are verified LTS steps and awarded points per isolated weekly percentage point. A private trial measures intermediate results only.
