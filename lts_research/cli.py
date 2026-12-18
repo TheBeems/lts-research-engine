@@ -24,6 +24,10 @@ def parser():
     history = groups.add_parser("telemetry", help="replay private perRole reports offline")
     history.add_argument("reports", type=Path, nargs="+")
     history.add_argument("--details", action="store_true")
+    history.add_argument("--standard-correct", type=int, metavar="N",
+                         help="confirmed correct results across Standard-speed reports")
+    history.add_argument("--weekly-drop", type=int, help="observed weekly percentage points spent")
+    history.add_argument("--awarded-points", type=float, help="verified unique LTS points")
     from . import screen
     screen.commands(groups)
     editor.commands(root, groups)
@@ -173,7 +177,18 @@ def main(argv=None):
             return 0 if output["eligible"] else 2
         if args.group == "telemetry":
             from .telemetry import replay
-            print(json.dumps(replay(args.reports, args.details)))
+            if args.standard_correct is None:
+                require(args.weekly_drop is None and args.awarded_points is None,
+                        "Supply --standard-correct for efficiency metrics.")
+                result = replay(args.reports, args.details)
+            else:
+                from .review_cost import efficiency
+                result = replay(args.reports, True)
+                result["efficiency"] = efficiency(result["rows"], args.standard_correct,
+                                                  args.weekly_drop, args.awarded_points)
+                if not args.details:
+                    del result["rows"]
+            print(json.dumps(result))
             return 0
         if args.group in ("setup", "session"):
             from .native import execute
