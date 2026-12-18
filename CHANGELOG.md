@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Compared [six new LTS hypotheses](docs/sprint-10e5h.md#adaptive-trial-results). Both policies produced four valid results across five common starts. The Vault selection would save time at higher estimated cost than Sol High. One Max timeout and one unstarted task are reported separately.
+
 - Added [adaptive field trials](docs/sprint-10e5h.md#adaptive-field-trials) with read-only Vault recommendations, independent escalation decisions, shared task deadlines and recoverable cumulative usage checkpoints. Production routing remains unchanged.
 
 - Compared two author policies on [eight real LTS hypotheses](docs/sprint-10e5h.md#real-lts-results). Both passed seven matched tasks. Sol High used fewer estimated credits. Astra Medium to High used fewer net tokens on the matched tasks. A Max timeout left one result incomplete and total usage unknown. Learning and production routing remain unchanged.
