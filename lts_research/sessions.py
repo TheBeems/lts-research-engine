@@ -5,7 +5,7 @@ import sqlite3
 from time import time
 from uuid import uuid4
 
-from . import meter, reuse
+from . import meter, reuse, review_context
 from .config import check, fields, parse
 from .ledger import Usage, canonical, digest
 from .native import files_for, inspect
@@ -100,7 +100,7 @@ def select_target(state, run, req):
 def reserve(state, run, req, now, ledger, root):
     check(state["target"] is not None, "Select a target first.")
     fields(req, ("session", "role", "question", "tokens", "seconds", "balance", "snapshot"),
-           ("after", "blocker", "exceptional", "candidate"))
+           ("after", "blocker", "exceptional", "candidate", "reviewLayout"))
     role = text(req["role"])
     check(role != "lead" and role in state["eligible"], "Worker unavailable or missing role grant.")
     worker = run["team"]["workers"][role]
@@ -151,9 +151,15 @@ def reserve(state, run, req, now, ledger, root):
         tasks[key]["candidateDigest"] = candidate_sha
     brief = dict(task=key, session=state["id"], target=row["id"], revision=row["revision"], pin=row["pin"],
                  statement=row["statement"], definitions=row["definitions"], source=row["source"],
-                 question="Derive requirements from the original question independently." if review else question,
+                 question=review_context.QUESTION if review else question,
                  tokens=req["tokens"], deadline=deadline, evidenceOnly=True)
-    return dict(startupTokens=startup, reserved=reserved, agent_type="lts_"+role, fork_turns="none", message=canonical(brief).decode(),
+    handoff = dict(message=canonical(brief).decode())
+    if "reviewLayout" in req:
+        check(review and candidate_sha and req["reviewLayout"] == review_context.LAYOUT,
+              "Use a pinned reviewer and a supported layout.")
+        handoff = review_context.packet(brief, row["declaration"])
+        tasks[key]["contextDigest"] = handoff["contextDigest"]
+    return dict(startupTokens=startup, reserved=reserved, agent_type="lts_"+role, fork_turns="none", **handoff,
                 task=key, deadline=deadline, expectedModel=worker["model"],
                 expectedEffort=worker["reasoningEffort"], dispatched=False)
 
