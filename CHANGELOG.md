@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Added [adaptive field trials](docs/sprint-10e5h.md#adaptive-field-trials) with read-only Vault recommendations, independent escalation decisions, shared task deadlines and recoverable cumulative usage checkpoints. Production routing remains unchanged.
+
 - Compared two author policies on [eight real LTS hypotheses](docs/sprint-10e5h.md#real-lts-results). Both passed seven matched tasks. Sol High used fewer estimated credits. Astra Medium to High used fewer net tokens on the matched tasks. A Max timeout left one result incomplete and total usage unknown. Learning and production routing remain unchanged.
 
 - Added an [offline field study planner and scorer](docs/sprint-10e5h.md#real-lts-field-study) for paired LTS obligations with pinned sources, blinded review and separate accounting for unmatched work. A timed-out turn leaves total costs unknown and preserves later complete pairs.
