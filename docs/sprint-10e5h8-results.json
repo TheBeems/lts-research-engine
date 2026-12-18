@@ -1,0 +1,718 @@
+{
+  "result": {
+    "allRolesCredits": null,
+    "allRolesNet": null,
+    "allTaskCost": null,
+    "allTaskNet": null,
+    "archiveDigest": "19c241591eb6abd2e9295df60221f0b57f6504329c470f843e63fd2eacfc458e",
+    "authorStrata": {
+      "control": {
+        "B": {
+          "cached": 94550,
+          "completeCost": true,
+          "completed": 6,
+          "firstCached": 36478,
+          "firstHits": 4,
+          "grades": {
+            "finite-verified": 3,
+            "proof": 3
+          },
+          "input": 120164,
+          "measuredCredits": 4.123825,
+          "measuredNet": 36041,
+          "output": 10427,
+          "reasoning": 6626,
+          "scheduled": 6,
+          "started": 6,
+          "turnMs": 264158,
+          "turns": 12,
+          "wallMs": 275289
+        },
+        "E": {
+          "cached": 87373,
+          "completeCost": true,
+          "completed": 6,
+          "firstCached": 40933,
+          "firstHits": 6,
+          "grades": {
+            "finite-verified": 3,
+            "proof": 3
+          },
+          "input": 94676,
+          "measuredCredits": 8.28933,
+          "measuredNet": 13258,
+          "output": 5955,
+          "reasoning": 1902,
+          "scheduled": 6,
+          "started": 6,
+          "turnMs": 143788,
+          "turns": 12,
+          "wallMs": 153843
+        }
+      },
+      "noProofFile": {
+        "B": {
+          "cached": 53814,
+          "completeCost": false,
+          "completed": 2,
+          "firstCached": 34304,
+          "firstHits": 4,
+          "grades": {
+            "finite-verified": 1,
+            "interrupted": 4,
+            "proof": 1
+          },
+          "input": 79613,
+          "measuredCredits": 4.176485,
+          "measuredNet": 36807,
+          "output": 11008,
+          "reasoning": 9092,
+          "scheduled": 6,
+          "started": 6,
+          "turnMs": 237684,
+          "turns": 8,
+          "wallMs": 485094
+        },
+        "E": {
+          "cached": 79027,
+          "completeCost": false,
+          "completed": 5,
+          "firstCached": 39936,
+          "firstHits": 6,
+          "grades": {
+            "finite-verified": 1,
+            "interrupted": 1,
+            "partial": 3,
+            "proof": 1
+          },
+          "input": 87592,
+          "measuredCredits": 13.21427,
+          "measuredNet": 19276,
+          "output": 10711,
+          "reasoning": 6902,
+          "scheduled": 6,
+          "started": 6,
+          "turnMs": 254084,
+          "turns": 11,
+          "wallMs": 347950
+        }
+      }
+    },
+    "byRole": {
+      "author": {
+        "B": {
+          "cached": 148364,
+          "completeCost": false,
+          "completed": 8,
+          "firstCached": 70782,
+          "firstHits": 8,
+          "grades": {
+            "finite-verified": 4,
+            "interrupted": 4,
+            "proof": 4
+          },
+          "input": 199777,
+          "measuredCredits": 8.30031,
+          "measuredNet": 72848,
+          "output": 21435,
+          "reasoning": 15718,
+          "scheduled": 12,
+          "started": 12,
+          "turnMs": 501842,
+          "turns": 20,
+          "wallMs": 760383
+        },
+        "E": {
+          "cached": 166400,
+          "completeCost": false,
+          "completed": 11,
+          "firstCached": 80869,
+          "firstHits": 12,
+          "grades": {
+            "finite-verified": 4,
+            "interrupted": 1,
+            "partial": 3,
+            "proof": 4
+          },
+          "input": 182268,
+          "measuredCredits": 21.5036,
+          "measuredNet": 32534,
+          "output": 16666,
+          "reasoning": 8804,
+          "scheduled": 12,
+          "started": 12,
+          "turnMs": 397872,
+          "turns": 23,
+          "wallMs": 501793
+        }
+      },
+      "primer": {
+        "B": {
+          "cached": 9466,
+          "completeCost": true,
+          "completed": 1,
+          "firstCached": 0,
+          "firstHits": 0,
+          "grades": {
+            "primer": 1
+          },
+          "input": 19354,
+          "measuredCredits": 0.708315,
+          "measuredNet": 10649,
+          "output": 761,
+          "reasoning": 529,
+          "scheduled": 1,
+          "started": 1,
+          "turnMs": 17640,
+          "turns": 2,
+          "wallMs": 22903
+        },
+        "E": {
+          "cached": 14181,
+          "completeCost": true,
+          "completed": 1,
+          "firstCached": 6656,
+          "firstHits": 1,
+          "grades": {
+            "primer": 1
+          },
+          "input": 15314,
+          "measuredCredits": 0.62641,
+          "measuredNet": 1391,
+          "output": 258,
+          "reasoning": 12,
+          "scheduled": 1,
+          "started": 1,
+          "turnMs": 17132,
+          "turns": 2,
+          "wallMs": 18837
+        }
+      },
+      "reviewer": {
+        "B": {
+          "cached": 94683,
+          "completeCost": true,
+          "completed": 6,
+          "firstCached": 36736,
+          "firstHits": 5,
+          "grades": {
+            "correct": 6
+          },
+          "input": 119537,
+          "measuredCredits": 2.5271575,
+          "measuredNet": 29045,
+          "output": 4191,
+          "reasoning": 2352,
+          "scheduled": 6,
+          "started": 6,
+          "turnMs": 104872,
+          "turns": 12,
+          "wallMs": 114400
+        },
+        "E": {
+          "cached": 86247,
+          "completeCost": true,
+          "completed": 6,
+          "firstCached": 39936,
+          "firstHits": 6,
+          "grades": {
+            "correct": 6
+          },
+          "input": 94210,
+          "measuredCredits": 4.32707,
+          "measuredNet": 9835,
+          "output": 1872,
+          "reasoning": 200,
+          "scheduled": 6,
+          "started": 6,
+          "turnMs": 70826,
+          "turns": 12,
+          "wallMs": 80646
+        }
+      }
+    },
+    "checks": {
+      "065382": {
+        "count": 250,
+        "digest": "24a1b54bfdcbe8eb4d057430abd51b2e6a6f3e2c5993ffec7a0b3586b4535bd3"
+      },
+      "164338": {
+        "count": 5000,
+        "digest": "0fa3157d1b8db8facf54b8959c19161cc27db26150a7edbcc09adf4a1680aabd"
+      },
+      "232186": {
+        "count": 98,
+        "digest": "0e92a6f233043b834fe2e18f48ad9cbd784f7ac225b480c14673e1001e1a9883"
+      },
+      "245203": {
+        "count": 1001,
+        "digest": "4b5ad8ecf1ad4a34c97a8ccd55b93b7c71cf101ced51df5270baf72299ae4efa"
+      }
+    },
+    "cold": {
+      "author": {
+        "advisory": true,
+        "cold": true,
+        "omitted": 4,
+        "pairs": 8,
+        "rateCard": "codex-standard-2026-12-18",
+        "recommended": "B",
+        "role": "author",
+        "stats": {
+          "B": {
+            "allValid": 8,
+            "credits": 8.361205,
+            "durationMs": 385297,
+            "interrupted": 4,
+            "score": 95.840698,
+            "started": 12,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 8,
+            "warm": 5
+          },
+          "E": {
+            "allValid": 8,
+            "credits": 22.017280000000003,
+            "durationMs": 201188,
+            "interrupted": 1,
+            "score": 87.580715,
+            "started": 12,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 8,
+            "warm": 8
+          }
+        }
+      },
+      "reviewer": {
+        "advisory": true,
+        "cold": true,
+        "omitted": 0,
+        "pairs": 6,
+        "rateCard": "codex-standard-2026-12-18",
+        "recommended": "B",
+        "role": "reviewer",
+        "stats": {
+          "B": {
+            "allValid": 6,
+            "credits": 4.2721175,
+            "durationMs": 104872,
+            "interrupted": 0,
+            "score": 96.295816,
+            "started": 6,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 6,
+            "warm": 5
+          },
+          "E": {
+            "allValid": 6,
+            "credits": 11.914909999999999,
+            "durationMs": 70826,
+            "interrupted": 0,
+            "score": 86.656551,
+            "started": 6,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 6,
+            "warm": 6
+          }
+        }
+      }
+    },
+    "controls": 6,
+    "design": "f9ade59b4076c05a819e2e38270ef5363cfea7de261caa5806082965420a149d",
+    "elapsedSeconds": 1546.0,
+    "evidence": "Independent finite enumeration and blind author grading. Six deliberate controls. No official trial submissions. Measured totals exclude five final counters and all coordination.",
+    "frozenPromptScope": "R1.H1",
+    "history": "0ccc39fcfa812c563c3b37ded85cfa71ab3ecfd2e2f560b9b95f6c1a1517382b",
+    "isolatedWeeklyRate": null,
+    "learning": "Observe",
+    "modelJobs": {
+      "cached": 519341,
+      "completeCost": false,
+      "completed": 33,
+      "firstCached": 234979,
+      "firstHits": 32,
+      "grades": {
+        "correct": 12,
+        "finite-verified": 8,
+        "interrupted": 5,
+        "partial": 3,
+        "primer": 2,
+        "proof": 8
+      },
+      "input": 630460,
+      "measuredCredits": 37.9928625,
+      "measuredNet": 156302,
+      "output": 45183,
+      "reasoning": 27615,
+      "scheduled": 38,
+      "started": 38,
+      "turnMs": 1110184,
+      "turns": 71,
+      "wallMs": 1498962
+    },
+    "observedDrop": 2,
+    "official": {
+      "awarded": 0,
+      "awardedPerWeeklyPoint": null,
+      "held": 0,
+      "historicalAwarded": 18,
+      "historicalHeld": 74,
+      "historicalVerified": 11,
+      "submitted": 0,
+      "unconfirmed": 0,
+      "verified": 0
+    },
+    "overall": {
+      "author": {
+        "advisory": true,
+        "cold": false,
+        "omitted": 7,
+        "pairs": 19,
+        "rateCard": "codex-standard-2026-12-18",
+        "recommended": "B",
+        "role": "author",
+        "stats": {
+          "B": {
+            "allValid": 19,
+            "credits": 12.1887975,
+            "durationMs": 715802,
+            "interrupted": 4,
+            "score": 96.645126,
+            "started": 25,
+            "unknown": 0,
+            "unstarted": 1,
+            "valid": 19,
+            "warm": 14
+          },
+          "E": {
+            "allValid": 19,
+            "credits": 25.464679999999994,
+            "durationMs": 423252,
+            "interrupted": 3,
+            "score": 89.691663,
+            "started": 26,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 19,
+            "warm": 19
+          }
+        }
+      },
+      "reviewer": {
+        "advisory": true,
+        "cold": false,
+        "omitted": 0,
+        "pairs": 6,
+        "rateCard": "codex-standard-2026-12-18",
+        "recommended": "B",
+        "role": "reviewer",
+        "stats": {
+          "B": {
+            "allValid": 6,
+            "credits": 2.5271575,
+            "durationMs": 104872,
+            "interrupted": 0,
+            "score": 96.004299,
+            "started": 6,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 6,
+            "warm": 5
+          },
+          "E": {
+            "allValid": 6,
+            "credits": 4.32707,
+            "durationMs": 70826,
+            "interrupted": 0,
+            "score": 91.065529,
+            "started": 6,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 6,
+            "warm": 6
+          }
+        }
+      }
+    },
+    "paidCredits": 0,
+    "paired": {
+      "author": {
+        "advisory": true,
+        "cold": false,
+        "omitted": 4,
+        "pairs": 8,
+        "rateCard": "codex-standard-2026-12-18",
+        "recommended": "B",
+        "role": "author",
+        "stats": {
+          "B": {
+            "allValid": 8,
+            "credits": 6.22114,
+            "durationMs": 385297,
+            "interrupted": 4,
+            "score": 95.840698,
+            "started": 12,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 8,
+            "warm": 5
+          },
+          "E": {
+            "allValid": 8,
+            "credits": 11.71073,
+            "durationMs": 201188,
+            "interrupted": 1,
+            "score": 91.087033,
+            "started": 12,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 8,
+            "warm": 8
+          }
+        }
+      },
+      "reviewer": {
+        "advisory": true,
+        "cold": false,
+        "omitted": 0,
+        "pairs": 6,
+        "rateCard": "codex-standard-2026-12-18",
+        "recommended": "B",
+        "role": "reviewer",
+        "stats": {
+          "B": {
+            "allValid": 6,
+            "credits": 2.5271575,
+            "durationMs": 104872,
+            "interrupted": 0,
+            "score": 96.004299,
+            "started": 6,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 6,
+            "warm": 5
+          },
+          "E": {
+            "allValid": 6,
+            "credits": 4.32707,
+            "durationMs": 70826,
+            "interrupted": 0,
+            "score": 91.065529,
+            "started": 6,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 6,
+            "warm": 6
+          }
+        }
+      }
+    },
+    "pairedUsage": {
+      "author": {
+        "B": {
+          "cached": 122636,
+          "completeCost": true,
+          "completed": 8,
+          "firstCached": 45054,
+          "firstHits": 5,
+          "grades": {
+            "finite-verified": 4,
+            "proof": 4
+          },
+          "input": 160717,
+          "measuredCredits": 6.22114,
+          "measuredNet": 54123,
+          "output": 16042,
+          "reasoning": 10995,
+          "scheduled": 8,
+          "started": 8,
+          "turnMs": 385297,
+          "turns": 16,
+          "wallMs": 400344
+        },
+        "E": {
+          "cached": 116313,
+          "completeCost": true,
+          "completed": 8,
+          "firstCached": 54245,
+          "firstHits": 8,
+          "grades": {
+            "finite-verified": 4,
+            "proof": 4
+          },
+          "input": 126511,
+          "measuredCredits": 11.71073,
+          "measuredNet": 18706,
+          "output": 8508,
+          "reasoning": 3071,
+          "scheduled": 8,
+          "started": 8,
+          "turnMs": 201188,
+          "turns": 16,
+          "wallMs": 215560
+        }
+      },
+      "reviewer": {
+        "B": {
+          "cached": 94683,
+          "completeCost": true,
+          "completed": 6,
+          "firstCached": 36736,
+          "firstHits": 5,
+          "grades": {
+            "correct": 6
+          },
+          "input": 119537,
+          "measuredCredits": 2.5271575,
+          "measuredNet": 29045,
+          "output": 4191,
+          "reasoning": 2352,
+          "scheduled": 6,
+          "started": 6,
+          "turnMs": 104872,
+          "turns": 12,
+          "wallMs": 114400
+        },
+        "E": {
+          "cached": 86247,
+          "completeCost": true,
+          "completed": 6,
+          "firstCached": 39936,
+          "firstHits": 6,
+          "grades": {
+            "correct": 6
+          },
+          "input": 94210,
+          "measuredCredits": 4.32707,
+          "measuredNet": 9835,
+          "output": 1872,
+          "reasoning": 200,
+          "scheduled": 6,
+          "started": 6,
+          "turnMs": 70826,
+          "turns": 12,
+          "wallMs": 80646
+        }
+      }
+    },
+    "policy": {
+      "B": [
+        "gpt-6.2-sol",
+        "high",
+        "high"
+      ],
+      "E": [
+        "gpt-6.3-astra",
+        "medium",
+        "high",
+        "max"
+      ]
+    },
+    "rateCard": "codex-standard-2026-12-18",
+    "recovery": {
+      "checkedPrefixes": 256,
+      "complete": 33,
+      "firstMs": 5.015,
+      "medianMs": 5.635,
+      "netLowerBound": 156302,
+      "unresolved": 5
+    },
+    "replay": {
+      "author": {
+        "advisory": true,
+        "cold": false,
+        "omitted": 3,
+        "pairs": 11,
+        "rateCard": "codex-standard-2026-12-18",
+        "recommended": "B",
+        "role": "author",
+        "stats": {
+          "B": {
+            "allValid": 11,
+            "credits": 5.9676575,
+            "durationMs": 330505,
+            "interrupted": 0,
+            "score": 97.230164,
+            "started": 13,
+            "unknown": 0,
+            "unstarted": 1,
+            "valid": 11,
+            "warm": 9
+          },
+          "E": {
+            "allValid": 11,
+            "credits": 13.75395,
+            "durationMs": 222064,
+            "interrupted": 2,
+            "score": 88.676849,
+            "started": 14,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 11,
+            "warm": 11
+          }
+        }
+      },
+      "reviewer": {
+        "advisory": true,
+        "cold": false,
+        "omitted": 0,
+        "pairs": 0,
+        "rateCard": "codex-standard-2026-12-18",
+        "recommended": null,
+        "role": "reviewer",
+        "stats": {
+          "B": {
+            "allValid": 0,
+            "credits": 0.0,
+            "durationMs": 0,
+            "interrupted": 0,
+            "score": null,
+            "started": 0,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 0,
+            "warm": 0
+          },
+          "E": {
+            "allValid": 0,
+            "credits": 0.0,
+            "durationMs": 0,
+            "interrupted": 0,
+            "score": null,
+            "started": 0,
+            "unknown": 0,
+            "unstarted": 0,
+            "valid": 0,
+            "warm": 0
+          }
+        }
+      }
+    },
+    "revision": "8fdc1aa75fda4b2569375a918fc94dd3cbafa6be",
+    "roots": 12,
+    "roundMinutes": 32.6,
+    "terminalEventsVerified": 33,
+    "thresholds": {
+      "limit": 20000,
+      "minutes": 48,
+      "netCeiling": 400000,
+      "seconds": 90,
+      "stop": 8,
+      "weights": [
+        70,
+        20,
+        10
+      ]
+    },
+    "version": "10E.5h.8",
+    "weeklyEnd": 10,
+    "weeklyLastGuard": 10,
+    "weeklyStart": 12
+  },
+  "sha256": "23df22d0dcc280c161fe4c0783fbf85a2de6baafa4de39c1f71d1520ba3f67ba"
+}

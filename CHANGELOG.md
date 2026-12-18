@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Recorded the [larger LTS role trial](docs/sprint-10e5h.md#paired-role-results) and verified the private Vault round trip. Both policies scored 8/12 on author tasks and 6/6 on reviews. Sol used 46.9% fewer estimated credits on eight matched author pairs. Five interrupted turns prevent an all-in cost comparison.
+
 - Added [role-specific comparisons](docs/sprint-10e5h.md#role-and-vault-study), a private Vault metrics exchange, independent reviewer prompts, first-turn cache sensitivity and exact attribution of verified LTS awards. Advice remains optional.
 
 - Compared [six new LTS hypotheses](docs/sprint-10e5h.md#adaptive-trial-results). Both policies produced four valid results across five common starts. The Vault selection would save time at higher estimated cost than Sol High. One Max timeout and one unstarted task are reported separately.
