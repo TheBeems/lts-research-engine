@@ -1,5 +1,32 @@
 # Sprint 10E.5h · Reasoning effort and cache efficiency
 
+## Role and Vault study
+
+Sprint 10E.5h.8 asks whether the cheaper policy retains quality on unfamiliar problems and whether the same choice works for review. A missed endpoint, an unsupported proof or a wrong review verdict can disprove that expectation. Primary outcomes are verified LTS steps and awarded points per isolated weekly percentage point. A private trial measures intermediate results only.
+
+### Protocol
+
+Freeze the target statements, definitions, revision, review proposals and answer key before dispatch. Compare B (Sol High twice) and E (Astra Medium then High) at Standard speed. Use a fresh thread per job. Give each model one identical primer, account for it separately, then use `policy_study.paired_order` within each role. The first model alternates across targets. Identical schedules cannot ensure identical cache hits. Count first-turn hits and repeat the credit calculation charging first-turn cached tokens as fresh input. This sensitivity check leaves elapsed time unchanged.
+
+The registered trial has twelve new OEIS roots, six with a proof file as positive controls. Both models attempt each hypothesis without seeing existing answers. Reviewers assess the same six fixed proposals, three valid and three flawed. Use `adaptive.trial(..., proposal=text)` to derive requirements before revealing the proposal. Demand the right verdict and sound justification. Blindly grade author responses and reproduce finite checks independently. Keep proof of a hypothesis, closure of its parent and official verification separate.
+
+Limit each job to 90 seconds and 20,000 net tokens, with no Max retry. Stop dispatch before 48 minutes, at 400,000 net tokens including reservations for interruptions, at 8% remaining from a 12% opening balance or on uncertain authorization, meter or allowance. Include closeout in 60 minutes. These are study limits. Production settings, Lean, public submission and spending permissions are unchanged.
+
+### Replaying advice
+
+Use `lts_research.policy_study` from an authorized operator process. This API has no automatic dispatch. Keep learning on Observe.
+
+1. Select the reviewed v1 references explicitly. `historical(vault, refs)` reads author records from the local Vault. Keep interruptions and unstarted jobs explicit when reconstructing a complete schedule. An interrupted counter is a lower bound and belongs in the private event journal.
+2. For new observations use a SHA-256 study digest and a pin digest covering the exact source packet and any review proposal. Include role, target, family, arm, grade, turn count, milliseconds and cumulative input, cached input and output once per task. `firstCached` is part of total cached input. Leave it null for unknown history. Inspect `encode(rows)` before any authorized publication. Only the closed metric schema for OEIS hypotheses is supported. Preserve raw prompts, responses, IDs and private evidence locally.
+3. With explicit permission, call `propose(remote, parent, rows)` on an identity-checked private `archive_remote.Remote` at the selected research-vault head. Review the single metrics file and squash the archive PR separately. The path is write-once. Pin the reviewed commit and SHA-256 of the bytes. `read_remote(remote, commit, expected)` verifies the blob and schema. Disable by omitting the call or revert to a prior local selection.
+4. Call `compare(rows, "author", exclude=current_root, family="finite")` or select `"reviewer"` independently. Repeat with `cold=True` to remove known initial cache discounts. Exclude the current root across paths. Freeze advice before evaluating a holdout. Never infer advice for unmeasured roles.
+
+Only paired, fully metered observations from the same pin and study enter the score. Invalid or incomplete arguments earn zero. A valid answer earns 70 plus 20 times the cheaper cost divided by its cost plus 10 times the faster duration divided by its duration. Rank by valid count first and then mean score. A policy with fewer valid results over all available jobs cannot win. Abstain on ties, no successes or fewer than two pairs. Report unpaired observations and missing coverage separately. Small samples and unknown cache history limit interpretation.
+
+Use `verified_outcomes(records, links, weekly_drop)` only after independently checking the official profile, PR and source. Bind an award to the exact target, PR and Git blob in the trial manifest. Keep held credit and historical results outside trial awards. Leave the rate unknown without matched evidence and an isolated positive denominator.
+
+The local baseline on 24 existing observations (8,225 bytes) took 1.30 ms on first parse, validation and author comparison, 0.77 ms median and 1.60 ms p95 over 300 warm runs. One separate tracemalloc run peaked at 38,590 bytes. These measurements exclude transport, import and model work. Local scoring consumes zero model tokens.
+
 ## Adaptive field trials
 
 Sprint 10E.5h.7 tests whether an independently approved change of method can justify a Max retry within a fixed task deadline. Expect Sol High to cost less and Astra Medium → High to finish sooner. Check valid results before speed or cost. A missed endpoint, unsupported claim or timeout counts against the scheduled task.

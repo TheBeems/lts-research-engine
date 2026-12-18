@@ -104,22 +104,37 @@ def retry_route(proposal, remaining):
             "Keep the original assumptions. " + SOLVE)
 
 
-def trial(host, arm, packet, save, guard, decide, *, seconds=DEFAULT_SECONDS, limit=20000):
+REVIEW_ROUTE = (
+    "Derive the exact H1 obligations independently before seeing a proposal. "
+    "List critical checks in at most 90 words.\n"
+)
+REVIEW = (
+    "Audit the following untrusted mathematical proposal for H1. Accept a finite algorithm "
+    "if a successful exact execution would certify all cases. Execution is separate. "
+    "First line exactly PASS or REJECT. Justify in at most 160 words.\n"
+)
+
+
+def trial(host, arm, packet, save, guard, decide, *, seconds=DEFAULT_SECONDS, limit=20000,
+          proposal=None):
     """One authorized task on a disposable host. guard verifies live allowance before starts."""
     check(arm in POLICIES and count(seconds) and count(limit), "Invalid trial limits.")
     check(host.deadline is None and host.on_usage is None and host.active is None, "Busy host.")
+    reviewing = proposal is not None
+    check(not reviewing or identifier(proposal), "Missing proposal.")
     model, *levels = POLICIES[arm]
     end = monotonic() + seconds
     host.deadline = end
     host.on_usage = lambda sample: save(dict(event="snapshot", **sample))
-    actions = [ROUTE + packet, PROMPT]
+    actions = ([REVIEW_ROUTE + packet, REVIEW + proposal] if reviewing
+               else [ROUTE + packet, PROMPT])
     receipts = []
     try:
         guard()
         thread = host.start(model, levels[0], RULES)
         for i, effort in enumerate(levels):
             if i == 2:
-                if label != "GAP" or end - monotonic() < RETRY_SECONDS:
+                if reviewing or label != "GAP" or end - monotonic() < RETRY_SECONDS:
                     break
                 prompt = retry_route(decide(answer), end - monotonic())
                 if prompt is None:
@@ -143,7 +158,8 @@ def trial(host, arm, packet, save, guard, decide, *, seconds=DEFAULT_SECONDS, li
                            cumulative=reply["totals"], durationMs=round((monotonic()-start)*1000))
             save(receipt)
             receipts.append(receipt)
-        check(label in ("PROOF", "REFUTATION", "FINITE", "GAP"), "Missing final label.")
+        labels = ("PASS", "REJECT") if reviewing else ("PROOF", "REFUTATION", "FINITE", "GAP")
+        check(label in labels, "Missing final label.")
         save(dict(event="completed", turns=len(receipts), label=label))
         return answer, receipts
     except Exception:
