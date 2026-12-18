@@ -46,7 +46,8 @@ from pathlib import Path
 import json,time,tracemalloc
 from lts_research import guided,project
 from lts_research.store import Store
-root=Path.cwd()
+# Windows runners can supply an 8.3 alias for the temporary directory.
+root=project.project_root(Path.cwd())
 with Store(project.settings(root)) as db:
     def measure(f):
         for i in range(5): f()
