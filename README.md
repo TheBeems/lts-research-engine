@@ -1,5 +1,13 @@
 # LTS Research Engine
 
+A local research assistant for [Left to Solve](https://lefttosolve.com/). Start with the [research guide for agents](AGENTS.md).
+
+## Start a research session
+
+Open your private project and say **Start LTS research** or **Work on LTS <exact ID or path>**. On a [new computer](#new-computer), install the engine first.
+
+The [research skill](.agents/skills/lts-research/SKILL.md) checks readiness, screens for duplicate work and retrieves prior results. Tracked sessions need a host that can report usage for this session. Public submission requires explicit authorization.
+
 ## New computer
 
 Copy this message into an agent that can install software and work with files on your computer. You can start with an empty folder. The agent handles the download and setup.
@@ -15,19 +23,13 @@ Stop before starting research, spending credits or submitting anything.
 
 If the repository is already open, say **Install LTS Research**. The agent follows the [installation guide](INSTALL.md) and [installation skill](.agents/skills/lts-install/SKILL.md).
 
-## Start a research session
-
-**Start LTS research** · Open that project and give your agent this instruction, or say **Work on LTS <exact ID or path>**. The [research skill](.agents/skills/lts-research/SKILL.md) checks readiness, screening and prior work. Tracked sessions need a host that supplies scoped usage events. Guided installations enable supervised public submission.
-
-A local research assistant for [Left to Solve](https://lefttosolve.com/). The aim is to help researchers find relevant prior work, test promising methods and spend fewer tokens revisiting failed approaches.
-
-[Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions/0001-delivery.md)
+[Developer guide](DEVELOPER.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions/0001-delivery.md)
 
 [Record and resume private research](docs/sprint-06.md) · [Plan and review experiments](docs/sprint-07.md) · [Check a file verdict](docs/sprint-08.md) · [Evaluate decisions locally](docs/sprint-09.md)
 
 [Screen a target and meter a round](docs/sprint-10e5.md) · [Check a certificate](docs/sprint-10e5.md#certificate-verification) · [Compare teams and strategies](docs/sprint-10e5.md#prospective-comparisons)
 
-[Prepare a private pilot](docs/sprint-10e4b.md) · [Prepare a Vault-first research decision](docs/sprint-10e3.md) · [Set up native Codex delegation](docs/sprint-10e2.md) · [Research instructions](lts_research/templates/research/AGENTS.md)
+[Prepare a private pilot](docs/sprint-10e4b.md) · [Prepare a Vault-first research decision](docs/sprint-10e3.md) · [Set up native Codex delegation](docs/sprint-10e2.md) · [Private project instructions](lts_research/templates/research/AGENTS.md)
 
 ## Installed research components
 

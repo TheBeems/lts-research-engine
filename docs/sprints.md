@@ -33,10 +33,10 @@ Each sprint ends with a working demo, automated regression cases, a baseline com
 <a name="s00"></a>
 ## S00 · Engineering foundation
 
-**Build.** Establish [engineering rules](../AGENTS.md), a [contribution guide](../CONTRIBUTING.md), a [changelog](../CHANGELOG.md) covering existing history, a PR template and an [architecture decision template](decisions/template.md). Run the offline suites in read-only CI. Configure squash-only merging, title defaults and branch cleanup. Require PRs and successful checks in the workflow. Track hosted enforcement separately in [ADR 0001](decisions/0001-delivery.md).
+**Build.** Establish [engineering rules](../DEVELOPER.md), a [contribution guide](../CONTRIBUTING.md), a [changelog](../CHANGELOG.md) covering existing history, a PR template and an [architecture decision template](decisions/template.md). Run the offline suites locally. Configure squash-only merging, title defaults and branch cleanup. Require PRs and successful checks in the workflow. Track hosted enforcement separately in [ADR 0001](decisions/0001-delivery.md).
 
-- **Functionality.** Check the policy and profile suites. Reject a malformed PR title, missing changelog update and changes to the remote main ref. Accept a topic branch. Review the final diff, verify the CI run for the PR head, squash-merge and check the resulting main commit and branch cleanup.
-- **Performance.** Compare 20 fresh processes per command for the explicit suites and automatic discovery. Record median and p95. Exclude runner queuing and tool setup. Bound the hosted job to five minutes.
+- **Functionality.** Check the policy and profile suites. Reject a malformed PR title, missing changelog update and changes to the remote main ref. Accept a topic branch. Review the final diff, verify the reviewed PR head locally, squash-merge and check the resulting main commit and branch cleanup.
+- **Performance.** Compare 20 fresh processes per command for the explicit suites and automatic discovery. Record median and p95. Exclude tool setup. Record the local environment.
 - **Token efficiency.** Count the root instructions with `o200k_base`. Keep them below 1,500 tokens by linking specialist material. Require zero model calls during automated checks.
 
 **Exit evidence.** See the [Sprint 00 scorecard](sprint-00.md) for timings, verification and the scope of the local push guard. Hosted protection remains a separate follow-up because the private repository's current plan does not support it.
