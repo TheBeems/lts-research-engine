@@ -13,6 +13,9 @@ from tests import test_periodic
 PATH = "proofs/alpha.lean"
 FORK = "example/open-math-agents"
 LEASE = "12345678-private-lease"
+GUIDE = ("Synthetic\nWHAT THIS IS\n100 open problems and 20 known-but-unformalized results,"
+         " each stated exactly in Lean 4\n(statements from google-deepmind/formal-conjectures,"
+         " commit abcdef012345), plus 30\nmore open problems waiting for a first Lean statement.\nRule 1")
 MAIN, HEAD = "a"*40, "b"*40
 SKELETON = "import Examples.Catalogue\ntheorem OMA.solution : type_of% @Examples.demo := by\n  sorry\n"
 RAW = SKELETON.replace("sorry", "exact fun n h => Nat.ne_of_gt h").encode()
@@ -20,6 +23,18 @@ BLOB = sha1(b"blob " + str(len(RAW)).encode() + b"\0" + RAW, usedforsecurity=Fal
 
 
 class Transport(unittest.TestCase):
+    def test_only_catalogue_counts_can_change(self):
+        expected = automatic.guide_digest("protocol", GUIDE)
+        changed = GUIDE.replace("100", "9").replace("20", "1234").replace("30", "501")
+        with patch.object(automatic, "GUIDES", dict(protocol=expected, wiki=digest(b"wiki"))):
+            automatic.guide_check(dict(guides=dict(protocol=changed, wiki="wiki")))
+            for other in (GUIDE.replace("Rule 1", "Rule 2"), GUIDE.replace("abcdef", "123456"),
+                          GUIDE.replace("100", "<count>"), GUIDE.replace("20", "20 extra")):
+                with self.assertRaises(ConfigError):
+                    automatic.guide_check(dict(guides=dict(protocol=other, wiki="wiki")))
+            with self.assertRaises(ConfigError):
+                automatic.guide_check(dict(guides=dict(protocol=changed, wiki="other")))
+
     def test_errors_and_redirects_do_not_replay_or_disclose_lease(self):
         for code in (302, 409, 410, 429, 503):
             with patch.object(individual, "HTTPSConnection") as factory:
@@ -55,7 +70,7 @@ class Delivery(unittest.TestCase):
         self.approve = True
         self.enterContext(patch.object(individual, "github", self.github))
         self.enterContext(patch.object(individual, "request", self.request))
-        self.enterContext(patch.object(automatic, "GUIDES", {"protocol": digest(b"synthetic")}))
+        self.enterContext(patch.object(automatic, "GUIDES", {"protocol": automatic.guide_digest("protocol", GUIDE)}))
         self.enterContext(patch.object(collector, "prepare", self.prepare))
         self.inventory = self.enterContext(patch.object(automatic.PublicGitHub, "pulls", return_value=[]))
         self.enterContext(patch.object(automatic.PublicEvidence, "board", return_value=dict(notes=[], matches=[])))
@@ -76,7 +91,7 @@ class Delivery(unittest.TestCase):
             public.interval = 0
         self.assertIn(target, ("alpha", "catalogue/alpha"))
         data = test_periodic.Periodic.prepare(self, root, run, target="alpha", stage=stage)
-        data["publicEvidence"].update(guides={"protocol": "synthetic"},
+        data["publicEvidence"].update(guides={"protocol": GUIDE},
                                       problem=dict(id="alpha", proofFile=PATH, skeleton=SKELETON))
         data["packet"]["desk"]["catalogue/alpha"]["notes"] = []
         return dict(data, revision=MAIN)

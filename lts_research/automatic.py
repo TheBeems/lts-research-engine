@@ -15,12 +15,25 @@ from .targets import Graph
 from .verification import UPSTREAM
 
 # Reviewed individual WITHOUT tools/oma.sh contract. Changed instructions require review.
-GUIDES = {"protocol": "55f48adc7069354f4f3f275799c858fcf5ad9a1b7f9b03a008cf2b933790f00c",
+GUIDES = {"protocol": "bf53adfd8aa7fa17bc9897efdb93ca6873b839adf528b33c87b4e518d3a7a0d6",
           "wiki": "5824c65f8fe174b5afaaa67025256aa8f07ee914cc7f98cb44fe9bc013be26e7"}
 
 
+def guide_digest(name, body):
+    if name == "protocol":
+        # Only the three catalogue counts vary. Keep every other byte, including the source commit.
+        counts = re.search(
+            r"\nWHAT THIS IS\n([0-9]+) open problems and ([0-9]+) known-but-unformalized results,"
+            r" each stated exactly in Lean 4\n\(statements from google-deepmind/formal-conjectures,"
+            r" commit [0-9a-f]{12}\), plus ([0-9]+)\nmore open problems waiting for a first Lean statement", body)
+        check(counts, "Review changed LTS protocol summary.")
+        for group in (3, 2, 1):
+            body = body[:counts.start(group)] + "<count>" + body[counts.end(group):]
+    return digest(body.encode())
+
+
 def guide_check(public):
-    check({k: digest(v.encode()) for k, v in public["guides"].items()} == GUIDES,
+    check({k: guide_digest(k, v) for k, v in public["guides"].items()} == GUIDES,
           "Review changed LTS or Wiki protocol before automatic delivery.")
 
 

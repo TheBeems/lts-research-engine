@@ -16,6 +16,8 @@ For confirmed periodic rounds, a null cap means no aggregate token ceiling. Keep
 
 Show saved Autonomous approval separately from per-file authorization. The lead submits eligible proofs and counterexamples without another user prompt. Retain the same approval binding and all delivery checks. A new statement requires its own selection, source comparison, review and delivery contract.
 
+The public protocol embeds three live catalogue counts. Three captures on 18–19 December differed only in those numbers. Replace only those decimal fields in the exact introductory paragraph before hashing. Keep the upstream source commit, all instructions and the entire Wiki guide pinned. A missing or malformed paragraph fails closed.
+
 ## Alternatives
 
 A large implicit ceiling would still impose an arbitrary stop. Disabling metering would lose evidence of spending and independent review. Automatically enabling publication on installation could publish private work.
