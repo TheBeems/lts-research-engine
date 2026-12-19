@@ -1,6 +1,71 @@
 # Install LTS Research
 
-Give the agent **“Install LTS Research”** in a trusted checkout. After installation, open the private project and say **“Start LTS research”** or **“Work on LTS <exact ID or path>”**. The project keeps its own settings, local history and research files. Use a protected parent outside Git. Project files are plaintext.
+**No checkout yet?** Copy the [setup message](README.md#new-computer) into a local computer agent. It can start in an empty folder. If you have no local agent, start with the [official Codex setup](https://developers.openai.com/codex/cli/) and sign in. The agent needs local access to your computer. The public download uses Git over HTTPS. Your personal research stays in a separate private folder.
+
+## First installation
+
+These steps are for the agent. Complete the work yourself, including the checks. Explain each unavoidable sign-in or permission request in the user's language. Never ask the user to paste a token, password or one-time code into chat. Do not start research, spend extra credits, submit work or run GitHub Actions during setup.
+
+### 1. Prepare this computer
+
+Identify the operating system and check what is already installed. Use trusted existing tools first. Install missing components through the official installers or the operating system's package manager. Prefer user-level installation and preserve existing accounts, environments, credentials and security settings. Refresh PATH or use the verified absolute executable paths. Recheck each component.
+
+| Component | Check | If missing |
+|---|---|---|
+| Git | `git --version` | Install [Git](https://git-scm.com/downloads). |
+| GitHub CLI for live research | `gh --version` | Install [GitHub CLI](https://cli.github.com/) for the later research checks. Defer GitHub sign-in until an operation requires it. |
+| Python | Check version 3.11 or newer, `-m pip --version` and `-m venv --help` using the same interpreter. | Install [Python](https://www.python.org/downloads/) with pip, venv and SQLite. On Debian or Ubuntu include python3-venv and python3-pip. The engine installer checks FTS5 trigram support. |
+| Codex | `codex --version` and `codex app-server --help` | Follow the [official CLI installation](https://developers.openai.com/codex/cli/) for the platform. Use normal interactive sign-in with the user's account. Keep paid extra usage off. |
+
+Start with mathematics unless the user requested another subject. Skip developer dependencies, local Lean and any additional subject tools until needed. See [subject prerequisites](#prerequisites-and-offline-use).
+
+### 2. Get the engine
+
+Clone the public source over HTTPS. No GitHub account, invitation, personal token, SSH key or GitHub CLI login is required to download or install the engine. If the public URL fails or asks for credentials, check the exact address and network. Report any remaining access problem. Never substitute a different repository.
+
+Use three separate, user-owned locations. These examples are siblings under the home directory. Keep both the environment and the research project outside every Git working tree. Avoid shared or automatically synchronized folders. Research history is plaintext.
+
+| Folder | Purpose |
+|---|---|
+| `lts-research-engine` | Source checkout. Run the installer here. |
+| `LTS-Engine-Env` | Isolated Python environment for the engine and external lts-mcp. |
+| `LTS-Research` | The private project the user opens for research. |
+
+For a fresh checkout, run these commands from the chosen parent directory using [Git over HTTPS](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository).
+
+```sh
+git clone --branch main https://github.com/TheBeems/lts-research-engine.git lts-research-engine
+cd lts-research-engine
+git remote get-url origin
+git status --short --branch
+git rev-parse HEAD
+```
+
+Verify the origin and record the revision locally. Keep credentials out of reports. If a folder already exists, inspect it first. Reuse an intact, matching installation. For a clean checkout of the correct main branch, update only by fast-forward. Preserve local changes and diverged branches. Use a separate checkout if needed. Never overwrite an existing project or environment. Follow [upgrade and recovery](#start-and-recover) for an older installation.
+
+### 3. Install and connect
+
+Read the checkout's AGENTS.md and [installation skill](.agents/skills/lts-install/SKILL.md). Use the [agent checklist](#agent-checklist) to track progress as you run the [Windows](#windows-powershell) or [Linux](#linux) commands below. On macOS use the POSIX commands with a verified Python 3.11+ and check compatibility locally. The supported test platforms are Windows and Linux.
+
+Continue with [both external MCP connections](#external-mcp-connections). Use the same environment interpreter for installation, registration and checks. The installer writes the Markdown skills and Codex files into the private project. Never copy those generated files, credentials or research history into the source checkout. Keep the optional shared Vault disconnected unless separately requested.
+
+### 4. Verify and hand over
+
+From the private research folder, run the commands below with its installed engine. If the launcher is unavailable, substitute the absolute environment Python followed by `-I -B -m lts_research` for `lts-research`.
+
+```sh
+lts-research --project . doctor
+lts-research --project . setup codex --preview
+lts-research --project . setup codex --signed-in
+lts-research --project . run preview
+lts-research --project . ready --text
+```
+
+- Check for writable history, zero setup conflicts, 18 installed SKILL.md files and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Check the actual account's model and effort support. Report unavailable models without silently changing the team.
+- Verify the local search and hosted Wiki separately using the installation skill's read-only checks. Registration alone does not establish a working connection. Restart the trusted host in the private folder if necessary.
+- For live research operations that require GitHub authentication, check `gh auth status --hostname github.com`. When needed, offer [browser sign-in](https://cli.github.com/manual/gh_auth_login) with `gh auth login --hostname github.com --web`. Keep this separate from source installation and Codex sign-in.
+- Keep an unapproved token ceiling unset. For a missing budget explain the choice once in plain language. Report a blocked readiness result with its exact cause. `awaiting-host` means the local checks passed and live host checks are still required. Never invent host data or launch a paid or live trial.
+- Give the user a clickable absolute path to the private research folder and a brief list of working components and unresolved items. Tell them to open that folder and say **Start LTS research** or **Work on LTS <exact ID or path>**. Explain that public submission is enabled by default and each contribution requires authorization.
 
 ## Agent checklist
 
@@ -14,6 +79,8 @@ Give the agent **“Install LTS Research”** in a trusted checkout. After insta
 After the platform steps, follow [Connect the official servers](.agents/skills/lts-install/SKILL.md#connect-the-official-servers) in the installed skill. The agent installs the official [lts-mcp wheel](https://github.com/Hawktalktech/lts-mcp) and registers the [hosted Wiki](https://wiki.lefttosolve.com/agents.txt) with the local solver. The engine wheel contains clients and a [Codex configuration](lts_research/templates/codex/mcp.toml). An offline wheel installation leaves both registrations pending. Check readiness again after restarting the trusted host.
 
 For models, reasoning effort and skill selection see [Research Five](docs/sprint-10e7.md). Existing projects retain saved teams on upgrade.
+
+The examples below assume the default folders are available. Substitute the verified paths and interpreter on this computer. The initial readiness check can return exit code 2 while a token budget is unset. Continue the connection and verification steps and report any outstanding items.
 
 ## Windows PowerShell
 
@@ -48,9 +115,9 @@ cd "$project"
 |---|---|
 | Local engine | Check `python -V` or `python3 -V`, pip and venv. The installer tests SQLite FTS5 with trigram support. Use a [Python distribution](https://www.python.org/downloads/) with these modules. On Ubuntu install the matching python3-venv and python3-pip packages if absent. The source build needs setuptools 68+ and may download build dependencies. The installed engine uses the standard library. |
 | Offline wheel | Add `--wheel PATH --sha256 TRUSTED_DIGEST` to both installer commands. Use an independently verified digest from the approved build. This route uses pip with no index. Use `--pages PATH` for an existing complete public capture with files named by offset. Without a capture the installer tests SQLite privately and configures the Wiki atlas. No sample catalogue becomes live evidence. |
-| Live mathematics | Verify [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) with `gh auth status`, a trusted signed-in Codex runtime with app-server support, authorized Wiki HTTP and MCP routes, and access to current upstream and desk evidence. Use the normal sign-in flows. Never ask for a token in chat. No local Lean, Lake or Elan. |
+| Live mathematics | Verify [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) with authentication where required, a trusted signed-in Codex runtime with app-server support, authorized Wiki HTTP and MCP routes, and access to current upstream and desk evidence. Use the normal sign-in flows. Never ask for a token in chat. No local Lean, Lake or Elan. |
 | Physics and biology | Read the current [physics](https://lefttosolve.com/physics/verify) or [biology](https://lefttosolve.com/biology/verify) contract and [protocol](https://lefttosolve.com/join.txt). Check Python, Git, curl, gh and the subject client where required. Check Docker for sandbox replay. Keep the certificate files together. For biology compare the desk, all prior submissions and batches before investigation. |
-| Optional | Hawktalktech requires its own compatible prepared adapter and data. A shared private Vault needs separate approval and GitHub access. Leave these disconnected when unused. Node 24 is for engine development checks. |
+| Optional | A shared private Vault needs separate approval and GitHub access. Leave it disconnected when unused. Node 24 is for engine development checks. |
 
 ## Configure once
 
