@@ -45,7 +45,7 @@ Verify the origin and record the revision locally. Keep credentials out of repor
 
 ### 3. Install and connect
 
-Read the checkout's AGENTS.md and [installation skill](.agents/skills/lts-install/SKILL.md). Use the [agent checklist](#agent-checklist) to track progress as you run the [Windows](#windows-powershell) or [Linux](#linux) commands below. On macOS use the POSIX commands with a verified Python 3.11+ and check compatibility locally. The supported test platforms are Windows and Linux.
+Read the checkout's [research guide](AGENTS.md) and [installation skill](.agents/skills/lts-install/SKILL.md). Use the [agent checklist](#agent-checklist) to track progress as you run the [Windows](#windows-powershell) or [Linux](#linux) commands below. On macOS use the POSIX commands with a verified Python 3.11+ and check compatibility locally. The supported test platforms are Windows and Linux.
 
 Continue with [both external MCP connections](#external-mcp-connections). Use the same environment interpreter for installation, registration and checks. The installer writes the Markdown skills and Codex files into the private project. Never copy those generated files, credentials or research history into the source checkout. Keep the optional shared Vault disconnected unless separately requested.
 
@@ -135,4 +135,4 @@ A blocked start returns exit 2. Invalid inputs return exit 1. Never create an al
 
 For a **closed** pilot, retain the original installation. Use a separate verified environment for the new version. Run `lts-research --project OLD upgrade NEW` to inspect changes and conflicts. Repeat with `--apply` to create the new copy. Old files, settings and history remain available for rollback. The original virtual environment stays at its original path. Inspect the new project with `ready --text`. Never run both copies against the same archive at once. For rollback close the new copy, reconcile any later work and reopen the unchanged old project with its matching interpreter.
 
-An optional parent workspace instruction is **“For LTS research, use the selected private project's AGENTS.md and lts-research skill. For engine development use the engine checkout. If no project is configured, follow lts-install.”** Keep the selected private path out of shared Git.
+An optional parent workspace instruction is **“For LTS research, use the selected private project's AGENTS.md and lts-research skill. For engine development follow DEVELOPER.md in the engine checkout. If no project is configured, follow lts-install.”** Keep the selected private path out of shared Git.

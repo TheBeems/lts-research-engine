@@ -1,6 +1,6 @@
 # Contributing to LTS Research Engine
 
-Start with the [sprint plan](docs/sprints.md) and the [engineering rules](AGENTS.md). One sprint may span several PRs. Keep each PR small enough to review, test and revert independently.
+Start with the [sprint plan](docs/sprints.md) and the [engineering rules](DEVELOPER.md). One sprint may span several PRs. Keep each PR small enough to review, test and revert independently.
 
 ## Verify engine PRs and merges locally
 
