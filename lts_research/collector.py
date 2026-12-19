@@ -65,11 +65,11 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
                     contract=f"https://lefttosolve.com/{subject}/verify",
                     contractDigest=digest(guides["contract"].encode()),
                     firstQuestion="What is new compared with the strongest prior result for the exact subject ID?")
-    require_snapshot(access, "scout")
-    authorize_read(access)
     check(origin in ("original", "wiki-frontier", "wiki-reuse"), "Unresolved contribution provenance.")
     if origin != "original" or run["searchStrategy"] == "reuse-close" and target is None:
         return dict(status="held", target=target, origin=origin if origin != "original" else "wiki-reuse")
+    require_snapshot(access, "scout")
+    authorize_read(access)
     if github is None:
         from .public_github import PublicGitHub
         github = PublicGitHub(permissions=access)
