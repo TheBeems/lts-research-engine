@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from lts_research.config import ConfigError
+from lts_research.inventory_cache import changed_files
 from lts_research.public_github import CATALOGUE, PublicGitHub
 from lts_research.verification import UPSTREAM
 
@@ -113,7 +114,106 @@ class PublicGitHubTests(unittest.TestCase):
                     page["nodes"][0]["files"]["nodes"][0]["path"] = "proofs/revised.lean"
             return page
         self.api.page = self.remote.page = changed
+        requested = []
+        def fetch(numbers, request):
+            requested.append(numbers)
+            return changed(None, True)["nodes"]
+        self.api.details = fetch
         self.assertEqual(self.api.pulls(MAIN)[0]["files"][0]["filename"], "proofs/revised.lean")
+        self.assertEqual(requested, [[8]])
+        self.api.pulls(MAIN)
+        self.assertEqual(requested, [[8]])
+
+    def test_only_changed_comparisons_are_requested_and_drift_stops_refresh(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.api.cache_path = root/"public.sqlite"
+        base = "d"*40
+        def page(cursor, paths):
+            response = self.remote.page(cursor, paths)
+            if cursor is None:
+                other = dict(response["nodes"][0], number=9, baseRefOid=base, state="CLOSED")
+                response["nodes"].append(other)
+            response["totalCount"] = 3
+            return response
+        self.api.page = page
+        self.api.batch = lambda group, request: [page(c, False) for c in group]
+        self.api.pulls(MAIN)
+        base = "e"*40
+        requested = []
+        def mismatch(numbers, request):
+            requested.append(numbers)
+            return [dict(page(None, True)["nodes"][1], baseRefOid="d"*40)]
+        self.api.details = mismatch
+        with self.assertRaisesRegex(ConfigError, "changed during detail"):
+            self.api.pulls(MAIN)
+        self.assertEqual(requested, [[9]])
+        self.api.details = lambda numbers, request: []
+        with self.assertRaisesRegex(ConfigError, "Missing changed"):
+            self.api.pulls(MAIN)
+        self.api.details = lambda numbers, request: [page(None, True)["nodes"][1]]
+        result = self.api.pulls(MAIN)
+        self.assertEqual([r["filesBase"] for r in result], [MAIN, base, MAIN])
+
+    def test_changed_rename_rechecks_after_rest(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.api.cache_path = root/"public.sqlite"
+        def page(cursor, paths):
+            response = self.remote.page("next" if cursor is None else None, paths)
+            response["pageInfo"] = dict(hasNextPage=cursor is None, endCursor="next" if cursor is None else None)
+            return response
+        self.api.page = page
+        self.api.batch = lambda group, request: [page(c, False) for c in group]
+        self.api.pulls(MAIN)
+        self.remote.drift = True
+        reads = iter([HEAD, CLOSED])
+        self.api.details = lambda numbers, request: [dict(page(None, True)["nodes"][0], headRefOid=next(reads))]
+        with self.assertRaisesRegex(ConfigError, "changed during detail"):
+            self.api.pulls(MAIN)
+
+    def test_changed_query_is_scoped_and_rejects_graphql_errors(self):
+        def metadata(*args):
+            self.assertEqual(args[0], "graphql")
+            self.assertIn("p0:pullRequest(number:8)", args[2])
+            self.assertIn("p1:pullRequest(number:9)", args[2])
+            return dict(data=dict(repository=dict(nameWithOwner=UPSTREAM, p0=8, p1=9)))
+        self.assertEqual(changed_files([8, 9], metadata), [8, 9])
+        with self.assertRaisesRegex(ConfigError, "Incomplete PR detail"):
+            changed_files([8], lambda *args: dict(errors=["partial"]))
+        for invalid in ([], [True], [0], [1]*51):
+            with self.assertRaisesRegex(ConfigError, "Invalid PR detail"):
+                changed_files(invalid, metadata)
+
+    def test_many_changes_share_bounded_detail_requests(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.api.cache_path = root/"public.sqlite"
+        head = HEAD
+        requests = []
+        def row(n, paths):
+            entry = dict(number=n, state="OPEN", baseRefName="main", baseRefOid=MAIN,
+                         headRefOid=head, changedFiles=1)
+            if paths:
+                entry["files"] = dict(totalCount=1, nodes=[dict(path=f"{n}.lean", changeType="ADDED")])
+            return entry
+        def page(cursor, paths):
+            start = int(cursor or 0)
+            end = min(start+25, 76)
+            return dict(totalCount=76, nodes=[row(n, paths) for n in range(start+1, end+1)],
+                        pageInfo=dict(hasNextPage=end<76, endCursor=str(end)))
+        def details(numbers, request):
+            requests.append(numbers)
+            return [row(n, True) for n in numbers]
+        self.api.page = page
+        self.api.details = details
+        self.api.batch = lambda group, request: [page(c, False) for c in group]
+        self.api.pulls(MAIN)
+        head = CLOSED
+        updated = self.api.pulls(MAIN)
+        self.assertEqual(sorted(map(len, requests)), [25, 50])
+        self.assertEqual(sorted(n for group in requests for n in group), list(range(1, 76)))
+        self.assertEqual([r["filesHead"] for r in updated], [head]*76)
+        requests.clear()
+        self.assertEqual(self.api.pulls(MAIN), updated)
+        self.assertFalse(requests)
 
     def test_incomplete_count_and_rename_are_rejected(self):
         self.remote.incomplete = True

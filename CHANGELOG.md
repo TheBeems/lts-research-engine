@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- The controller can reserve a separate reducer for an unresolved dependency while protecting independent review and closeout.
+
 - After a trial, review settings and examples in chat and explicitly choose Research only or Autonomous. Consent is scoped to the reviewed configuration.
 
 - The first trial rehearses selection, review and closeout in isolation. Its private receipt distinguishes simulated checks from live prerequisites.
@@ -29,6 +31,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Added a fail-closed [Codex host feasibility gate](docs/host-feasibility.md) for automatic research. Desktop and the current stdio adapter lack verified team controls and enforcement of included allowance.
 
 ### Added
+
+- Cached GitHub inventory refreshes fetch file lists only for changed PR comparisons and the trailing page. Renames and long lists retain their second identity check.
 
 - Recorded [27 fresh onboarding decisions](docs/onboarding-evaluation.md) with a reproducible offline scoring check. Live startup and research costs remain unmeasured.
 

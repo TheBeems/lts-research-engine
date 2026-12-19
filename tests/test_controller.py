@@ -234,6 +234,22 @@ class Controller(unittest.TestCase):
             self.simulate("alpha")
         self.assertEqual(self.calls, 1)
 
+    def test_reducer_is_metered_and_separate_from_review(self):
+        reducer = Synthetic("dependency")
+        self.hosts.insert(1, reducer)
+        from lts_research import managed
+        tree = managed.tree_test
+        def unresolved(graph, key):
+            return tree(graph, key) | dict(unresolved=["catalogue/alpha/H1"])
+        with patch.object(managed, "tree_test", unresolved):
+            self.assertEqual(self.simulate(), 0)
+        self.assertEqual(len(reducer.prompts), 1)
+        self.assertIn("dependency finding", self.hosts[0].prompts[1])
+        self.assertNotIn("dependency finding", self.hosts[2].prompts[0])
+        self.assertEqual(self.events[-1]["tokens"], 840)
+        self.assertEqual(self.events[-1]["cached"], 120)
+        self.assertFalse(self.events[-2]["dependency"]["verified"])
+
     def test_incomplete_capture_closes_before_turn(self):
         self.assertEqual(self.simulate(collect=lambda *a, **k: dict(status="blocked")), 2)
         self.assertTrue(self.events[-1]["closed"])
