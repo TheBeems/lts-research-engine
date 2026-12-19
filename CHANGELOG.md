@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- The first trial rehearses selection, review and closeout in isolation. Its private receipt distinguishes simulated checks from live prerequisites.
+
 - New projects start in Research only. Installation offers a private GitHub Vault and new chats check for interrupted sessions before the first trial.
 
 - The managed controller now gives the investigating lead the collected public problem, prior attempts and candidate lemmas. Oversized excerpts are marked, and private history stays local.

@@ -1,16 +1,45 @@
 """Exercise the controller in a disposable project without touching any live transport."""
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import monotonic
 
-from . import guided, journey, onboarding, project
+from . import controller, guided, journey, onboarding, preflight, project, rehearsal
 from .config import check
 from .store import Store
 
 
 def simulate():
-    from .evaluation_bench import verify
-    result = verify()
-    check(result["simulated"] and result["liveUsage"] is None, "Unexpected live result.")
-    return dict(passed=True, fixture=result["fixture"], submission="held")
+    hosts = iter([rehearsal.Synthetic("lead"), rehearsal.Synthetic("reviewer")])
+
+    @contextmanager
+    def connect(*args):
+        yield next(hosts)
+
+    def collect(*args, **kwargs):
+        public = dict(problem={"id": "alpha"}, previousAttempts={"alpha": dict(coverage="simulated", pages=[])},
+                      lemmas=[dict(declaration="positive implies nonzero", definition="natural numbers",
+                                   evidence="fixture", applicability="unchecked")], lemmaSearchHasMore=False)
+        return dict(status="prepared", target="catalogue/alpha", packet=rehearsal.packet(),
+                    firstQuestion="Can a positive natural number equal zero?", publicEvidence=public,
+                    rejected=[], obligations=[])
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()/"trial"
+        onboarding.install(root, dict(tokens=90000, seconds=600))
+        events = []
+        with Store(project.settings(root)) as db:
+            data = guided.describe(root, db, "math", None)
+            code = controller._run(root, db, data, events.append, collect, connect)
+        report, closed = events[-2:]
+        check(code == 0 and closed["closed"] and closed["held"] == 0
+              and report["review"]["status"] == "response-recorded"
+              and (root/"reports"/(closed["session"]+".json")).is_file(), "Incomplete rehearsal.")
+        sample = "theorem demo (n : ℕ) (h : 0 < n) : n ≠ 0 := by exact Nat.ne_of_gt h\n".encode()
+        check(all(n != 0 for n in range(1, 21)) and not preflight.inspect(sample+b"sorry")["passed"],
+              "Unexpected fixture or invalid placeholder accepted.")
+        return dict(passed=True, sampled=20, staticDigest=preflight.require(sample), fixture=report["target"], simulatedTokens=closed["tokens"], ledgerClosed=True,
+                    independentReviewer="simulated", submission="held", receivedOfficialVerdict=False)
 
 
 def run(root, target):

@@ -68,7 +68,7 @@ class Guided(unittest.TestCase):
         args = ("--project", self.root)
         with patch("subprocess.Popen", side_effect=AssertionError), patch("socket.socket", side_effect=AssertionError):
             result = self.cli(*args, "trial", "--target", "catalogue/Beta")
-        self.assertTrue(result["simulation"]["passed"])
+        self.assertEqual(result["simulation"]["fixture"], "catalogue/alpha")
         self.assertEqual(result["modelStarts"], 0)
         self.assertIsNone(setup.last(self.root))
         nxt = self.cli(*args, "next")
