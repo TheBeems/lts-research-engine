@@ -36,6 +36,10 @@ If the repository is already open, say **Install LTS Research**. The agent follo
 
 Installation offers an optional private GitHub Vault. A fresh guided installation selects Research only, Research Five, Focused and One Proof Away. Existing projects keep their selections. Follow the [research skill](.agents/skills/lts-research/SKILL.md) for the metered `start --managed` connection. Plain `start` is a separate isolated test. Local Lean and paid extra credits are disabled.
 
+## First chat
+
+The agent runs `lts-research trial` once. It checks local installation and runs the synthetic S10 evaluation with a ten-minute deadline. No live model, claim, paid usage, archive PR or submission is possible in this exercise. The local receipt in `vault/first-trial.json` keeps the exact assignment for later. Live models, budget, protocols and provider connections remain unverified until separately checked. Repeat a failed trial before proceeding.
+
 ## Installed research components
 
 - [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents).

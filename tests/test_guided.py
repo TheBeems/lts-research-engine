@@ -63,6 +63,26 @@ class Guided(unittest.TestCase):
             self.assertEqual(main(list(map(str, args))), expected, err.getvalue())
             return json.loads(out.getvalue()) if out.getvalue() else None
 
+    def test_offline_trial_never_runs_the_assignment(self):
+        setup.install(self.root, self.opts)
+        args = ("--project", self.root)
+        with patch("subprocess.Popen", side_effect=AssertionError), patch("socket.socket", side_effect=AssertionError):
+            result = self.cli(*args, "trial", "--target", "catalogue/Beta")
+        self.assertTrue(result["simulation"]["passed"])
+        self.assertEqual(result["modelStarts"], 0)
+        self.assertIsNone(setup.last(self.root))
+        nxt = self.cli(*args, "next")
+        self.assertEqual((nxt["action"], nxt["target"]), ("settings", "catalogue/Beta"))
+        with patch.object(setup, "last", return_value={"closed": False}):
+            self.cli(*args, "trial", expected=1)
+
+    def test_failed_trial_retries(self):
+        setup.install(self.root, {})
+        args = ("--project", self.root)
+        with patch("lts_research.trial.simulate", side_effect=ConfigError("failed")):
+            self.cli(*args, "trial", expected=1)
+        self.assertEqual(self.cli(*args, "next")["action"], "trial")
+
     def test_new_chat_and_vault_choice(self):
         self.assertEqual(self.cli("install", self.root)["githubVault"]["choice"], "ask")
         args = ("--project", self.root)

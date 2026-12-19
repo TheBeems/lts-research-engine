@@ -15,6 +15,8 @@ SUBJECTS = ("math", "physics", "biology")
 
 
 def commands(groups):
+    trial = groups.add_parser("trial", help="rehearse a first assignment without external calls")
+    trial.add_argument("--target")
     entry = groups.add_parser("next", help="resolve the first action in this chat without starting a model")
     entry.add_argument("--target")
     groups.add_parser("local-only", help="record a declined GitHub Vault offer")
@@ -224,6 +226,11 @@ def execute(args):
         return 0
     root = project.project_root(args.project or Path.cwd())
     check(project.local(root,".lts/project.json").is_file(), "Open the private project or use install DIRECTORY.")
+    if group == "trial":
+        from .trial import run
+        check(args.target is None or args.target.strip(), "Supply an exact target.")
+        emit(run(root, args.target))
+        return 0
     if group in ("next", "local-only"):
         from .journey import local_only, route
         emit(route(root, args.target) if group == "next" else local_only(root))
