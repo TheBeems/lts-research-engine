@@ -1,0 +1,178 @@
+"""Read the complete upstream PR connection, including closed batches, without search."""
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+import subprocess
+from time import monotonic
+from urllib.parse import quote
+
+from .config import ConfigError, check, parse
+from .github_evidence import authorize_read, github
+from .screen import sha
+from .verification import UPSTREAM, positive
+
+CATALOGUE = "google-deepmind/formal-conjectures"
+# The connection has no state, title, author or date filter. No variables contain
+# assignments or private history. REST supplies previous names and long file lists.
+QUERY = """query($cursor:String, $paths:Boolean!) {
+  repository(owner:"lefttosolve2",name:"open-math-agents") {
+    nameWithOwner
+    pullRequests(first:100, after:$cursor, orderBy:{field:CREATED_AT,direction:DESC}) {
+      totalCount pageInfo { endCursor hasNextPage }
+      nodes { number state baseRefName baseRefOid headRefOid changedFiles
+        files(first:10) @include(if:$paths) { totalCount nodes { path changeType } }
+      }
+    }
+  }
+}"""
+
+
+def request(*args, source=False):
+    try:
+        raw = subprocess.check_output(["gh", "api", "--hostname", "github.com", *args],
+                                      stderr=subprocess.DEVNULL, timeout=30)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ConfigError("GitHub read failed. Inventory remains incomplete.") from exc
+    check(len(raw) <= (8_388_608 if source else 64_000_000), "Oversize GitHub response.")
+    return raw.decode("utf8") if source else parse(raw)
+
+
+def connection(cursor, paths):
+    args = ["graphql", "-f", "query=" + QUERY, "-F", "paths=" + str(paths).lower()]
+    if cursor:
+        args += ["-f", "cursor=" + cursor]
+    result = request(*args)
+    check(not result.get("errors"), "Incomplete GraphQL evidence.")
+    repo = result["data"]["repository"]
+    check(repo["nameWithOwner"] == UPSTREAM, "Wrong repository.")
+    return repo["pullRequests"]
+
+
+class PublicGitHub:
+    def __init__(self, permissions, *, get=github, page=connection, metadata=request):
+        self.permissions, self.get, self.page, self.metadata = permissions, get, page, metadata
+        self.cache = {}
+        self.deadline = monotonic() + 300
+
+    def authorize(self):
+        check(monotonic() < self.deadline, "GitHub evidence collection expired.")
+        authorize_read(self.permissions)
+
+    def read(self, path, repository=UPSTREAM):
+        self.authorize()
+        return parse(self.get(path, repository=repository))
+
+    def revision(self):
+        return sha(self.read("git/ref/heads/main")["object"]["sha"])
+
+    def tree(self, revision):
+        self.authorize()
+        return self._tree(sha(revision)).copy()
+
+    @lru_cache(maxsize=2)
+    def _tree(self, revision):
+        root = sha(self.read("git/commits/"+revision)["tree"]["sha"])
+        def walk(tree, recursive):
+            self.authorize()
+            row = self.metadata("--method", "GET", f"repos/{UPSTREAM}/git/trees/{tree}" +
+                                ("?recursive=1" if recursive else ""))
+            check(row["sha"] == tree, "Changed Git tree.")
+            if recursive and row["truncated"]:
+                return walk(tree, False)
+            check(row["truncated"] is False, "Truncated upstream tree.")
+            files = {}
+            for entry in row["tree"]:
+                name = entry["path"]
+                if entry["type"] == "blob":
+                    check(name not in files, "Duplicate upstream path.")
+                    files[name] = sha(entry["sha"])
+                elif entry["type"] == "tree" and not recursive:
+                    for key, blob in walk(sha(entry["sha"]), True).items():
+                        files[name+"/"+key] = blob
+            return files
+        return walk(root, True)
+
+    def source(self, revision, path):
+        self.authorize()
+        return self._source(UPSTREAM, sha(revision), path)
+
+    def catalogue_source(self, commit, path):
+        self.authorize()
+        return self._source(CATALOGUE, sha(commit), path)
+
+    @lru_cache(maxsize=128)
+    def _source(self, repository, revision, path):
+        check(isinstance(path, str) and "\\" not in path and
+              all(s not in ("", ".", "..") for s in path.split("/")), "Invalid public path.")
+        # The public catalogue exceeds the JSON contents API's inline base64 limit.
+        return self.metadata("--method", "GET", "-H", "Accept: application/vnd.github.raw+json",
+                             f"repos/{repository}/contents/{quote(path)}?ref={revision}", source=True)
+
+    def index(self, paths):
+        rows, cursors = {}, set()
+        cursor = total = None
+        while True:
+            self.authorize()
+            page = self.page(cursor, paths)
+            if total is None:
+                total = page["totalCount"]
+            check(type(total) is int and total == page["totalCount"], "Changing PR count.")
+            for row in page["nodes"]:
+                number = row["number"]
+                check(positive(number) and number not in rows, "Duplicate or invalid PR.")
+                check(row["state"] in ("OPEN", "CLOSED", "MERGED") and positive(row["changedFiles"]),
+                      "Missing PR state or file count.")
+                rows[number] = row
+            info = page["pageInfo"]
+            if info["hasNextPage"] is False:
+                check(len(rows) == total, "Incomplete PR inventory.")
+                return rows
+            cursor = info["endCursor"]
+            check(info["hasNextPage"] is True and page["nodes"] and cursor and cursor not in cursors,
+                  "Incomplete PR pagination.")
+            cursors.add(cursor)
+
+    def files(self, row):
+        number, count = row["number"], row["changedFiles"]
+        head, base = sha(row["headRefOid"]), sha(row["baseRefOid"])
+        key = (number, base, head, count)
+        if key in self.cache:
+            return self.cache[key]
+        conn = row["files"]
+        check(conn and conn["totalCount"] == count, "Incomplete file connection.")
+        nodes = conn["nodes"]
+        if len(nodes) == count and all(f["changeType"] != "RENAMED" for f in nodes):
+            files = [dict(filename=f["path"], status=f["changeType"].lower()) for f in nodes]
+        else:
+            check(count <= 3000, "PR exceeds the REST file limit.")
+            files = []
+            for offset in range(0, count, 100):
+                page = self.read(f"pulls/{number}/files?per_page=100&page={offset//100+1}")
+                check(isinstance(page, list) and len(page) == min(count-offset, 100),
+                      "Missing PR file page.")
+                files.extend({k: f[k] for k in ("filename", "status", "previous_filename") if k in f}
+                             for f in page)
+        check(len({f["filename"] for f in files}) == count and all(
+            f["status"] != "renamed" or f.get("previous_filename") for f in files),
+            "Duplicate paths or missing rename evidence.")
+        return files
+
+    def pulls(self, revision):
+        check(self.revision() == revision, "Upstream revision changed.")
+        rows = self.index(True)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            lists = list(pool.map(self.files, rows.values()))
+        expected = {k: {field: v for field, v in row.items() if field != "files"}
+                    for k, row in rows.items()}
+        check(self.index(False) == expected and self.revision() == revision,
+              "Upstream changed during PR screening.")
+        result = []
+        for row, files in zip(rows.values(), lists):
+            number, count = row["number"], row["changedFiles"]
+            head, base = row["headRefOid"], row["baseRefOid"]
+            if row["baseRefName"] == "main" and row["state"] == "OPEN":
+                check(base == revision, "Open PR base differs from pinned main.")
+            self.cache[number, base, head, count] = files
+            result.append(dict(number=number, base=row["baseRefName"], state=row["state"].lower(),
+                               head=head, filesHead=head, baseSha=base, filesBase=base,
+                               changed=count, files=[dict(f) for f in files]))
+        return result
