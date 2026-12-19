@@ -284,6 +284,14 @@ class Contract(unittest.TestCase):
         with patch.object(public, "json", return_value=dict(total=1, items=[])), self.assertRaises(ConfigError):
             sources.candidates(public, ())
 
+    def test_quick_win_ties_rotate_only_within_a_difficulty(self):
+        rows = [(1, n, f"mo-{n}") for n in range(1, 10)] + [(2, 1, "mo-10")]
+        initial = sources.rank_statements(rows, "a"*40)
+        self.assertEqual(initial, sources.rank_statements(rows[::-1], "a"*40))
+        self.assertNotEqual(initial, sources.rank_statements(rows, "b"*40))
+        self.assertEqual(initial[-1], "mo-10")
+        self.assertCountEqual(initial, sources.rank_statements(rows))
+
     def test_pagination_and_pending(self):
         public = Sources()
         rows = [dict(public.problem(NAME), id=f"mo-{n}", difficulty=n, pending=n <= 200) for n in range(1, 202)]

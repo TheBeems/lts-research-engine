@@ -18,6 +18,8 @@ The problem-v1 scope describes a completed search, with historical batch coverag
 
 Quick Wins orders every eligible catalogue root before any atlas leaf. When that tier fills all screening slots after exclusions, omit lower-ranked pages and report the catalogue pool only. Read the catalogue via its pinned blob. A lagging Wiki requires a complete forward comparison of fewer than 300 added or modified proofs, statements or reductions in the pinned tree. Reject candidates affected by changes to their problem, sibling obligations or cited lemma files. Reject shared changes, removals and renames globally. Changes during capture still invalidate the packet.
 
+Within the Quick Wins catalogue tier, prefer problems without a reduction tree before comparing declaration lengths. This limits the number of sibling files needed to validate a candidate. For mixed Quick Wins, break ties between equally difficult first statements by hashing the pinned revision and public ID. This avoids repeatedly spending the same two slots on short titles with desk conflicts. Fixed assignments, difficulty ordering and the five-candidate limit are unchanged.
+
 ## Alternatives
 
 An exhaustive scan can find opaque batches but needs a separate indexing service at current scale. A title-only search is cheaper and misses references included only in batch descriptions or verdict comments.

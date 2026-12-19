@@ -6,7 +6,7 @@ import re
 
 from . import intake, screen, statements
 from .config import ConfigError, check, fingerprint
-from .ledger import canonical
+from .ledger import canonical, digest
 from .public_evidence import DESK, PublicEvidence
 from .targets import Graph, text
 from .verification import UPSTREAM
@@ -53,7 +53,7 @@ def original(public, github, name):
                 license=text(row["content_license"]), comments=[text(c["body"]) for c in comments])
 
 
-def candidates(public, exclude):
+def listing(public, exclude):
     """Scan every listing page before selecting up to five supported, free targets."""
     seen, ranked, total = set(), [], None
     while total is None or len(seen) < total:
@@ -74,7 +74,19 @@ def candidates(public, exclude):
                     and row["pending"] is False
                     and row["solved"] is False and row["claimed"] is False and row["liveAgents"] == 0):
                 ranked.append((row["difficulty"], len(text(row["title"])), name))
-    return [name for _, _, name in sorted(ranked)]
+    return sorted(ranked)
+
+
+def rank_statements(rows, revision=None):
+    # Titles describe the source, not necessarily the effort. Distribute equal
+    # difficulty across revisions without reshuffling a fixed snapshot.
+    if revision is not None:
+        rows = sorted(rows, key=lambda r: (r[0], digest((revision + "/" + r[2]).encode())))
+    return [name for _, _, name in rows]
+
+
+def candidates(public, exclude):
+    return rank_statements(listing(public, exclude))
 
 
 def check_problem(problem, name, *, leased=False):

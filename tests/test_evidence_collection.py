@@ -214,6 +214,18 @@ class Collection(unittest.TestCase):
         self.assertEqual(result["rejected"][0]["target"], "catalogue/example")
         self.assertEqual(result["packet"]["candidateOrder"], [KEY])
 
+    def test_quick_wins_prefers_simple_root_before_short_reduction_tree(self):
+        from types import SimpleNamespace
+        known = SimpleNamespace(index={"short", "long"}, rows=[
+            dict(id="short", text="A", status="known"), dict(id="long", text="More", status="warmup")])
+        self.run_data["searchStrategy"] = "quick-wins"
+        self.run_data["missingInputs"] = []
+        def order(*paths):
+            return [n for _, n in collector.rank_pool(self.run_data, [], known, dict.fromkeys(paths), set())]
+        self.assertEqual(order("reductions/short.R2.lean"), ["long", "short"])
+        self.assertEqual(order("reductions/shorter.R2.lean"), ["short", "long"])
+        self.assertEqual(order("proofs/long.lean"), ["short"])
+
     def test_quick_wins_skips_only_strictly_lower_tier(self):
         public, github = Sources(), GitHub()
         self.run_data["searchStrategy"] = "quick-wins"

@@ -104,17 +104,20 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     guides = public.guides(subject)
     listing_issue = None
     if mixed or statements.requested(target):
-        from .statement_sources import candidates
+        from .statement_sources import listing, rank_statements
         check(not stage, "Use start --auto for a statement round.")
         # Ranking is advisory. Pin the short-lived inventory only after paging the catalogue.
         if isinstance(public, PublicEvidence):
             public.limit(min(FRESH, discovery_seconds))
         try:
-            names = candidates(public, exclude) if mixed or target == statements.DISCOVER else [statements.node(target)]
+            if mixed or target == statements.DISCOVER:
+                ranked = listing(public, exclude)
+            else:
+                names = [statements.node(target)]
         except UNAVAILABLE as exc:
             if not mixed:
                 raise
-            names = []
+            ranked = []
             listing_issue = str(exc) if isinstance(exc, ConfigError) else "Statement listing unavailable."
     if github is None:
         from .public_github import PublicGitHub
@@ -125,6 +128,9 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     with ThreadPoolExecutor(max_workers=4) as pool:
         wiki_pin = pool.submit(public.revision)
         revision = screen.sha(github.revision())
+        if mixed or target == statements.DISCOVER:
+            rotate = mixed and run["searchStrategy"] == "quick-wins"
+            names = rank_statements(ranked, revision if rotate else None)
         blobs = github.tree(revision)
         wiki = wiki_pin.result()
         changed = set() if wiki[0] == revision else github.problem_changes(wiki[0], revision)
