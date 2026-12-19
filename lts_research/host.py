@@ -2,11 +2,10 @@
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tomllib
 
-from .codex_preview import communicate, temporary_home
+from .codex_preview import communicate, runtime_binary, temporary_home
 from .config import ConfigError, check
 
 
@@ -54,8 +53,7 @@ def catalogue(team, call):
 
 
 def signed_in(team, *, read_limits=False):
-    binary = os.environ.get("CODEX_APP_RUNTIME_CLI_PATH") or shutil.which("codex")
-    check(binary and Path(binary).is_absolute() and Path(binary).is_file(), "Select a trusted Codex runtime.")
+    binary = runtime_binary()
     home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex").resolve()
     path = home/"config.toml"
     settings = tomllib.loads(path.read_text("utf-8-sig")) if path.is_file() else {}

@@ -4,6 +4,8 @@ Automatic research requires a controller that owns the lead and specialist event
 
 ## Installed runtime evidence
 
+The isolated preview, signed-in catalogue and stdio transport honor the same absolute `CODEX_APP_RUNTIME_CLI_PATH`. If it is unset, they resolve Codex on PATH. An invalid explicit selection stops the check. For a known weekly window, `ready --probe --text` reports the remaining percentage and local reset time. An exhausted weekly or shorter window blocks research. After reset, obtain a fresh observation before dispatch.
+
 The Windows PATH CLI reported 0.163.0. The installed Desktop bundle reported 0.179.0-alpha.5.1. The Desktop bundle's generated experimental JSON Schema supplied the protocol evidence below. Version and schema checks do not start a thread or turn.
 
 | Requirement | Observation | Remaining test |

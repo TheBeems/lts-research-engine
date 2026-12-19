@@ -137,6 +137,15 @@ class Guided(unittest.TestCase):
             self.assertEqual(data["providers"]["wiki-http"]["revision"], SHA)
             self.assertEqual(data["providers"]["github-evidence"]["revision"], SHA)
             self.assertEqual(self.cli(*args, "--reserve", "60")["status"], "blocked")
+            from lts_research.readiness import render
+            window["usedPercent"] = 100
+            empty = self.cli(*args)
+            self.assertEqual(empty["status"], "blocked")
+            self.assertEqual(empty["hostEvidence"]["balance"]["remaining"], 0)
+            self.assertIn("weekly remaining 0%", render(empty))
+            self.assertIn("Weekly reset", render(empty))
+            self.assertIn("weekly reset", empty["nextAction"])
+            window["usedPercent"] = 40
             bucket = info["rateLimits"]["rateLimits"]
             for permission, spent, status in ((False, False, "blocked"), (None, False, "unknown"),
                                               (True, True, "blocked")):

@@ -13,6 +13,19 @@ def page(key, efforts=("high",), cursor=None):
 
 
 class Host(unittest.TestCase):
+    def test_isolated_preview_honors_the_selected_runtime_without_fallback(self):
+        from lts_research.codex_preview import probe, runtime_binary
+        with patch.dict("os.environ", {"CODEX_APP_RUNTIME_CLI_PATH": sys.executable}), \
+                patch("shutil.which", side_effect=AssertionError), patch("subprocess.Popen") as start, \
+                patch("lts_research.codex_preview.communicate"):
+            probe({}, self.team)
+            self.assertEqual(start.call_args.args[0][0], sys.executable)
+        with patch.dict("os.environ", {"CODEX_APP_RUNTIME_CLI_PATH": "relative"}), \
+                patch("shutil.which", side_effect=AssertionError), self.assertRaises(ConfigError):
+            runtime_binary()
+        with patch.dict("os.environ", {}, clear=True), patch("shutil.which", return_value=sys.executable):
+            self.assertEqual(runtime_binary(), sys.executable)
+
     def setUp(self):
         self.team = TEMPLATES["team"]["solo"]
         self.replies = [None, {"account": {"type": "chatgpt", "email": "private"}},

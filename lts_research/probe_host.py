@@ -3,13 +3,12 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 from queue import Empty, Queue
-import shutil
 import subprocess
 from threading import Thread
 from time import monotonic
 import tomllib
 
-from .codex_preview import temporary_home
+from .codex_preview import runtime_binary, temporary_home
 from .config import ConfigError, check, parse
 from .host import catalogue, command
 from .ledger import canonical, digest
@@ -175,8 +174,7 @@ class ProbeHost:
 
 @contextmanager
 def connect(models, efforts=("high", "medium", "low", "max")):
-    binary = os.environ.get("CODEX_APP_RUNTIME_CLI_PATH") or shutil.which("codex")
-    check(binary and Path(binary).is_absolute() and Path(binary).is_file(), "Missing runtime.")
+    binary = runtime_binary()
     home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex").resolve()
     conf = home/"config.toml"
     config = tomllib.loads(conf.read_text("utf-8-sig")) if conf.is_file() else {}
