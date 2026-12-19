@@ -293,6 +293,10 @@ def render(data):
     percentage = "unknown" if weekly is None else f"{weekly}%"
     delivery = ("Autonomous approved for this project. Submit eligible work automatically after review and preflight."
                 if data["publicSubmission"]["projectApproved"] else "Research only. Public submission disabled.")
+    archive = "Private archive PRs disabled."
+    if data["privateAutoPR"]:
+        archive = ("Private archive PRs authorized." if data["archive"]["authorized"]
+                   else "Private archive PRs require separate approval.")
     lines += [f"Concurrency  saved {c['savedLimit']}, effective policy {c['effectiveLimit']}, "
                     f"catalogue {value(c['advertisedLimit'])}, verified limit {value(c['verifiedLimit'])}, "
                     f"tracked active {c['trackedActiveAgents']}, live active {value(c['liveActiveAgents'])}",
@@ -301,8 +305,7 @@ def render(data):
                     f"Host  configuration {h['configuration']}, catalogue {h['catalogue']}, "
                     f"weekly remaining {percentage}, runtime verification pending",
                     f"Vault {data['vault']['status']} ({data['vault']['access']}), local catalogue {data['localCatalogue']}",
-                    f"Archive configured {value(data['archive']['configured'])}, automatic PR {value(data['privateAutoPR'])}, "
-                    f"archive authority {value(data['archive']['authorized'])}",
+                    f"Archive configured {value(data['archive']['configured'])}. {archive}",
                     delivery, "Paid credits disabled by policy, local Lean disabled"]
     if h["balance"]["resetsAt"] is not None:
         reset = datetime.fromtimestamp(h["balance"]["resetsAt"]).astimezone()

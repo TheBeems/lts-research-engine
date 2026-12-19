@@ -113,7 +113,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False):
         from .preferences import approval
         periodic = approval(root, run, receipt(root))[1]
         if not (periodic and (auto or readiness_options is not None)):
-            add("budget", "blocked", "This route requires a token ceiling.",
+            add("budget", "blocked", "Only confirmed periodic checks allow an unset token ceiling.",
                 "Use start --auto." if periodic else
                 "Choose periodic checks after the trial or configure --tokens N for hard controls.")
     catalogue = None

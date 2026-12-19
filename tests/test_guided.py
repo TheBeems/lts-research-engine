@@ -106,6 +106,7 @@ class Guided(unittest.TestCase):
         with patch("sys.stdout", new_callable=StringIO) as out:
             self.assertEqual(main([*args, "ready", "--text"]), 0)
         self.assertIn("Autonomous approved for this project", out.getvalue())
+        self.assertIn("Private archive PRs disabled.", out.getvalue())
         self.assertIn("no aggregate cap", out.getvalue())
         self.assertNotIn("authority false", out.getvalue())
         self.assertIsNone(setup.last(self.root))
