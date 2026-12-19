@@ -9,6 +9,7 @@ from .verification import UPSTREAM, positive
 
 BATCH = 20
 PAGE = 25
+DETAILS = 50
 FIELDS = "number state baseRefName baseRefOid headRefOid"
 
 
@@ -36,6 +37,30 @@ def identity(row):
     return {key: row[key] for key in FIELDS.split()}
 
 
+def changed_files(numbers, request):
+    """Fetch only changed comparisons, including identities in the same response."""
+    check(0 < len(numbers) <= DETAILS and all(positive(n) for n in numbers), "Invalid PR detail batch.")
+    fields = " ".join(f"p{i}:pullRequest(number:{n}){{...Comparison}}" for i, n in enumerate(numbers))
+    query = ('query{repository(owner:"lefttosolve2",name:"open-math-agents"){nameWithOwner '
+             + fields + "}} fragment Comparison on PullRequest{" + FIELDS
+             + " changedFiles files(first:10){totalCount nodes{path changeType}}}")
+    result = request("graphql", "-f", "query=" + query)
+    check(not result.get("errors"), "Incomplete PR detail response.")
+    repo = result["data"]["repository"]
+    check(repo["nameWithOwner"] == UPSTREAM, "Wrong repository.")
+    return [repo.get(f"p{i}") for i in range(len(numbers))]
+
+
+def fallback(row):
+    nodes = row["files"]["nodes"]
+    return len(nodes) != row["changedFiles"] or any(f["changeType"] == "RENAMED" for f in nodes)
+
+
+def save(db, index, record):
+    raw = canonical(record)
+    db.execute("INSERT OR REPLACE INTO pages VALUES(?,?,?)", (index, raw, digest(raw)))
+
+
 def capture(client, db, index, cursor, pool):
     client.authorize()
     page = client.page(cursor, True)
@@ -45,8 +70,7 @@ def capture(client, db, index, cursor, pool):
     ids = [identity(row) for row in nodes]
     files = list(pool.map(client.files, nodes))
     # REST fallback pages are fetched separately from their identities.
-    if any(len(row["files"]["nodes"]) != row["changedFiles"] or
-           any(f["changeType"] == "RENAMED" for f in row["files"]["nodes"]) for row in nodes):
+    if any(map(fallback, nodes)):
         client.authorize()
         check([identity(row) for row in client.page(cursor, False)["nodes"]] == ids,
               "PR changed during file collection.")
@@ -54,10 +78,40 @@ def capture(client, db, index, cursor, pool):
     check(type(info["hasNextPage"]) is bool and (not info["hasNextPage"] or
           (nodes and info["endCursor"] and cursor != info["endCursor"])), "Broken page cursor.")
     record = dict(cursor=cursor, info=info, ids=ids, files=files, counts=[r["changedFiles"] for r in nodes])
-    raw = canonical(record)
     with db:
-        db.execute("INSERT OR REPLACE INTO pages VALUES(?,?,?)", (index, raw, digest(raw)))
+        save(db, index, record)
     return record
+
+
+def refresh_paths(client, db, pool, changed):
+    # Each entry carries the page and slot to update only after exact comparison checks.
+    def fetch(group):
+        client.authorize()
+        rows = client.details([row["number"] for _, _, row in group], client.metadata)
+        check(len(rows) == len(group), "Missing changed PR details.")
+        for row, (_, _, expected) in zip(rows, group):
+            check(isinstance(row, dict) and identity(row) == expected and positive(row.get("changedFiles")),
+                  "PR changed during detail collection.")
+        return rows
+
+    entries = [(page, slot, row) for _, page, ids in changed
+               for slot, row in enumerate(ids) if page["ids"][slot] != row]
+    groups = [entries[i:i+DETAILS] for i in range(0, len(entries), DETAILS)]
+    for group, rows in zip(groups, pool.map(fetch, groups)):
+        files = list(pool.map(client.files, rows))
+        # A separate REST read for renames or long lists needs a second identity check.
+        extra = [entry for entry, row in zip(group, rows) if fallback(row)]
+        if extra:
+            check([r["changedFiles"] for r in fetch(extra)] ==
+                  [r["changedFiles"] for r in rows if fallback(r)], "PR file count changed during refresh.")
+        for (page, slot, expected), row, paths in zip(group, rows, files, strict=True):
+            page["ids"][slot] = expected
+            page["counts"][slot] = row["changedFiles"]
+            page["files"][slot] = paths
+    with db:
+        for index, page, ids in changed:
+            check(page["ids"] == ids, "Unverified PR identity.")
+            save(db, index, page)
 
 
 def cached_inventory(client, path):
@@ -97,6 +151,7 @@ def cached_inventory(client, path):
         batches = (pages for start in range(0, len(groups), 4)
                    for pages in pool.map(refresh, groups[start:start+4]))
         for pages in batches:
+            verified, changed = [], []
             for current in pages:
                 client.authorize()
                 cursor = cursors[i]
@@ -110,14 +165,19 @@ def cached_inventory(client, path):
                 check(digest(raw) == checksum, "Damaged public page cache.")
                 page = parse(raw)
                 ids = [identity(row) for row in current["nodes"]]
-                if ids != page["ids"]:
-                    page = capture(client, db, i, cursor, pool)
-                check(page["cursor"] == cursor and ids == page["ids"] and page["info"] == info,
+                check(page["cursor"] == cursor and page["info"] == info and
+                      [r["number"] for r in ids] == [r["number"] for r in page["ids"]],
                       "PR changed during refresh.")
+                if ids != page["ids"]:
+                    changed.append((i, page, ids))
+                verified.append((page, ids))
+                i += 1
+            if changed:
+                refresh_paths(client, db, pool, changed)
+            for page, ids in verified:
                 for row, files, count in zip(ids, page["files"], page["counts"], strict=True):
                     check(row["number"] not in rows and positive(count) and len(files) == count,
                           "Duplicate PR or incomplete changed paths.")
                     rows[row["number"]] = (dict(row, changedFiles=count), files)
-                i += 1
         check(i == len(cursors) and len(rows) == total, "Incomplete PR history.")
         return rows.values()
