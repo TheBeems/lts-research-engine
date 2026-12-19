@@ -3,7 +3,7 @@ import re
 
 from .catalogue import Catalogue
 from .config import check, parse
-from .preflight import uncomment
+from .preflight import DECLARATION, uncomment
 from .screen import sha
 from .targets import path_parts, text
 from .verification import UPSTREAM
@@ -11,6 +11,33 @@ from .verification import UPSTREAM
 NAME = r"[A-Za-z0-9_][A-Za-z0-9_.-]*"
 STEP = r"(?:\.R[1-9][0-9]*\.H[1-9][0-9]*)*"
 HYP = re.compile(r"^def\s+(H[1-9][0-9]*)\s*:\s*Prop\s*:=", re.M)
+MAIN = re.compile(r"^theorem\s+main\b", re.M)
+
+
+def pinned_statements(code):
+    """Extract registered statements, never a Wiki display signature. No Lean execution."""
+    mains = list(MAIN.finditer(code))
+    check(len(mains) == 1, "Missing or ambiguous pinned theorem main.")
+    main = mains[0]
+    headers = list(HYP.finditer(code))
+    bodies = {}
+    for header, following in zip(headers, headers[1:] + [main]):
+        check(header.end() < following.start() and
+              not DECLARATION.search(code, header.end(), following.start()),
+              "Ambiguous pinned hypothesis boundary.")
+        bodies[header[1]] = text(code[header.end():following.start()].strip())
+    # Preserve binders. Only the registered proof and placeholder forms are supported.
+    # A nested assignment to a tactic block is ambiguous without a Lean parser.
+    tail = code[main.end():]
+    stop = re.search(r":=\s*(?:by|sorry|admit)\b", tail)
+    check(stop and not DECLARATION.search(tail, 0, stop.start()),
+          "Unsupported pinned theorem boundary.")
+    signature = tail[:stop.start()].strip()
+    check(not re.search(r"\b(?:let|have)\s+[^;\n]*$", signature) and
+          not any(signature.count(a) != signature.count(b) for a, b in ("()", "[]", "{}", "⟨⟩")),
+          "Ambiguous pinned theorem body.")
+    bodies["main"] = text(signature.removeprefix(":").strip())
+    return bodies
 
 
 def exact(value):
@@ -129,8 +156,8 @@ def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit
         check(path in expected, "Original statement absent from pinned main.")
         source = github.source(revision, path)
         decl = declaration(path, "main")
-        check(re.search(r"^theorem\s+main\b", uncomment(source), re.M), "Missing registered theorem.")
-        add(root, decl["name"], decl["signature"], source, pinned_url(revision, path), "open", dict(path=path))
+        statement = pinned_statements(uncomment(source))["main"]
+        add(root, decl["name"], statement, source, pinned_url(revision, path), "open", dict(path=path))
 
     for path in sorted(p for p in expected if p.startswith("reductions/")):
         node = exact(path.removeprefix("reductions/").removesuffix(".lean"))
@@ -142,10 +169,11 @@ def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit
         check(hypotheses == ["H"+str(i) for i in range(1, len(hypotheses)+1)] and 2 <= len(hypotheses) <= 4
               and re.search(r"^theorem\s+main\b", code, re.M), "Unexpected registered reduction shape.")
         conclusion = declaration(path, "main")
-        add(node, conclusion["name"], conclusion["signature"], source, pinned_url(revision, path), "reduced")
+        statements = pinned_statements(code)
+        add(node, conclusion["name"], statements["main"], source, pinned_url(revision, path), "reduced")
         for hyp in hypotheses:
             decl = declaration(path, hyp)
-            add(node+"."+hyp, decl["name"], decl["signature"], source, pinned_url(revision, path), "open")
+            add(node+"."+hyp, decl["name"], statements[hyp], source, pinned_url(revision, path), "open")
 
     for key, row in rows.items():
         node = ".".join(key.split("/")[1:])

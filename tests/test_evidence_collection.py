@@ -135,6 +135,25 @@ class Collection(unittest.TestCase):
         self.assertEqual(result["packet"]["candidateOrder"], [KEY])
         self.assertFalse(self.dest.exists())
 
+    def test_wiki_cannot_replace_the_pinned_assumptions(self):
+        source = Sources()
+        dossier = source.dossier("example")
+        for row in dossier["decls"]:
+            row["signature"] = "False"
+        with patch.object(source, "dossier", return_value=dossier):
+            self.collect(public=source, target=KEY)
+        packet = parse(self.dest.read_bytes())
+        graph = collector.Graph(packet["snapshot"])
+        self.assertEqual(graph.rows[KEY]["statement"], "True")
+        self.assertEqual(packet["assumptions"][KEY], "True")
+        self.assertEqual(graph.rows["catalogue/example/R1"]["statement"], "H1 → H2 → True")
+
+    def test_ambiguous_source_blocks_staging(self):
+        bad = REDUCTION_SOURCE.replace("def H2", "def other : Prop := False\ndef H2")
+        with patch(__name__ + ".REDUCTION_SOURCE", bad), self.assertRaisesRegex(ConfigError, "boundary"):
+            self.collect(target=KEY)
+        self.assertFalse(self.dest.exists())
+
     def test_exact_conflict_and_held_stay_blocked(self):
         for sources, reason in [(Sources(held=True), "held-wiki"), (Sources(conflict=True), "desk-review-required")]:
             result = self.collect(public=sources, target=KEY)
