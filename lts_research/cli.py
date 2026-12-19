@@ -164,7 +164,7 @@ def main(argv=None):
     args = parser().parse_args(argv)
     try:
         from . import project
-        if args.group in ("install", "upgrade", "configure", "ready", "start"):
+        if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only"):
             from .guided import execute
             return execute(args)
         if args.group == "prepare":

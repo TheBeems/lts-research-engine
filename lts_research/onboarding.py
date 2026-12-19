@@ -14,9 +14,14 @@ from .ledger import canonical, digest
 from .store import Store
 
 POLICY = ".lts/policy.json"
-DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=True)
+DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_11A = {
+    "AGENTS.md": "d2cf87c270ef42da9425cf244e4deee6a53f9fbea9d94156309b889c901461a7",
+    ".agents/skills/lts-research/SKILL.md": "3269fe9be4b81a8ca8e5fedb6732e58fa9ce8234b54da2d816038e593653aa39",
+    ".agents/skills/lts-install/SKILL.md": "4cccd485171cb8edf0995415d859c44b40fac2d43cbdc1b10b1b6efacb0f5470",
+}
 GUIDED = {
     "AGENTS.md": "65afd570fd01411b455b7f62bf026322768b7340ead5341e64327853227f07bd",
     ".agents/skills/lts-research/SKILL.md": "22bc0de8d616d1bb94b42f1fc833da2dfc494fdf5c730a5631af9b1ada6905d2",
@@ -166,7 +171,7 @@ def migration_plan(source, changes):
         before = digest(path.read_bytes()) if path.is_file() else None
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and connected) or any(
-            name in table and before == table[name] for table in (OLD, PREVIOUS, GUIDED))
+            name in table and before == table[name] for table in (OLD, PREVIOUS, GUIDED, BEFORE_11A))
         if path.exists() and not recognized:
             conflicts.append(name)
         generated[name] = dict(before=before, after=after, changed=before != after)

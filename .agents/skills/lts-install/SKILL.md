@@ -12,7 +12,13 @@ Work from a trusted checkout or a verified wheel. In the checkout run `python -I
 3. For an older closed project, verify the backup and use the new interpreter with `--project OLD upgrade NEW`. Compare both sides of preview including permissions, archive, generated files and interpreter. Missing policy keeps public submission disabled. Preserve personal changes and resolve every conflict before a separately authorized --apply. Keep the old project and environment intact.
 4. For a normal connected installation complete both external MCP steps below. Keep offline installations offline and report the two outstanding connections.
 5. Verify doctor, setup codex --preview and ready --text in the destination. Locate git, gh and the trusted Codex host. Check authentication and approved sources only when needed. For physics and biology check the current verifier, its sandbox dependencies and duplicate rules.
-6. Give the user the project path, interpreter, outstanding prerequisites and instruction “Start LTS research”. Open the project as its own trusted workspace if required. Installation never grants permission to spend, delegate or publish.
+6. Complete the private Vault choice below. Give the user the project path, interpreter, outstanding prerequisites and instruction “Start LTS research”. Open the project as its own trusted workspace if required. Installation never grants permission to spend, delegate or publish.
+
+## Private Vault choice
+
+Ask once during installation whether to keep the Vault local or create a private GitHub Vault. Read the install result's githubVault choice. For local storage run `lts-research local-only` in the project. Offline, defer the offer or record a local choice without reading credentials. Never turn silence into consent.
+
+For GitHub, confirm the signed-in personal owner and permission to create and initialize OWNER/lts-research-vault and connect it. Use `gh repo create OWNER/lts-research-vault --private` without a source directory. Verify the exact owner, private visibility and default branch main. Initialize the empty repository with only an innocuous .gitignore on main via the GitHub contents API and create refs/heads/research-vault from that commit. Run `lts-research --project . archive connect OWNER/lts-research-vault` from the private project. Verify both heads and the returned repository ID. On a conflict or uncertain result reconcile first. Never overwrite or adopt an existing repository without permission. Leave auto-PR off and never upload project files during installation.
 
 ## Connect the official servers
 
