@@ -34,7 +34,7 @@ If the repository is already open, say **Install LTS Research**. The agent follo
 | Work on LTS <exact ID or path> | Use the same private project. Pass the unchanged value to `--target` at readiness and startup. |
 | Develop the engine | Work in the checkout using [DEVELOPER.md](DEVELOPER.md). |
 
-Installation offers an optional private GitHub Vault. A fresh guided installation selects Research only, Research Five, Focused and One Proof Away. Existing projects keep their selections. Follow the [research skill](.agents/skills/lts-research/SKILL.md) for the metered `start --managed` connection. Plain `start` is a separate isolated test. Local Lean and paid extra credits are disabled.
+Installation offers an optional private GitHub Vault. A fresh guided installation selects Research only, Research Five, Focused and One Proof Away. Existing projects keep their selections. Follow the [research skill](.agents/skills/lts-research/SKILL.md) to choose the approved budget controls. Plain `start` is a separate isolated test. Local Lean and paid extra credits are disabled.
 
 ## First chat
 
@@ -44,11 +44,19 @@ The agent runs `lts-research trial` once. It checks local installation and exerc
 
 Say “Use Quick mode and Quick Wins, leave 40% of my week and finish within 30 minutes.” The agent translates these choices, presents the effective settings and asks for missing approvals together. `lts-research settings --text` explains the options. JSON also includes worker details and selection IDs. Confirm the settings and choose **Research only** for private research or **Autonomous** for eligible individual original mathematics contributions. A legacy publication flag alone grants no authority. A change to the approved settings requires confirmation again. Ask to start in a subsequent message.
 
+## Periodic weekly checks
+
+After a successful trial you can say “Keep 30% of my week and check the balance between turns.” Confirm the token ceiling, time and delivery scope together. The agent adds `--periodic` to `confirm --delivery research-only` or `confirm --delivery autonomous` with your approval. In the next chat say **Start LTS research**. The agent runs `lts-research start --auto` using the saved choice.
+
+Codex reads the signed-in weekly allowance before starting a thread, around evidence collection, before and after each lead or specialist turn and at closeout. At or below the reserve no new work starts. A turn in progress or usage elsewhere can cross the floor. Token counters are observed after replies and during streaming. Missing or inconsistent data stops progress. A new account or weekly window requires a fresh decision. Paid credits remain disabled by policy and available paid credits block this route.
+
+Budget control is separate from the two submission modes. The built-in periodic controller researches and saves locally. Even in Autonomous it leaves public delivery pending without a trusted transport. Confirm again without `--periodic` to require hard host controls.
+
 ## Managed execution
 
 A trusted host can embed `lts_research.runtime.dispatch(project_path, host, emit, target=...)` after confirmation. The host must enforce an included-only scope with hard aggregate limits, cancellation and final receipts for every bound thread. Each turn receives only the remaining gross thread allowance. The controller checks the same account, week and approved settings throughout. An interrupted or unmeasured session requires reconciliation.
 
-This integration is tested with a synthetic host. There is no verified included-only enforcement or final usage barrier on the stock Codex stdio adapter. `start --auto` reports that limitation without switching to another host. Do not pass an untrusted plugin or substitute chat-generated observations. The separate `start --managed` transport remains available to trusted external controllers.
+This integration is tested with a synthetic host. There is no verified included-only enforcement or final usage barrier on the stock Codex stdio adapter. Without explicit periodic approval, `start --auto` reports that limitation without switching to another host. Do not pass an untrusted plugin or substitute chat-generated observations. The separate `start --managed` transport remains available to trusted external controllers.
 
 ## Submission scope
 

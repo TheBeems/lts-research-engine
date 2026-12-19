@@ -214,8 +214,14 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     for priority, item in enumerate(actions, 1):
         item["priority"] = priority
     from .journey import receipt
-    from .preferences import approved
-    delivery_mode = approved(root, run, receipt(root)) or "research-only"
+    from .preferences import approval
+    delivery_mode, periodic = approval(root, run, receipt(root))
+    delivery_mode = delivery_mode or "research-only"
+    data["budgetControl"] = "periodic" if periodic else "enforced"
+    if periodic:
+        requirement = next(c for c in checks if c["code"] == "host")
+        requirement.update(reason="Periodic Codex checks approved. A turn can cross the reserve.",
+                           action="Use start --auto for observed research. Public delivery requires its own transport.")
     policy_file = project.local(root, setup.POLICY).exists()
     next_action = actions[0]["action"] if operation == "research" else next(
         (item["action"] for item in actions if item["status"] == "blocked" and
@@ -256,6 +262,7 @@ def render(data):
     lines = [f"LTS {data['operation']} readiness [{data['status']}]", data["project"],
              f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']}",
              f"{data['subject']} / {data['target'] or 'discovery'}",
+             f"Budget control  {data['budgetControl']}",
              f"Policy source {settings['policySource']}, selection source {settings['selectionSource']}",
              f"Profile source {settings['profile']['source']}, team source {settings['team']['source']}"]
     if data["nextAction"] is not None:

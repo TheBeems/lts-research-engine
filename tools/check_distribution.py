@@ -79,6 +79,9 @@ def check(stage, launchers):
     assert b"Research only" in call(*guided, "settings", "--text")
     assert not json.loads(call(*guided, "confirm", "--delivery", "research-only"))["started"]
     assert json.loads(call(*guided, "next"))["action"] == "research"
+    assert not json.loads(call(*guided, "next"))["periodic"]
+    assert json.loads(call(*guided, "confirm", "--delivery", "research-only", "--periodic"))["periodic"]
+    assert json.loads(call(*guided, "ready"))["budgetControl"] == "periodic"
     progress = json.loads(call(*guided, "learning", "progress"))
     assert progress["rounds"] == 0 and not progress["changedSettings"]
     assert ready["status"] == "awaiting-host" and ready["profile"] == "Research"

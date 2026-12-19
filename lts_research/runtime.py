@@ -6,7 +6,7 @@ from .store import Store
 
 
 def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=False, campaign=None, exclude=()):
-    """The host owns the hard limits and cancellation. The engine owns reservations and evidence."""
+    """None selects the explicitly confirmed periodic Codex route. Never switch after failure."""
     root = project.project_root(root)
     route = journey.route(root, target, in_campaign=campaign is not None)
     check(route["action"] == "research", "Complete onboarding or reconcile the open session first.")
@@ -30,7 +30,7 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
         def current():
             selected = db.bind({})
             receipt = journey.receipt(root)
-            check(preferences.approved(root, selected, receipt) == route["delivery"]
+            check(preferences.approval(root, selected, receipt) == (route["delivery"], route["periodic"])
                   and preferences.binding(root, selected, receipt, onboarding.policy(root)) == key,
                   "Approval or settings changed. Stop and reconcile.")
 
@@ -39,6 +39,17 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
             from time import time
             policy["seconds"] = min(policy["seconds"], int(campaign["deadline"]-time()))
             check(policy["seconds"] >= 2, "Campaign deadline reached.")
+        from functools import partial
+        collect = partial(prepare, exclude=exclude) if exclude else prepare
+        if host is None:
+            from .probe_host import connect
+            check(route["periodic"], "Approve periodic checks before using the observed Codex route.")
+            check(run["permissions"]["network"], "Network access denied by profile.")
+            roster = db.get("team", run["teamId"])["settings"]
+            emit(dict(budgetControl="periodic", reserve=policy["reserve"], deliveryTransport=False,
+                      notice="Limits are observed between turns. Any public contribution remains pending."))
+            return controller._run(root, db, data, emit, collect, partial(connect, roster=roster),
+                                   validate=current, campaign=campaign, periodic=True)
         with host.enforce(tokens=policy["tokens"], seconds=policy["seconds"], reserve=policy["reserve"],
                           concurrency=data["limit"], paid_credits=False) as scope:
             check(scope.included_only is True and scope.hard_limits is True and scope.final_receipts is True,
@@ -57,7 +68,5 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
             autonomous = route["delivery"] == "autonomous"
             if autonomous:
                 check(callable(getattr(scope, "contribution", None)), "No authorized delivery transport.")
-            from functools import partial
-            collect = partial(prepare, exclude=exclude) if exclude else prepare
             return controller._run(root, db, data, emit, collect, scope.connect, validate=current, campaign=campaign,
                                    deliver=deliver if autonomous else None)

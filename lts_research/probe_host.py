@@ -73,7 +73,7 @@ class ProbeHost:
             pass
         return result
 
-    def initialize(self, home, models, efforts):
+    def initialize(self, home, models, efforts, roster=None):
         init = self.call("initialize", dict(clientInfo=dict(name="lts_effort", version="1"),
                                             capabilities=dict(experimentalApi=True)))
         check(Path(init["codexHome"]).resolve() == home, "Unexpected Codex home.")
@@ -82,7 +82,8 @@ class ProbeHost:
                 return self.call(method, params)
             self.send(method, params, True)
         team = [dict(model=m, reasoningEffort=efforts[0]) for m in models]
-        result = catalogue(dict(lead=team[0], specialists={str(i): w for i, w in enumerate(team[1:])}), rpc)
+        result = catalogue(roster or dict(lead=team[0], specialists={str(i): w for i, w in enumerate(team[1:])}), rpc)
+        self.available_models = result["models"]
         check(all(set(efforts) <= set(result["models"].get(m, []))
                   for m in models), "Required effort unavailable.")
 
@@ -173,7 +174,7 @@ class ProbeHost:
 
 
 @contextmanager
-def connect(models, efforts=("high", "medium", "low", "max")):
+def connect(models, efforts=("high", "medium", "low", "max"), *, roster=None):
     binary = runtime_binary()
     home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex").resolve()
     conf = home/"config.toml"
@@ -186,7 +187,7 @@ def connect(models, efforts=("high", "medium", "low", "max")):
         try:
             host = ProbeHost(proc, folder)
             Thread(target=host.read, daemon=True).start()
-            host.initialize(home, models, efforts)
+            host.initialize(home, models, efforts, roster)
             yield host
         finally:
             try:
