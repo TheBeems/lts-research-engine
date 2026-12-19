@@ -129,10 +129,18 @@ def temporary_home():
                 sleep(0.25)
 
 
+def runtime_binary():
+    """Resolve the same executable for isolated, signed-in and metered requests."""
+    binary = os.environ.get("CODEX_APP_RUNTIME_CLI_PATH")
+    if binary is None:
+        binary = shutil.which("codex")
+    check(binary and Path(binary).is_absolute() and Path(binary).is_file(), "Select a trusted Codex runtime.")
+    return binary
+
+
 def probe(files, team):
     """Ask the installed host to parse only a temporary home. Fail closed on uncertainty."""
-    binary = shutil.which("codex")
-    check(binary, "Codex is unavailable.")
+    binary = runtime_binary()
     with temporary_home() as tmp:
         folder = Path(tmp) / "stage"
         stage(files, folder)

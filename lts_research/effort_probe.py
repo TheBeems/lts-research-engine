@@ -39,15 +39,21 @@ def schedule(seed):
     return plan
 
 
-def allowance(limits):
+def quota_snapshot(limits):
     v = (limits.get("rateLimitsByLimitId") or {}).get("codex", limits.get("rateLimits"))
     check(v and (v.get("credits") or {}).get("hasCredits") is False,
           "Missing limits or paid credits available.")
     windows = [v[k] for k in ("primary", "secondary") if v.get(k)]
-    check(all(count(w["usedPercent"]) < 100 for w in windows), "Exhausted quota.")
+    check(all(count(w["usedPercent"]) <= 100 for w in windows), "Invalid usage percentage.")
     weekly = [w for w in windows if w["windowDurationMins"] == 10080]
     check(len(weekly) == 1 and count(weekly[0]["resetsAt"]) > 0, "Unknown weekly window.")
-    return 100 - weekly[0]["usedPercent"], weekly[0]["resetsAt"]
+    return 100 - weekly[0]["usedPercent"], weekly[0]["resetsAt"], any(w["usedPercent"] == 100 for w in windows)
+
+
+def allowance(limits):
+    remaining, reset, exhausted = quota_snapshot(limits)
+    check(not exhausted, "Exhausted quota.")
+    return remaining, reset
 
 
 def usage(v):

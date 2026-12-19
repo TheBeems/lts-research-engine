@@ -82,6 +82,20 @@ class Experiment(unittest.TestCase):
         with self.assertRaises(ConfigError):
             allowance(dict(rateLimits={}))
 
+    def test_exhaustion_is_never_permission_to_dispatch(self):
+        from lts_research.readiness import account_observation
+        from time import time
+        weekly = dict(windowDurationMins=10080, resetsAt=int(time())+3600, usedPercent=35)
+        short = dict(windowDurationMins=300, resetsAt=int(time())+60, usedPercent=100)
+        limits = dict(ordinaryUsageAllowed=True, rateLimits=dict(
+            credits=dict(hasCredits=False), primary=short, secondary=weekly))
+        with self.assertRaisesRegex(ConfigError, "Exhausted quota"):
+            allowance(limits)
+        report = account_observation(limits)
+        self.assertEqual((report["status"], report["remaining"]), ("blocked", 65))
+        weekly["resetsAt"] = 10**30
+        self.assertEqual(account_observation(limits)["status"], "unknown")
+
     def test_lost_reply_and_mismatched_host(self):
         with patch.object(self.host, "turn", side_effect=OSError):
             with self.assertRaises(OSError):

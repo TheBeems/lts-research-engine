@@ -1,19 +1,20 @@
 """Read-only capability reports. Account and configuration probes never attest execution."""
 from contextlib import closing
+from datetime import datetime
 from http.client import HTTPException, HTTPSConnection
 from time import time
 
 from . import host, native, onboarding as setup, project
 from .config import ConfigError, check, parse
 from .discovery import PublicWiki
-from .effort_probe import allowance
+from .effort_probe import quota_snapshot
 from .reuse import STARTUP
 from .screen import sha
 from .store import DEFAULTS
 from .verification import UPSTREAM
 
 
-PROBE_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, HTTPException)
+PROBE_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, HTTPException, OverflowError)
 
 
 def account_observation(raw):
@@ -35,16 +36,20 @@ def account_observation(raw):
             return result | dict(status="blocked", reason="Account reports ordinary usage is unavailable.")
         if result["ordinaryUsageAllowed"] is None:
             return result | dict(reason="Account permission for included usage is unknown.")
-        remaining, reset = allowance(raw)
+        remaining, reset, exhausted = quota_snapshot(raw)
+        datetime.fromtimestamp(reset).astimezone()
     except ConfigError as exc:
-        return result | dict(status="blocked" if str(exc) == "Exhausted quota." else "unknown", reason=str(exc))
+        return result | dict(reason=str(exc))
     except PROBE_ERRORS:
         return result | dict(reason="Account limits have an unrecognized format.")
     now = time()
     if reset <= now or not 0 <= remaining <= 100:
         return result | dict(reason="Weekly measurement is stale or invalid.")
-    return result | dict(remaining=remaining, resetsAt=reset, observedAt=now, status="observed",
-                         reason="Current weekly window observed. Refresh at dispatch.")
+    result.update(remaining=remaining, resetsAt=reset, observedAt=now)
+    if exhausted:
+        return result | dict(status="blocked", reason="Weekly allowance exhausted." if not remaining
+                             else "Another account usage window is exhausted.")
+    return result | dict(status="observed", reason="Current weekly window observed. Refresh at dispatch.")
 
 
 def observe(root, team, requested, network, blocked, active):
@@ -184,11 +189,14 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
                 f"Verify the {role} assignment on the selected host before using it.")
     quota = observed["balance"]
     remaining = quota["remaining"]
-    if remaining is not None and remaining <= effective["reserve"]:
+    if quota["status"] == "observed" and remaining <= effective["reserve"]:
         quota = observed["balance"] = quota | dict(status="blocked", reason="Weekly reserve reached.")
     balance_check = next(c for c in checks if c["code"] == "balance")
     balance_check.update(status={"blocked": "blocked", "observed": "ok", "unknown": "required"}[quota["status"]],
                          reason=quota["reason"])
+    if quota["status"] == "blocked" and remaining is not None:
+        balance_check["action"] = ("Wait for the weekly reset and probe again." if remaining <= effective["reserve"]
+                                   else "Wait for the exhausted window to reset and probe again.")
     if review["policyEligible"] and effective["tokens"] is not None and not review["fits"]:
         add("review-budget", "warning", "Independent review example exceeds its protected token pool.",
             "Use a lead-only first test and report independent review as pending.")
@@ -264,18 +272,23 @@ def render(data):
                      f"(measured maximum {value(startup['measuredMaximum'])}, {startup['observations']} observations)")
         lines.append(line)
     c, h, r = data["concurrency"], data["hostEvidence"], data["independentReview"]
+    weekly = h["balance"]["remaining"]
+    percentage = "unknown" if weekly is None else f"{weekly}%"
     lines += [f"Concurrency  saved {c['savedLimit']}, effective policy {c['effectiveLimit']}, "
                     f"catalogue {value(c['advertisedLimit'])}, verified limit {value(c['verifiedLimit'])}, "
                     f"tracked active {c['trackedActiveAgents']}, live active {value(c['liveActiveAgents'])}",
                     f"Independent review  {r['workTokens']} work tokens, minimum reservation {value(r['minimumReservation'])}, "
                     f"pool {value(r['effectivePool'])}, fits {value(r['fits'])}",
                     f"Host  configuration {h['configuration']}, catalogue {h['catalogue']}, "
-                    f"weekly remaining {value(h['balance']['remaining'])}, runtime verification pending",
+                    f"weekly remaining {percentage}, runtime verification pending",
                     f"Vault {data['vault']['status']} ({data['vault']['access']}), local catalogue {data['localCatalogue']}",
                     f"Archive configured {value(data['archive']['configured'])}, automatic PR {value(data['privateAutoPR'])}, "
                     f"archive authority {value(data['archive']['authorized'])}",
                     f"Public submission enabled {value(data['publicSubmission']['enabled'])}, authority false, "
                     "paid credits disabled by policy, local Lean disabled"]
+    if h["balance"]["resetsAt"] is not None:
+        reset = datetime.fromtimestamp(h["balance"]["resetsAt"]).astimezone()
+        lines.append(f"Weekly reset  {reset.isoformat(timespec='seconds')}")
     lines.extend(f"{name}  {status}" for name, status in data["operations"].items())
     if data["openSession"]:
         active = data["openSession"]

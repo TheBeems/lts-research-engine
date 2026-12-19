@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Codex probes use one executable selection rule. Readiness reports exhausted weekly allowance as zero, shows the local reset time and keeps exhausted accounts blocked.
+
 - Guided install is the research entry point. Side-by-side upgrades compare settings and generated files, retain legacy publication restrictions and rebind recognized MCP registrations to the new interpreter.
 
 - [AGENTS.md](AGENTS.md) now guides a research session from assignment to closeout. Engine development rules and local PR checks live in [DEVELOPER.md](DEVELOPER.md).
