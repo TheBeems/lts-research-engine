@@ -24,13 +24,17 @@ def account_observation(raw):
     try:
         limits = (raw.get("rateLimitsByLimitId") or {}).get("codex", raw.get("rateLimits")) or {}
         credits = limits.get("credits") or {}
-        for field, source in (("hasCredits", credits), ("ordinaryUsageAllowed", limits)):
+        for field, source in (("hasCredits", credits), ("ordinaryUsageAllowed", raw)):
             if type(source.get(field)) is bool:
                 result[field] = source[field]
         if credits.get("hasCredits") is True or credits.get("unlimited") is True:
             return result | dict(status="blocked", reason="Account reports paid or unlimited credits.")
-        if limits.get("ordinaryUsageAllowed") is False:
+        if limits.get("spendControlReached") is True:
+            return result | dict(status="blocked", reason="Account spending limit reached.")
+        if result["ordinaryUsageAllowed"] is False:
             return result | dict(status="blocked", reason="Account reports ordinary usage is unavailable.")
+        if result["ordinaryUsageAllowed"] is None:
+            return result | dict(reason="Account permission for included usage is unknown.")
         remaining, reset = allowance(raw)
     except ConfigError as exc:
         return result | dict(status="blocked" if str(exc) == "Exhausted quota." else "unknown", reason=str(exc))

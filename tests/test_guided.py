@@ -119,7 +119,8 @@ class Guided(unittest.TestCase):
         args = ("--project", self.root, "ready", "--probe")
         window = dict(usedPercent=40, resetsAt=int(time())+3600, windowDurationMins=10080)
         info = dict(models={k: list(v) for k,v in MODELS.items()},
-                    rateLimits=dict(rateLimits=dict(credits=dict(hasCredits=False), primary=window)))
+                    rateLimits=dict(ordinaryUsageAllowed=True,
+                                    rateLimits=dict(credits=dict(hasCredits=False), primary=window)))
         with patch("lts_research.readiness.native.install", return_value={"host": {"settingsMatch": True}}), \
              patch("lts_research.readiness.PublicWiki.request", return_value=canonical(dict(ltsCommit=SHA))) as wiki, \
              patch("lts_research.readiness.github_main", return_value=SHA) as git, \
@@ -136,6 +137,16 @@ class Guided(unittest.TestCase):
             self.assertEqual(data["providers"]["wiki-http"]["revision"], SHA)
             self.assertEqual(data["providers"]["github-evidence"]["revision"], SHA)
             self.assertEqual(self.cli(*args, "--reserve", "60")["status"], "blocked")
+            bucket = info["rateLimits"]["rateLimits"]
+            for permission, spent, status in ((False, False, "blocked"), (None, False, "unknown"),
+                                              (True, True, "blocked")):
+                limits = dict(ordinaryUsageAllowed=permission, rateLimitsByLimitId={
+                    "codex": bucket | dict(spendControlReached=spent, ordinaryUsageAllowed=True)})
+                catalogue.return_value = info | dict(rateLimits=limits)
+                observation = self.cli(*args)["hostEvidence"]["balance"]
+                self.assertIs(observation["ordinaryUsageAllowed"], permission)
+                self.assertEqual(observation["status"], status)
+                self.assertIsNone(observation["remaining"])
             catalogue.return_value = info | {"rateLimits": None, "models": {}}
             unavailable = self.cli(*args)
         self.assertIsNone(unavailable["hostEvidence"]["balance"]["remaining"])
