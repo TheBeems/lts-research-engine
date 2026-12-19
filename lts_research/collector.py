@@ -35,12 +35,13 @@ class _Capture:
     started: float
     guides: dict
     wiki: tuple
-    additions: set
+    changed: set
 
     def check_root(self, root):
-        for path in self.additions:
-            node = path[len("proofs/"):-len(".lean")]
-            check(node != root and not node.startswith(root+"."), "Wiki behind on this problem.")
+        for path in self.changed:
+            node = path.split("/")[1][:-len(".lean")]
+            check(node != root and not node.startswith(root+".") and not root.startswith(node+"."),
+                  "Wiki behind on this problem.")
 
     def require_current(self):
         check(0 <= time()-self.started <= FRESH, "Public evidence expired during capture.")
@@ -53,7 +54,7 @@ def local_prior(root, run, graph, packet, key):
     return history(args, run["permissions"]["storage"], current, None)
 
 
-def public_context(public, key, graph, revision, github, blobs):
+def public_context(public, key, graph, revision, github, blobs, changed):
     node = ".".join(key.split("/")[1:])
     row = graph.rows[key]
     failures = {node: public.previous(node)}
@@ -71,6 +72,7 @@ def public_context(public, key, graph, revision, github, blobs):
         check(all(decl[k] == hit[k] for k in ("name", "signature", "file", "status")),
               "Wiki lemma search and declaration disagree.")
         path = decl["file"]
+        check(path not in changed, "Wiki behind on a reusable lemma.")
         if path in blobs:
             sources.append(dict(declaration=evidence, definition=github.source(revision, path),
                                 evidence=pinned_url(revision, path), applicability="unreviewed"))
@@ -125,9 +127,9 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
         revision = screen.sha(github.revision())
         blobs = github.tree(revision)
         wiki = wiki_pin.result()
-        additions = set() if wiki[0] == revision else github.added_proofs(wiki[0], revision)
-        check(additions <= blobs.keys(), "Wiki comparison disagrees with pinned tree.")
-        capture = _Capture(pool, public, github, revision, blobs, started, guides, wiki, additions)
+        changed = set() if wiki[0] == revision else github.problem_changes(wiki[0], revision)
+        check(changed <= blobs.keys(), "Wiki comparison disagrees with pinned tree.")
+        capture = _Capture(pool, public, github, revision, blobs, started, guides, wiki, changed)
         if statements.requested(target):
             result = _statement(capture, names, target)
         else:
@@ -161,7 +163,7 @@ def _statement(capture, names, target, limit=CAP, mixed=False):
                     reason="No eligible unformalized question with complete source evidence.")
     key, graph, packet, problem, brief = candidate
     try:
-        context = public_context(public, key, graph, revision, github, blobs)
+        context = public_context(public, key, graph, revision, github, blobs, capture.changed)
     except UNAVAILABLE:
         if not mixed:
             raise
@@ -224,35 +226,44 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         except ConfigError as exc:
             rejected.append(dict(target=key, reasons=[str(exc)]))
             continue
-        if root_id not in frontiers:
-            dossier = pool.submit(public.dossier, root_id)
-            frontier = pool.submit(public.frontier, root_id)
-            frontiers[root_id] = frontier.result()
-            additions, scopes = tree_rows(github, revision, blobs, known, root_id, dossier.result(),
-                                          frontiers[root_id], fc_commit, atlas_nodes)
-            rows.update(additions)
-            assumptions.update(scopes)
-        check(key in rows, "Exact declaration absent from pinned source.")
-        board = pool.submit(public.board, node, revision)
-        problem = pool.submit(public.problem, node)
-        root_board = pool.submit(public.board, root_id, revision) if root_id != node else None
-        desk = board.result()
-        details[key] = problem.result()
-        check(details[key]["id"] == node and details[key]["proofFile"] == screen.proof_path(key)
-              and type(details[key]["liveAgents"]) is int and details[key]["liveAgents"] >= 0,
-              "Desk problem and proof path disagree.")
-        if details[key]["solution"] is not None or details[key]["liveAgents"] > 0:
-            desk["matches"].append({"source": "live problem state"})
-        if root_board:
-            original = root_board.result()
-            # Record all ancestor notes. An unrelated completed subgoal is not a duplicate.
-            named = re.compile(r"(?<![\w.-])" + re.escape(node) + r"(?![\w.-])")
-            desk["matches"].extend(match for match in original["matches"]
-                                   if "note" in match and named.search(match["note"]))
-            desk["rootNotes"] = original["notes"]
-        active = [leaf["node"] for leaf in frontiers[root_id]["leaves"]
-                  if leaf["node"] == node and leaf["claim"]]
-        desk["matches"].extend(active)
+        try:
+            if root_id not in frontiers:
+                dossier = pool.submit(public.dossier, root_id)
+                frontier = pool.submit(public.frontier, root_id)
+                leaves = frontier.result()
+                additions, scopes = tree_rows(github, revision, blobs, known, root_id, dossier.result(),
+                                              leaves, fc_commit, atlas_nodes)
+                frontiers[root_id] = leaves
+                rows.update(additions)
+                assumptions.update(scopes)
+            check(key in rows, "Exact declaration absent from pinned source.")
+            board = pool.submit(public.board, node, revision)
+            problem = pool.submit(public.problem, node)
+            root_board = pool.submit(public.board, root_id, revision) if root_id != node else None
+            desk = board.result()
+            details[key] = problem.result()
+            check(details[key]["id"] == node and details[key]["proofFile"] == screen.proof_path(key)
+                  and type(details[key]["liveAgents"]) is int and details[key]["liveAgents"] >= 0,
+                  "Desk problem and proof path disagree.")
+            if details[key]["solution"] is not None or details[key]["liveAgents"] > 0:
+                desk["matches"].append({"source": "live problem state"})
+            if root_board:
+                original = root_board.result()
+                # Record all ancestor notes. An unrelated completed subgoal is not a duplicate.
+                named = re.compile(r"(?<![\w.-])" + re.escape(node) + r"(?![\w.-])")
+                desk["matches"].extend(match for match in original["matches"]
+                                       if "note" in match and named.search(match["note"]))
+                desk["rootNotes"] = original["notes"]
+            active = [leaf["node"] for leaf in frontiers[root_id]["leaves"]
+                      if leaf["node"] == node and leaf["claim"]]
+            desk["matches"].extend(active)
+        except UNAVAILABLE as exc:
+            if target:
+                raise
+            capture.require_current()
+            reason = str(exc) if isinstance(exc, ConfigError) else "Problem evidence unavailable."
+            rejected.append(dict(target=key, reasons=[reason]))
+            continue
         path = screen.proof_path(key)
         try:
             inventory = github.pulls(revision, path=path)
@@ -281,7 +292,7 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         return dict(status="blocked", target=target, revision=revision, rejected=rejected, pool=len(ranked),
                     reason="No screened proof candidate was eligible.")
     try:
-        context = public_context(public, selected, graph, revision, github, blobs)
+        context = public_context(public, selected, graph, revision, github, blobs, capture.changed)
     except UNAVAILABLE:
         if not mixed:
             raise

@@ -16,7 +16,7 @@ The built-in collector searches the upstream repository for the full node ID in 
 
 The problem-v1 scope describes a completed search, with historical batch coverage limited to indexed mentions. It makes no assertion of exhaustive history. Incomplete, unstable, oversized or foreign results fail closed. A file match on an open PR to main blocks duplication. Other matching history needs review. Main, desk, Wiki, independent review, private history and delivery gates still apply. Explicit full inventory reads and existing full evidence packets remain supported.
 
-Quick Wins orders every eligible catalogue root before any atlas leaf. When that tier fills all screening slots after exclusions, omit lower-ranked pages and report the catalogue pool only. Read the catalogue via its pinned blob. A lagging Wiki is usable only for a complete forward comparison of fewer than 300 added proof files, all present in the pinned tree and outside the candidate root. Changes during capture still invalidate the packet.
+Quick Wins orders every eligible catalogue root before any atlas leaf. When that tier fills all screening slots after exclusions, omit lower-ranked pages and report the catalogue pool only. Read the catalogue via its pinned blob. A lagging Wiki requires a complete forward comparison of fewer than 300 added or modified proofs, statements or reductions in the pinned tree. Reject candidates affected by changes to their problem, sibling obligations or cited lemma files. Reject shared changes, removals and renames globally. Changes during capture still invalidate the packet.
 
 ## Alternatives
 

@@ -150,12 +150,41 @@ class Collection(unittest.TestCase):
         original = github.tree(MAIN)
         path = "proofs/other.lean"
         github.tree = lambda rev: {**original, path: MAIN}
-        github.added_proofs = lambda old, new: {path}
+        github.problem_changes = lambda old, new: {path}
         self.assertEqual(self.collect(public, github, target=KEY)["target"], KEY)
-        path = "proofs/example.R1.H2.lean"
-        result = self.collect(public, github, target=KEY)
+        for path in ("proofs/example.R1.H2.lean", "reductions/example.R1.lean"):
+            result = self.collect(public, github, target=KEY)
+            self.assertEqual(result["status"], "blocked")
+            self.assertIn("Wiki behind on this problem.", result["rejected"][0]["reasons"])
+        path = "statements/other.lean"
+        result = self.collect(public, github, target="extra/other")
         self.assertEqual(result["status"], "blocked")
         self.assertIn("Wiki behind on this problem.", result["rejected"][0]["reasons"])
+
+    def test_unavailable_dossier_is_local_to_discovery_candidate(self):
+        from tests.test_statements import Sources as Both, PATH
+        with patch.object(Both, "dossier", side_effect=ConfigError("Incomplete Wiki problem dossier.")):
+            result = self.collect(Both(), stage=False, mixed=True)
+            self.assertEqual(result["target"], PATH[:-5])
+            self.assertIn("Incomplete Wiki problem dossier.", result["rejected"][0]["reasons"])
+            self.assertNotIn(KEY, result["packet"]["inventories"])
+            with self.assertRaisesRegex(ConfigError, "Incomplete Wiki"):
+                self.collect(Both(), target=KEY)
+        self.assertFalse(self.dest.exists())
+
+    def test_changed_reusable_lemma_blocks_dependent_candidate(self):
+        public, github = Sources(), GitHub()
+        public.revision = lambda: (FC, "old")
+        path = "proofs/other.lean"
+        original = github.tree(MAIN)
+        github.tree = lambda rev: {**original, path: MAIN}
+        github.problem_changes = lambda old, new: {path}
+        hit = dict(id=1, name="helper", signature="True", file=path, status="proved", private=False)
+        public.lemmas = lambda query: dict(hits=[hit], hasMore=False)
+        public.declaration = lambda key: hit
+        with self.assertRaisesRegex(ConfigError, "reusable lemma"):
+            self.collect(public, github, target=KEY)
+        self.assertFalse(self.dest.exists())
 
     def test_problem_search_failure_keeps_independent_candidates(self):
         from tests.test_statements import Sources as Both, PATH

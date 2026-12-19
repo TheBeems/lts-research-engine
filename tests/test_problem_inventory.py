@@ -137,14 +137,20 @@ class Scoped(unittest.TestCase):
             self.pulls()
         self.assertEqual(self.remote.requests.count("pulls/7/files?per_page=100&page=1"), 2)
 
-    def test_wiki_compare_requires_complete_forward_proof_additions(self):
+    def test_wiki_compare_requires_complete_forward_problem_diff(self):
         api = self.api()
         diff = dict(status="ahead", behind_by=0, base_commit=dict(sha=CLOSED),
                     merge_base_commit=dict(sha=CLOSED), files=[dict(filename=PATH, status="added")])
         with patch.object(api, "metadata", return_value=diff):
-            self.assertEqual(api.added_proofs(CLOSED, MAIN), {PATH})
+            self.assertEqual(api.problem_changes(CLOSED, MAIN), {PATH})
+            files = [dict(filename=p, status=s) for p, s in
+                     [(PATH, "modified"), ("reductions/x.R2.lean", "added"), ("statements/y.lean", "added")]]
+            with patch.dict(diff, files=files):
+                self.assertEqual(api.problem_changes(CLOSED, MAIN), {f["filename"] for f in files})
             for changes in (dict(behind_by=1), dict(files=diff["files"]*300),
-                            dict(files=[dict(filename=PATH, status="modified")]),
+                            dict(files=[dict(filename=PATH, status="removed")]),
+                            dict(files=[dict(filename=PATH, status="renamed")]),
+                            dict(files=[dict(filename="proofs/../x.lean", status="added")]),
                             dict(files=[dict(filename="data/catalog.json", status="added")])):
                 with patch.dict(diff, changes), self.assertRaises(ConfigError):
-                    api.added_proofs(CLOSED, MAIN)
+                    api.problem_changes(CLOSED, MAIN)

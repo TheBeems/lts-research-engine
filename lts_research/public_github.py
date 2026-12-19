@@ -1,6 +1,7 @@
 """Read problem PRs or explicitly enumerate the complete upstream connection."""
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
+import re
 import subprocess
 from time import monotonic
 from urllib.parse import quote
@@ -69,8 +70,8 @@ class PublicGitHub:
     def revision(self):
         return sha(self.read("git/ref/heads/main")["object"]["sha"])
 
-    def added_proofs(self, older, revision):
-        """Allow a lagging Wiki only for a complete forward diff of new proofs."""
+    def problem_changes(self, older, revision):
+        """Return a complete forward diff confined to individual problem files."""
         self.authorize()
         diff = self.metadata("--method", "GET",
                              f"repos/{UPSTREAM}/compare/{sha(older)}...{sha(revision)}?per_page=1")
@@ -80,10 +81,10 @@ class PublicGitHub:
               and diff["base_commit"]["sha"] == diff["merge_base_commit"]["sha"] == older
               and isinstance(files, list) and 0 < len(files) < 300,
               "Wiki comparison missing, divergent or possibly truncated.")
-        paths = {f["filename"] for f in files if f["status"] == "added"
-                 and f["filename"].startswith("proofs/") and f["filename"].endswith(".lean")
-                 and f["filename"].count("/") == 1}
-        check(len(paths) == len(files), "Wiki lag includes changes beyond new proofs.")
+        paths = {f["filename"] for f in files if f["status"] in ("added", "modified")
+                 and "previous_filename" not in f and ".." not in f["filename"]
+                 and re.fullmatch(r"(proofs|statements|reductions)/[A-Za-z0-9_][A-Za-z0-9_.-]*\.lean", f["filename"])}
+        check(len(paths) == len(files), "Changes outside individual problem files.")
         return paths
 
     def tree(self, revision):
