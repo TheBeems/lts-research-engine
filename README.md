@@ -38,7 +38,7 @@ Installation offers an optional private GitHub Vault. A fresh guided installatio
 
 ## First chat
 
-The agent runs `lts-research trial` once. It checks local installation and runs the synthetic S10 evaluation with a ten-minute deadline. No live model, claim, paid usage, archive PR or submission is possible in this exercise. The local receipt in `vault/first-trial.json` keeps the exact assignment for later. Live models, budget, protocols and provider connections remain unverified until separately checked. Repeat a failed trial before proceeding.
+The agent runs `lts-research trial` once. It checks local installation and exercises the controller on a synthetic mathematics fixture in temporary storage with a ten-minute deadline. No live model, claim, paid usage, archive PR or submission is possible in this exercise. The local receipt in `vault/first-trial.json` keeps the exact assignment for later. Live models, budget, protocols and provider connections remain unverified until separately checked. Repeat a failed trial before proceeding.
 
 ## Installed research components
 

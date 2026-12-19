@@ -8,47 +8,11 @@ from unittest.mock import patch
 
 from lts_research import collector, controller, guided, onboarding, project
 from lts_research.cli import main
-from lts_research.config import MODELS, ConfigError, parse
+from lts_research.config import ConfigError, parse
 from lts_research.store import Store
 from tests.test_guided import packet
 from tests.test_meter import event, totals
-
-
-class Synthetic:
-    def __init__(self, thread):
-        self.thread = thread
-        self.prompts = []
-        self.interrupted = self.lost = False
-        self.started = False
-        self.account = "synthetic"
-        self.allowed = True
-        self.spend_limit = self.unlimited = False
-        self.credits_disabled = True
-        self.receipt = True
-
-    def start(self, model, effort, instructions):
-        self.started = True
-        return dict(thread=self.thread, model=model, effort=effort, serviceTier="default", isolated=True, cancellation=True,
-                    extraCreditsDisabled=self.credits_disabled, limit=5,
-                    models={name: list(levels) for name, levels in MODELS.items()})
-
-    def limits(self):
-        return dict(accountId=self.account, ordinaryUsageAllowed=self.allowed, rateLimits=dict(
-            spendControlReached=self.spend_limit, credits=dict(hasCredits=False, unlimited=self.unlimited), primary=dict(
-            usedPercent=10, windowDurationMins=10080, resetsAt=int(time())//3600*3600+7200)))
-
-    def interrupt(self):
-        self.interrupted = True
-
-    def turn(self, thread, model, effort, prompt, limit):
-        self.prompts.append(prompt)
-        index = len(self.prompts)
-        total = totals(120*index, 20*index, 40*index)
-        for kind in ("start", "usage", "completed"):
-            if not self.lost or kind != "usage":
-                self.on_event(event(thread, str(index), kind, total))
-        final = dict(threadId=thread, turnId=str(index), total=total) if self.receipt else None
-        return dict(id=str(index), model=model, effort=effort, answer=thread+" finding "+str(index), finalUsage=final)
+from lts_research.rehearsal import Synthetic
 
 
 class Controller(unittest.TestCase):

@@ -74,7 +74,7 @@ def check(stage, launchers):
     ready = json.loads(call(*guided, "ready"))
     assert not ready["policy"]["publicSubmission"] and not ready["publicAuthorized"]
     assert json.loads(call(*guided, "next"))["action"] == "trial"
-    assert json.loads(call(*guided, "trial"))["simulation"]["passed"]
+    assert json.loads(call(*guided, "trial"))["simulation"]["ledgerClosed"]
     assert json.loads(call(*guided, "next"))["action"] == "settings"
     assert ready["status"] == "awaiting-host" and ready["profile"] == "Research"
     assert ready["team"] == "Research Five"
