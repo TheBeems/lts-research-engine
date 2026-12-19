@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Guided install is the research entry point. Side-by-side upgrades compare settings and generated files, retain legacy publication restrictions and rebind recognized MCP registrations to the new interpreter.
+
 - [AGENTS.md](AGENTS.md) now guides a research session from assignment to closeout. Engine development rules and local PR checks live in [DEVELOPER.md](DEVELOPER.md).
 
 - Added a copyable first-install prompt and an agent checklist for setting up a private workspace from a public HTTPS clone on a new computer. Engine PRs and merges use local verification only. GitHub Actions stays disabled.
@@ -11,6 +13,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Sprint 10E.7 installs 18 native Markdown skills and the Research Five Codex team in new guided projects. Agents can register the official external lts-mcp and hosted Wiki MCP locally. Preserve existing teams on upgrade. See [installation and rollback](docs/sprint-10e7.md).
 
 ### Added
+
+- Recorded [27 fresh onboarding decisions](docs/onboarding-evaluation.md) with a reproducible offline scoring check. Live startup and research costs remain unmeasured.
 
 - Added [guided installation](INSTALL.md), discoverable project skills, private settings and staged upgrades. [Sprint 10E.6](docs/sprint-10e6.md) checks readiness, starts a metered lead and enables supervised public submission by default for guided projects.
 - Session recovery requires an open session within the current host limits. A reduction handoff checks the exact reduction file as well as the target proof.
@@ -121,6 +125,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Updated [S01–S10](docs/sprints.md#s01) and the benchmark plan for orchestration. The run example moves to v2 with a separate `teamId`. Older examples without a team are intended to open in Solo.
 - Replaced four technical presets with Quick research, Deep research and Formalization examples. The design separates personal profiles, research mode and search strategy, and defaults local Lean execution to off. [Profile contract](https://github.com/TheBeems/lts-research-engine/commit/ae90685cfd68b85c0ef3f80e91b8c2284e50cbfe)
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
+
+- `ready` now reports saved policy, effective assignment limits, model and reasoning by role, measured startup budgets, and verified evidence in text and JSON. An opt-in probe observes authorized Codex, Wiki and GitHub metadata without model starts. `--require-ready` requires verified prerequisites for the selected operation.
 
 ### Fixed
 

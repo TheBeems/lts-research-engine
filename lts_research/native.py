@@ -45,10 +45,10 @@ def files_for(team):
     return files
 
 
-def server_config():
+def server_config(interpreter=None):
     template = (CODEX / "mcp.toml").read_text("utf8")
     check(template.startswith("\n" + MARKER + "\n"), "Missing managed configuration marker.")
-    return template.replace('command = "python"', "command = " + json.dumps(sys.executable, ensure_ascii=False))
+    return template.replace('command = "python"', "command = " + json.dumps(interpreter or sys.executable, ensure_ascii=False))
 
 
 def connected(root, files):
