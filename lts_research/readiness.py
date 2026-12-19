@@ -213,6 +213,9 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     actions.sort(key=lambda c: (c["code"] != "resume", c["status"] != "blocked", priorities.get(c["code"], 50)))
     for priority, item in enumerate(actions, 1):
         item["priority"] = priority
+    from .journey import receipt
+    from .preferences import approved
+    delivery_mode = approved(root, run, receipt(root)) or "research-only"
     policy_file = project.local(root, setup.POLICY).exists()
     next_action = actions[0]["action"] if operation == "research" else next(
         (item["action"] for item in actions if item["status"] == "blocked" and
@@ -234,7 +237,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
                 if active else None,
                 archive=dict(configured=bool(archive), automatic=data["privateAutoPR"],
                              authorized=bool(data["privateAutoPR"] and archive_authorized)),
-                publicSubmission=dict(enabled=effective["publicSubmission"], authorized=False),
+                publicSubmission=dict(enabled=effective["publicSubmission"], authorized=False, mode=delivery_mode),
                 operations=dict(localInspection=inspection_status, research=research_status,
                                 hostBinding="awaiting-host", targetEvidence="awaiting-evidence",
                                 independentReview=("blocked" if not review["fits"] or
@@ -284,7 +287,7 @@ def render(data):
                     f"Vault {data['vault']['status']} ({data['vault']['access']}), local catalogue {data['localCatalogue']}",
                     f"Archive configured {value(data['archive']['configured'])}, automatic PR {value(data['privateAutoPR'])}, "
                     f"archive authority {value(data['archive']['authorized'])}",
-                    f"Public submission enabled {value(data['publicSubmission']['enabled'])}, authority false, "
+                    f"Delivery {data['publicSubmission']['mode']}. Public submission enabled {value(data['publicSubmission']['enabled'])}, authority false, "
                     "paid credits disabled by policy, local Lean disabled"]
     if h["balance"]["resetsAt"] is not None:
         reset = datetime.fromtimestamp(h["balance"]["resetsAt"]).astimezone()

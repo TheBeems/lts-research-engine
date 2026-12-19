@@ -40,4 +40,18 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
             check(scope.included_only is True and scope.hard_limits is True and scope.final_receipts is True,
                   "Host cannot enforce included-only execution, budgets and final receipts.")
             current()
-            return controller._run(root, db, data, emit, prepare, scope.connect, validate=current)
+            def deliver(record, guard):
+                from .submission import submit
+                guard()
+                with scope.contribution(record) as proposal:
+                    if proposal is None:
+                        return dict(submitted=False, reason="No eligible individual contribution.")
+                    spec, evidence, transport = proposal
+                    check(spec["sha256"] == record["candidate"]["sha256"], "Reviewed bytes changed.")
+                    return submit(root, record["session"], spec, evidence, transport, guard)
+
+            autonomous = route["delivery"] == "autonomous"
+            if autonomous:
+                check(callable(getattr(scope, "contribution", None)), "No authorized delivery transport.")
+            return controller._run(root, db, data, emit, prepare, scope.connect, validate=current,
+                                   deliver=deliver if autonomous else None)

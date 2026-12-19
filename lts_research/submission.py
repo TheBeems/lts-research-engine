@@ -1,0 +1,54 @@
+"""One authorized write by the trusted lead. Never load a transport from a project."""
+from contextlib import closing
+import sqlite3
+from time import time
+
+from . import delivery_cli, journey, onboarding, preferences, project, sessions
+from .config import check
+from .ledger import digest
+from .store import Store
+
+
+def authority(root, sid, spec, evidence):
+    state = onboarding.last(root)
+    check(state and not state["closed"] and state["id"] == sid
+          and state["target"] == evidence["target"] and state["revision"] == evidence["revision"]
+          and time() < state["deadline"], "Require a current session on the exact assignment.")
+    with Store(project.settings(root)) as db:
+        run = db.bind({})
+    check(run["digest"] == state["digest"] and
+          preferences.approved(root, run, journey.receipt(root)) == "autonomous",
+          "Autonomous delivery has not been confirmed.")
+    from .github_evidence import authorize_read
+    authorize_read(run["permissions"])
+    review = evidence["review"]
+    check(any(task["role"] == "proof_reviewer" and task["status"] == "ok" and
+              task.get("candidateDigest") == spec["sha256"] and task.get("thread") == review["reviewer"]
+              and task.get("resultDigest") == digest(("APPROVE " + spec["sha256"]).encode())
+              and task.get("cost") is not None for task in state["tasks"].values()),
+          "Require metered independent review of the exact contribution.")
+    check(review["author"] == state["lead"] and not sessions.report(state)["overrun"], "Round budget exceeded.")
+
+
+def submit(root, sid, spec, evidence, transport, guard):
+    """The host supplies current lease, protocol and attribution checks and safe GitHub I/O."""
+    delivery_cli.validate(spec)
+    authority(root, sid, spec, evidence)
+    guard()
+    payload = delivery_cli.handoff(root, spec, evidence, transport.read)
+    key = payload["key"]
+    with closing(sqlite3.connect(project.local(root, "vault/delivery.sqlite"))) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS dispatch(path TEXT PRIMARY KEY, job TEXT UNIQUE)")
+        changed = db.execute("INSERT OR IGNORE INTO dispatch VALUES(?,?)", (spec["path"], key))
+        check(changed.rowcount == 1, "Possible previous dispatch. Reconcile this path before any retry.")
+    guard()
+    authority(root, sid, spec, evidence)
+    check(evidence["stop"] is False and time() < evidence["leaseUntil"] and 0 <= time()-evidence["observedAt"] <= 300,
+          "Lease or current evidence expired. Reconcile dispatch.")
+    number = transport.create_individual(payload)
+    check(type(number) is int and number > 0, "Missing receipt. Reconcile this dispatch.")
+    result = delivery_cli.journal(root, "resume", key, get=transport.read)
+    check(result["stage"] in ("monitor", "closed") and result["pr"] == number,
+          "Uncertain submission. Reconcile the journal entry.")
+    return dict(job=key, submitted=True, pr=number, head=spec["head"], official=None, credit=None,
+                nextAction="Confirm desk and Wiki receipts, monitor the exact head and release the lease.")

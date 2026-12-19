@@ -18,7 +18,7 @@ from .verification import UPSTREAM, backoff, positive
 
 def commands(groups):
     actions = groups.add_parser("delivery").add_subparsers(dest="action", required=True)
-    prep = actions.add_parser("prepare", help="prepare a supervised individual PR handoff without publishing")
+    prep = actions.add_parser("prepare", help="verify an individual PR handoff without publishing")
     prep.add_argument("spec", type=Path)
     prep.add_argument("evidence", type=Path)
     actions.add_parser("track").add_argument("spec", type=Path)

@@ -79,7 +79,7 @@ def _thread(connect, worker, deadline, instructions, authorize):
             host.on_event = None
 
 
-def _run(root, db, data, emit, collect, connect, *, validate=None):
+def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None):
     """Call only from the verified adapter, or with an isolated synthetic transport in tests."""
     onboarding.require_closed(root)
     policy, run = data["policy"], db.bind({})
@@ -238,12 +238,14 @@ def _run(root, db, data, emit, collect, connect, *, validate=None):
                 first, requirements = ask(client, who, worker, reserved["message"], cap, end, task)
                 revision = step("revise", task=task, thread=who, finalTurn=first,
                                 snapshot=decision["snapshot"], balance=guard(end), requirements=requirements,
-                                proposal=candidate, delta="Check this candidate. Identify any missing step.")
+                                proposal=candidate, delta="Check this candidate. Identify any missing step. "
+                                "Only for a complete exact Lean contribution with no gap respond with "
+                                "APPROVE followed by a space and its sha256 and nothing else.")
                 final, result = ask(client, who, worker, revision["message"], cap, end, task)
             finished = step("finish", task=task, status="ok", terminated=True, result=result,
                             finalTurn=final, usage=None)
             check(finished["tasks"][task]["status"] == "ok", "Quarantined review.")
-            return dict(status="response-recorded", requirements=requirements, response=result,
+            return dict(status="response-recorded", reviewer=who, requirements=requirements, response=result,
                         candidateDigest=candidate["sha256"])
 
         try:
@@ -273,7 +275,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None):
                                       tree=report["firstTest"], question=evidence["firstQuestion"],
                                       publicEvidence=_investigation_context(public),
                                       task="Compare prior attempts and check lemma applicability against the target. "
-                                           "Flag incomplete evidence. Test the cheapest falsifier and report any gap.")
+                                           "Flag incomplete evidence. Test the cheapest falsifier and report any gap. "
+                                           "If complete, return only the exact proposed Lean file, without fences.")
             proposal = "reports/"+sid+".md"
             raw = finding.encode()
             with local(root, proposal).open("xb") as out:
@@ -288,6 +291,9 @@ def _run(root, db, data, emit, collect, connect, *, validate=None):
             with local(root, "reports/"+sid+".json").open("xb") as out:
                 out.write(canonical(record))
             emit(record)
+            if deliver and checked.get("response") == "APPROVE "+candidate["sha256"]:
+                guard(stop)
+                emit(dict(delivery=deliver(record, lambda: guard(stop))))
             close(last)
             return 0
         except BaseException:
