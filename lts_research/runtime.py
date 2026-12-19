@@ -46,10 +46,18 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
             check(route["periodic"], "Approve periodic checks before using the observed Codex route.")
             check(run["permissions"]["network"], "Network access denied by profile.")
             roster = db.get("team", run["teamId"])["settings"]
-            emit(dict(budgetControl="periodic", reserve=policy["reserve"], deliveryTransport=False,
-                      notice="Limits are observed between turns. Any public contribution remains pending."))
-            return controller._run(root, db, data, emit, collect, partial(connect, roster=roster),
-                                   validate=current, campaign=campaign, periodic=True)
+            transport = None
+            if route["delivery"] == "autonomous":
+                from .automatic import Automatic
+                transport = Automatic(root, run)
+            emit(dict(budgetControl="periodic", reserve=policy["reserve"], deliveryTransport=bool(transport),
+                      notice="Limits are observed between turns."))
+            try:
+                return controller._run(root, db, data, emit, collect, partial(connect, roster=roster),
+                                       validate=current, campaign=campaign, periodic=True, deliver=transport)
+            finally:
+                if transport:
+                    transport.finish()
         with host.enforce(tokens=policy["tokens"], seconds=policy["seconds"], reserve=policy["reserve"],
                           concurrency=data["limit"], paid_credits=False) as scope:
             check(scope.included_only is True and scope.hard_limits is True and scope.final_receipts is True,

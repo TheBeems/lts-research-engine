@@ -15,10 +15,13 @@ WIKI = "wiki.lefttosolve.com"
 MAX = 8_388_608
 
 
-def get(host, path):
+def get(host, path, *, attribution=None):
     conn = HTTPSConnection(host, timeout=15)
     try:
-        conn.request("GET", path, headers={"User-Agent": "lts-research-engine (read-only preparation)"})
+        headers = {"User-Agent": "lts-research-engine (read-only preparation)"}
+        if attribution and host == WIKI and not path.startswith("/api/retrieve"):
+            headers.update(attribution)
+        conn.request("GET", path, headers=headers)
         reply = conn.getresponse()
         check(reply.status == 200, f"Public evidence unavailable from {host} (HTTP {reply.status}).")
         raw = reply.read(MAX + 1)
@@ -31,7 +34,9 @@ def get(host, path):
 
 
 class PublicEvidence:
-    def __init__(self, permissions, fetch=get, wiki=None, interval=3.1):
+    def __init__(self, permissions, fetch=get, wiki=None, interval=3.1, *, attempt=None):
+        self.attribution = ({"X-Agent": "codex", "X-Attempt": attempt["id"], "X-Model": attempt["model"]}
+                            if attempt else None)
         self.permissions, self.fetch = permissions, fetch
         self.interval, self.last = interval, None
         self.deadline = None
@@ -62,12 +67,16 @@ class PublicEvidence:
     def request(self, host, path):
         check(self.permissions["network"] is True, "Public network access is disabled.")
         self.rate()
+        if self.attribution and host == WIKI:
+            return self.fetch(host, path, attribution=self.attribution)
         return self.fetch(host, path)
 
     def wiki_request(self, path, data=None):
         if data is None:
             return self.request(WIKI, path)
         self.rate()
+        if self.attribution:
+            return PublicWiki.request(path, data, attribution=self.attribution)
         return PublicWiki.request(path, data)
 
     def json(self, host, path, **params):
