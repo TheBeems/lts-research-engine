@@ -212,15 +212,18 @@ def execute(args):
                     p[key] = min(p[key], limits[key])
             p["reserve"] = max(p["reserve"], limits["reserve"])
             data["delegation"]["review500Fits"] &= (p["tokens"] or 0)//5 >= data["delegation"]["startupFloor"]+500
-        if group == "start" and args.auto:
-            from .controller import start
-            return start(root, db, data, args.archive_authorized, print if args.text else emit)
         if args.text:
             check(not getattr(args, "managed", False), "Managed requests use JSONL.")
+            if group == "start" and args.auto:
+                from .controller import render, start
+                return start(root, db, data, args.archive_authorized, render)
             print(f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']} [{data['status']}]")
             print(json.dumps(data["policy"]))
             for item in data["checks"]:
                 print(item["status"], item["code"], item["reason"], item["action"])
+        elif group == "start" and args.auto:
+            from .controller import start
+            return start(root, db, data, args.archive_authorized, emit)
         else:
             emit(data)
         if group == "ready":

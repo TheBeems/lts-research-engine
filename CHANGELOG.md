@@ -4,8 +4,6 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
-- Added a guarded `start --auto` entry and a [synthetic test of the managed controller](docs/automatic-start.md). Automatic live dispatch remains disabled pending host enforcement.
-
 - [AGENTS.md](AGENTS.md) now guides a research session from assignment to closeout. Engine development rules and local PR checks live in [DEVELOPER.md](DEVELOPER.md).
 
 - Added a copyable first-install prompt and an agent checklist for setting up a private workspace from a public HTTPS clone on a new computer. Engine PRs and merges use local verification only. GitHub Actions stays disabled.
@@ -13,6 +11,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Sprint 10E.7 installs 18 native Markdown skills and the Research Five Codex team in new guided projects. Agents can register the official external lts-mcp and hosted Wiki MCP locally. Preserve existing teams on upgrade. See [installation and rollback](docs/sprint-10e7.md).
 
 ### Host verification
+
+- Added a guarded `start --auto` entry and a [synthetic test of the managed controller](docs/automatic-start.md). Automatic live dispatch remains disabled pending host enforcement.
 
 - Added a fail-closed [Codex host feasibility gate](docs/host-feasibility.md) for automatic research. Desktop and the current stdio adapter lack verified team controls and enforcement of included allowance.
 

@@ -72,6 +72,10 @@ class Controller(unittest.TestCase):
         self.assertEqual(report["target"], "alpha")
         self.assertIn("included-only", report["host"]["blockers"])
         self.assertIsNone(onboarding.last(self.root))
+        with redirect_stdout(StringIO()) as out:
+            self.assertEqual(main(["--project", str(self.root), "start", "--auto", "--text"]), 2)
+        self.assertIn("Automatic research blocked", out.getvalue())
+        self.assertIn("Next action", out.getvalue())
 
     def test_discovery_review_and_report(self):
         self.assertEqual(self.simulate(), 0)

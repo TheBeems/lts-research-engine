@@ -12,6 +12,17 @@ from .project import local
 from .targets import Graph, text
 
 
+def render(record):
+    if "host" not in record:
+        print(canonical(record).decode())
+        return
+    print("Automatic research", record["status"], record["target"] or "discovery")
+    print("Next action ", record["nextAction"])
+    for action in dict.fromkeys([*record["actions"], *record["host"]["blockers"].values()]):
+        if action != record["nextAction"]:
+            print("-", action)
+
+
 def start(root, db, data, archive_authorized, emit):
     blockers = [item["action"] for item in data["checks"] if item["status"] == "blocked"]
     if data["subject"] != "math":
