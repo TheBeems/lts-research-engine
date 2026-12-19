@@ -1,0 +1,215 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from lts_research import collector, managed, project
+from lts_research.cli import parser
+from lts_research.config import ConfigError, parse
+from lts_research.ledger import canonical
+from lts_research.public_evidence import DESK, WIKI, PublicEvidence
+from lts_research.store import Store
+
+MAIN = "a" * 40
+FC = "b" * 40
+KEY = "catalogue/example/R1/H1"
+REDUCTION = "reductions/example.R1.lean"
+REDUCTION_SOURCE = """namespace OMA.R_example_R1
+def H1 : Prop := True
+def H2 : Prop := True
+theorem main : H1 → H2 → True := by simp
+end OMA.R_example_R1
+"""
+
+
+class GitHub:
+    def __init__(self, *, drift=False):
+        self.pins = 0
+        self.drift = drift
+
+    def revision(self):
+        self.pins += 1
+        return FC if self.drift and self.pins > 1 else MAIN
+
+    def tree(self, revision):
+        assert revision == MAIN
+        return {key: MAIN for key in ["data/catalog.json", REDUCTION, "proofs/example.R1.H2.lean"]}
+
+    def source(self, revision, path):
+        assert revision == MAIN
+        if path == REDUCTION:
+            return REDUCTION_SOURCE
+        assert path == "data/catalog.json"
+        return json.dumps(dict(meta=dict(total=1, upstreamCommit=FC), problems=[
+            dict(id="example", decl="Example.tiny", lean="theorem tiny : True",
+                 module="Example", file="Example.lean", kind="warmup")]))
+
+    def catalogue_source(self, revision, path):
+        assert (revision, path) == (FC, "Example.lean")
+        return "theorem tiny : True := by trivial"
+
+    def pulls(self, revision):
+        assert revision == MAIN
+        return []
+
+
+class Sources:
+    def __init__(self, *, held=False, conflict=False):
+        self.held, self.conflict = held, conflict
+        self.queries = []
+
+    def guides(self, subject):
+        assert subject == "math"
+        return dict(protocol="guide", wiki="guide")
+
+    def revision(self):
+        return MAIN, "build"
+
+    def atlas(self):
+        return [dict(problemId="example", node="example.R1.H1", proof=None, nodeStatement="True")]
+
+    def dossier(self, root):
+        assert root == "example"
+        return dict(files=[
+            dict(path=REDUCTION, dir="reductions", skipped=0, node="example.R1"),
+            dict(path="proofs/example.R1.H2.lean", dir="proofs", skipped=0, node="example.R1.H2")],
+            decls=[dict(name="OMA.R_example_R1."+name, file=REDUCTION, signature=signature)
+                   for name, signature in [("main", "H1 → H2 → True"), ("H1", "True"), ("H2", "True")]])
+
+    def frontier(self, root):
+        assert root == "example"
+        return dict(disproved=False, settled=False, leaves=[
+            dict(node="example.R1.H1", ready=self.held, claim=None)])
+
+    def board(self, node, revision):
+        assert node in ("example", "example.R1.H1") and revision == MAIN
+        matches = [dict(id=1, note=f"TAKING: {node}")] if self.conflict else []
+        return dict(revision=MAIN, complete=True, matches=matches, notes=[])
+
+    def previous(self, problem):
+        self.queries.append(problem)
+        return dict(pages=[{"text": "No recorded attempts"}], coverage="unconfirmed")
+
+    def problem(self, node):
+        return dict(id=node, proofFile=f"proofs/{node}.lean", solution=None, liveAgents=0)
+
+    def lemmas(self, query):
+        self.queries.append(query)
+        return dict(hits=[], hasMore=False)
+
+
+class Collection(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / "project"
+        project.initialize(self.root, True)
+        with Store(project.settings(self.root)) as db:
+            self.run_data = db.bind({})
+        self.dest = self.root / "workspace/current.json"
+
+    def collect(self, public=None, github=None, **options):
+        return collector.prepare(self.root, self.run_data,
+                                 public=public or Sources(), github=github or GitHub(), **options)
+
+    def test_exact_packet_and_pinned_tree(self):
+        sources = Sources()
+        result = self.collect(public=sources, target="example.R1.H1")
+        self.assertEqual((result["status"], result["target"], result["obligations"]), ("prepared", KEY, []))
+        packet = parse(self.dest.read_bytes())
+        graph = collector.Graph(packet["snapshot"])
+        for alias in (KEY, "example.R1.H1", "proofs/example.R1.H1.lean", "OMA.R_example_R1.H1"):
+            self.assertEqual(managed.resolve(graph, alias), KEY)
+        tree = packet["snapshot"]["pages"][0]["rows"]
+        self.assertEqual([row["status"] for row in tree], ["open", "reduced", "open", "proved"])
+        self.assertEqual(packet["assumptions"][KEY], "True")
+        self.assertEqual(sources.queries, ["example.R1.H1", "example", "example.R1.H1"])
+        decision, review = managed.choose(self.root, self.run_data, None, packet)
+        self.assertEqual(decision["target"], KEY)
+        self.assertFalse(review["firstTest"]["verified"])
+
+    def test_discovery_packet_in_memory(self):
+        result = self.collect(stage=False)
+        self.assertEqual(result["target"], KEY)
+        self.assertEqual(result["packet"]["candidateOrder"], [KEY])
+        self.assertFalse(self.dest.exists())
+
+    def test_wiki_cannot_replace_the_pinned_assumptions(self):
+        source = Sources()
+        dossier = source.dossier("example")
+        for row in dossier["decls"]:
+            row["signature"] = "False"
+        with patch.object(source, "dossier", return_value=dossier):
+            self.collect(public=source, target=KEY)
+        packet = parse(self.dest.read_bytes())
+        graph = collector.Graph(packet["snapshot"])
+        self.assertEqual(graph.rows[KEY]["statement"], "True")
+        self.assertEqual(packet["assumptions"][KEY], "True")
+        self.assertEqual(graph.rows["catalogue/example/R1"]["statement"], "H1 → H2 → True")
+
+    def test_ambiguous_source_blocks_staging(self):
+        bad = REDUCTION_SOURCE.replace("def H2", "def other : Prop := False\ndef H2")
+        with patch(__name__ + ".REDUCTION_SOURCE", bad), self.assertRaisesRegex(ConfigError, "boundary"):
+            self.collect(target=KEY)
+        self.assertFalse(self.dest.exists())
+
+    def test_exact_conflict_and_held_stay_blocked(self):
+        for sources, reason in [(Sources(held=True), "held-wiki"), (Sources(conflict=True), "desk-review-required")]:
+            result = self.collect(public=sources, target=KEY)
+            self.assertEqual(result["status"], "blocked")
+            self.assertIn(reason, result["rejected"][0]["reasons"])
+            self.assertFalse(self.dest.exists())
+
+    def test_explicit_wiki_assignment_never_reads_or_stages(self):
+        opts = parser().parse_args(["prepare", "--target", KEY, "--origin", "wiki-frontier"])
+        with patch.object(Sources, "guides", side_effect=AssertionError("unexpected network read")):
+            result = self.collect(origin=opts.origin, target=opts.target)
+        self.assertEqual((result["status"], result["origin"]), ("held", "wiki-frontier"))
+        self.assertFalse(self.dest.exists())
+
+    def test_changed_main_leaves_existing_packet_alone(self):
+        self.dest.write_bytes(b"existing")
+        with self.assertRaisesRegex(ConfigError, "changed during"):
+            self.collect(github=GitHub(drift=True), target=KEY)
+        self.assertEqual(self.dest.read_bytes(), b"existing")
+
+    def test_access_denial_precedes_public_collection(self):
+        self.run_data["permissions"]["network"] = False
+        with patch.object(Sources, "guides", side_effect=AssertionError("unexpected network read")):
+            with self.assertRaises(ConfigError):
+                self.collect(target=KEY)
+
+    def test_incomplete_atlas_stops_at_page(self):
+        def read(host, path):
+            self.assertEqual(host, WIKI)
+            self.assertIn("offset=0", path)
+            return canonical(dict(items=[], offset=0, total=100, hasMore=True))
+        public = PublicEvidence(self.run_data["permissions"], read, interval=0)
+        with self.assertRaisesRegex(ConfigError, "Incomplete Wiki page"):
+            public.atlas()
+
+    def test_board_identity_and_watermark(self):
+        def read(host, path):
+            self.assertEqual(host, DESK)
+            notes = [{"id": 8, "note": "DEAD END: prior idea"}] if "since=0" in path else []
+            return canonical(dict(problem="example", boardEnabled=False, notes=notes, last_note=8))
+        public = PublicEvidence(self.run_data["permissions"], read, interval=0)
+        self.assertEqual(public.board("example", MAIN)["matches"], [])
+        with self.assertRaisesRegex(ConfigError, "Incomplete desk response"):
+            public.board("another", MAIN)
+
+    def test_problem_pages_preserve_exact_steps(self):
+        requests = []
+
+        def read(host, path):
+            self.assertEqual(host, DESK)
+            requests.append(path)
+            if len(requests) == 1:
+                return canonical(dict(id="example", stepsTotal=2, steps=[{"id": "stepA"}],
+                                      steps_next="/api/problems/example?steps_offset=1"))
+            return canonical(dict(id="example", stepsTotal=2, steps=[{"id": "stepB"}], steps_next=None))
+
+        source = PublicEvidence(self.run_data["permissions"], read, interval=0)
+        self.assertEqual(source.problem("example")["steps"], [{"id": "stepA"}, {"id": "stepB"}])
+        self.assertEqual(requests[1], "/api/problems/example?steps_offset=1")

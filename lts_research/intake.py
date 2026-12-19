@@ -72,8 +72,13 @@ def stage(directory, *args, **kwargs):
     project.settings(root)
     require_closed(root)
     data = assemble(*args, **kwargs)
+    write(root, data)
+    return dict(revision=data["main"], snapshot=fingerprint(data["snapshot"]), candidates=len(data["inventories"]))
+
+
+def write(root, data):
+    """Atomically stage an already assembled packet in the private project."""
     dest = project.local(root,"workspace/current.json")
     with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as out:
         out.write(canonical(data))
     Path(out.name).replace(dest)
-    return dict(revision=data["main"], snapshot=fingerprint(data["snapshot"]), candidates=len(data["inventories"]))
