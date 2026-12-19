@@ -61,7 +61,8 @@ def route(root, target=None, *, in_campaign=False):
         mode, periodic = approval(root, db.bind({}), previous)
     action = "research" if mode else "settings" if previous else "trial"
     return dict(action=action, periodic=periodic, target=target or pending(root, previous),
-                vault=vault(root), delivery=mode or "research-only", publicAuthorized=False)
+                vault=vault(root), delivery=mode or "research-only", projectApproved=mode == "autonomous",
+                publicAuthorized=False)
 
 
 def local_only(root):

@@ -117,7 +117,7 @@ def providers_for(permissions, catalogue, *, probe):
     return providers
 
 
-def roster(run, observations, observed, active, tokens):
+def roster(run, observations, observed, active, tokens, *, periodic=False):
     workers = {}
     for role, worker in run["team"]["workers"].items():
         model, effort = worker["model"], worker["reasoningEffort"]
@@ -152,7 +152,8 @@ def roster(run, observations, observed, active, tokens):
                          trackedActiveAgents=len(tracked), liveActiveAgents=None), dict(
         policyEligible=bool(reviewer and reviewer["policyEligible"]), workTokens=500,
         minimumReservation=review_min, minimumRoundTokens=review_min * 5 if review_min is not None else None,
-        effectivePool=pool, fits=bool(reviewer and reviewer["policyEligible"] and pool is not None and pool >= review_min))
+        effectivePool=pool, fits=bool(reviewer and reviewer["policyEligible"] and
+                                     (periodic if pool is None else pool >= review_min)))
 
 
 def extend(data, root, run, profile, team, active, archive, catalogue, observations, *,
@@ -167,7 +168,12 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     observed = observe(root, team["settings"], probe, run["permissions"]["network"], config_blocked, active)
     providers = providers_for(run["permissions"], catalogue,
                               probe=probe and data["subject"] == "math" and not config_blocked and not active)
-    workers, concurrency, review = roster(run, observations, observed, active, effective["tokens"])
+    from .journey import receipt
+    from .preferences import approval
+    delivery_mode, periodic = approval(root, run, receipt(root))
+    delivery_mode = delivery_mode or "research-only"
+    workers, concurrency, review = roster(run, observations, observed, active, effective["tokens"], periodic=periodic)
+    data["delegation"]["review500Fits"] = review["fits"]
     archive_blocked = data["privateAutoPR"] and not archive_authorized
     if archive_blocked:
         add("archive-authority", "blocked", "This assignment lacks authority for the configured private PR.",
@@ -213,15 +219,11 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     actions.sort(key=lambda c: (c["code"] != "resume", c["status"] != "blocked", priorities.get(c["code"], 50)))
     for priority, item in enumerate(actions, 1):
         item["priority"] = priority
-    from .journey import receipt
-    from .preferences import approval
-    delivery_mode, periodic = approval(root, run, receipt(root))
-    delivery_mode = delivery_mode or "research-only"
     data["budgetControl"] = "periodic" if periodic else "enforced"
     if periodic:
         requirement = next(c for c in checks if c["code"] == "host")
         requirement.update(reason="Periodic Codex checks approved. A turn can cross the reserve.",
-                           action="Use start --auto for observed research. Only confirmed Autonomous enables individual proof delivery.")
+                           action="Use start --auto with the saved delivery mode.")
     policy_file = project.local(root, setup.POLICY).exists()
     next_action = actions[0]["action"] if operation == "research" else next(
         (item["action"] for item in actions if item["status"] == "blocked" and
@@ -243,7 +245,8 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
                 if active else None,
                 archive=dict(configured=bool(archive), automatic=data["privateAutoPR"],
                              authorized=bool(data["privateAutoPR"] and archive_authorized)),
-                publicSubmission=dict(enabled=effective["publicSubmission"], authorized=False, mode=delivery_mode),
+                publicSubmission=dict(enabled=effective["publicSubmission"], authorized=False, mode=delivery_mode,
+                                      projectApproved=delivery_mode == "autonomous"),
                 operations=dict(localInspection=inspection_status, research=research_status,
                                 hostBinding="awaiting-host", targetEvidence="awaiting-evidence",
                                 independentReview=("blocked" if not review["fits"] or
@@ -267,7 +270,11 @@ def render(data):
              f"Profile source {settings['profile']['source']}, team source {settings['team']['source']}"]
     if data["nextAction"] is not None:
         lines.insert(2, f"Next action  {data['nextAction']}")
+    uncapped = data["budgetControl"] == "periodic" and settings["effectivePolicy"]["tokens"] is None
     for field in ("tokens", "seconds", "reserve"):
+        if field == "tokens" and uncapped:
+            lines.append("tokens  measured, no aggregate cap")
+            continue
         saved = settings["savedPolicy"]
         values = (settings["defaults"][field], saved[field] if saved else None,
                   settings["assignment"].get(field), settings["effectivePolicy"][field])
@@ -284,18 +291,19 @@ def render(data):
     c, h, r = data["concurrency"], data["hostEvidence"], data["independentReview"]
     weekly = h["balance"]["remaining"]
     percentage = "unknown" if weekly is None else f"{weekly}%"
+    delivery = ("Autonomous approved for this project. Submit eligible work automatically after review and preflight."
+                if data["publicSubmission"]["projectApproved"] else "Research only. Public submission disabled.")
     lines += [f"Concurrency  saved {c['savedLimit']}, effective policy {c['effectiveLimit']}, "
                     f"catalogue {value(c['advertisedLimit'])}, verified limit {value(c['verifiedLimit'])}, "
                     f"tracked active {c['trackedActiveAgents']}, live active {value(c['liveActiveAgents'])}",
                     f"Independent review  {r['workTokens']} work tokens, minimum reservation {value(r['minimumReservation'])}, "
-                    f"pool {value(r['effectivePool'])}, fits {value(r['fits'])}",
+                    f"pool {'uncapped' if uncapped else value(r['effectivePool'])}, fits {value(r['fits'])}",
                     f"Host  configuration {h['configuration']}, catalogue {h['catalogue']}, "
                     f"weekly remaining {percentage}, runtime verification pending",
                     f"Vault {data['vault']['status']} ({data['vault']['access']}), local catalogue {data['localCatalogue']}",
                     f"Archive configured {value(data['archive']['configured'])}, automatic PR {value(data['privateAutoPR'])}, "
                     f"archive authority {value(data['archive']['authorized'])}",
-                    f"Delivery {data['publicSubmission']['mode']}. Public submission enabled {value(data['publicSubmission']['enabled'])}, authority false, "
-                    "paid credits disabled by policy, local Lean disabled"]
+                    delivery, "Paid credits disabled by policy, local Lean disabled"]
     if h["balance"]["resetsAt"] is not None:
         reset = datetime.fromtimestamp(h["balance"]["resetsAt"]).astimezone()
         lines.append(f"Weekly reset  {reset.isoformat(timespec='seconds')}")

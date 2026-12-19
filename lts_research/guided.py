@@ -38,7 +38,10 @@ def commands(groups):
             cmd.add_argument("--pages", type=Path, help="complete local public discovery capture")
         if name == "upgrade":
             cmd.add_argument("--apply", action="store_true", help="create the new copy")
-        cmd.add_argument("--tokens", type=int, help="approved aggregate token ceiling")
+        budget = cmd.add_mutually_exclusive_group()
+        budget.add_argument("--tokens", type=int, help="optional aggregate token ceiling for periodic Codex")
+        if name == "configure":
+            budget.add_argument("--no-token-limit", action="store_true", help="clear the saved aggregate ceiling")
         cmd.add_argument("--reserve", type=float)
         cmd.add_argument("--seconds", type=int)
         cmd.add_argument("--public-submission", choices=("enabled", "disabled"))
@@ -70,7 +73,7 @@ def subject_for(subject, target):
     return subject or inferred or "math"
 
 
-def describe(root, db, subject, target, *, readiness_options=None):
+def describe(root, db, subject, target, *, readiness_options=None, auto=False):
     run = db.bind({})
     access = run["permissions"]
     prefs = setup.policy(root)
@@ -106,7 +109,13 @@ def describe(root, db, subject, target, *, readiness_options=None):
         add("setup", "blocked", "Codex files or project skills are missing or changed.",
             "Preview setup codex or a side-by-side upgrade. Preserve personal files.")
     if prefs["tokens"] is None:
-        add("budget", "blocked", "No approved token ceiling.", "Use configure --tokens N once.")
+        from .journey import receipt
+        from .preferences import approval
+        periodic = approval(root, run, receipt(root))[1]
+        if not (periodic and (auto or readiness_options is not None)):
+            add("budget", "blocked", "This route requires a token ceiling.",
+                "Use start --auto." if periodic else
+                "Choose periodic checks after the trial or configure --tokens N for hard controls.")
     catalogue = None
     sqlite_allowed = any("sqlite" in [route.get("primary"), *route.get("fallbacks", [])]
                          for role in access["roles"].values()
@@ -190,7 +199,8 @@ def describe(root, db, subject, target, *, readiness_options=None):
                             for role, worker in run["team"]["workers"].items() if role != "lead"
                             and (readiness_options is not None or role == "proof_reviewer")}
     hold = max([STARTUP, *observed.get("proof_reviewer", [])])
-    fits = bool(reviewer and reviewer["moduleRole"] and (prefs["tokens"] or 0)//5 >= hold+500)
+    fits = bool(reviewer and reviewer["moduleRole"] and
+                (prefs["tokens"] is None or prefs["tokens"]//5 >= hold+500))
     result = dict(subject=subject, target=target, project=str(root), profile=profile["name"], team=team["name"],
                 limit=run["team"]["effectiveLimit"], lead=team["lead"], mode=run["researchMode"],
                 strategy=run["searchStrategy"], learning=access["learning"], history=info["history"],
@@ -209,8 +219,16 @@ def describe(root, db, subject, target, *, readiness_options=None):
 
 def effective_policy(saved, changes):
     limits = setup.validate(saved | changes)
-    return saved | {key: min(saved[key], limits[key]) if saved[key] is not None else None
-                    for key in ("tokens", "seconds")} | {"reserve": max(saved["reserve"], limits["reserve"])}
+    return saved | dict(tokens=setup.token_limit(saved["tokens"], limits["tokens"]),
+                        seconds=min(saved["seconds"], limits["seconds"]),
+                        reserve=max(saved["reserve"], limits["reserve"]))
+
+
+def apply_limits(data, changes):
+    p = data["policy"] = effective_policy(data["policy"], changes)
+    if p["tokens"] is not None:
+        data["delegation"]["review500Fits"] &= p["tokens"]//5 >= data["delegation"]["startupFloor"]+500
+    return p
 
 
 def emit(result):
@@ -221,6 +239,8 @@ def execute(args):
     check(args.config_dir is None, "Use a private project instead of global settings.")
     group = args.group
     changes = {k: getattr(args,k) for k in ("tokens","reserve","seconds") if getattr(args,k,None) is not None}
+    if getattr(args, "no_token_limit", False):
+        changes["tokens"] = None
     if getattr(args,"public_submission",None):
         changes["publicSubmission"] = args.public_submission == "enabled"
     if group == "install":
@@ -292,9 +312,8 @@ def execute(args):
                 emit(data)
             default_blocked = data["legacyBlocked"] if args.operation == "research" else data["status"] == "blocked"
             return 2 if default_blocked or (args.require_ready and data["status"] != "ready") else 0
-        data = describe(root, db, subject, args.target)
-        p = data["policy"] = effective_policy(data["policy"], changes)
-        data["delegation"]["review500Fits"] &= (p["tokens"] or 0)//5 >= data["delegation"]["startupFloor"]+500
+        data = describe(root, db, subject, args.target, auto=args.auto)
+        apply_limits(data, changes)
         if args.text:
             check(not getattr(args, "managed", False), "Managed requests use JSONL.")
             if group == "start" and args.auto:

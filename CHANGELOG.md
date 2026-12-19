@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Periodic Codex rounds and campaigns can use the weekly reserve and deadline without setting a token ceiling. Usage is still measured. Existing caps remain in force until explicitly cleared with `configure --no-token-limit`. Readiness now distinguishes saved Autonomous approval from the checks for each submission.
+
 - Add explicitly confirmed periodic Autonomous delivery for original individual proofs and counterexamples. Check the reviewed protocol, statement, archive, desk, fork, PR inventory and receipt. Inspect uncertain writes with `delivery attempts`. Previous local-only periodic approvals cannot enable publishing.
 
 - After explicit confirmation, `start --auto` can use periodic Codex allowance checks and observed token counters. The built-in route stops at the weekly floor. Existing confirmations still require hard host controls.

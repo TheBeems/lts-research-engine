@@ -75,6 +75,41 @@ class Periodic(unittest.TestCase):
         self.assertGreater(self.reviewer.turn_timeout, 90)
         self.assertEqual((len(self.lead.prompts), len(self.reviewer.prompts)), (3, 2))
 
+    def uncapped(self):
+        self.cli("configure", "--no-token-limit")
+        self.assertEqual(journey.route(self.root)["action"], "settings")
+        self.cli("confirm", "--delivery", "research-only", "--periodic")
+
+    def test_weekly_control_preserves_accounting_and_review(self):
+        self.uncapped()
+        self.assertFalse(self.cli("next")[0]["projectApproved"])
+        self.assertTrue(self.cli("ready")[0]["independentReview"]["fits"])
+        self.assertFalse(self.cli("ready", "--tokens", "5000")[0]["independentReview"]["fits"])
+        self.cli("start", expected=2)
+        with self.assertRaises(ConfigError):
+            runtime.dispatch(self.root, object(), self.fail)
+        self.assertFalse(self.calls)
+        result = self.cli("start", "--auto")[-1]
+        self.assertIsNone(result["budget"])
+        self.assertFalse(result["overrun"])
+        self.assertEqual((result["tokens"], result["cached"]), (700, 100))
+        self.assertEqual(len(self.reviewer.prompts), 2)
+
+    def test_optional_one_round_ceiling_is_enforced(self):
+        self.uncapped()
+        result = self.cli("start", "--auto", "--tokens", "5000")[-1]
+        self.assertEqual(result["budget"], 5000)
+        self.assertFalse(self.reviewer.started)
+        self.assertIsNone(onboarding.policy(self.root)["tokens"])
+
+    def test_uncapped_stops_on_weekly_floor(self):
+        self.uncapped()
+        self.assert_floor_stop()
+
+    def test_uncapped_requires_measured_balance(self):
+        self.uncapped()
+        self.assert_limits_block_start()
+
     def test_at_floor_and_stricter_assignment_do_not_start(self):
         for floor in (30, 55):
             self.calls.clear()
@@ -85,6 +120,9 @@ class Periodic(unittest.TestCase):
             self.assertIsNone(onboarding.last(self.root))
 
     def test_crossing_reserve_closes_after_one_turn(self):
+        self.assert_floor_stop()
+
+    def assert_floor_stop(self):
         limits = self.lead.limits
         def read():
             self.lead.balance = 29 if self.lead.prompts else 31
@@ -113,6 +151,7 @@ class Periodic(unittest.TestCase):
 
     def test_campaign_blocked_before_first_session_does_not_consume_tokens(self):
         from lts_research import campaign
+        self.uncapped()
         trial.run(self.root, None)
         preferences.confirm(self.root, self.db, "research-only", periodic=True)
         self.lead.balance = 30
@@ -135,6 +174,9 @@ class Periodic(unittest.TestCase):
         self.assertFalse(self.reviewer.started)
 
     def test_paid_or_unknown_limits_never_start(self):
+        self.assert_limits_block_start()
+
+    def assert_limits_block_start(self):
         for limits in ({}, dict(ordinaryUsageAllowed=True, rateLimits=dict(credits=dict(hasCredits=True)))):
             self.calls.clear()
             with patch.object(self.lead, "limits", return_value=limits), self.assertRaises(ConfigError):

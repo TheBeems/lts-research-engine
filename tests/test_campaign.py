@@ -59,6 +59,20 @@ class Campaign(unittest.TestCase):
             self.execute()
         self.assertIsNone(campaign.acknowledge(self.root, "one")["remaining"])
 
+    def test_periodic_campaign_needs_no_shared_cap_and_preserves_project_limit(self):
+        del self.opts["tokens"]
+        with self.assertRaises(ConfigError):
+            self.execute()
+        with Store(project.settings(self.root)) as db:
+            preferences.confirm(self.root, db, "research-only", periodic=True)
+        result = self.execute()
+        self.assertEqual([row["gross"] for row in result["completed"]], [90000, 90000])
+        self.assertIsNone(result["remaining"])
+        self.assertEqual([call["limits"]["tokens"] for call in self.calls], [90000, 90000])
+        self.opts["request"] = "two"
+        with patch("lts_research.sessions.report", lambda row: row | dict(tokens=None)):
+            self.assertEqual(self.execute()["status"], "resume-required")
+
     def test_unknown_cost_or_floor_stops(self):
         with patch("lts_research.sessions.report", lambda row: row | dict(tokens=None)):
             self.assertEqual(self.execute()["status"], "resume-required")

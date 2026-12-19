@@ -44,7 +44,7 @@ def exclusive(operation):
 
 
 @exclusive
-def run(root, host, emit, *, request, rounds, tokens, seconds, reserve):
+def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve):
     root = project.project_root(root)
     route = journey.route(root)
     check(route["action"] == "research" and not route["target"], "Resolve the exact assignment separately.")
@@ -52,7 +52,7 @@ def run(root, host, emit, *, request, rounds, tokens, seconds, reserve):
           and type(rounds) is int and rounds > 0 and type(seconds) is int and seconds > 0,
           "Require a unique request, count and time limit.")
     saved = onboarding.policy(root)
-    check(type(tokens) is int and tokens >= 10, "Approve an aggregate ceiling.")
+    check(tokens is not None or (host is None and route["periodic"]), "Hard host controls require a token ceiling.")
     onboarding.validate(saved | dict(tokens=tokens, reserve=reserve))
     floor = max(saved["reserve"], reserve)
     record = dict(request=request, status="running", deadline=time()+seconds, reserve=floor, rounds=rounds,
@@ -83,9 +83,9 @@ def run(root, host, emit, *, request, rounds, tokens, seconds, reserve):
 
         reason = "round-limit"
         for _ in range(rounds):
-            cap = min(saved["tokens"], record["remaining"])
+            cap = onboarding.token_limit(saved["tokens"], record["remaining"])
             seconds_left = min(saved["seconds"], int(record["deadline"]-time()))
-            if cap < 10 or seconds_left < 2:
+            if (cap is not None and cap < 10) or seconds_left < 2:
                 reason = "budget"
                 break
             check(saved == onboarding.policy(root)
@@ -109,9 +109,9 @@ def run(root, host, emit, *, request, rounds, tokens, seconds, reserve):
             row = report(state)
             gross = None if row["tokens"] is None else row["tokens"] + row["cached"]
             record["completed"].append(dict(session=row["session"], target=row["target"], gross=gross))
-            record.update(inFlight=False, remaining=None if gross is None else record["remaining"]-gross)
+            record.update(inFlight=False, remaining=None if gross is None or tokens is None else record["remaining"]-gross)
             save()
-            if gross is None or gross > cap or row["overrun"]:
+            if gross is None or (cap is not None and gross > cap) or row["overrun"]:
                 record.update(status="resume-required", reason="unknown-or-excess-cost")
                 save()
                 return record

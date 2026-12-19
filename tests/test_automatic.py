@@ -163,6 +163,19 @@ class Delivery(unittest.TestCase):
                          body="Lease: 12345678\nAgent: codex\nModel: "+self.wiki[0]["model"]))
         self.assertNotIn(LEASE, str([self.posts, self.wiki, events, automatic.status(self.root)]))
 
+    def test_project_approval_survives_readiness_and_one_round_override(self):
+        self.cli("configure", "--no-token-limit")
+        self.assertFalse(self.cli("next")[0]["projectApproved"])
+        self.cli("confirm", "--delivery", "autonomous", "--periodic")
+        self.assertTrue(self.cli("next")[0]["projectApproved"])
+        self.assertTrue(self.cli("ready")[0]["publicSubmission"]["projectApproved"])
+        events = self.cli("start", "--auto", "--seconds", "600")
+        self.assertIsNone(events[-1]["budget"])
+        self.assertEqual(events[-2]["delivery"]["pr"], 7)
+        self.assertTrue(self.cli("next")[0]["projectApproved"])
+        self.cli("configure", "--public-submission", "disabled")
+        self.assertFalse(self.cli("next")[0]["projectApproved"])
+
     def test_incomplete_review_never_claims(self):
         self.approve = False
         self.cli("start", "--auto")

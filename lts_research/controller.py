@@ -112,7 +112,9 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
         deadline = min(deadline, campaign["deadline"])
     workers = run["team"]["workers"]
     lead = workers["lead"]
-    limit = policy["tokens"] // 2
+    budget = policy["tokens"]
+    check(periodic or budget is not None, "Hard host controls require a token ceiling.")
+    limit = None if budget is None else budget // 2
     window = None
 
     def authorize(client, stop):
@@ -174,7 +176,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                     return
                 check(kind in ("open", "usage"), "Turn interrupted or failed.")
                 reading = step("meter", event=event)
-                check(not reading["stop"] and reading["charged"]+reading["cached"] <= ceiling,
+                check(not reading["stop"] and (ceiling is None or reading["charged"]+reading["cached"] <= ceiling),
                       "Stop at the metered ceiling.")
 
             client.deadline = monotonic() + end - time()
@@ -184,8 +186,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             owner = current["tasks"][task] if task else current
             previous = owner.get("meter", {})
             spent = previous.get("charged", 0) + previous.get("cached", 0)
-            remaining = ceiling - spent
-            check(remaining > 0, "Exhausted thread budget.")
+            remaining = None if ceiling is None else ceiling - spent
+            check(remaining is None or remaining > 0, "Exhausted thread budget.")
             if periodic:
                 # Use the task deadline for research instead of the short feasibility probe timeout.
                 client.turn_timeout = max(0, client.deadline - monotonic())
@@ -200,7 +202,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             counter = owner.get("meter", {})
             check(current["id"] == sid and completed and counter.get("status") == "open" and counter["measured"]
                   and meter.notification(completed)[1] == counter["turn"] == answer["id"], "Missing terminal observation.")
-            check(counter["charged"] + counter["cached"] <= ceiling, "Gross thread budget exceeded.")
+            check(ceiling is None or counter["charged"] + counter["cached"] <= ceiling, "Gross thread budget exceeded.")
             if periodic:
                 totals = answer["totals"]
                 check(all(totals[k] == counter["total"][k] for k in ("input", "cached", "output")),
@@ -237,7 +239,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                 measured = ledger.execute("SELECT 1 FROM sqlite_master WHERE name='starts'").fetchone()
                 floor = startup(ledger, role, worker) if measured else STARTUP
             seconds = min(int(request["seconds"]*.15), int(state["start"]+request["seconds"]*.7-time())-2)
-            if seconds < 1 or limit+floor+1000 > policy["tokens"]*7//10:
+            if seconds < 1 or (budget is not None and limit+floor+1000 > budget*7//10):
                 return None
             key = obligations[0]
             if key not in graph.rows or graph.explain(key)["progress"] is None:
@@ -268,7 +270,9 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             if (role not in state["eligible"] or state["limit"] < 2 or seconds < 1
                     or not data["delegation"]["review500Fits"]):
                 return dict(status="pending")
-            work = min(8000, policy["tokens"]//5 - data["delegation"]["startupFloor"]) if periodic else 500
+            work = 8000 if periodic else 500
+            if budget is not None:
+                work = min(work, budget//5 - data["delegation"]["startupFloor"])
             reserved = step("reserve", role=role, question="Check the proposed result against the original.",
                             candidate=candidate, tokens=work, seconds=seconds, balance=guard(stop),
                             snapshot=decision["snapshot"])
