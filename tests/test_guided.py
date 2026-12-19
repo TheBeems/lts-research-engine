@@ -170,6 +170,35 @@ class Guided(unittest.TestCase):
             self.assertIn("duplicates",[r["code"] for r in route["checks"]])
         self.assertIsNone(setup.last(self.other))
 
+    def test_legacy_upgrade_keeps_denial_and_reports_explicit_changes(self):
+        project.initialize(self.root, pilot=True)
+        plan = setup.upgrade(self.root, self.other, dict(publicSubmission=True, tokens=70000), False)["preview"]
+        self.assertEqual(plan["policySource"], "legacy")
+        self.assertFalse(plan["before"]["policy"]["publicSubmission"])
+        self.assertTrue(plan["after"]["policy"]["publicSubmission"])
+        self.assertEqual(plan["after"]["policy"]["tokens"], 70000)
+        for field in ("permissions", "profile", "team", "archive"):
+            self.assertEqual(plan["before"][field], plan["after"][field])
+        self.assertTrue(setup.upgrade(self.root, self.other, {}, True)["applied"])
+        self.assertFalse(project.doctor(self.other)["publication"])
+        self.assertFalse((self.root/setup.POLICY).exists())
+
+    def test_rebind_recognized_mcp_and_preserve_edited_guide(self):
+        setup.install(self.root, self.opts)
+        with patch("sys.executable", "old-python"):
+            setup.interpreter(self.root)
+            self.cli("--project", self.root, "setup", "codex", "--connect-mcp")
+        plan = setup.upgrade(self.root, self.other, {}, True)["preview"]
+        self.assertEqual(plan["before"]["interpreter"], "old-python")
+        self.assertTrue(plan["generated"][".codex/config.toml"]["changed"])
+        self.assertEqual(plan["after"]["interpreter"], sys.executable)
+        self.assertIn("old-python", (self.root/".codex/config.toml").read_text())
+        self.assertFalse("old-python" in (self.other/".codex/config.toml").read_text())
+        (self.root/"AGENTS.md").write_text("personal")
+        dest = self.root.with_name("another")
+        self.assertIn("AGENTS.md", setup.upgrade(self.root, dest, {}, True)["conflicts"])
+        self.assertFalse(dest.exists())
+
     def test_side_by_side_and_conflict(self):
         setup.install(self.root,self.opts)
         custom = self.root/"reports/operator.md"
