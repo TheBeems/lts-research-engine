@@ -12,10 +12,14 @@ STARTUP = 12_500
 
 def startup(db, role, worker):
     """Use recent matching first-turn costs as a conservative floor, never a discount."""
+    return max([STARTUP, *startup_observations(db, role, worker)])
+
+
+def startup_observations(db, role, worker):
     key = (role, worker["model"], worker["reasoningEffort"])
     rows = db.execute("SELECT cost FROM starts WHERE role=? AND model=? AND effort=? "
                       "ORDER BY rowid DESC LIMIT 8", key)
-    return max([STARTUP, *(row[0] for row in rows)])
+    return [row[0] for row in rows]
 
 
 def review_packet(root, state, task, proposal, previous):
