@@ -41,6 +41,7 @@ def commands(groups):
             cmd.add_argument("--seconds", type=int, help="shorter deadline for this round")
             cmd.add_argument("--reserve", type=float, help="raise this round's weekly floor")
             host = cmd.add_mutually_exclusive_group()
+            host.add_argument("--auto", action="store_true", help="check the engine-owned controller before dispatch")
             host.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
             host.add_argument("--codex", action="store_true", help="use the isolated Codex lead (default for prepared projects)")
             cmd.add_argument("--archive-authorized", action="store_true", help="allow the configured automatic private archive PR")
@@ -211,6 +212,9 @@ def execute(args):
                     p[key] = min(p[key], limits[key])
             p["reserve"] = max(p["reserve"], limits["reserve"])
             data["delegation"]["review500Fits"] &= (p["tokens"] or 0)//5 >= data["delegation"]["startupFloor"]+500
+        if group == "start" and args.auto:
+            from .controller import start
+            return start(root, db, data, args.archive_authorized, print if args.text else emit)
         if args.text:
             check(not getattr(args, "managed", False), "Managed requests use JSONL.")
             print(f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']} [{data['status']}]")

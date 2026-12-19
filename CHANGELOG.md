@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Added a guarded `start --auto` entry and a [synthetic test of the managed controller](docs/automatic-start.md). Automatic live dispatch remains disabled pending host enforcement.
+
 - [AGENTS.md](AGENTS.md) now guides a research session from assignment to closeout. Engine development rules and local PR checks live in [DEVELOPER.md](DEVELOPER.md).
 
 - Added a copyable first-install prompt and an agent checklist for setting up a private workspace from a public HTTPS clone on a new computer. Engine PRs and merges use local verification only. GitHub Actions stays disabled.
