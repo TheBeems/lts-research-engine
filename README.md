@@ -50,6 +50,12 @@ A trusted host can embed `lts_research.runtime.dispatch(project_path, host, emit
 
 This integration is tested with a synthetic host. There is no verified included-only enforcement or final usage barrier on the stock Codex stdio adapter. `start --auto` reports that limitation without switching to another host. Do not pass an untrusted plugin or substitute chat-generated observations. The separate `start --managed` transport remains available to trusted external controllers.
 
+## Submission scope
+
+**Research only** leaves results private. **Autonomous** requires confirmed settings and a trusted contribution transport. A separately metered reviewer must explicitly approve the exact file digest. The engine checks the current lease, desk, main, novelty, origin, private archive policy, single path and fork head. A durable intent precedes each individual PR request. If the response is lost, inspect `delivery status` and reconcile with `delivery resume KEY`. Do not repeat the write. A receipt is separate from official verification, acceptance and credit.
+
+The host owns authorized lease management, safe fork preparation, attribution, PR creation and desk and Wiki follow-up. Neither mode enables batch PRs, held Wiki delivery, local Lean or paid credits. See the [delivery decision](docs/decisions/0011-delivery.md).
+
 ## Installed research components
 
 - [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents).

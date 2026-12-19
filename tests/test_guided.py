@@ -90,6 +90,7 @@ class Guided(unittest.TestCase):
         self.assertFalse(run(*choose)["started"])
         self.assertEqual(run("next")["action"], "research")
         self.assertEqual(run("settings")["confirmed"], "autonomous")
+        self.assertEqual(run("ready")["publicSubmission"]["mode"], "autonomous")
         run("configure", "--reserve", "45")
         self.assertEqual(run("next")["action"], "settings")
         run("confirm", "--delivery", "research-only")
@@ -475,6 +476,36 @@ class Guided(unittest.TestCase):
             return dict(ref="refs/heads/work/test",object=dict(sha=spec["head"]))
         result = handoff(self.root,spec,e,get)
         self.assertFalse(result["submitted"] or result["batch"])
+        from lts_research import submission, trial, preferences
+        from types import SimpleNamespace
+        trial.run(self.root, None)
+        with Store(project.settings(self.root)) as db:
+            run = db.bind({})
+            preferences.confirm(self.root, db, "research-only")
+        task = dict(role="proof_reviewer", status="ok", candidateDigest=spec["sha256"],
+                    thread="other", cost=20, resultDigest=digest(("APPROVE "+spec["sha256"]).encode()))
+        state = dict(id="round", digest=run["digest"], target=e["target"], revision=SHA, lead="author",
+                     deadline=time()+300, closed=False, tasks={"id": task})
+        sent = []
+        def lost(payload):
+            sent.append(payload)
+            raise OSError("lost")
+        transport = SimpleNamespace(read=get, create_individual=lost)
+        def submit():
+            return submission.submit(self.root, "round", spec, e, transport, lambda: None)
+        with patch.object(setup, "last", return_value=state), patch.object(sessions, "report", return_value={"overrun": False}):
+            with self.assertRaisesRegex(ConfigError, "not been confirmed"):
+                submit()
+        with Store(project.settings(self.root)) as db:
+            preferences.confirm(self.root, db, "autonomous")
+        with patch.object(setup, "last", return_value=state), patch.object(sessions, "report", return_value={"overrun": False}):
+            with patch.dict(task, resultDigest="unapproved"), self.assertRaisesRegex(ConfigError, "metered independent"):
+                submit()
+            with self.assertRaisesRegex(OSError, "lost"):
+                submit()
+            with self.assertRaisesRegex(ConfigError, "previous dispatch"):
+                submit()
+            self.assertEqual(len(sent), 1)
         def moved(repo,url):
             if url.startswith("compare/"):
                 result = get(repo,url)

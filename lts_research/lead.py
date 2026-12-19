@@ -1,4 +1,4 @@
-"""Supervised first test on a fresh isolated Codex lead, with no tool access."""
+"""Explicit first test on a fresh isolated Codex lead, with no tool access."""
 from time import monotonic, time
 
 from . import managed, sessions

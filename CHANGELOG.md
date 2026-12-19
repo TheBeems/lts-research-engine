@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Only Research only and Autonomous are offered. Individual submission under a trusted host requires exact metered approval and durable duplicate protection.
+
 - A trusted enforcing host can run the confirmed workflow in process. Subsequent turns receive remaining gross capacity and changed approvals stop further work.
 
 - The controller can reserve a separate reducer for an unresolved dependency while protecting independent review and closeout.
