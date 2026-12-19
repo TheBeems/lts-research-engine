@@ -17,6 +17,11 @@ def proof_path(key):
     return "proofs/" + ".".join(key.split("/")[1:]) + ".lean"
 
 
+def contribution_path(key):
+    from .statements import requested, node
+    return f"statements/{node(key)}.lean" if requested(key) else proof_path(key)
+
+
 def compare(source, target, revision):
     """Match exact exported contexts only. A match still needs proof review."""
     keys = ("signature", "namespace", "definitions", "imports", "dependencies", "assumptions")
@@ -43,8 +48,9 @@ def compare(source, target, revision):
 def evaluate(graph, key, pin, evidence, *, strategy=None, reduction_path=None):
     fields(evidence, ("repository", "revision", "snapshot", "target", "path", "mainPresent",
                       "coverage", "total", "pulls"), ("reuse",))
-    path = proof_path(key)
+    path = contribution_path(key)
     if reduction_path is not None:
+        check(not path.startswith("statements/"), "A new statement has no reduction target.")
         stem = ".".join(key.split("/")[1:])
         check(re.fullmatch("reductions/" + re.escape(stem) + r"\.R[1-9][0-9]*\.lean", reduction_path),
               "Wrong reduction path.")

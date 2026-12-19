@@ -16,6 +16,10 @@ def authority(root, sid, spec, evidence):
           and time() < state["deadline"], "Require a current session on the exact assignment.")
     with Store(project.settings(root)) as db:
         run = db.bind({})
+    if spec["path"].startswith("statements/"):
+        check(state.get("periodic") and state["target"] + ".lean" == spec["path"]
+              and preferences.statement_approval(root, run, journey.receipt(root)),
+              "Require explicit project scope for this statement.")
     check(run["digest"] == state["digest"] and
           preferences.approved(root, run, journey.receipt(root)) == "autonomous",
           "Autonomous delivery has not been confirmed.")

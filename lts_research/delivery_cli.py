@@ -10,7 +10,7 @@ from urllib.parse import quote
 from .config import ConfigError, check, fields, fingerprint, parse
 from .github_evidence import authorize_read, github
 from .ledger import canonical
-from .preflight import require
+from .preflight import require_path
 from .project import local
 from .store import Store
 from .verification import UPSTREAM, backoff, positive
@@ -38,7 +38,7 @@ def validate(spec):
           and ".." not in branch and not branch.endswith(".") and branch not in ("main", "master"),
           "Expected an individual topic branch.")
     check(re.fullmatch(r"[a-f0-9]{40}", spec["head"]) and re.fullmatch(r"[a-f0-9]{64}", spec["sha256"])
-          and re.fullmatch(r"(proofs|reductions)/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.lean", spec["path"]),
+          and re.fullmatch(r"(proofs|reductions|statements)/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.lean", spec["path"]),
           "Invalid delivery identity.")
 
 
@@ -48,7 +48,7 @@ def blob(root, spec):
     check(path.name == spec["path"].split("/")[-1] and path.is_file() and path.stat().st_size <= 524288,
           "Missing or mismatched local file.")
     raw = path.read_bytes()
-    check(require(raw, spec["path"].startswith("reductions/")) == spec["sha256"], "Draft changed.")
+    check(require_path(raw, spec["path"], spec["owner"]) == spec["sha256"], "Draft changed.")
     # Git blob identity for comparison with the PR files endpoint.
     return sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw, usedforsecurity=False).hexdigest()
 
@@ -156,8 +156,10 @@ def handoff(root, spec, evidence, get, clock=time):
     from .targets import path_parts
     base = ".".join(path_parts(evidence["target"])[1:])
     path = spec["path"]
-    check(path == "proofs/"+base+".lean" or re.fullmatch("reductions/"+re.escape(base)+r"\.R[1-9][0-9]*\.lean",path),
-          "Wrong target path.")
+    from .screen import contribution_path
+    check(path == contribution_path(evidence["target"]) or
+          (not evidence["target"].startswith("statements/") and
+           re.fullmatch("reductions/"+re.escape(base)+r"\.R[1-9][0-9]*\.lean", path)), "Wrong target path.")
     revision = sha(evidence["revision"])
     from .archive_cli import review
     review(evidence["review"], path, local(root,spec["file"]).read_bytes())

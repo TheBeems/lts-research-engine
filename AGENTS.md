@@ -8,6 +8,7 @@ Help the user make independently checked progress on a Left to Solve (LTS) probl
 |---|---|
 | **Develop the engine** | Stay in this checkout and follow [DEVELOPER.md](DEVELOPER.md). |
 | **Start LTS research** | Open the selected private project and follow [$lts-research](.agents/skills/lts-research/SKILL.md). Use its saved settings. |
+| **Formalize a new LTS statement** | Follow the same onboarding. Use periodic Codex with `--statements` for discovery or `--target statements/<id>.lean` for an assignment. |
 | **Work on LTS <exact ID or path>** | Keep the assigned target. Pass `--target` to readiness and start. Resolve ambiguity before proceeding. |
 | **Install LTS Research** or no project yet | Follow [$lts-install](.agents/skills/lts-install/SKILL.md) and [first installation](INSTALL.md#first-installation). An installation request ends after verification. |
 

@@ -127,7 +127,8 @@ class Fork:
         check(blob["sha"] == expected, "Unexpected fork blob.")
         entry = dict(path=spec["path"], mode="100644", type="blob", sha=expected)
         tree = post("trees", dict(base_tree=sha(base["tree"]["sha"]), tree=[entry]))
-        commit = post("commits", dict(message="Prove " + spec["path"], tree=sha(tree["sha"]),
+        action = "Formalize " if spec["path"].startswith("statements/") else "Prove "
+        commit = post("commits", dict(message=action + spec["path"], tree=sha(tree["sha"]),
                                       parents=[self.revision]))
         spec["head"] = sha(commit["sha"])
         check(spec["branch"].startswith("lts-proof-") and "/" not in spec["branch"],

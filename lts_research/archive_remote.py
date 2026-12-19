@@ -10,7 +10,7 @@ from .ledger import canonical
 
 MAIN = "main"
 HISTORY = "research-vault"
-LEAN = re.compile(r"(?:proofs|reductions)/[A-Za-z0-9_][A-Za-z0-9_.-]*\.lean")
+LEAN = re.compile(r"(?:proofs|reductions|statements)/[A-Za-z0-9_][A-Za-z0-9_.-]*\.lean")
 
 
 def name(repo):

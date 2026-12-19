@@ -132,6 +132,8 @@ For an optional aggregate ceiling, use `lts-research configure --tokens N` in th
 
 ## Start and recover
 
+Periodic Autonomous covers individual original proofs, counterexamples and first statements. Explain all three when confirming the scope. After an upgrade, existing proof approvals still work. Before automatic statement submission, verify `statementApproval` in settings and confirm the expanded scope once if needed. See [first statements](README.md#first-mathematics-statements).
+
 The [research skill](.agents/skills/lts-research/SKILL.md) owns the steps. On a prepared project `start` launches one authorized isolated lead with fresh evidence. Use `ready` for inspection and `start --managed` for an explicitly connected controller. Neither route attaches to an arbitrary Desktop conversation. A local catalogue gives leads only. The agent gathers primary source, inventory and desk evidence. See [host integration](docs/managed-host.md) for adapter developers.
 
 A blocked start returns exit 2. Invalid inputs return exit 1. Never create an alternate session after a missing response. Read `--project . session status`, reconcile the exact thread, drain counters and settle the open work. Use the delegation skill for interruption handling. Keep unavailable usage unknown.

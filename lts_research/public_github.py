@@ -103,6 +103,10 @@ class PublicGitHub:
         self.authorize()
         return self._source(CATALOGUE, sha(commit), path)
 
+    def oeis_source(self, commit, path):
+        self.authorize()
+        return self._source("oeis/oeisdata", sha(commit), path)
+
     @lru_cache(maxsize=128)
     def _source(self, repository, revision, path):
         check(isinstance(path, str) and "\\" not in path and

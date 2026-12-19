@@ -10,7 +10,7 @@ from .ledger import canonical, digest
 from .project import local
 
 RECORD = re.compile(r"rounds/([A-Za-z0-9_-]+)/record\.json")
-ENTRY = re.compile(r"evidence/((?:proofs|reductions)/[A-Za-z0-9_.-]+)/archive\.json")
+ENTRY = re.compile(r"evidence/((?:proofs|reductions|statements)/[A-Za-z0-9_.-]+)/archive\.json")
 HINTS = ("method", "outcome", "failure", "next", "lemmas")
 SAFE = (ConfigError, OSError, sqlite3.Error, KeyError, ValueError, TypeError, IndexError)
 

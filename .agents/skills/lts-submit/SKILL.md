@@ -5,7 +5,9 @@ description: Check an explicitly authorized LTS contribution before delivery and
 
 # Check a contribution for delivery
 
-Research only forbids public writes. Saved Autonomous approval applies across rounds for the same project configuration. Do not ask again per problem or PR. The periodic route submits original proofs and counterexamples for registered statements only. A legacy enabled switch does not qualify. Only the trusted lead may act. Read the current protocol and project policy. Verify the origin and hold assigned Wiki work. Use the subject-specific contract for physics or biology.
+For a first statement require `statementApproval`, a complete original, a faithful translation and independent approval of the exact digest. Match the formalize lease and source to `statements/<id>.lean`. Require Mathlib definitions and just one theorem, main, with the single required sorry in its body. Never allow this exception for proofs or reductions. Stop on source changes. Distinguish submission, compilation and human approval. Wait for the exact merged file before attempting a proof.
+
+Research only forbids public writes. Saved Autonomous approval applies across rounds for the same project configuration. Do not ask again per problem or PR. The periodic route supports original proofs and counterexamples for registered statements and a distinct first-statement route. A legacy enabled switch does not qualify. Only the trusted lead may act. Read the current protocol and project policy. Verify the origin and hold assigned Wiki work. Use the subject-specific contract for physics or biology.
 
 Check the live lease, heartbeat and STOP signals, exact upstream path, desk, open, closed and merged submissions and historical batches. Compare real file paths and heads. Resolve incomplete evidence and uncertain prior dispatches before any retry.
 

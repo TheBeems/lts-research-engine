@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Periodic Codex can discover and formalize new mathematics statements with `--statements`, or work on one `--target statements/<id>.lean`. Supported originals are MathOverflow, Mathematics Stack Exchange and OEIS. Research only saves drafts privately. Autonomous supports individual submissions after independent review and a one-time confirmation of the expanded scope. The approved LTS protocol now uses prompt version 2026-12-17.
+
 - Changes to the three catalogue counts in the LTS introduction no longer block automatic delivery. Changes to the instructions, source revision or Wiki guide still require review.
 
 - Periodic Codex rounds and campaigns can use the weekly reserve and deadline without setting a token ceiling. Usage is still measured. Existing caps remain in force until explicitly cleared with `configure --no-token-limit`. Readiness now distinguishes saved Autonomous approval from the checks for each submission.

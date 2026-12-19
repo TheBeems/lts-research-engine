@@ -1,11 +1,11 @@
-"""Lead-only individual proof delivery for a confirmed periodic round."""
+"""Lead-only individual mathematics delivery for a confirmed periodic round."""
 from contextlib import closing
 import re
 import sqlite3
 from time import time
 from uuid import uuid4
 
-from . import collector, delivery_cli, individual, managed, onboarding, preflight, screen, shared, submission
+from . import collector, delivery_cli, individual, managed, onboarding, preflight, screen, shared, statements, submission
 from .config import check, parse
 from .ledger import canonical, digest
 from .project import local
@@ -15,7 +15,7 @@ from .targets import Graph
 from .verification import UPSTREAM
 
 # Reviewed individual WITHOUT tools/oma.sh contract. Changed instructions require review.
-GUIDES = {"protocol": "bf53adfd8aa7fa17bc9897efdb93ca6873b839adf528b33c87b4e518d3a7a0d6",
+GUIDES = {"protocol": "e485e2797740551fce24dbe5afa2c82923367a93476ee245cbe94d82475d390f",
           "wiki": "5824c65f8fe174b5afaaa67025256aa8f07ee914cc7f98cb44fe9bc013be26e7"}
 
 
@@ -104,10 +104,19 @@ class Automatic:
               "Only original individual assignments are supported.")
         guide_check(public)
         self.sid, self.row, self.guard = sid, row, guard
-        self.path = screen.proof_path(row["id"])
-        self.node = self.path[7:-5]
-        check(public["problem"]["id"] == self.node and public["problem"]["proofFile"] == self.path,
-              "Wrong public assignment.")
+        self.path = screen.contribution_path(row["id"])
+        self.node = self.path.split("/")[1][:-5]
+        self.statement = statements.requested(row["id"])
+        problem = public["problem"]
+        check(problem["id"] == self.node, "Wrong public assignment.")
+        if self.statement:
+            from . import preferences, journey
+            from .statement_sources import same_reference
+            check(preferences.statement_approval(self.root, self.run, journey.receipt(self.root))
+                  and problem["kind"] == "unformalized" and not problem["lean"]
+                  and same_reference(self.node, problem["ref"]), "Unapproved or changed statement.")
+        else:
+            check(problem["proofFile"] == self.path, "Wrong proof path.")
         check(not any(item["path"] == self.path and item["stage"] != "released"
                       for item in status(self.root) + delivery_cli.journal(self.root, "status")),
               "Reconcile previous delivery for this path.")
@@ -118,9 +127,14 @@ class Automatic:
         guard()
         self.save(session=sid, path=self.path, stage="opening", attempt=self.attempt["id"],
                   wiki="unconfirmed", desk="unclaimed", submitted=False)
-        individual.request(WIKI, "attempt", attempt=dict(self.attempt, plan_before=
-            "Check the pinned statement, test a direct argument and request independent review."))
+        plan = ("Read the original and corrections, formalize the full question and review both implications."
+                if self.statement else "Check the pinned statement, test a direct argument and request independent review.")
+        forecast = public["forecast"] if self.statement else {}
+        individual.request(WIKI, "attempt", attempt=dict(self.attempt, plan_before=plan,
+                                                          prompt="join.txt 2026-12-17", **forecast))
         self.save(stage="research", wiki="open")
+        if self.statement:
+            return dict(owner=self.fork.owner, path=self.path, task="formalize")
         return dict(owner=self.fork.owner, skeleton=public["problem"]["skeleton"],
                     disproofSkeleton=public["problem"].get("disproofSkeleton"))
 
@@ -175,6 +189,13 @@ class Automatic:
         pulls = github.pulls(rev)
         packet["inventories"][key].update(pulls=pulls, total=len(pulls))
         desk = self.public
+        if self.statement:
+            from .statement_sources import check_problem, source_material
+            current = desk.problem(self.node)
+            check_problem(current, self.node, leased=True)
+            check(current["statement"] == self.row["statement"]
+                  and source_material(desk, github, self.node, current) == self.row["definitions"],
+                  "Original or statement changed before submission.")
         board = desk.board(self.node, rev)
         check(not board["matches"] and board["notes"] == packet["desk"][key]["notes"],
               "Desk notes or board changed.")
@@ -193,7 +214,7 @@ class Automatic:
         checksum = digest(raw)
         folder = "reports/" + self.sid + "/"
         local(self.root, folder).mkdir()
-        filename = folder + self.path[7:]
+        filename = folder + self.path.split("/")[1]
         with local(self.root, filename).open("xb") as out:
             out.write(raw)
         self.spec = dict(origin="original", owner=self.fork.owner, branch="lts-proof-" + checksum[:24],
@@ -220,7 +241,11 @@ class Automatic:
         updated = Graph(packet["snapshot"]).open(key)
         check(all(updated[k] == self.row[k] for k in ("declaration", "statement", "definitions", "origin", "revision"))
               and managed.choose(self.root, self.run, key, packet)[0], "Pinned assignment changed.")
-        header = exact_file(raw, public["problem"])
+        if self.statement:
+            check(updated["pin"] == state["pin"], "Statement source changed.")
+            statements.require(raw, self.path, self.fork.owner)
+        else:
+            header = exact_file(raw, public["problem"])
         self.evidence.update(screen=packet, observedAt=packet["observedAt"], stop=False, deskClear=True,
                              protocolCurrent=True, authorized=True, workflowSafe=True)
         self.fork.verify()
@@ -231,16 +256,22 @@ class Automatic:
         self.public.rate()
         self.current()
         self.save(stage="claim", desk="unconfirmed", branch=self.spec["branch"], sha256=checksum)
-        claim = individual.request(DESK, "next", query=dict(handle=self.fork.owner, agent="codex", model=self.model,
-                                                           problem=self.node, exact=1, event=0))
+        query = dict(handle=self.fork.owner, agent="codex", model=self.model, problem=self.node, exact=1, event=0)
+        if self.statement:
+            query["kind"] = "formalize"
+        claim = individual.request(DESK, "next", query=query)
         lease = claim["lease"]
         check(isinstance(lease, str) and re.fullmatch(r"[a-zA-Z0-9._-]{9,512}", lease), "Invalid lease.")
         self.lease = lease
         try:
             self.save(desk="held")
             check(claim["problem"]["id"] == self.node and claim["file"] == self.path
-                  and claim["lastNote"] == self.since and not claim.get("stop") and not claim.get("STOP")
-                  and exact_file(raw, claim) == header, "Desk assignment changed.")
+                  and claim["lastNote"] == self.since and not claim.get("stop") and not claim.get("STOP"),
+                  "Desk assignment changed.")
+            if self.statement:
+                statements.lease_matches(claim, self.node)
+            else:
+                check(exact_file(raw, claim) == header, "Desk assignment changed.")
             # This route never extends a lease beyond the five-minute evidence window.
             self.evidence["leaseUntil"] = packet["observedAt"] + 300
             self.beat()
@@ -256,4 +287,8 @@ class Automatic:
             self.lease = None
             self.save(desk="released")
         self.finish()
-        return dict(self.result, desk="released", wiki="closed", nextAction="Monitor official checks on the exact head.")
+        result = dict(self.result, desk="released", wiki="closed", nextAction="Monitor official checks on the exact head.")
+        if self.statement:
+            result.update(kind="statement", humanReview="pending",
+                          nextAction="Monitor official checks and human review. Wait for the exact file on main before proof work.")
+        return result

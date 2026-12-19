@@ -29,7 +29,7 @@ def assemble(revision, pages, page_count, records, observed_at, *, context=None)
             key = row["id"]
             parts = path_parts(key)
             check(row["revision"] == revision and key not in index, "Mixed or duplicate input.")
-            if len(parts) == 2 and parts[0] == "extra":
+            if len(parts) == 2 and parts[0] in ("extra", "statements"):
                 source = dict(row["source"])
                 expected = digest(text(row["statement"]).encode())
                 check(source.get("sha256",expected) == expected, "Statement bytes changed.")
@@ -58,7 +58,7 @@ def assemble(revision, pages, page_count, records, observed_at, *, context=None)
         fields(r, ("revision","repository","mainPresent","coverage","total","pulls","desk","assumptions"), ("reuse",))
         check(r["revision"] == revision and r["repository"] == UPSTREAM and key in index, "Wrong upstream scope.")
         inventory = {k:v for k,v in r.items() if k not in ("desk","assumptions")}
-        inventory.update(snapshot=pin,target=key,path=screen.proof_path(key))
+        inventory.update(snapshot=pin,target=key,path=screen.contribution_path(key))
         screen.evaluate(graph,key,pin,inventory)
         result["inventories"][key] = inventory
         result["desk"][key] = r["desk"]

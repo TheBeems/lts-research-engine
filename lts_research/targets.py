@@ -17,7 +17,8 @@ def text(value):
 
 def path_parts(key):
     parts = text(key).split("/")
-    check(len(parts) >= 2 and parts[0] in ("catalogue", "extra")
+    check(len(parts) >= 2 and (parts[0] in ("catalogue", "extra") or
+                              (parts[0] == "statements" and len(parts) == 2))
           and all(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", p) for p in parts),
           "Invalid target path.")
     return parts
