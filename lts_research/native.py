@@ -1,13 +1,33 @@
 """Codex owns native tool calls. The engine supplies role files and an auditable handoff."""
+import json
 from pathlib import Path
+import sys
+from tempfile import NamedTemporaryFile
 import tomllib
 
-from .codex_preview import CONFIG, SKILLS, generate, probe
+from .codex_preview import CODEX, CONFIG, SKILLS, generate, probe
 from .config import check, parse
+from .mcp_config import MARKER, compatible
 from .project import local
 from .store import Store
 
 GUIDE = ".agents/skills/lts-delegation/SKILL.md"
+
+
+def research_team():
+    """Import the guided project's native Codex defaults into the private team editor."""
+    def read(name):
+        return tomllib.loads((CODEX / name).read_text("utf8"))
+
+    def settings(entry):
+        return dict(model=entry["model"], reasoningEffort=entry["model_reasoning_effort"])
+
+    config = read("config.toml")
+    roster = read("roster.toml")
+    workers = {key: settings(read(f"agents/lts_{key}.toml")) for key in roster["specialists"]}
+    slots = config["agents"]["max_concurrent_threads_per_session"]
+    check(len(workers) == slots == 4, "Expected four named research specialists.")
+    return dict(name=roster["name"], maxActiveAgents=slots+1, lead=settings(config), specialists=workers)
 
 
 def files_for(team):
@@ -25,7 +45,20 @@ def files_for(team):
     return files
 
 
+def server_config():
+    template = (CODEX / "mcp.toml").read_text("utf8")
+    check(template.startswith("\n" + MARKER + "\n"), "Missing managed configuration marker.")
+    return template.replace('command = "python"', "command = " + json.dumps(sys.executable, ensure_ascii=False))
+
+
+def connected(root, files):
+    path = local(root, CONFIG)
+    return path.is_file() and path.read_bytes() == (files[CONFIG] + server_config()).encode()
+
+
 def inspect(root, files):
+    if connected(root, files):
+        files = {**files, CONFIG: files[CONFIG] + server_config()}
     for name, value in files.items():
         path = local(root, name)
         check(path.is_file() and path.read_bytes() == value.encode(), "Missing or changed Codex setup.")
@@ -38,12 +71,15 @@ def inspect(root, files):
 def install(root, team, *, preview=False, check_host=False):
     files = files_for(team)
     paths = {name: local(root, name) for name in files}
+    registered = connected(root, files)
     existing = local(root, ".codex").exists() or local(root, GUIDE).parent.exists()
-    result = dict(files=sorted(files), applied=False, existing=existing, launch=False)
-    if check_host:
+    result = dict(files=sorted(files), applied=False, existing=existing, launch=False, mcpRegistered=registered)
+    if check_host:  # Probe the tool-free roster only.
         result["host"] = probe({**{k: v for k, v in files.items() if k != GUIDE},
                                 "AGENTS.md": local(root, "AGENTS.md").read_text("utf-8")}, team)
     if preview or check_host:
+        if registered:
+            files[CONFIG] += server_config()
         result["conflicts"] = [k for k, p in paths.items() if p.exists() and
                                (not p.is_file() or p.read_bytes() != files[k].encode())]
         return result
@@ -60,6 +96,40 @@ def install(root, team, *, preview=False, check_host=False):
         inspect(root, files)
         result["applied"] = True
     return result
+
+
+def register(root, db, enable, preview):
+    """Serialize host registration with profile edits. Disconnect independently of the roster."""
+    from .onboarding import require_closed
+
+    require_closed(root)
+    path = local(root, CONFIG)
+    block = server_config().encode()
+    original = path.read_bytes()
+    was_enabled = block in original
+    if not enable and was_enabled:
+        check(original.count(block) == 1, "Ambiguous managed registration.")
+        updated = original.replace(block, b"", 1)
+        before = tomllib.loads(original.decode()).get("mcp_servers", {})
+        for key, value in tomllib.loads(block.decode())["mcp_servers"].items():
+            check(before.get(key) == value, "Managed MCP configuration changed.")
+        tomllib.loads(updated.decode())
+    else:
+        run = db.bound({})
+        files = files_for(db.get("team", run["teamId"])["settings"])
+        inspect(root, files)
+        if enable:
+            check(compatible(run["permissions"]), "Profile must allow both external MCP tool lists.")
+        updated = original if was_enabled or not enable else original + block
+        tomllib.loads(updated.decode())
+    changed = was_enabled != enable
+    if changed and not preview:
+        check(path.read_bytes() == original, "Configuration changed during registration.")
+        with NamedTemporaryFile(dir=path.parent, delete=False) as out:
+            out.write(updated)
+        Path(out.name).replace(path)
+    return dict(applied=changed and not preview, mcpRegistered=was_enabled if preview else enable,
+                requested=enable, launch=False)
 
 
 CONTRACT = """Supply a JSON object in a private local file. start requires authorized=true,
@@ -98,6 +168,8 @@ def commands(groups):
     probes.add_argument("--probe", action="store_true", help="isolated configuration check, preview only")
     probes.add_argument("--signed-in", action="store_true",
                         help="read the trusted signed-in Codex catalogue only, without installing files")
+    probes.add_argument("--connect-mcp", action="store_true", help="register external LTS and Wiki servers")
+    probes.add_argument("--disconnect-mcp", action="store_true", help="remove the managed project MCP block")
     session = groups.add_parser("session", help="manage the lead's native Codex handoffs",
                                 epilog=CONTRACT)
     session.add_argument("action", choices=["discover", "select", "start", "reserve", "revise", "started", "finish", "unused", "recover", "reconcile", "status", "turns", "confirm", "close", "meter"])
@@ -109,6 +181,10 @@ def execute(args):
     check(args.project is not None, "Select a research project with --project.")
     with Store(args.config_dir) as db:
         if args.group == "setup":
+            if args.connect_mcp or args.disconnect_mcp:
+                with db.db:
+                    db.db.execute("BEGIN IMMEDIATE")
+                    return register(args.project, db, args.connect_mcp, args.preview)
             team = db.get("team", db.bind({})["teamId"])["settings"]
             if args.signed_in:
                 from .host import signed_in

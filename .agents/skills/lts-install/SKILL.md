@@ -10,5 +10,22 @@ Work from a trusted checkout or a verified wheel. In the checkout run `python -I
 1. Find the intended private project. Confirm Python 3.11+, venv, pip, SQLite FTS5 trigram and the required host tools. Use an isolated environment. Never change global policy, copy credentials, install Lean or initiate research as an installation test.
 2. Run the module's install DIRECTORY --preview under a private parent outside Git. Reuse an existing guided installation. For an older workspace use --project OLD upgrade NEW and review conflicts before --apply. Leave the old workspace and environment intact.
 3. Apply install DIRECTORY. Supply --tokens N only for an approved aggregate ceiling and --pages DIRECTORY for an authorized complete public capture. Ask once for an absent ceiling, then save it with configure --tokens N. A user can restrict public submission with configure --public-submission disabled.
-4. Verify doctor, setup codex --preview and ready --text in the destination. Locate git, gh and the trusted Codex host. Check authentication and approved sources only when needed. For physics and biology check the current verifier, its sandbox dependencies and duplicate rules.
-5. Give the user the project path, interpreter, outstanding prerequisites and instruction “Start LTS research”. Open the project as its own trusted workspace if required. Installation never grants permission to spend, delegate or publish.
+4. For a normal connected installation complete both external MCP steps below. Keep offline installations offline and report the two outstanding connections.
+5. Verify doctor, setup codex --preview and ready --text in the destination. Locate git, gh and the trusted Codex host. Check authentication and approved sources only when needed. For physics and biology check the current verifier, its sandbox dependencies and duplicate rules.
+6. Give the user the project path, interpreter, outstanding prerequisites and instruction “Start LTS research”. Open the project as its own trusted workspace if required. Installation never grants permission to spend, delegate or publish.
+
+## Connect the official servers
+
+Use a trusted private Codex project. Inspect existing host registrations first with `codex mcp list`. Reuse equivalent approved connections. Avoid duplicate registrations and preserve personal settings. Never install a package named wiki-mcp.
+
+1. Install [Hawktalktech lts-mcp](https://github.com/Hawktalktech/lts-mcp) from [PyPI](https://pypi.org/project/lts-mcp/0.1.9/) in the isolated environment with `python -I -m pip install --only-binary=:all: --no-deps lts-mcp==0.1.9`. Use the absolute environment Python. Verify `python -I -m lts_mcp.server --help` with that interpreter. Registration pins its absolute path and runs that official module directly. No PATH change is needed. Never run a project-supplied executable.
+2. With public catalogue access authorized, run the installed `lts-index --max-pages 10 --fast-refresh` (or `python -I -m lts_mcp.db --max-pages 10 --fast-refresh` with that interpreter) to seed the default index. This is a partial search index. Check it using the engine command below. Reuse an existing prepared index when appropriate.
+3. The [Wiki MCP](https://wiki.lefttosolve.com/agents.txt) is hosted. Register its Streamable HTTP URL `https://wiki.lefttosolve.com/mcp`. For a fresh project use the trusted engine interpreter with `-I -B -m lts_research` in place of lts-research if its launcher is unavailable. Run `lts-research --project . setup codex --connect-mcp --preview`, then repeat without --preview. This configures both servers with read-only tool lists in the project's .codex/config.toml. No global edit or local Wiki service is needed. If a host already provides one connection, use the engine's client for the other and avoid duplicate server starts.
+4. Open a new trusted session and verify the host reports both services. Inspect tools for lts_find_problems and index_info. Check the installed engine clients with these read-only commands from the project when authorized. Substitute the absolute catalogue and provider Python paths. The default DB is ~/.cache/lts-mcp/corpus.sqlite. Keep private data out of queries.
+
+```sh
+lts-research --project . catalogue search DB prime --role scout --provider hawktalk --hawk-python PYTHON --size 1
+lts-research --project . wiki lemma.search prime --role researcher --provider wiki-mcp --limit 1
+```
+
+Check registration, live availability and index coverage separately. If a dependency is unavailable, state the failing step. To remove managed registrations run `lts-research --project . setup codex --disconnect-mcp` before switching to an offline profile or moving to a different engine interpreter. Reconnect from the new environment if appropriate. Restart the host. A tool-free isolated lead always receives evidence via its caller.

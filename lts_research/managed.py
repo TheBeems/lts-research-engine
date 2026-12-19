@@ -8,6 +8,7 @@ from .config import check, fields, fingerprint, parse
 from .ledger import canonical, digest
 from .planning import rank
 from .project import local
+from .skill_files import METHODS
 from .targets import Graph, text
 
 
@@ -96,7 +97,9 @@ def brief(root, run, decision, report):
     args = parser.parse_args(["--assumptions="+report["assumptions"], "--source-role=scout", "--skill=auto"])
     args.project, args.snapshot, args.id = root, Path(decision["snapshot"]), decision["target"]
     result = prepare.prepare(args, run)
-    return dict(report, prior=result["history"], target=args.id, pin=result["pin"],
+    guide = result["guide"]
+    method = METHODS[guide["skill"]] if guide else None
+    return dict(report, method=method, guide=guide, prior=result["history"], target=args.id, pin=result["pin"],
                 action="Compare the exact source, prior work and lemmas. Test the first unresolved obligation.")
 
 

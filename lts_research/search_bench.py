@@ -183,8 +183,8 @@ def compare():
 
 
 def hawktalk():
-    """Optional experiment. Run in an isolated environment with lts-mcp 0.1.4 installed."""
-    from lts_mcp import db
+    """Optional experiment. Run in an isolated environment with the external lts-mcp package installed."""
+    from lts_mcp import __version__, db
     from .hawktalk import Hawktalk
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "hawk.sqlite"
@@ -208,7 +208,7 @@ def hawktalk():
                                 [(r["id"], r["source"], r["status"]) for r in page["rows"]])
                     require(keys(a) == keys(b), "Provider mismatch on shared subset.")
             warm = replay(lambda q: hawk.search(q, 0, 5))
-            return dict(version="0.1.4", startup=startup, warm=warm, shared=shared, pin=flat.pin)
+            return dict(version=__version__, startup=startup, warm=warm, shared=shared, pin=flat.pin)
 
 
 if __name__ == "__main__":

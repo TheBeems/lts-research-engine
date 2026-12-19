@@ -1,0 +1,2 @@
+name = "Research Five"
+specialists = ["wiki_scout", "reducer", "lean_formalizer", "proof_reviewer"]

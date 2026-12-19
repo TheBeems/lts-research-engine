@@ -6,6 +6,8 @@
 
 [Architecture](../DESIGN.md) · [Module controls](modules.md) · [Test protocol and scorecard](benchmark-protocol.md) · [Prior measurements](evidence.md) · [Research teams](orchestration.md)
 
+**10E.7** — [External MCP integrations, Markdown skills and Research Five](sprint-10e7.md) supersede the 10E.6 guided installation defaults.
+
 ## Delivery sequence
 
 Mark a box only after attaching a commit and the completed sprint scorecard. Dependencies refer to working interfaces. The sequence below assumes one team. S06 and the evidence reader in S08 can start after S03. Live dispatch to a CI specialist requires the S07 scheduler.

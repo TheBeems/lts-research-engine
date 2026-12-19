@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Sprint 10E.7 installs 18 native Markdown skills and the Research Five Codex team in new guided projects. Agents can register the official external lts-mcp and hosted Wiki MCP locally. Preserve existing teams on upgrade. See [installation and rollback](docs/sprint-10e7.md).
+
 ### Added
 
 - Added [guided installation](INSTALL.md), discoverable project skills, private settings and staged upgrades. [Sprint 10E.6](docs/sprint-10e6.md) checks readiness, starts a metered lead and enables supervised public submission by default for guided projects.

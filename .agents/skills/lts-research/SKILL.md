@@ -13,6 +13,18 @@ Use the private project root. With an installed CLI use `lts-research start` or 
 4. For discovery rank the complete eligible pool before inspecting up to five candidates. For assignments resolve the exact declaration without substitution. Read main, desk notes, declarations, definitions, assumptions, prior submissions and sibling obligations. Require current inventory coverage of open, closed, merged and batch PRs with actual paths, renames and exact heads. An incomplete search cannot establish absence. Retain the origin. Skip held Wiki assignments.
 5. After screening, inspect the returned history and sibling test. Check reusable lemmas against the original source. Identify the hardest gap, test the cheapest falsifier and report the exact target, revision, prior work, test and result. Continue within limits. Only use lts-delegation after an authorized reservation. Close through the host after reporting, preserving missing costs, review status and next action.
 
+## Use the installed tools and skills
+
+On an authorized mathematics assignment, check the selected profile before each external read. Use the installed lts-mcp lts_find_problems for local candidates. Use wiki-mcp math_brief and math_dead_ends for the exact target, search_lemmas and get_declaration for reuse, and get_unlocks for scoped paths. The engine's catalogue search and wiki clients provide the same routes (see $lts-install). Use one route per fact. Keep private notes local. An index hit never substitutes for live duplicate screening or pinned source evidence.
+
+Invoke $lts-research-triage before choosing a route. After screening, invoke the returned method by its installed name, normally $lts-mathematical-research. If invocation is unavailable read its .agents/skills/NAME/SKILL.md. Apply only the relevant method within the role's grants.
+
+- Use $lts-lemma-transfer for a prior result, $lts-pattern-to-proof for a pattern, $lts-proof-architecture for reductions and $lts-certificate-design for bounded searches.
+- For lost cancellation or shared constraints use $lts-earlier-together-inside or $lts-arithmetic-tensor. Record progress with $lts-proof-progress and failures with $lts-dead-end-handoff.
+- Use $lts-lean-formalization and $lts-lean-draft for static work. Give the independent reviewer $lts-countercheck and, for Lean, $lts-lean-review before showing the proposal. Only the authorized lead uses $lts-submit.
+
+Research Five has a lead, Wiki scout, reducer, Lean formalizer and independent proof reviewer. The lead handles other tasks or reports a missing capability. Use $lts-delegation for every specialist reservation. Never infer permission to create a worker from its presence.
+
 ## Choose the authorized host
 
 Use `start --managed` when the controller supplies the scoped event stream. On a prepared workspace `start` launches one expressly authorized, tool-free Codex lead with real usage checks and automatic closeout. Use ready for inspection. Never switch hosts during a session. Add --target for an exact assignment. A private PR requires separate authority before supplying --archive-authorized.

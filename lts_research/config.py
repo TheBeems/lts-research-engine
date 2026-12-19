@@ -21,10 +21,6 @@ WORKERS = {"wiki_scout": "scout", "reducer": "researcher", "search_engineer": "r
            "lean_formalizer": "formalizer", "proof_reviewer": "reviewer",
            "strategist": "researcher", "ci_reader": None}
 ROLES = {"lead", "researcher", "formalizer", "reviewer", "scout"}
-SKILLS = {"template/" + name for name in (
-    "research-triage", "mathematical-research", "earlier-together-inside",
-    "arithmetic-tensor-geometry", "finite-certificates", "proof-architecture",
-    "lean-formalization", "research-progress")} | {"lean4/draft", "lean4/review"}
 # Reviewed example combinations, not a claim about a user's subscription.
 MODELS = {"gpt-6.3-astra": ("high", "max"), "gpt-6.2-sol": ("low", "medium", "high", "max"),
           "gpt-6-luna": ("medium", "high")}
@@ -56,6 +52,10 @@ def parse(text):
         return json.loads(text, object_pairs_hook=unique)
     except (ValueError, RecursionError) as error:
         raise ConfigError("Invalid JSON or duplicate key.") from error
+
+
+SKILL_INDEX = parse((Path(__file__).with_name("templates") / "skills.json").read_bytes())
+SKILLS = set(SKILL_INDEX["methods"])
 
 
 def fields(obj, required, optional=()):

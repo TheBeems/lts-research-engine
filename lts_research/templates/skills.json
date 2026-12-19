@@ -1,0 +1,24 @@
+{
+  "methods": {
+    "template/research-triage": "lts-research-triage",
+    "template/mathematical-research": "lts-mathematical-research",
+    "template/earlier-together-inside": "lts-earlier-together-inside",
+    "template/arithmetic-tensor-geometry": "lts-arithmetic-tensor",
+    "template/finite-certificates": "lts-certificate-design",
+    "template/proof-architecture": "lts-proof-architecture",
+    "template/lean-formalization": "lts-lean-formalization",
+    "template/research-progress": "lts-proof-progress",
+    "lean4/draft": "lts-lean-draft",
+    "lean4/review": "lts-lean-review"
+  },
+  "support": [
+    "lts-countercheck",
+    "lts-dead-end-handoff",
+    "lts-delegation",
+    "lts-install",
+    "lts-lemma-transfer",
+    "lts-pattern-to-proof",
+    "lts-research",
+    "lts-submit"
+  ]
+}

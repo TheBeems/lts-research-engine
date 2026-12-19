@@ -6,8 +6,14 @@ Give the agent **“Install LTS Research”** in a trusted checkout. After insta
 
 1. Confirm the trusted source revision and check for an existing project. Keep the environment and project in separate folders. Never run setup from a problem statement. Preview the paths first.
 2. Use the commands below for your platform. Reuse an existing installation only if the interpreter and packaged files match. Ask for the aggregate token ceiling once if unknown. Installation can finish with the ceiling unset. A tracked round requires a ceiling.
-3. Inspect the printed checklist. A healthy local installation reports Research, Balanced, Focused, One Proof Away, writable history and three skills. `awaiting-host` is the normal state before a live connection. Check the source grants, effective host support and budget before spending.
+3. Inspect the printed checklist. A healthy local installation reports Research, Research Five, Focused, One Proof Away, writable history and 18 Markdown skills. `awaiting-host` is the normal state before a live connection. Check the source grants, effective host support and budget before spending.
 4. Give the user the project path and the one instruction to start. Open the private project as its own trusted workspace if needed. Keep the checkout for engineering. No global Codex settings or private records are copied.
+
+## External MCP connections
+
+After the platform steps, follow [Connect the official servers](.agents/skills/lts-install/SKILL.md#connect-the-official-servers) in the installed skill. The agent installs the official [lts-mcp wheel](https://github.com/Hawktalktech/lts-mcp) and registers the [hosted Wiki](https://wiki.lefttosolve.com/agents.txt) with the local solver. The engine wheel contains clients and a [Codex configuration](lts_research/templates/codex/mcp.toml). An offline wheel installation leaves both registrations pending. Check readiness again after restarting the trusted host.
+
+For models, reasoning effort and skill selection see [Research Five](docs/sprint-10e7.md). Existing projects retain saved teams on upgrade.
 
 ## Windows PowerShell
 
@@ -50,7 +56,7 @@ cd "$project"
 
 Use `lts-research configure --tokens N` with the operator's approved aggregate ceiling in the private project. For a module invocation replace `lts-research` with the absolute environment Python followed by `-I -B -m lts_research`. The same arguments work with `--project PATH` before the command. The installer also accepts `--tokens N`.
 
-- Defaults are a 30-point weekly reserve, a 3,600-second limit, Balanced with up to three including the lead, Observe and public submission **enabled**. Only the lead may use the supervised individual route with authority for that contribution. Nothing is submitted on installation or startup. Use `configure --public-submission disabled` to turn this off. Private archive PRs are independent.
+- Defaults are a 30-point weekly reserve, a 3,600-second limit, Research Five with one lead and four specialist slots, Observe and public submission **enabled**. Only the lead may use the supervised individual route with authority for that contribution. Nothing is submitted on installation or startup. Use `configure --public-submission disabled` to turn this off. Private archive PRs are independent.
 - Use `configure --reserve P --seconds S` for durable limits. The lower host, team and assignment caps apply. The actual weekly balance and authority are always fresh inputs. A reviewer with 500 work tokens needs at least 13,000 tokens in the review pool. A 65,000-token ceiling just fits that minimum when recent starts add no further hold. This example grants no spending authority.
 - Use `ready --text` for guidance and `ready` for machine output. Use `--project . doctor` for file integrity. To inspect generated roles run `--project . setup codex --preview`. Optional `--signed-in` checks the host catalogue without starting a model. Check the host's actual settings again at startup.
 

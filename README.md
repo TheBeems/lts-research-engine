@@ -14,6 +14,12 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). The ai
 
 [Prepare a private pilot](docs/sprint-10e4b.md) · [Prepare a Vault-first research decision](docs/sprint-10e3.md) · [Set up native Codex delegation](docs/sprint-10e2.md) · [Research instructions](lts_research/templates/research/AGENTS.md)
 
+## Installed research components
+
+- [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents). See the [five models and efforts](docs/sprint-10e7.md).
+- [18 native Markdown skills](.agents/skills) cover installation, research, independent review, delegation and delivery. Invoke one by name, for example `$lts-lemma-transfer`.
+- [Install the two external MCP connections](.agents/skills/lts-install/SKILL.md#connect-the-official-servers). The [project registration](lts_research/templates/codex/mcp.toml) uses Hawktalktech's installed solver and the hosted LTS Wiki.
+
 ## Choose your own setup
 
 To share research across workspaces, [connect a private GitHub Vault](docs/sprint-10e5e.md). Local-only operation remains the default.
@@ -43,7 +49,7 @@ See the [example run](examples/run.json). Switch from One Proof Away to Countere
 
 ### Research teams
 
-Choose [Solo](lts_research/templates/teams/solo.json) for one lead, [Balanced](lts_research/templates/teams/balanced.json) for up to three active agents or [Advanced](lts_research/templates/teams/advanced.json) for up to five. Balanced is the default for new selections. Only assign specialists when their work could change the next decision. A team cannot enable tools or grant independent verification.
+Choose [Solo](lts_research/templates/teams/solo.json) for one lead, [Balanced](lts_research/templates/teams/balanced.json) for up to three active agents or [Advanced](lts_research/templates/teams/advanced.json) for up to five. Guided installation selects Research Five. The low-level editor starts with Balanced. Only assign specialists when their work could change the next decision. A team cannot enable tools or grant independent verification.
 
 See the [orchestration design](docs/orchestration.md) and [Codex examples](examples/codex/README.md) for all seven specialist definitions and team variants. The examples are static. The preview adapter is available. Model dispatch remains outside the preview.
 

@@ -46,7 +46,8 @@ from pathlib import Path
 import json,time,tracemalloc
 from lts_research import guided,project
 from lts_research.store import Store
-root=Path.cwd()
+# Windows runners can supply an 8.3 alias for the temporary directory.
+root=project.project_root(Path.cwd())
 with Store(project.settings(root)) as db:
     def measure(f):
         for i in range(5): f()
@@ -67,7 +68,7 @@ with Store(project.settings(root)) as db:
     for k in warm:
         measurements[k].update(warm[k])
     return dict(platform=sys.platform, installMs=round(install_ms,2), measured=measurements,
-                host="not launched", usage=None, modelCalls=0, skillCount=3)
+                host="not launched", usage=None, modelCalls=0, skillCount=len(list((project/".agents/skills").glob("*/SKILL.md"))))
 
 
 if __name__ == "__main__":
