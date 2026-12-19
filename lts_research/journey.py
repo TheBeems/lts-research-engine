@@ -36,6 +36,13 @@ def receipt(root):
     return data
 
 
+def pending(root, trial):
+    state = onboarding.last(root)
+    if trial and trial.get("previousSession") == (state or {}).get("id"):
+        return trial["target"]
+    return None
+
+
 def route(root, target=None):
     state = onboarding.last(root)
     check(target is None or target.strip(), "Supply an exact target or omit it.")
@@ -43,8 +50,13 @@ def route(root, target=None):
         return dict(action="resume-required", target=target, sessionTarget=state.get("target"))
     onboarding.check_install(root)
     previous = receipt(root)
-    return dict(action="settings" if previous else "trial", target=target or (previous or {}).get("target"),
-                vault=vault(root), publicAuthorized=False)
+    from .preferences import approved
+    from .store import Store
+    with Store(project.settings(root)) as db:
+        mode = approved(root, db.bind({}), previous)
+    action = "research" if mode else "settings" if previous else "trial"
+    return dict(action=action, target=target or pending(root, previous),
+                vault=vault(root), delivery=mode or "research-only", publicAuthorized=False)
 
 
 def local_only(root):

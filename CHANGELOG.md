@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- After a trial, review settings and examples in chat and explicitly choose Research only or Autonomous. Consent is scoped to the reviewed configuration.
+
 - The first trial rehearses selection, review and closeout in isolation. Its private receipt distinguishes simulated checks from live prerequisites.
 
 - New projects start in Research only. Installation offers a private GitHub Vault and new chats check for interrupted sessions before the first trial.

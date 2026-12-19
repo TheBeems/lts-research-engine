@@ -52,7 +52,7 @@ def run(root, target):
         rehearsal_result = simulate()
         check(monotonic()-start < 600, "Trial expired. Retry the local checks.")
         onboarding.require_closed(root)
-        result = dict(version=1, status="local-pass", simulated=True, target=target, subject=subject,
+        result = dict(previousSession=(onboarding.last(root) or {}).get("id"), version=1, status="local-pass", simulated=True, target=target, subject=subject,
                       durationSeconds=round(monotonic()-start, 3), modelStarts=0, publicAuthorized=False,
                       checks=data["checks"], simulation=rehearsal_result,
                       unverified=["live models", "weekly balance", "MCP availability", "current protocol",

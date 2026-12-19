@@ -76,6 +76,27 @@ class Guided(unittest.TestCase):
         with patch.object(setup, "last", return_value={"closed": False}):
             self.cli(*args, "trial", expected=1)
 
+    def test_conversation_confirmation(self):
+        setup.install(self.root, {"publicSubmission": True})
+        args = ("--project", self.root)
+        def run(*cmd, expected=0):
+            return self.cli(*args, *cmd, expected=expected)
+        self.assertEqual(run("settings")["delivery"], "research-only")
+        choose = ("confirm", "--delivery", "autonomous")
+        run(*choose, expected=1)
+        run("trial")
+        run(*choose, expected=1)
+        run("configure", "--tokens", "60000")
+        self.assertFalse(run(*choose)["started"])
+        self.assertEqual(run("next")["action"], "research")
+        self.assertEqual(run("settings")["confirmed"], "autonomous")
+        run("configure", "--reserve", "45")
+        self.assertEqual(run("next")["action"], "settings")
+        run("confirm", "--delivery", "research-only")
+        self.assertFalse(run("settings")["policy"]["publicSubmission"])
+        run("run", "select", "--mode", "quick")
+        self.assertIsNone(run("settings")["confirmed"])
+
     def test_failed_trial_retries(self):
         setup.install(self.root, {})
         args = ("--project", self.root)

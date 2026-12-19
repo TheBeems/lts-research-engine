@@ -40,6 +40,10 @@ Installation offers an optional private GitHub Vault. A fresh guided installatio
 
 The agent runs `lts-research trial` once. It checks local installation and exercises the controller on a synthetic mathematics fixture in temporary storage with a ten-minute deadline. No live model, claim, paid usage, archive PR or submission is possible in this exercise. The local receipt in `vault/first-trial.json` keeps the exact assignment for later. Live models, budget, protocols and provider connections remain unverified until separately checked. Repeat a failed trial before proceeding.
 
+## Choose settings in chat
+
+Say “Use Quick mode and Quick Wins, leave 40% of my week and finish within 30 minutes.” The agent translates these choices, presents the effective settings and asks for missing approvals together. `lts-research settings --text` explains the options. JSON also includes worker details and selection IDs. Confirm the settings and choose **Research only** for private research or **Autonomous** for eligible individual original mathematics contributions. A legacy publication flag alone grants no authority. A change to the approved settings requires confirmation again. Ask to start in a subsequent message.
+
 ## Installed research components
 
 - [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents).

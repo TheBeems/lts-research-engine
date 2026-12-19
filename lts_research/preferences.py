@@ -1,0 +1,71 @@
+"""Show operator choices and bind consent to the reviewed local configuration."""
+from . import journey, onboarding, project, shared
+from .config import MODES, STRATEGIES, check, fingerprint, parse
+
+MODES_SUBMISSION = ("research-only", "autonomous")
+CONFIRMATION = ".lts/confirmation.json"
+
+
+def binding(root, run, trial, policy):
+    return fingerprint(dict(project=str(root), run=run["digest"], trial=trial,
+                            policy=policy, archive=shared.config(root)))
+
+
+def approved(root, run, trial):
+    path = project.local(root, CONFIRMATION)
+    if trial and path.is_file():
+        saved = parse(path.read_bytes())
+        prefs = onboarding.policy(root)
+        if saved["binding"] == binding(root, run, trial, prefs):
+            return "autonomous" if prefs["publicSubmission"] else "research-only"
+    return None
+
+
+def confirm(root, db, mode):
+    onboarding.require_closed(root)
+    onboarding.check_install(root)
+    trial = journey.receipt(root)
+    check(trial and mode in MODES_SUBMISSION, "Complete the trial and choose a delivery mode.")
+    run = db.bind({})
+    policy = onboarding.policy(root) | dict(publicSubmission=mode == "autonomous")
+    check(policy["tokens"] is not None, "Approve one aggregate token ceiling first.")
+    key = binding(root, run, trial, policy)
+    project.local(root, CONFIRMATION).unlink(missing_ok=True)
+    onboarding.save(root, policy)
+    journey.write(root, CONFIRMATION, dict(binding=key))
+    return dict(confirmed=mode, started=False, nextAction="Start LTS research")
+
+
+def overview(root, db):
+    run = db.bind({})
+    trial = journey.receipt(root)
+    confirmation = approved(root, run, trial)
+    policy = onboarding.policy(root)
+    return dict(profile=db.get("profile", run["profileId"])["settings"]["name"],
+                team=db.get("team", run["teamId"])["settings"]["name"],
+                mode=run["researchMode"], strategy=run["searchStrategy"],
+                subject=(trial or {}).get("subject", "math"), target=journey.pending(root, trial),
+                concurrency=run["team"]["effectiveLimit"], workers=run["team"]["workers"],
+                learning=run["permissions"]["learning"], independentReview="required for submission",
+                policy=policy, confirmed=confirmation, delivery=confirmation or "research-only",
+                vault=journey.vault(root), paidCredits=False, localLean=False,
+                choices=dict(profiles=db.listing("profile"), teams=db.listing("team"),
+                             modes=MODES, strategies=STRATEGIES, delivery=MODES_SUBMISSION,
+                             subjects=["math", "physics", "biology"]),
+                examples=["Use Quick mode with Quick Wins.", "Keep 40% of my week and stop after 30 minutes.",
+                          "Cap the entire round at 50000 tokens.", "Keep the results private."])
+
+
+def render(data):
+    p, c = data["policy"], data["choices"]
+    lines = [f"{data['subject']} / {data['target'] or 'discovery'}",
+             f"{data['profile']} / {data['mode']} / {data['strategy']}",
+             f"{data['team']} / up to {data['concurrency']} active including the lead",
+             f"Reserve {p['reserve']}% / {p['seconds']} seconds / {p['tokens'] or 'unapproved'} tokens",
+             f"Learning {data['learning']} / Vault {data['vault']['choice']}",
+             "Independent review required for submission. Paid extra credits and local Lean disabled.",
+             "Research only keeps work private. Autonomous permits eligible original individual mathematics PRs.",
+             f"Effective delivery {data['delivery']} / confirmation {data['confirmed'] or 'pending'}"]
+    for key in ("subjects", "profiles", "teams", "modes", "strategies"):
+        lines.append(key + "  " + ", ".join(item["name"] if isinstance(item, dict) else item for item in c[key]))
+    return "\n".join([*lines, "Tell the agent what to change. Examples", *data["examples"]])
