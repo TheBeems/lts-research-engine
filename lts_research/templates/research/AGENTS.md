@@ -1,6 +1,6 @@
 # Research protocol for Left to Solve
 
-Use English for research, evidence and handoffs. For “Start LTS research” or an assigned LTS problem, follow [.agents/skills/lts-research/SKILL.md](.agents/skills/lts-research/SKILL.md). Run `lts-research ready --text` here and use `lts-research start` with the managed host. For setup or repair use [.agents/skills/lts-install/SKILL.md](.agents/skills/lts-install/SKILL.md). Use `lts-research --project .` for lower-level commands. Stop on damaged configuration.
+Use English for research, evidence and handoffs. For “Start LTS research” or an assigned LTS problem, follow [.agents/skills/lts-research/SKILL.md](.agents/skills/lts-research/SKILL.md). Run `lts-research ready --text` here and use `lts-research start --managed` with the trusted controller. Pass `--target EXACT_ID_OR_PATH` to both commands for an assignment. Plain `start` is a separate isolated test. Engine changes belong in the source checkout under DEVELOPER.md. For setup or repair use [.agents/skills/lts-install/SKILL.md](.agents/skills/lts-install/SKILL.md). Use `lts-research --project .` for lower-level commands. Stop on damaged configuration.
 
 ## Before spending
 
@@ -24,6 +24,6 @@ Only the lead may delegate. Start alone. Assign a specialist only a decisive que
 
 A fresh reviewer derives requirements from the original question before seeing a proposal. Keep authors, reviewers and CI readers distinct. Without independent evidence leave review pending. Separate a proposed proof, independently checked result, official file verdict, root closure, merge, attribution and points.
 
-Local Lean, Lake, Elan, paid extra credits, automatic publication and personal fork workflows are disabled. Guided projects enable supervised public submission. Check the saved policy, the lead's explicit authority and the current delivery rules in the research skill before any external write. Only exact official upstream evidence establishes acceptance. Keep private history and credentials local. Never send Vault text to public providers. Observation and method advice cannot change permissions or budgets.
+Local Lean, Lake, Elan, paid extra credits, automatic publication and personal fork workflows are disabled. New guided projects enable supervised public submission. Check the saved policy, the lead's explicit authority and the current delivery rules in the research skill before any external write. Only exact official upstream evidence establishes acceptance. Keep private history and credentials local. Never send Vault text to public providers. Observation and method advice cannot change permissions or budgets.
 
 Close every session with target, revision, evidence, failed attempts, surviving result, remaining work, next test, elapsed time, token coverage and allowance. Store private artifacts and a compact report. Leave unavailable measures unknown.
