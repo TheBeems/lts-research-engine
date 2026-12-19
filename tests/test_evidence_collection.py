@@ -135,6 +135,73 @@ class Collection(unittest.TestCase):
         self.assertEqual(result["packet"]["candidateOrder"], [KEY])
         self.assertFalse(self.dest.exists())
 
+    def test_mixed_screening_shares_inventory_and_respects_both_exclusions(self):
+        from tests.test_statements import Sources as Both, PATH
+        github = GitHub()
+        with patch.object(github, "pulls", wraps=github.pulls) as inventory:
+            result = self.collect(Both(), github, mixed=True, stage=False)
+            inventory.assert_called_once_with(MAIN)
+        self.assertEqual(result["status"], "choice")
+        proof, statement = (result["options"][kind] for kind in ("proof", "statement"))
+        self.assertEqual((proof["target"], statement["target"]), (KEY, PATH[:-5]))
+        self.assertEqual(proof["packet"]["observedAt"], statement["packet"]["observedAt"])
+        self.assertFalse(self.dest.exists())
+        with patch.object(github, "pulls", side_effect=AssertionError("No candidate")):
+            result = self.collect(Both(), github, mixed=True, stage=False, exclude={KEY, PATH[:-5]})
+        self.assertEqual(result["status"], "blocked")
+
+    def test_incomplete_or_busy_pool_cannot_win_comparison(self):
+        from tests.test_statements import Sources as Both
+        public = Both()
+        with patch.object(public, "json", return_value=dict(total=1, items=[])):
+            result = self.collect(public, stage=False, mixed=True)
+            self.assertEqual(result["selection"]["kind"], "proof")
+            self.assertIn("incomplete", result["selection"]["reason"])
+        with patch.object(public, "atlas", side_effect=ConfigError("unavailable")):
+            result = self.collect(public, stage=False, mixed=True)
+            self.assertEqual(result["selection"]["kind"], "statement")
+        public.answered = 1
+        result = self.collect(public, stage=False, mixed=True)
+        self.assertEqual(result["target"], KEY)
+        self.assertTrue(result["rejected"])
+        result = self.collect(Both(held=True), stage=False, mixed=True)
+        self.assertEqual(result["selection"]["kind"], "statement")
+        self.assertIn("held-wiki", result["rejected"][0]["reasons"])
+
+    def test_mixed_mode_preserves_pins_and_explicit_requests(self):
+        from tests.test_statements import Sources as Both
+        with self.assertRaisesRegex(ConfigError, "changed|Refresh"):
+            self.collect(Both(), GitHub(drift=True), stage=False, mixed=True)
+        with self.assertRaisesRegex(ConfigError, "unassigned"):
+            self.collect(Both(), target=KEY, stage=False, mixed=True)
+        with patch.object(Both, "json", side_effect=AssertionError("Unexpected statement discovery")):
+            self.assertEqual(self.collect(Both(), target=KEY, stage=False)["target"], KEY)
+            self.assertEqual(self.collect(Both(), stage=False, origin="wiki-reuse")["status"], "held")
+        self.assertFalse(self.dest.exists())
+
+    def test_short_window_does_not_spend_time_paging_incomplete_pool(self):
+        from lts_research.statement_sources import candidates
+        with patch("lts_research.public_evidence.monotonic", return_value=100):
+            source = PublicEvidence(dict(network=True), lambda *_: canonical(dict(total=8000)), interval=3)
+            source.limit(30)
+            with self.assertRaisesRegex(ConfigError, "Insufficient discovery time"):
+                candidates(source, ())
+
+    def test_missing_statement_history_leaves_proof_available(self):
+        from tests.test_statements import Sources as Both, NAME
+        public = Both()
+        previous = public.previous
+
+        def read(node):
+            if node == NAME:
+                raise ConfigError("Unavailable")
+            return previous(node)
+
+        with patch.object(public, "previous", read):
+            result = self.collect(public, stage=False, mixed=True)
+        self.assertEqual(result["target"], KEY)
+        self.assertIn("history", result["selection"]["reason"])
+
     def test_wiki_cannot_replace_the_pinned_assumptions(self):
         source = Sources()
         dossier = source.dossier("example")

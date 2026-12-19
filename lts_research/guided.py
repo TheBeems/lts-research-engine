@@ -52,7 +52,7 @@ def commands(groups):
         assignment = cmd.add_mutually_exclusive_group()
         assignment.add_argument("--target")
         assignment.add_argument("--statements", action="store_const", const="statements/", dest="target",
-                                help="discover a new mathematics statement for periodic Codex")
+                                help="restrict periodic discovery to new mathematics statements")
         cmd.add_argument("--text", action="store_true", help="readable checklist")
         cmd.add_argument("--tokens", type=int, help="lower this round's aggregate ceiling")
         cmd.add_argument("--seconds", type=int, help="shorter deadline for this round")

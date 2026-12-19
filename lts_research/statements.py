@@ -37,7 +37,7 @@ def requested(target):
 
 
 def screening(answer):
-    result = parse(answer)
+    result = answer.copy() if isinstance(answer, dict) else parse(answer)
     fields(result, ("risk", "forecast_success", "forecast_minutes"))
     risk = text(result.pop("risk"))
     chance, minutes = result["forecast_success"], result["forecast_minutes"]

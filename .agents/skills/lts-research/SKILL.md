@@ -5,6 +5,8 @@ description: Start LTS research, solve an assigned Left to Solve problem, discov
 
 # Start LTS research
 
+For ordinary unassigned research use `ready --text` and `start --auto` after periodic confirmation. Let the engine choose between solving an existing problem and formalizing a new statement. One Proof Away and Quick Wins rank the proof candidates. The lead compares the two screened options in its first turn and records its reason privately. Preserve pending assignments, campaign exclusions and publication scope. Do not ask the user to choose a route. Use `--statements` only for a statement-only request.
+
 ## First mathematics statements
 
 For a request to find a new statement use `ready --statements` and `start --auto --statements` after onboarding. For an assigned source pass `--target statements/<id>.lean` instead throughout. Use periodic Codex. Check `statementApproval` in settings for Autonomous. Explain the expanded scope once for projects with earlier proof-only consent. Research only allows private drafts.

@@ -37,6 +37,10 @@ BEFORE_11H = {
 BEFORE_11I = {
     ".agents/skills/lts-research/SKILL.md": "6202971a8321918e20832f566e3f6e9bb3fb2e4b509563aa4c04158ed91c1996",
 }
+BEFORE_MIXED_DISCOVERY = {
+    "AGENTS.md": "f03ea5b474a619559e86a548d31b0ef4e3210ba0fba455794d4ef78ade818f81",
+    ".agents/skills/lts-research/SKILL.md": "454bebc41a1fc18469feb18905aab4b17a945b464f2f4218dca161b43cc0fb10",
+}
 BEFORE_STATEMENTS = {
     "AGENTS.md": "bd4e8b50d7a8d1f6589cdcf00c14f235d9e0bc8826e3e77c7f02a770d9f633e3",
     ".agents/skills/lts-submit/SKILL.md": "646ef1c4b3f495dbb60dbef0c8ba4b1c03124c69ac7ebc439f83e0c779b0fc5c",
@@ -208,7 +212,8 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and connected) or any(
             name in table and before == table[name] for table in (
-                OLD, PREVIOUS, GUIDED, BEFORE_STATEMENTS, BEFORE_OPTIONAL_CAP, BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,
+                OLD, PREVIOUS, GUIDED, BEFORE_MIXED_DISCOVERY, BEFORE_STATEMENTS, BEFORE_OPTIONAL_CAP,
+                BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,
                 BEFORE_11C, BEFORE_11A, BEFORE_11B))
         if path.exists() and not recognized:
             conflicts.append(name)
