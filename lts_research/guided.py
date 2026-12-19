@@ -46,6 +46,7 @@ def commands(groups):
             cmd.add_argument("--require-ready", action="store_true", help="exit 2 unless the selected operation is verified")
         if name == "start":
             host = cmd.add_mutually_exclusive_group()
+            host.add_argument("--auto", action="store_true", help="check the engine-owned controller before dispatch")
             host.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
             host.add_argument("--codex", action="store_true", help="use the isolated Codex lead (default for prepared projects)")
 
@@ -246,10 +247,16 @@ def execute(args):
         data["delegation"]["review500Fits"] &= (p["tokens"] or 0)//5 >= data["delegation"]["startupFloor"]+500
         if args.text:
             check(not getattr(args, "managed", False), "Managed requests use JSONL.")
+            if group == "start" and args.auto:
+                from .controller import render, start
+                return start(root, db, data, args.archive_authorized, render)
             print(f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']} [{data['status']}]")
             print(json.dumps(data["policy"]))
             for item in data["checks"]:
                 print(item["status"], item["code"], item["reason"], item["action"])
+        elif group == "start" and args.auto:
+            from .controller import start
+            return start(root, db, data, args.archive_authorized, emit)
         else:
             emit(data)
         if subject != "math":
