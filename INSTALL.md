@@ -135,4 +135,6 @@ A blocked start returns exit 2. Invalid inputs return exit 1. Never create an al
 
 For a **closed** pilot, retain the original installation. Use a separate verified environment for the new version. Run `lts-research --project OLD upgrade NEW` to inspect changes and conflicts. Repeat with `--apply` to create the new copy. Old files, settings and history remain available for rollback. The original virtual environment stays at its original path. Inspect the new project with `ready --text`. Never run both copies against the same archive at once. For rollback close the new copy, reconcile any later work and reopen the unchanged old project with its matching interpreter.
 
-An optional parent workspace instruction is **“For LTS research, use the selected private project's AGENTS.md and lts-research skill. For engine development follow DEVELOPER.md in the engine checkout. If no project is configured, follow lts-install.”** Keep the selected private path out of shared Git.
+Review the local preview before applying. Compare the selected profile, effective permissions, team, budgets, interpreter, archive binding and generated file hashes. An older project without a policy keeps public submission **disabled**. Only recognized generated files are replaced. Resolve edits on a separate staging copy. Verify a backup and reconcile outstanding archive operations first. Recheck both MCP connections with the new interpreter. Treat the preview as private.
+
+Use the [parent workspace template](docs/parent-workspace.md) after verifying the destination.

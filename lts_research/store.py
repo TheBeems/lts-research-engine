@@ -48,12 +48,16 @@ def record(kind, key, revision, value, source):
 
 
 class Store:
-    def __init__(self, directory):
-        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    def __init__(self, directory, *, readonly=False):
+        if not readonly:
+            directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.directory = directory.resolve()
-        self.db = sqlite3.connect(directory / "settings.sqlite3", isolation_level=None)
+        path = self.directory / "settings.sqlite3"
+        self.db = sqlite3.connect(path.as_uri()+"?mode=ro" if readonly else path,
+                                  uri=readonly, isolation_level=None)
         try:
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
+            check(not readonly or version == 1, "Missing saved settings.")
             check(version in (0, 1), "Unsupported settings database version.")
             if not version:
                 self.db.executescript("""
