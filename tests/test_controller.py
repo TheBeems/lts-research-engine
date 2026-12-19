@@ -42,6 +42,50 @@ class Controller(unittest.TestCase):
         data = guided.describe(self.root, self.db, "math", target)
         return controller._run(self.root, self.db, data, self.events.append, collect or self.collect, self.connect)
 
+    def test_repeated_turns_pass_only_the_remaining_gross_allowance(self):
+        with patch.object(self.hosts[0], "turn", wraps=self.hosts[0].turn) as turns:
+            self.assertEqual(self.simulate(), 0)
+        self.assertEqual([call.args[-1] for call in turns.call_args_list], [45000, 44840, 44680])
+
+    def test_embedding_requires_authority_and_enforcement(self):
+        from lts_research import runtime, preferences, trial
+        from types import SimpleNamespace
+        @contextmanager
+        def enforce(**limits):
+            self.assertFalse(limits["paid_credits"])
+            self.assertEqual(limits["tokens"], 70000)
+            yield scope
+        scope = SimpleNamespace(included_only=False, hard_limits=True, final_receipts=True,
+                                enforce=enforce, connect=self.connect)
+        def run():
+            return runtime.dispatch(self.root, scope, self.events.append, limits=dict(tokens=70000))
+        with self.assertRaises(ConfigError):
+            run()
+        trial.run(self.root, "alpha")
+        preferences.confirm(self.root, self.db, "research-only")
+        with self.assertRaisesRegex(ConfigError, "included-only"):
+            run()
+        self.assertEqual(self.calls, 0)
+        scope.included_only = True
+        with patch.object(runtime, "prepare", self.collect):
+            self.assertEqual(run(), 0)
+        self.assertEqual(self.events[-1]["budget"], 70000)
+        self.assertEqual(self.events[-1]["target"], "catalogue/alpha")
+
+    def test_revoke_while_collecting_stops_before_turn(self):
+        def collect(*args, **kwargs):
+            result = self.collect(*args, **kwargs)
+            onboarding.save(self.root, dict(onboarding.policy(self.root), reserve=40))
+            return result
+        data = guided.describe(self.root, self.db, "math", None)
+        def current():
+            if onboarding.policy(self.root) != data["policy"]:
+                raise ConfigError("revoked")
+        with self.assertRaisesRegex(ConfigError, "revoked"):
+            controller._run(self.root, self.db, data, self.events.append, collect, self.connect, validate=current)
+        self.assertFalse(self.hosts[0].prompts)
+        self.assertEqual(self.events[-1]["status"], "resume-required")
+
     def test_auto_never_dispatches_without_enforcement(self):
         with patch("subprocess.Popen", side_effect=AssertionError), redirect_stdout(StringIO()) as out:
             self.assertEqual(main(["--project", str(self.root), "start", "--auto", "--target", "alpha"]), 2)

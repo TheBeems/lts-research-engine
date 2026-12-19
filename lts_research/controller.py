@@ -79,7 +79,7 @@ def _thread(connect, worker, deadline, instructions, authorize):
             host.on_event = None
 
 
-def _run(root, db, data, emit, collect, connect):
+def _run(root, db, data, emit, collect, connect, *, validate=None):
     """Call only from the verified adapter, or with an isolated synthetic transport in tests."""
     onboarding.require_closed(root)
     policy, run = data["policy"], db.bind({})
@@ -91,6 +91,8 @@ def _run(root, db, data, emit, collect, connect):
 
     def authorize(client, stop):
         nonlocal window
+        if validate is not None:
+            validate()
         raw = client.limits()
         observed = account_observation(raw)
         check(observed["status"] == "observed", observed["reason"])
@@ -143,8 +145,15 @@ def _run(root, db, data, emit, collect, connect):
 
             client.deadline = monotonic() + end - time()
             authorize(client, end)
+            current = onboarding.last(root)
+            check(current["id"] == sid and not current["closed"], "Session changed.")
+            owner = current["tasks"][task] if task else current
+            previous = owner.get("meter", {})
+            spent = previous.get("charged", 0) + previous.get("cached", 0)
+            remaining = ceiling - spent
+            check(remaining > 0, "Exhausted thread budget.")
             client.on_event = observe
-            answer = client.turn(who, worker["model"], worker["reasoningEffort"], payload, ceiling)
+            answer = client.turn(who, worker["model"], worker["reasoningEffort"], payload, remaining)
             check((answer["model"], answer["effort"]) == (worker["model"], worker["reasoningEffort"]),
                   "Controller settings changed.")
             current = onboarding.last(root)
@@ -152,6 +161,7 @@ def _run(root, db, data, emit, collect, connect):
             counter = owner.get("meter", {})
             check(current["id"] == sid and completed and counter.get("status") == "open" and counter["measured"]
                   and meter.notification(completed)[1] == counter["turn"] == answer["id"], "Missing terminal observation.")
+            check(counter["charged"] + counter["cached"] <= ceiling, "Gross thread budget exceeded.")
             receipt = answer.get("finalUsage")
             check(isinstance(receipt, dict) and receipt.get("threadId") == who and receipt.get("turnId") == answer["id"]
                   and meter.values(meter.counters(receipt.get("total"))) == counter["total"],

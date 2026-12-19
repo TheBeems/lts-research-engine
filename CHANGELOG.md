@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- A trusted enforcing host can run the confirmed workflow in process. Subsequent turns receive remaining gross capacity and changed approvals stop further work.
+
 - The controller can reserve a separate reducer for an unresolved dependency while protecting independent review and closeout.
 
 - After a trial, review settings and examples in chat and explicitly choose Research only or Autonomous. Consent is scoped to the reviewed configuration.
