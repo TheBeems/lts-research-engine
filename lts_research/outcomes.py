@@ -16,7 +16,13 @@ def outcomes(spec, as_of):
     rows = []
     end = 0
     for item in rounds:
-        fields(item, ("id", "started", "ended", "allowance", "tokens", "contributions"))
+        fields(item, ("id", "started", "ended", "allowance", "tokens", "contributions"),
+               ("duplicates", "corrections", "discardedTokens"))
+        for key in ("duplicates", "corrections", "discardedTokens"):
+            count = item.get(key)
+            check(count is None or type(count) is int and count >= 0, "Invalid measured count.")
+        if item.get("discardedTokens") is not None and type(item["tokens"]) is int:
+            check(item["discardedTokens"] <= item["tokens"], "Discarded cost exceeds total.")
         name, start = text(item["id"]).strip(), item["started"]
         check(name not in ids and positive(start) and positive(item["ended"])
               and end <= start < item["ended"] <= cutoff, "Repeated, overlapping or unordered round.")
@@ -49,7 +55,7 @@ def outcomes(spec, as_of):
             rows.append(result)
 
     def total(key):
-        if all(r[key] is not None for r in rounds):
+        if all(r.get(key) is not None for r in rounds):
             return sum(r[key] for r in rounds)
 
     allowance, tokens = total("allowance"), total("tokens")
@@ -63,8 +69,13 @@ def outcomes(spec, as_of):
         return dict(confirmedClosures=rate(len(closed)), confirmedPoints=rate(confirmed),
                     points=rate(points))
 
-    return dict(cutoff=cutoff, rounds=len(rounds), submissions=len(prs),
-                accepted=sum(r["accepted"] for r in rows), merged=sum(r["merged"] for r in rows),
+    accepted = sum(r["accepted"] for r in rows)
+    return dict(acceptedPerPercentagePoint=accepted/allowance if allowance else None,
+                acceptedPer100kTokens=accepted*100000/tokens if tokens else None,
+                duplicates=total("duplicates"), corrections=total("corrections"),
+                discardedTokens=total("discardedTokens"), changedSettings=False,
+                cutoff=cutoff, rounds=len(rounds), submissions=len(prs),
+                accepted=accepted, merged=sum(r["merged"] for r in rows),
                 credited=sum(r["credited"] for r in rows), confirmedClosures=len(closed),
                 confirmedPoints=confirmed, pendingAwards=pending, points=points,
                 allowance=allowance, tokens=tokens, perPercentagePoint=rates(allowance),

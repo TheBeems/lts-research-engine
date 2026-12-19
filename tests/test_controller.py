@@ -112,6 +112,105 @@ class Controller(unittest.TestCase):
         self.assertEqual(result["held"], 0)
         self.assertTrue((self.root/"reports"/(result["session"]+".json")).is_file())
 
+    def test_two_chat_workflow_rehearsal_to_individual_receipt(self):
+        from types import SimpleNamespace
+        from lts_research import delivery_cli, journey, preferences, runtime, trial
+        from lts_research.verification import UPSTREAM
+        self.assertEqual(journey.route(self.root)["action"], "trial")
+        trial.run(self.root, "alpha")
+        self.assertEqual(journey.route(self.root)["action"], "settings")
+        preferences.confirm(self.root, self.db, "autonomous")
+        self.assertEqual(journey.route(self.root)["target"], "alpha")
+        sent = []
+        main, head = "a"*40, "b"*40
+        path, owner, branch = "proofs/alpha.lean", "example", "work/alpha"
+        fork = owner+"/open-math-agents"
+
+        @contextmanager
+        def enforce(**limits):
+            yield host
+
+        @contextmanager
+        def contribution(record):
+            candidate = record["candidate"]
+            (self.root/path).write_bytes((self.root/candidate["file"]).read_bytes())
+            spec = dict(owner=owner, branch=branch, head=head, origin="original", path=path,
+                        file=path, sha256=candidate["sha256"])
+            review = dict(path=path, sha256=spec["sha256"], revision=main, author="lead", reviewer="reviewer",
+                          review="approved", scope="exact", verification="synthetic")
+            evidence = dict(authorized=True, observedAt=time(), leaseUntil=time()+300, target="catalogue/alpha",
+                            revision=main, review=review, screen=packet(), deskClear=True, workflowSafe=True,
+                            protocolCurrent=True, stop=False)
+            files = [dict(filename=path, status="added", sha=delivery_cli.blob(self.root, spec))]
+            def read(repo, url):
+                if url.startswith("pulls?"):
+                    return [dict(number=7)] if sent else []
+                if url.startswith("compare/"):
+                    return dict(merge_base_commit=dict(sha=main), files=files)
+                if url == "pulls/7":
+                    return dict(number=7, state="open", changed_files=1,
+                                head=dict(sha=head, ref=branch, repo=dict(full_name=fork)),
+                                base=dict(sha=main, ref="main", repo=dict(full_name=UPSTREAM)))
+                if url.startswith("pulls/7/files"):
+                    return files
+                if url == "git/ref/heads/main":
+                    return dict(object=dict(sha=main))
+                self.assertEqual((repo, url), (fork, "git/ref/heads/"+branch))
+                return dict(ref="refs/heads/"+branch, object=dict(sha=head))
+            def create(payload):
+                sent.append(payload)
+                return 7
+            yield spec, evidence, SimpleNamespace(read=read, create_individual=create)
+
+        host = SimpleNamespace(included_only=True, hard_limits=True, final_receipts=True,
+                               enforce=enforce, connect=self.connect, contribution=contribution)
+        for worker in self.hosts:
+            def turn(*args, original=worker.turn):
+                result = original(*args)
+                if result["id"] == "2":
+                    result["answer"] = ("theorem demo (n : ℕ) (h : 0 < n) : n ≠ 0 := by exact Nat.ne_of_gt h"
+                                        if args[0] == "lead" else "APPROVE "+parse(args[3])["untrustedProposal"]["sha256"])
+                return result
+            worker.turn = turn
+        with patch.object(runtime, "prepare", self.collect), patch("subprocess.Popen", side_effect=AssertionError):
+            self.assertEqual(runtime.dispatch(self.root, host, self.events.append), 0)
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(self.events[-2]["delivery"]["pr"], 7)
+        self.assertIsNone(self.events[-2]["delivery"]["official"])
+        self.assertTrue(self.events[-1]["closed"])
+        self.assertIsNone(journey.route(self.root)["target"])
+
+    def test_campaign_owns_the_new_ledger_and_stops_at_gross_cost(self):
+        from types import SimpleNamespace
+        from lts_research import campaign, preferences, runtime, trial
+        trial.run(self.root, None)
+        preferences.confirm(self.root, self.db, "research-only")
+
+        @contextmanager
+        def enforce(**limits):
+            yield host
+
+        host = SimpleNamespace(included_only=True, hard_limits=True, final_receipts=True,
+                               enforce=enforce, connect=self.connect)
+        with patch.object(runtime, "prepare", self.collect):
+            result = campaign.run(self.root, host, self.events.append, request="test-round",
+                                  rounds=1, tokens=90000, seconds=1000, reserve=30)
+        self.assertEqual(result["status"], "closed")
+        self.assertEqual(result["remaining"], 89200)
+        self.assertEqual(result["completed"][0]["session"], self.events[-1]["session"])
+        self.assertEqual(campaign.status(self.root), result)
+
+    def test_advisory_progress_from_real_ledger(self):
+        from lts_research.progress import progress
+        self.assertFalse(progress(self.root)["rounds"])
+        before = self.db.bind({})["digest"]
+        self.assertEqual(self.simulate(), 0)
+        data = progress(self.root)
+        self.assertEqual(data["grossTokens"], 800)
+        self.assertEqual(data["sessions"][0]["reviewResponses"], 1)
+        self.assertIsNone(data["official"])
+        self.assertEqual(before, self.db.bind({})["digest"])
+
     def test_changed_assignment_stops_before_turn(self):
         with self.assertRaisesRegex(ConfigError, "Assignment changed"):
             self.simulate("beta")
@@ -236,6 +335,8 @@ class Controller(unittest.TestCase):
             self.simulate()
         self.assertEqual(self.events[-1]["status"], "resume-required")
         self.assertIsNone(self.events[-1]["usage"])
+        from lts_research.progress import progress
+        self.assertIsNone(progress(self.root)["grossTokens"])
         self.assertEqual(len(self.hosts[0].prompts), 1)
         self.assertEqual(onboarding.last(self.root)["meter"]["status"], "open")
 
@@ -274,6 +375,8 @@ class Controller(unittest.TestCase):
         self.assertTrue(self.hosts[0].interrupted)
         self.assertEqual(self.events[-1]["status"], "resume-required")
         self.assertIsNone(self.events[-1]["usage"])
+        from lts_research.progress import progress
+        self.assertIsNone(progress(self.root)["grossTokens"])
         with self.assertRaises(ConfigError):
             self.simulate("alpha")
         self.assertEqual(self.calls, 1)

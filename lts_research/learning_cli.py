@@ -9,6 +9,7 @@ from .vault import archive
 
 def commands(groups):
     actions = groups.add_parser("learning").add_subparsers(dest="action", required=True)
+    actions.add_parser("progress")
     actions.add_parser("outcomes").add_argument("observations", type=Path)
     cmd = actions.add_parser("register")
     cmd.add_argument("study", type=Path)
@@ -27,6 +28,12 @@ def commands(groups):
 
 def execute(args):
     with Store(args.config_dir or config_home()) as settings:
+        if args.action == "progress":
+            from .comparison import observer
+            from .progress import progress
+            check(args.project, "Use a private project.")
+            observer(settings)
+            return progress(args.project)
         if args.action in ("register", "compare", "outcomes"):
             from time import time
             from .comparison import compare, observer, register

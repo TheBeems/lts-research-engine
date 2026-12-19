@@ -361,6 +361,16 @@ class Guided(unittest.TestCase):
         self.assertFalse(project.doctor(self.other)["publication"])
         self.assertFalse((self.root/setup.POLICY).exists())
 
+    def test_original_pre_trial_guide_is_recognized(self):
+        with patch.object(project, "GUIDE", Path(__file__).with_name("pre_trial_guide.txt")):
+            setup.install(self.root, self.opts)
+        guide = self.root/"AGENTS.md"
+        original = guide.read_text("utf8")
+        self.assertEqual(digest(guide.read_bytes()), setup.BEFORE_11A["AGENTS.md"])
+        self.assertNotIn("AGENTS.md", setup.upgrade(self.root, self.other, {}, False)["conflicts"])
+        guide.write_bytes(original.encode()+b"Personal edits")
+        self.assertIn("AGENTS.md", setup.upgrade(self.root, self.other, {}, False)["conflicts"])
+
     def test_rebind_recognized_mcp_and_preserve_edited_guide(self):
         setup.install(self.root, self.opts)
         with patch("sys.executable", "old-python"):

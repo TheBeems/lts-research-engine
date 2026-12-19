@@ -32,7 +32,7 @@ BEFORE_11G = {
     ".agents/skills/lts-research/SKILL.md": "11c2986fb61b79354f2e137722fde9a38eef75f53b25b39eadb1f0aeaf8ad3ae",
 }
 BEFORE_11A = {
-    "AGENTS.md": "d2cf87c270ef42da9425cf244e4deee6a53f9fbea9d94156309b889c901461a7",
+    "AGENTS.md": "d2cf87c270ef42da9425cf244e4dee6a53f9fbeba9d94156309b889c901461a7",
     ".agents/skills/lts-research/SKILL.md": "3269fe9be4b81a8ca8e5fedb6732e58fa9ce8234b54da2d816038e593653aa39",
     ".agents/skills/lts-install/SKILL.md": "4cccd485171cb8edf0995415d859c44b40fac2d43cbdc1b10b1b6efacb0f5470",
 }
