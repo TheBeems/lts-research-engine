@@ -1,0 +1,31 @@
+# 0015 — Screen the exact problem before research and publication
+
+**Date** — 2026-12-19
+
+**Status** — Proposed
+
+**Related** — Sprint 11L, [automatic choice](0014-automatic-choice.md)
+
+## Context
+
+The first capture enumerated every upstream pull request, including historical batches. Paging at 25 PRs per request can exhaust a GitHub allowance or the five-minute evidence window before screening a single candidate.
+
+## Decision
+
+The built-in collector searches the upstream repository for the full node ID in titles, bodies and comments across all PR states. Each proof and first statement has its own search. Read the complete changed files of every hit, including previous paths for renames. Bind file lists to repository, number, base SHA, head SHA and file count. Check the comparison identities again before saving. Repeat discovery before claiming and again before opening a PR. Never reuse a search miss.
+
+The problem-v1 scope describes a completed search, with historical batch coverage limited to indexed mentions. It makes no assertion of exhaustive history. Incomplete, unstable, oversized or foreign results fail closed. A file match on an open PR to main blocks duplication. Other matching history needs review. Main, desk, Wiki, independent review, private history and delivery gates still apply. Explicit full inventory reads and existing full evidence packets remain supported.
+
+Quick Wins orders every eligible catalogue root before any atlas leaf. When that tier fills all screening slots after exclusions, omit lower-ranked pages and report the catalogue pool only. Read the catalogue via its pinned blob. A lagging Wiki is usable only for a complete forward comparison of fewer than 300 added proof files, all present in the pinned tree and outside the candidate root. Changes during capture still invalidate the packet.
+
+## Alternatives
+
+An exhaustive scan can find opaque batches but needs a separate indexing service at current scale. A title-only search is cheaper and misses references included only in batch descriptions or verdict comments.
+
+## Consequences
+
+GitHub indexing can be delayed. Batches without an indexed mention can be missed. No result establishes novelty. Search results over 300 hits, truncated comparisons, missing file pages and stale heads require fresh evidence. Network grants and submission authority are unchanged. The local public SQLite cache gains an independent comparisons table. No history or credentials enter search queries.
+
+## Verification and rollback
+
+Exercise mixed discovery, path collisions, incomplete pages, changed heads, cold and warm reads, Wiki drift and the final preflight with synthetic evidence. Revert the change and restore the matching project and environment after closing active sessions. The legacy cache reader ignores the extra table.

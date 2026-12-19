@@ -1,0 +1,150 @@
+"""Synthetic, offline problem PR screening including opaque batch titles."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from lts_research import problem_inventory, screen
+from lts_research.config import ConfigError
+from lts_research.public_github import PublicGitHub
+from lts_research.verification import UPSTREAM
+from tests.test_public_github import permissions, MAIN, HEAD, CLOSED
+
+PATH = "proofs/example.R1.H2.lean"
+
+
+class Remote:
+    def __init__(self):
+        self.ids = [7]
+        self.head = HEAD
+        self.state = "OPEN"
+        self.paths = [dict(filename=PATH, status="added")]
+        self.requests = []
+        self.incomplete = False
+
+    def get(self, path, *, repository):
+        assert repository == UPSTREAM
+        self.requests.append(path)
+        if path == "git/ref/heads/main":
+            return json.dumps(dict(object=dict(sha=MAIN))).encode()
+        assert path.startswith("pulls/7/files?")
+        start = 100*(int(path.split("=")[-1])-1)
+        return json.dumps(self.paths[start:start+100]).encode()
+
+    def request(self, *args):
+        if args[0] == "graphql":
+            self.requests.append("details")
+            row = dict(number=7, baseRefName="main", baseRefOid=MAIN, headRefOid=self.head,
+                       changedFiles=len(self.paths), state=self.state)
+            return dict(data=dict(repository=dict(nameWithOwner=UPSTREAM, p0=row)))
+        assert "search/issues" in args
+        self.requests.append(next(a for a in args if a.startswith("q=")))
+        items = [dict(number=n, title="[batch] miscellaneous",
+                      pull_request=dict(url=f"https://api.github.com/repos/{UPSTREAM}/pulls/{n}"))
+                 for n in self.ids]
+        return dict(total_count=len(items), items=items, incomplete_results=self.incomplete)
+
+
+class Scoped(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(self.enterContext(TemporaryDirectory()))/"public.sqlite"
+        self.remote = Remote()
+
+    def api(self, enabled=True):
+        return PublicGitHub(permissions(enabled), get=self.remote.get, metadata=self.remote.request,
+                            cache_path=self.path, page=lambda *_: self.fail("Full scan"))
+
+    def pulls(self):
+        return self.api().pulls(MAIN, path=PATH)
+
+    def test_batch_second_page_rename_and_cache_across_sessions(self):
+        self.remote.paths = [dict(filename=str(i), status="added") for i in range(100)] + [
+            dict(filename=PATH, status="renamed", previous_filename="proofs/old.lean")]
+        result, = self.pulls()
+        self.assertEqual(result["files"][-1], self.remote.paths[-1])
+        self.assertIn('in:title,body,comments "example.R1.H2"', self.remote.requests[1])
+        self.remote.state = "MERGED"
+        self.assertEqual(self.pulls()[0]["state"], "merged")
+        page = "pulls/7/files?per_page=100&page=2"
+        self.assertEqual(self.remote.requests.count(page), 1)
+        self.remote.head = CLOSED
+        self.assertEqual(self.pulls()[0]["filesHead"], CLOSED)
+        self.assertEqual(self.remote.requests.count(page), 2)
+
+    def test_no_negative_cache_and_changed_state(self):
+        self.remote.ids = []
+        self.assertEqual(self.pulls(), [])
+        self.remote.ids = [7]
+        self.remote.state = "CLOSED"
+        self.assertEqual(self.pulls()[0]["state"], "closed")
+        self.remote.incomplete = True
+        with self.assertRaisesRegex(ConfigError, "Incomplete"):
+            self.pulls()
+
+    def test_drift_during_file_read_is_not_cached(self):
+        read = self.remote.get
+
+        def drift(path, **kwargs):
+            if "files?" in path:
+                self.remote.head = CLOSED
+            return read(path, **kwargs)
+
+        with patch.object(self.remote, "get", drift), self.assertRaisesRegex(ConfigError, "changed"):
+            self.pulls()
+        self.remote.head = HEAD
+        self.pulls()
+        self.assertEqual(self.remote.requests.count("pulls/7/files?per_page=100&page=1"), 2)
+
+    def test_incomplete_duplicate_oversize_and_denial(self):
+        with self.assertRaises(ConfigError):
+            self.api(False).pulls(MAIN, path=PATH)
+        self.assertEqual(self.remote.requests, [])
+        for ids in ([7, 7], list(range(1, 302))):
+            self.remote.ids = ids
+            with self.assertRaises(ConfigError):
+                self.pulls()
+        self.remote.ids = [7]
+        self.remote.paths = [dict(filename=PATH, status="renamed")]
+        with self.assertRaisesRegex(ConfigError, "rename"):
+            self.pulls()
+
+    def test_pages_are_exact_and_distinct(self):
+        api = self.api()
+        def page(*args):
+            n = int(args[-5].split("=")[-1])
+            self.remote.ids = [n]
+            return dict(self.remote.request(*args), total_count=2)
+        with patch.object(problem_inventory, "PAGE", 1), patch.object(api, "metadata", page):
+            self.assertEqual(problem_inventory.search(api, "example"), [1, 2])
+
+    def test_untrusted_path_cannot_inject_qualifiers(self):
+        for path in ('proofs/x" is:open.lean', "../proofs/foo.lean", "proofs/../x.lean"):
+            with self.assertRaises(ConfigError):
+                screen.problem_coverage(path)
+
+    def test_catalogue_uses_the_blob_from_the_same_tree(self):
+        api = self.api()
+        with patch.object(api, "_tree", return_value={"data/catalog.json": HEAD}):
+            api.tree(MAIN)
+        with patch.object(api, "metadata", return_value="pinned") as get:
+            self.assertEqual(api.source(MAIN, "data/catalog.json"), "pinned")
+            self.assertEqual(get.call_args.args[-1], f"repos/{UPSTREAM}/git/blobs/{HEAD}")
+
+    def test_different_base_invalidates_cached_files(self):
+        self.pulls()
+        with patch(__name__ + ".MAIN", CLOSED):
+            self.pulls()
+        self.assertEqual(self.remote.requests.count("pulls/7/files?per_page=100&page=1"), 2)
+
+    def test_wiki_compare_requires_complete_forward_proof_additions(self):
+        api = self.api()
+        diff = dict(status="ahead", behind_by=0, base_commit=dict(sha=CLOSED),
+                    merge_base_commit=dict(sha=CLOSED), files=[dict(filename=PATH, status="added")])
+        with patch.object(api, "metadata", return_value=diff):
+            self.assertEqual(api.added_proofs(CLOSED, MAIN), {PATH})
+            for changes in (dict(behind_by=1), dict(files=diff["files"]*300),
+                            dict(files=[dict(filename=PATH, status="modified")]),
+                            dict(files=[dict(filename="data/catalog.json", status="added")])):
+                with patch.dict(diff, changes), self.assertRaises(ConfigError):
+                    api.added_proofs(CLOSED, MAIN)

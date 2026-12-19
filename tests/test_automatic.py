@@ -233,6 +233,7 @@ class Delivery(unittest.TestCase):
                                             files=[dict(status="renamed", previous_filename="old", filename=PATH)])]
         with self.assertRaisesRegex(ConfigError, "inventory"):
             runtime.dispatch(self.root, None, lambda event: None)
+        self.inventory.assert_called_with(MAIN, path=PATH)
         self.assertFalse(self.sent)
         self.assertEqual(self.desk[-1][1]["reason"], "other")
 

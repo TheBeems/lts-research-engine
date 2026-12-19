@@ -1,4 +1,4 @@
-"""Read the complete upstream PR connection, including closed batches, without search."""
+"""Read problem PRs or explicitly enumerate the complete upstream connection."""
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import subprocess
@@ -55,6 +55,7 @@ class PublicGitHub:
         self.cache_path, self.batch = cache_path, batch
         self.details = details
         self.cache = {}
+        self.catalogue_blobs = {}
         self.deadline = monotonic() + 300
 
     def authorize(self):
@@ -68,9 +69,29 @@ class PublicGitHub:
     def revision(self):
         return sha(self.read("git/ref/heads/main")["object"]["sha"])
 
+    def added_proofs(self, older, revision):
+        """Allow a lagging Wiki only for a complete forward diff of new proofs."""
+        self.authorize()
+        diff = self.metadata("--method", "GET",
+                             f"repos/{UPSTREAM}/compare/{sha(older)}...{sha(revision)}?per_page=1")
+        files = diff["files"]
+        # The first page has at most 300 files. At the boundary truncation is ambiguous.
+        check(diff["status"] == "ahead" and diff["behind_by"] == 0
+              and diff["base_commit"]["sha"] == diff["merge_base_commit"]["sha"] == older
+              and isinstance(files, list) and 0 < len(files) < 300,
+              "Wiki comparison missing, divergent or possibly truncated.")
+        paths = {f["filename"] for f in files if f["status"] == "added"
+                 and f["filename"].startswith("proofs/") and f["filename"].endswith(".lean")
+                 and f["filename"].count("/") == 1}
+        check(len(paths) == len(files), "Wiki lag includes changes beyond new proofs.")
+        return paths
+
     def tree(self, revision):
         self.authorize()
-        return self._tree(sha(revision)).copy()
+        tree = self._tree(sha(revision))
+        if "data/catalog.json" in tree:
+            self.catalogue_blobs[revision] = tree["data/catalog.json"]
+        return tree.copy()
 
     @lru_cache(maxsize=2)
     def _tree(self, revision):
@@ -97,6 +118,10 @@ class PublicGitHub:
 
     def source(self, revision, path):
         self.authorize()
+        if path == "data/catalog.json" and revision in self.catalogue_blobs:
+            blob = self.catalogue_blobs[revision]
+            return self.metadata("--method", "GET", "-H", "Accept: application/vnd.github.raw+json",
+                                 f"repos/{UPSTREAM}/git/blobs/{blob}", source=True)
         return self._source(UPSTREAM, sha(revision), path)
 
     def catalogue_source(self, commit, path):
@@ -145,9 +170,11 @@ class PublicGitHub:
         key = (number, base, head, count)
         if key in self.cache:
             return self.cache[key]
-        conn = row["files"]
-        check(conn and conn["totalCount"] == count, "Incomplete file connection.")
-        nodes = conn["nodes"]
+        nodes = []
+        if "files" in row:
+            conn = row["files"]
+            check(conn and conn["totalCount"] == count, "Incomplete file connection.")
+            nodes = conn["nodes"]
         if len(nodes) == count and all(f["changeType"] != "RENAMED" for f in nodes):
             files = [dict(filename=f["path"], status=f["changeType"].lower()) for f in nodes]
         else:
@@ -164,9 +191,12 @@ class PublicGitHub:
             "Duplicate paths or missing rename evidence.")
         return files
 
-    def pulls(self, revision):
+    def pulls(self, revision, *, path=None):
         check(self.revision() == revision, "Upstream revision changed.")
-        if self.cache_path is not None:
+        if path is not None:
+            from .problem_inventory import scoped_pairs
+            pairs = scoped_pairs(self, path)
+        elif self.cache_path is not None:
             pairs = cached_inventory(self, self.cache_path)
         else:
             rows = self.index(True)

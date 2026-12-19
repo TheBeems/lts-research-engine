@@ -1,0 +1,87 @@
+"""Best-effort problem discovery. Never cache a negative search or a PR's current state."""
+from contextlib import closing
+import re
+import sqlite3
+
+from .config import check, parse
+from .inventory_cache import DETAILS, changed_files, identity
+from .ledger import canonical, digest
+from .verification import UPSTREAM, positive
+
+PAGE = 100
+MAX_HITS = 300
+
+
+def coverage(path):
+    match = re.fullmatch(r"(?:proofs|statements)/([A-Za-z0-9_][A-Za-z0-9_.-]{0,199})\.lean", path)
+    check(match and ".." not in path, "Invalid problem search path.")
+    return dict(scope="problem-v1", node=match[1], states="all", batches="indexed-mentions",
+                completeSearch=True, exhaustive=False)
+
+
+def search(client, node):
+    # Include closed and merged PRs and batch file lists in descriptions and verdict comments.
+    query = f'repo:{UPSTREAM} is:pr in:title,body,comments "{node}"'
+    numbers = set()
+    total = None
+    while total is None or len(numbers) < total:
+        client.authorize()
+        result = client.metadata("--method", "GET", "search/issues", "-f", "q="+query,
+                                 "-F", f"per_page={PAGE}", "-F", f"page={len(numbers)//PAGE+1}",
+                                 "-f", "sort=created", "-f", "order=asc")
+        count, items = result["total_count"], result["items"]
+        check(result["incomplete_results"] is False and type(count) is int and 0 <= count <= MAX_HITS
+              and (total is None or count == total) and isinstance(items, list)
+              and len(items) == min(PAGE, count-len(numbers)), "Incomplete or excessive problem PR search.")
+        total = count
+        for item in items:
+            n = item["number"]
+            check(positive(n) and n not in numbers and
+                  item["pull_request"]["url"] == f"https://api.github.com/repos/{UPSTREAM}/pulls/{n}",
+                  "Duplicate or foreign problem PR.")
+            numbers.add(n)
+    return sorted(numbers)
+
+
+def _rows(client, numbers):
+    rows = []
+    for offset in range(0, len(numbers), DETAILS):
+        group = numbers[offset:offset+DETAILS]
+        client.authorize()
+        batch = changed_files(group, client.metadata, paths=False)
+        check(len(batch) == len(group), "Missing problem PRs.")
+        for n, row in zip(group, batch):
+            check(row and row["number"] == n and positive(row["changedFiles"])
+                  and row["changedFiles"] <= 3000, "Incomplete problem PR details.")
+            rows.append(dict(identity(row), changedFiles=row["changedFiles"]))
+    return rows
+
+
+def scoped_pairs(client, path):
+    node = coverage(path)["node"]
+    numbers = search(client, node)
+    if not numbers:
+        return []
+    rows = _rows(client, numbers)
+    pairs = []
+    # Use a separate table in the existing public cache. Commit only stable comparisons.
+    with closing(sqlite3.connect(client.cache_path or ":memory:")) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS comparisons (key TEXT PRIMARY KEY, body BLOB, sha TEXT)")
+        pending = []
+        for row in rows:
+            key = digest(canonical([UPSTREAM, row["number"], row["baseRefOid"], row["headRefOid"],
+                                    row["changedFiles"]]))
+            hit = db.execute("SELECT body,sha FROM comparisons WHERE key=?", (key,)).fetchone()
+            if hit:
+                raw, checksum = hit
+                check(digest(key.encode()+raw) == checksum, "Damaged PR comparison cache.")
+                files = parse(raw)
+            else:
+                files = client.files(row)
+                raw = canonical(files)
+                pending.append((key, raw, digest(key.encode()+raw)))
+            check(isinstance(files, list) and len(files) == row["changedFiles"], "Missing changed paths.")
+            pairs.append((row, files))
+        check(_rows(client, numbers) == rows, "Problem PR changed during screening.")
+        db.executemany("INSERT OR REPLACE INTO comparisons VALUES(?,?,?)", pending)
+    return pairs

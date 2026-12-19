@@ -93,17 +93,18 @@ def source_material(public, github, name, problem):
                           title=text(problem["title"]), license=text(problem["license"]))).decode()
 
 
-def collect(public, github, ranked, revision, blobs, started, *, inventory=None, limit=None):
+def collect(public, github, ranked, revision, blobs, started, *, check_root=None, limit=None):
     from .collector import CAP
     ranked = [name for name in ranked if f"statements/{name}.lean" not in blobs and f"proofs/{name}.lean" not in blobs]
     rejected = []
     if not ranked:
         return None, rejected, 0
-    pulls = github.pulls(revision) if inventory is None else inventory()
     for name in ranked[:CAP if limit is None else limit]:
         key = "statements/" + name
         path = key + ".lean"
         try:
+            if check_root:
+                check_root(name)
             problem = public.problem(name)
             check_problem(problem, name)
             desk = public.board(name, revision)
@@ -121,8 +122,9 @@ def collect(public, github, ranked, revision, blobs, started, *, inventory=None,
             row = dict(id=key, revision=revision, source=dict(path=problem["ref"]),
                        declaration=statements.namespace(name)+".main", statement=statement, definitions=definitions,
                        status="open", origin="original", children=[], signals=[], evidence=problem["ref"])
+            pulls = github.pulls(revision, path=path)
             record = dict(revision=revision, repository=UPSTREAM, mainPresent=False, desk=desk,
-                          assumptions=statement, coverage=dict(open=True, closed=True, merged=True, batches=True),
+                          assumptions=statement, coverage=screen.problem_coverage(path),
                           pulls=pulls, total=len(pulls))
             packet = intake.assemble(revision, {1: [row]}, 1, {key: record}, started)
             graph = Graph(packet["snapshot"])

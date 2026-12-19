@@ -186,8 +186,9 @@ class Automatic:
         key, rev = self.row["id"], self.row["revision"]
         packet = self.evidence["screen"]
         github = PublicGitHub(access, cache_path=local(self.root, "workspace/public-pr-v1.sqlite"))
-        pulls = github.pulls(rev)
-        packet["inventories"][key].update(pulls=pulls, total=len(pulls))
+        path = screen.contribution_path(key)
+        pulls = github.pulls(rev, path=path)
+        packet["inventories"][key].update(pulls=pulls, total=len(pulls), coverage=screen.problem_coverage(path))
         desk = self.public
         if self.statement:
             from .statement_sources import check_problem, source_material

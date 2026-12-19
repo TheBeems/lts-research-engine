@@ -49,7 +49,7 @@ class GitHub:
         assert (revision, path) == (FC, "Example.lean")
         return "theorem tiny : True := by trivial"
 
-    def pulls(self, revision):
+    def pulls(self, revision, *, path):
         assert revision == MAIN
         return []
 
@@ -135,12 +135,48 @@ class Collection(unittest.TestCase):
         self.assertEqual(result["packet"]["candidateOrder"], [KEY])
         self.assertFalse(self.dest.exists())
 
-    def test_mixed_screening_shares_inventory_and_respects_both_exclusions(self):
+    def test_search_coverage_bound_to_exact_path(self):
+        packet = self.collect(stage=False)["packet"]
+        coverage = packet["inventories"][KEY]["coverage"]
+        self.assertEqual(coverage["node"], "example.R1.H1")
+        self.assertFalse(coverage["exhaustive"])
+        coverage["node"] = "example.R1.H2"
+        with self.assertRaisesRegex(ConfigError, "coverage"):
+            managed.choose(self.root, self.run_data, None, packet)
+
+    def test_wiki_lag_only_for_other_problems(self):
+        public, github = Sources(), GitHub()
+        public.revision = lambda: (FC, "old")
+        original = github.tree(MAIN)
+        path = "proofs/other.lean"
+        github.tree = lambda rev: {**original, path: MAIN}
+        github.added_proofs = lambda old, new: {path}
+        self.assertEqual(self.collect(public, github, target=KEY)["target"], KEY)
+        path = "proofs/example.R1.H2.lean"
+        with self.assertRaisesRegex(ConfigError, "behind on this problem"):
+            self.collect(public, github, target=KEY)
+
+    def test_quick_wins_skips_only_strictly_lower_tier(self):
+        public, github = Sources(), GitHub()
+        self.run_data["searchStrategy"] = "quick-wins"
+        self.run_data["missingInputs"] = []
+        with patch.object(collector, "CAP", 1), patch.object(public, "atlas", wraps=public.atlas) as atlas:
+            result = self.collect(public, github, stage=False)
+            self.assertEqual(result["target"], "catalogue/example")
+            self.assertTrue(result["catalogueOnly"])
+            atlas.assert_not_called()
+            result = self.collect(public, github, stage=False, exclude={"catalogue/example"})
+            self.assertEqual(result["target"], KEY)
+            atlas.assert_called_once()
+
+    def test_mixed_screening_scopes_each_inventory_and_respects_both_exclusions(self):
         from tests.test_statements import Sources as Both, PATH
         github = GitHub()
         with patch.object(github, "pulls", wraps=github.pulls) as inventory:
             result = self.collect(Both(), github, mixed=True, stage=False)
-            inventory.assert_called_once_with(MAIN)
+            self.assertEqual([c.kwargs["path"] for c in inventory.call_args_list],
+                             ["proofs/example.R1.H1.lean", PATH])
+            self.assertTrue(all(c.args == (MAIN,) for c in inventory.call_args_list))
         self.assertEqual(result["status"], "choice")
         proof, statement = (result["options"][kind] for kind in ("proof", "statement"))
         self.assertEqual((proof["target"], statement["target"]), (KEY, PATH[:-5]))

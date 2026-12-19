@@ -2,7 +2,6 @@
 from argparse import Namespace
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from functools import cached_property
 from http.client import HTTPException
 from pathlib import Path
 import re
@@ -27,7 +26,7 @@ UNAVAILABLE = (ConfigError, OSError, HTTPException, KeyError, TypeError, Unicode
 
 @dataclass(frozen=True)
 class _Capture:
-    """One pinned inventory, loaded only when a candidate needs screening."""
+    """One pinned revision shared by the problem-specific checks."""
     pool: ThreadPoolExecutor
     public: PublicEvidence
     github: object
@@ -36,10 +35,12 @@ class _Capture:
     started: float
     guides: dict
     wiki: tuple
+    additions: set
 
-    @cached_property
-    def pulls(self):
-        return self.pool.submit(self.github.pulls, self.revision)
+    def check_root(self, root):
+        for path in self.additions:
+            node = path[len("proofs/"):-len(".lean")]
+            check(node != root and not node.startswith(root+"."), "Wiki behind on this problem.")
 
 
 def local_prior(root, run, graph, packet, key):
@@ -120,8 +121,9 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
         revision = screen.sha(github.revision())
         blobs = github.tree(revision)
         wiki = wiki_pin.result()
-        check(wiki[0] == revision, "Wiki and upstream main revisions differ.")
-        capture = _Capture(pool, public, github, revision, blobs, started, guides, wiki)
+        additions = set() if wiki[0] == revision else github.added_proofs(wiki[0], revision)
+        check(additions <= blobs.keys(), "Wiki comparison disagrees with pinned tree.")
+        capture = _Capture(pool, public, github, revision, blobs, started, guides, wiki, additions)
         if statements.requested(target):
             result = _statement(capture, names, target)
         else:
@@ -148,7 +150,7 @@ def _statement(capture, names, target, limit=CAP, mixed=False):
     from .statement_sources import collect
     public, github, revision, blobs = capture.public, capture.github, capture.revision, capture.blobs
     candidate, rejected, size = collect(public, github, names, revision, blobs, capture.started,
-                                        inventory=lambda: capture.pulls.result(), limit=limit)
+                                        check_root=capture.check_root, limit=limit)
     if not candidate:
         return dict(status="blocked", target=target, revision=revision, rejected=rejected, pool=size,
                     reason="No eligible unformalized question with complete source evidence.")
@@ -185,23 +187,34 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
     public, github, revision, blobs = capture.public, capture.github, capture.revision, capture.blobs
     pool, started, guides, wiki = capture.pool, capture.started, capture.guides, capture.wiki
     known, extras, fc_commit = catalogue(github, revision, blobs)
+    # Every Quick Wins catalogue candidate outranks every atlas leaf. Avoid paging
+    # the lower tier only when it cannot affect any of the available screening slots.
+    leading = []
+    if not target and run["searchStrategy"] == "quick-wins":
+        leading = [(r, n) for r, n in rank_pool(run, [], known, blobs, extras)
+                   if key_for(r, n, known) not in exclude]
+    catalogue_only = len(leading) >= limit
     try:
-        atlas = [] if target else public.atlas()
+        atlas = [] if target or catalogue_only else public.atlas()
     except UNAVAILABLE:
         if not mixed:
             raise
         return dict(status="blocked", target=None, revision=revision, rejected=[], reason="Proof atlas unavailable.")
-    ranked = [locate(target, known, extras)] if target else rank_pool(run, atlas, known, blobs, extras)
-    if not target and exclude:
-        ranked = [(r, n) for r, n in ranked if key_for(r, n, known) not in exclude]
+    if target:
+        ranked = [locate(target, known, extras)]
+    elif catalogue_only:
+        ranked = leading
+    else:
+        ranked = [(r, n) for r, n in rank_pool(run, atlas, known, blobs, extras)
+                  if key_for(r, n, known) not in exclude]
     if not ranked:
         return dict(status="blocked", target=None, revision=revision, rejected=[], reason="No eligible proof candidates.")
-    pulls = capture.pulls
     rows, assumptions, frontiers, details, records, rejected = {}, {}, {}, {}, {}, []
     selected = None
     order = [key_for(r, n, known) for r, n in ranked[:limit]]
     atlas_nodes = {item["node"] for item in atlas}
     for (root_id, node), key in zip(ranked[:limit], order):
+        capture.check_root(root_id)
         if root_id not in frontiers:
             dossier = pool.submit(public.dossier, root_id)
             frontier = pool.submit(public.frontier, root_id)
@@ -231,9 +244,10 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         active = [leaf["node"] for leaf in frontiers[root_id]["leaves"]
                   if leaf["node"] == node and leaf["claim"]]
         desk["matches"].extend(active)
-        inventory = pulls.result()
-        records[key] = dict(revision=revision, repository=UPSTREAM, mainPresent=screen.proof_path(key) in blobs,
-                            coverage=dict(open=True, closed=True, merged=True, batches=True),
+        path = screen.proof_path(key)
+        inventory = github.pulls(revision, path=path)
+        records[key] = dict(revision=revision, repository=UPSTREAM, mainPresent=path in blobs,
+                            coverage=screen.problem_coverage(path),
                             total=len(inventory), pulls=inventory, desk=desk, assumptions=assumptions[key])
         packet = intake.assemble(revision, {1: list(rows.values())}, 1, records, started)
         graph, pin = Graph(packet["snapshot"]), fingerprint(packet["snapshot"])
@@ -263,7 +277,8 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
     prior = local_prior(root, run, graph, packet, selected)
     obligations = managed.tree_test(graph, selected)
     result = dict(status="prepared", target=selected, revision=revision, pin=graph.rows[selected]["pin"],
-                  rejected=rejected, pool=len(ranked), obligations=obligations["unresolved"],
+                  rejected=rejected, pool=len(ranked), catalogueOnly=catalogue_only,
+                  obligations=obligations["unresolved"],
                   firstQuestion=obligations["nextTest"], prior=prior,
                   guides={k: digest(v.encode()) for k, v in guides.items()},
                   public=dict(priorAttemptCoverage={key: item["coverage"]
