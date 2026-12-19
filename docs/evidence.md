@@ -63,3 +63,21 @@ Use the pinned revisions above. The Windows run used CPython 3.14.3, Typer 0.29.
 4. Time five fresh process invocations, twenty in-process CLI dispatches and two hundred encodes per query. Check outputs against the original in every trial. Compare medians. Use a separate fixture for the ready-page regression.
 
 Only aggregate measurements and public references belong in the repository. The captured responses and experiment environment remain outside it.
+
+## Collect current public evidence
+
+From the selected private Research project, use `lts-research prepare --target EXACT_ID_OR_PATH` for an assignment. The command can resolve a catalogue declaration, a registered problem ID, a dotted reduction step or its graph path. Use `lts-research prepare` for discovery with One Proof Away or Quick Wins. The command ranks the complete source pool for these strategies before screening up to five paths. For strategies requiring evidence outside these sources, supply an exact assignment or use the existing managed evidence route with verified strategy inputs.
+
+For an assignment from Wiki Frontier or Wiki Reuse, also pass `--origin wiki-frontier` or `--origin wiki-reuse`. The command reports the held assignment without staging a packet.
+
+The collector reads the current public protocol and Wiki guide, pins GitHub main and checks that the Wiki build matches. It compares pinned declarations and definitions, including parents and siblings, against the Wiki dossier, checks desk state and compares actual PR paths across open, closed and merged submissions including batches. It reads the local Vault only for exact-target history. Public searches use the public declaration or problem ID. Prior-attempt replies without structured pagination are marked unconfirmed. Reusable lemma hits are leads until their stated assumptions and applicability have been independently reviewed.
+
+A successful result identifies the exact revision and target, rejected candidates, remaining obligations and the first question. The validated packet is staged atomically at `workspace/current.json` and supporting public evidence stays in the private project. A revision mismatch, incomplete screening or expired capture blocks preparation. Active desk notes can require review. Read the resulting evidence before starting. Use the already-authorized managed or isolated start flow when ready.
+
+The collector uses read-only public requests. It opens no lease and starts no session. Use `--subject physics` or `--subject biology` for the official verifier handoff. Subject-specific research and biology's exact prior-submission review continue through their existing routes. Managed controllers can call `lts_research.collector.prepare(..., stage=False)` for the same packet in memory.
+
+### Cold inventory and recovery
+
+The collector saves public PR pages in `workspace/public-pr-v1.sqlite` under the private project. Pages are ordered by creation time. Each checkpoint binds file names and counts to the exact PR number, base and head. A later preparation reloads completed pages, reads the tail again and rechecks every identity, state, cursor boundary and total. Changed pages require fresh paths. A missing page, expired refresh or upstream drift leaves novelty unknown. Repeat preparation within the approved budget. Never hand-edit the cache to make screening pass.
+
+A read-only metadata sample returned 291,383 PRs. The initial historical file scan can span many invocations. A 100-row request with file data failed on the oldest page. A 25-row request and two compact identity pages succeeded. These are schema and transport samples. Completion of a full live refresh within the five-minute freshness window is unverified. No research session was started.

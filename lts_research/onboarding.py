@@ -6,7 +6,7 @@ import sqlite3
 import sys
 import tempfile
 
-from . import native, project
+from . import native, project, shared
 from .catalogue import SQLite, build
 from .skill_files import installed as skills
 from .config import check, fields, parse
@@ -17,6 +17,11 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=True)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+GUIDED = {
+    "AGENTS.md": "65afd570fd01411b455b7f62bf026322768b7340ead5341e64327853227f07bd",
+    ".agents/skills/lts-research/SKILL.md": "22bc0de8d616d1bb94b42f1fc833da2dfc494fdf5c730a5631af9b1ada6905d2",
+    ".agents/skills/lts-install/SKILL.md": "ca57ed39c76e5db3dbcf93f6816b58d3f7c1254407afd3703cb6e4f1a64258e8",
+}
 PREVIOUS = {
     ".agents/skills/lts-research/SKILL.md": "c1a60a398dae4c208265b61830fa53a3a51da2106fbebaecdbad068a80c13774",
     ".agents/skills/lts-install/SKILL.md": "3e05a9daf08d695ec660d4c98e7eb0edc4503a357f33113b65eb27bafcf9b890",
@@ -134,6 +139,50 @@ def install(root, changes, pages=None, preview=False):
     return result
 
 
+def migration_plan(source, changes):
+    """Resolve the saved selection without running the old interpreter or migrating its DB."""
+    project.local(source, ".lts/settings/settings.sqlite3")
+    with Store(source/".lts/settings", readonly=True) as db:
+        check(db.db.execute("SELECT 1 FROM selection WHERE id=1").fetchone(), "Missing project selection.")
+        run = db.bind({})
+        team = db.get("team", run["teamId"])
+        profile = db.get("profile", run["profileId"])
+    current = policy(source)
+    proposed = validate(current | changes)
+    hint = project.local(source, ".lts/interpreter.txt")
+    old = hint.read_text("utf8").strip() if hint.is_file() else None
+    files = {k: v.encode() for k, v in native.files_for(team["settings"]).items()}
+    config = project.local(source, native.CONFIG)
+    connected = bool(old and config.is_file() and config.read_bytes() ==
+                     files[native.CONFIG] + native.server_config(old).encode())
+    if connected:
+        check(native.compatible(run["permissions"]), "Incompatible MCP grants.")
+        files[native.CONFIG] += native.server_config().encode()
+    files.update(skills())
+    files["AGENTS.md"] = project.GUIDE.read_text("utf8").encode()
+    conflicts, generated = [], {}
+    for name, content in files.items():
+        path = project.local(source, name)
+        before = digest(path.read_bytes()) if path.is_file() else None
+        after = digest(content)
+        recognized = before == after or (name == native.CONFIG and connected) or any(
+            name in table and before == table[name] for table in (OLD, PREVIOUS, GUIDED))
+        if path.exists() and not recognized:
+            conflicts.append(name)
+        generated[name] = dict(before=before, after=after, changed=before != after)
+    for path in project.local(source, ".codex/agents").glob("*.toml"):
+        if path.relative_to(source).as_posix() not in files:
+            conflicts.append(path.relative_to(source).as_posix())
+    saved = dict(profile=profile, team=team, permissions=run["permissions"],
+                 mode=run["researchMode"], strategy=run["searchStrategy"],
+                 archive=shared.config(source), mcpRegistered=connected)
+    preview = dict(before=dict(saved, policy=current, interpreter=old),
+                   after=dict(saved, policy=proposed, interpreter=sys.executable),
+                   policySource="saved" if project.local(source, POLICY).exists() else "legacy",
+                   generated=generated, excluded=[".venv"])
+    return files, conflicts, preview
+
+
 def upgrade(source, destination, changes, apply):
     """Side-by-side migration. Source is the closed, immediately reusable rollback copy."""
     source = project.project_root(source)
@@ -142,19 +191,14 @@ def upgrade(source, destination, changes, apply):
           and not any((d/".git").exists() or (d/".lts/project.json").exists() for d in dest.parents),
           "Choose an unused private destination outside the source.")
     marker = parse(project.local(source, ".lts/project.json").read_bytes())
-    check(marker["version"] == 1 and marker["guide"] == digest(project.local(source, "AGENTS.md").read_bytes()),
-          "Source guide and project marker disagree.")
+    check(marker["version"] == 1, "Unsupported project marker.")
     require_closed(source)
-    prefs = policy(source) if project.local(source, POLICY).exists() else DEFAULT
-    prefs = validate(prefs | changes)
-    files = skills() | {"AGENTS.md": project.GUIDE.read_text("utf8").encode()}
-    conflicts = []
-    for name, content in files.items():
-        path = project.local(source, name)
-        if path.exists() and digest(path.read_bytes()) not in (digest(content), OLD.get(name), PREVIOUS.get(name)):
-            conflicts.append(name)
+    files, conflicts, preview = migration_plan(source, changes)
+    if marker["guide"] != preview["generated"]["AGENTS.md"]["before"] and "AGENTS.md" not in conflicts:
+        conflicts.append("AGENTS.md")
+    prefs = preview["after"]["policy"]
     result = dict(applied=False, destination=str(dest), policy=prefs, conflicts=conflicts,
-                  rollback=str(source), managed=sorted(files))
+                  rollback=str(source), managed=sorted(files), preview=preview)
     if not apply or conflicts:
         return result
     # Reject redirected descendants before copying any private material.
@@ -166,6 +210,7 @@ def upgrade(source, destination, changes, apply):
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         stage = Path(tmp)/"upgrade"
         shutil.copytree(source, stage, ignore=ignore)
+        check(migration_plan(stage, changes)[2] == preview, "Project changed during copy.")
         for name, content in files.items():
             path = project.local(stage, name)
             path.parent.mkdir(parents=True, exist_ok=True)

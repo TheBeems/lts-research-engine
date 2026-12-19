@@ -16,7 +16,7 @@ def resolve(graph, assigned):
     if not assigned or assigned in graph.rows:
         return assigned
     hits = [key for key, row in graph.rows.items()
-            if assigned in (".".join(key.split("/")[1:]), row["declaration"])]
+            if assigned in (".".join(key.split("/")[1:]), screen.proof_path(key), row["declaration"])]
     check(len(hits) == 1, "Missing or ambiguous assignment. Supply the exact path.")
     return hits[0]
 
@@ -49,9 +49,22 @@ def tree_test(graph, key):
                 verified=False)
 
 
+def pool_for(graph, run, assigned, packet):
+    pool = rank(graph, run, assigned, **packet.get("context", {}))
+    if "candidateOrder" in packet and assigned is None:
+        order = packet["candidateOrder"]
+        allowed = {row["id"]: row for row in pool["candidates"] if row["progress"] == "open"}
+        check(isinstance(order, list) and 1 <= len(order) <= 5 and len(set(order)) == len(order)
+              and set(order) == set(packet["inventories"]) <= graph.rows.keys()
+              and type(packet.get("poolSize")) is int and packet["poolSize"] >= len(order),
+              "Invalid screened candidate order.")
+        pool["candidates"] = [allowed[name] for name in order if name in allowed]
+    return pool
+
+
 def choose(root, run, assigned, packet):
     fields(packet, ("snapshot", "inventories", "assumptions", "main", "desk", "observedAt"),
-           ("context",))
+           ("context", "candidateOrder", "poolSize"))
     graph = Graph(packet["snapshot"])
     pin = fingerprint(packet["snapshot"])
     check(graph.complete and screen.sha(packet["main"]) == graph.revision,
@@ -60,7 +73,7 @@ def choose(root, run, assigned, packet):
     key = resolve(graph, assigned)
     context = packet.get("context", {})
     fields(context, (), ("owner", "priority"))
-    pool = rank(graph, run, key, **context)
+    pool = pool_for(graph, run, key, packet)
     check(not pool["missing"], "Supply missing ranking evidence.")
     path = save_input(root, "target", dict(snapshot=packet["snapshot"], sha256=pin))
     rejected = []
@@ -86,7 +99,8 @@ def choose(root, run, assigned, packet):
         assumptions = text(packet["assumptions"].get(name))
         inventory = save_input(root, "inventory", evidence)
         decision = dict(target=name, snapshot=path, inventory=inventory)
-        return decision, dict(rejected=rejected, assumptions=assumptions, screen=result, pool=len(pool["candidates"]),
+        return decision, dict(rejected=rejected, assumptions=assumptions, screen=result,
+                              pool=packet.get("poolSize", len(pool["candidates"])),
                               desk=fingerprint(desk), firstTest=tree_test(graph, name))
     return None, dict(rejected=rejected, pool=len(pool["candidates"]), action="close-screening-stop")
 

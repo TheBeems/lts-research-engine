@@ -5,7 +5,6 @@ from . import managed, sessions
 from .config import check, parse
 from .effort_probe import allowance
 from .ledger import canonical
-from .planning import rank
 from .project import local
 from .skill_files import markdown
 from .targets import Graph, text
@@ -39,7 +38,7 @@ def conduct(root, db, data, archive_authorized, emit, connector=None):
     assigned = managed.resolve(graph, data["target"])
     run = db.bind({})
     if not assigned:
-        pool = rank(graph, run, **packet.get("context", {}))
+        pool = managed.pool_for(graph, run, None, packet)
         check(not pool["missing"], "Supply missing ranking evidence before opening the lead.")
     prefs = data["policy"]
     model, effort = data["lead"]["model"], data["lead"]["reasoningEffort"]
