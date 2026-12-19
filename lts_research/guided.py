@@ -15,6 +15,11 @@ SUBJECTS = ("math", "physics", "biology")
 
 
 def commands(groups):
+    trial = groups.add_parser("trial", help="rehearse a first assignment without external calls")
+    trial.add_argument("--target")
+    entry = groups.add_parser("next", help="resolve the first action in this chat without starting a model")
+    entry.add_argument("--target")
+    groups.add_parser("local-only", help="record a declined GitHub Vault offer")
     for name in ("install", "upgrade", "configure"):
         cmd = groups.add_parser(name, help={"install": "prepare an isolated research project",
                                           "upgrade": "preview a side-by-side upgrade",
@@ -213,10 +218,23 @@ def execute(args):
         changes["publicSubmission"] = args.public_submission == "enabled"
     if group == "install":
         check(args.project is None, "Use install DIRECTORY.")
-        emit(setup.install(args.directory, changes, args.pages, args.preview))
+        from .journey import OFFER, vault
+        result = setup.install(args.directory, changes, args.pages, args.preview)
+        result["githubVault"] = (dict(choice="ask", question=OFFER) if args.preview and not args.directory.exists()
+                                 else vault(Path(result["project"])))
+        emit(result)
         return 0
     root = project.project_root(args.project or Path.cwd())
     check(project.local(root,".lts/project.json").is_file(), "Open the private project or use install DIRECTORY.")
+    if group == "trial":
+        from .trial import run
+        check(args.target is None or args.target.strip(), "Supply an exact target.")
+        emit(run(root, args.target))
+        return 0
+    if group in ("next", "local-only"):
+        from .journey import local_only, route
+        emit(route(root, args.target) if group == "next" else local_only(root))
+        return 0
     if group == "upgrade":
         result = setup.upgrade(root, args.directory, changes, args.apply)
         emit(result)

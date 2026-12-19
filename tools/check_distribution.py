@@ -72,7 +72,10 @@ def check(stage, launchers):
     install = [*entry("lts-research"), "install", "guided", "--tokens", "65000"]
     assert json.loads(call(*install))["created"] and not json.loads(call(*install))["created"]
     ready = json.loads(call(*guided, "ready"))
-    assert ready["policy"]["publicSubmission"] and not ready["publicAuthorized"]
+    assert not ready["policy"]["publicSubmission"] and not ready["publicAuthorized"]
+    assert json.loads(call(*guided, "next"))["action"] == "trial"
+    assert json.loads(call(*guided, "trial"))["simulation"]["passed"]
+    assert json.loads(call(*guided, "next"))["action"] == "settings"
     assert ready["status"] == "awaiting-host" and ready["profile"] == "Research"
     assert ready["team"] == "Research Five"
     assert len(list((stage/"guided/.codex/agents").glob("*.toml"))) == 4

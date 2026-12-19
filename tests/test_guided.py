@@ -63,13 +63,46 @@ class Guided(unittest.TestCase):
             self.assertEqual(main(list(map(str, args))), expected, err.getvalue())
             return json.loads(out.getvalue()) if out.getvalue() else None
 
+    def test_offline_trial_never_runs_the_assignment(self):
+        setup.install(self.root, self.opts)
+        args = ("--project", self.root)
+        with patch("subprocess.Popen", side_effect=AssertionError), patch("socket.socket", side_effect=AssertionError):
+            result = self.cli(*args, "trial", "--target", "catalogue/Beta")
+        self.assertTrue(result["simulation"]["passed"])
+        self.assertEqual(result["modelStarts"], 0)
+        self.assertIsNone(setup.last(self.root))
+        nxt = self.cli(*args, "next")
+        self.assertEqual((nxt["action"], nxt["target"]), ("settings", "catalogue/Beta"))
+        with patch.object(setup, "last", return_value={"closed": False}):
+            self.cli(*args, "trial", expected=1)
+
+    def test_failed_trial_retries(self):
+        setup.install(self.root, {})
+        args = ("--project", self.root)
+        with patch("lts_research.trial.simulate", side_effect=ConfigError("failed")):
+            self.cli(*args, "trial", expected=1)
+        self.assertEqual(self.cli(*args, "next")["action"], "trial")
+
+    def test_new_chat_and_vault_choice(self):
+        self.assertEqual(self.cli("install", self.root)["githubVault"]["choice"], "ask")
+        args = ("--project", self.root)
+        data = self.cli(*args, "next", "--target", "catalogue/Alpha")
+        self.assertEqual((data["action"], data["target"]), ("trial", "catalogue/Alpha"))
+        self.assertFalse(data["publicAuthorized"])
+        self.assertEqual(self.cli(*args, "local-only")["choice"], "local")
+        self.assertEqual(self.cli("install", self.root)["githubVault"]["choice"], "local")
+        self.assertFalse((self.root/".lts/shared.json").exists())
+        with patch.object(setup, "last", return_value={"closed": False}):
+            self.assertEqual(self.cli(*args, "next")["action"], "resume-required")
+            self.cli(*args, "local-only", expected=1)
+
     def test_install_default_preview_idempotency_and_policy(self):
         self.cli("install", self.root, "--preview")
         self.assertFalse(self.root.exists())
         self.assertTrue(self.cli("install", self.root)["created"])
         self.assertFalse(self.cli("install", self.root)["created"])
         args = ("--project",self.root)
-        self.assertTrue(self.cli(*args,"doctor")["publication"])
+        self.assertFalse(self.cli(*args,"doctor")["publication"])
         self.assertIn("budget",[c["code"] for c in self.cli(*args,"ready",expected=2)["checks"]])
         self.cli(*args,"configure","--tokens","65000")
         data = self.cli(*args,"ready")
@@ -399,8 +432,8 @@ class Guided(unittest.TestCase):
                                 balance=90,reserve=10,tokens=65000,limit=1,leadTokens=100))
         self.assertIsNone(setup.last(self.root))
 
-    def test_supervised_public_route(self):
-        setup.install(self.root,self.opts)
+    def test_explicit_public_route(self):
+        setup.install(self.root,self.opts | dict(publicSubmission=True))
         raw = b"theorem main : True := trivial\n"
         (self.root/"proofs/alpha.lean").write_bytes(raw)
         spec = dict(owner="example",branch="work/test",head="b"*40,origin="original",
@@ -439,7 +472,7 @@ class Guided(unittest.TestCase):
             handoff(self.root,spec,e,get)
 
     def test_reduction_handoff_requires_separate_path_coverage(self):
-        setup.install(self.root,self.opts)
+        setup.install(self.root,self.opts | dict(publicSubmission=True))
         raw = b"def H1 : Prop := True\ndef H2 : Prop := True\ntheorem main : True := trivial\n"
         path = "reductions/alpha.R1.lean"
         (self.root/"proofs/alpha.R1.lean").write_bytes(raw)

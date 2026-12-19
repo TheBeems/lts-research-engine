@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- New projects start in Research only. Installation offers a private GitHub Vault and new chats check for interrupted sessions before the first trial.
+
 - The managed controller now gives the investigating lead the collected public problem, prior attempts and candidate lemmas. Oversized excerpts are marked, and private history stays local.
 
 - Codex probes use one executable selection rule. Readiness reports exhausted weekly allowance as zero, shows the local reset time and keeps exhausted accounts blocked.
