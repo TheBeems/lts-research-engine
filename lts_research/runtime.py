@@ -26,6 +26,7 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
         policy = guided.apply_limits(data, limits)
         trial = journey.receipt(root)
         run = db.bind({})
+        mixed = host is None and preferences.mixed_discovery(root, run, trial, target)
         if requested(target) and route["delivery"] == "autonomous":
             check(preferences.statement_approval(root, run, trial), "Confirm the expanded statement scope once.")
         key = preferences.binding(root, run, trial, original)
@@ -33,7 +34,7 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
         def current():
             selected = db.bind({})
             receipt = journey.receipt(root)
-            if requested(target) and route["delivery"] == "autonomous":
+            if (mixed or requested(target)) and route["delivery"] == "autonomous":
                 check(preferences.statement_approval(root, selected, receipt), "Statement approval changed.")
             check(preferences.approval(root, selected, receipt) == (route["delivery"], route["periodic"])
                   and preferences.binding(root, selected, receipt, onboarding.policy(root)) == key,
@@ -59,7 +60,7 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
                       notice="Limits are observed between turns."))
             try:
                 return controller._run(root, db, data, emit, collect, partial(connect, roster=roster),
-                                       validate=current, campaign=campaign, periodic=True, deliver=transport)
+                                       validate=current, campaign=campaign, periodic=True, deliver=transport, mixed=mixed)
             finally:
                 if transport:
                     transport.finish()

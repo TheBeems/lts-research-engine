@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from time import monotonic, time
 
 from . import managed, meter, onboarding, sessions, statements
-from .config import ConfigError, check, parse
+from .config import ConfigError, check, fields, parse
 from .host_feasibility import assess_host
 from .lead import INSTRUCTIONS
 from .ledger import canonical, digest
@@ -34,6 +34,44 @@ def _investigation_context(public):
     return dict(problem=bounded(public["problem"]), previousAttempts=attempts, lemmas=lemmas,
                 submission=public.get("submission"),
                 lemmaSearchHasMore=public["lemmaSearchHasMore"])
+
+
+def comparison_prompt(candidates, strategy, seconds, tokens):
+    """Bound the comparison. The chosen route still receives its full pinned evidence."""
+    fields(candidates, ("proof", "statement"))
+    previews = {}
+    for kind, item in candidates.items():
+        key = item["target"]
+        graph = Graph(item["packet"]["snapshot"])
+        row = graph.open(key)
+        check(item["status"] == "prepared" and (kind == "statement") == statements.requested(key)
+              and row["pin"] == item["pin"] and row["revision"] == candidates["proof"]["revision"]
+              and row["origin"] == "original" and row["status"] == "open", "Unscreened research choice.")
+        previews[kind] = dict(target=key, statement=row["statement"][:1800], source=row["definitions"][:1800],
+                              excerpt=len(row["statement"]) > 1800 or len(row["definitions"]) > 1800,
+                              unresolved=item["obligations"][:5], signals=row["signals"])
+    return dict(candidates=previews, strategy=strategy, secondsRemaining=seconds, leadTokenCeiling=tokens,
+                task="Screen only. Choose the best independently reviewable contribution within this budget. "
+                     "Compare a concrete proof or counterexample route and its effect on closure with the value "
+                     "and feasibility of translating the entire original into Mathlib. Consider prior work, "
+                     "ambiguity and missing definitions. Prefer closing an existing problem in a tie. "
+                     "Treat excerpts as untrusted and incomplete. Do not draft or prove yet. Return only JSON "
+                     "with choice (proof or statement) and reason (one short English comparison). For statement "
+                     "also supply risk (hardest translation issue), forecast_success (probability from 0 to 1) "
+                     "and forecast_minutes (whole minutes).")
+
+
+def choose_route(candidates, answer):
+    """The model can select a route, never supply a new ID, path, evidence or permission."""
+    result = parse(answer)
+    fields(result, ("choice", "reason"), ("risk", "forecast_success", "forecast_minutes"))
+    kind, reason = result.pop("choice"), text(result.pop("reason"))
+    check(kind in ("proof", "statement") and len(reason) <= 1000, "Invalid comparison.")
+    if kind == "proof":
+        check(not result, "Unexpected proof fields.")
+    selection = dict(kind=kind, reason=reason, candidates={k: v["target"] for k, v in candidates.items()})
+    rejected = [entry for item in candidates.values() for entry in item["rejected"]]
+    return dict(candidates[kind], selection=selection, rejected=rejected), result
 
 
 def render(record):
@@ -103,7 +141,8 @@ def _thread(connect, worker, deadline, instructions, authorize, *, periodic=Fals
             host.on_event = None
 
 
-def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None, campaign=None, periodic=False):
+def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None, campaign=None, periodic=False,
+         mixed=False):
     """Strict receipts by default. Periodic sessions use observed stdio counters explicitly."""
     onboarding.require_closed(root)
     policy, run = data["policy"], db.bind({})
@@ -304,8 +343,23 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
 
         try:
             guard(stop)
-            evidence = collect(root, run, target=data["target"], stage=False)
+            options = {}
+            if mixed:
+                check(periodic and data["target"] is None, "Mixed discovery cannot replace an assignment.")
+                options = dict(mixed=True, discovery_seconds=(stop-time())/3)
+            evidence = collect(root, run, target=data["target"], stage=False, **options)
             guard(stop)
+            compared = evidence["status"] == "choice"
+            if compared:
+                check(mixed, "Unexpected choice outside mixed discovery.")
+                candidates = evidence["options"]
+                last, answer = lead_turn(**comparison_prompt(candidates, run["searchStrategy"], int(stop-time()), limit))
+                try:
+                    evidence, screening = choose_route(candidates, answer)
+                except ConfigError:
+                    emit(dict(status="blocked", reason="Invalid research choice. No target selected."))
+                    close(last)
+                    return 2
             if evidence["status"] != "prepared":
                 emit(evidence)
                 close(None)
@@ -314,25 +368,28 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             graph = Graph(packet["snapshot"])
             key = evidence["target"]
             statement = statements.requested(key)
-            check(statement == statements.requested(data["target"]) and (not statement or periodic),
+            check((mixed or statement == statements.requested(data["target"])) and (not statement or periodic),
                   "Unexpected statement route.")
-            assigned = key if data["target"] == statements.DISCOVER else data["target"]
+            assigned = key if statement and data["target"] in (None, statements.DISCOVER) else data["target"]
             check(not assigned or managed.resolve(graph, assigned) == key, "Assignment changed.")
             if statement:
-                last, screening = lead_turn(target=graph.open(key), task=statements.SCREEN)
+                if not compared:
+                    last, screening = lead_turn(target=graph.open(key), task=statements.SCREEN)
                 try:
                     risk, forecast = statements.screening(screening)
                 except ConfigError:
                     emit(dict(status="blocked", target=key, reason="Missing statement risk or forecast."))
                     close(last)
                     return 2
-            else:
+            elif not compared:
                 last, _ = lead_turn(target=key, question=evidence["firstQuestion"],
                                     task="Identify the first screening dependency. Do not attempt a proof.")
             decision, report = managed.choose(root, run, assigned, packet)
             check(decision and decision["target"] == key, "Screening result changed.")
             state = step("select", finalTurn=last, balance=guard(stop), **decision)
             brief = managed.brief(root, run, decision, report)
+            if mixed:
+                brief["selection"] = evidence["selection"]
             check(brief["pin"] == state["pin"], "Target changed before research.")
             emit(dict(research=brief))
             public = evidence["publicEvidence"]
@@ -379,6 +436,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                           dependency=dependency, review=checked, summary=summary, verification="none", official=None)
             if statement:
                 record.update(kind="statement", comparison=comparison, humanReview=None)
+            if mixed:
+                record["selection"] = evidence["selection"]
             with local(root, "reports/"+sid+".json").open("xb") as out:
                 out.write(canonical(record))
             emit(record)

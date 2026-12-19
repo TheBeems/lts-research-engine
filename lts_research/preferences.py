@@ -43,6 +43,14 @@ def statement_approval(root, run, trial):
     return saved.get("statements") == fingerprint(dict(binding=saved["binding"], transport="statement-v1"))
 
 
+def mixed_discovery(root, run, trial, target):
+    """Only unassigned periodic rounds with permission for both routes can compare them."""
+    if target is not None or run["searchStrategy"] not in ("one-proof-away", "quick-wins"):
+        return False
+    mode, periodic = approval(root, run, trial)
+    return periodic and (mode == "research-only" or statement_approval(root, run, trial))
+
+
 def confirm(root, db, mode, *, periodic=False):
     onboarding.require_closed(root)
     onboarding.check_install(root)
@@ -97,7 +105,7 @@ def render(data):
              "Independent review required for submission. Paid extra credits and local Lean disabled.",
              "Research only keeps work private. Autonomous permits eligible original individual mathematics PRs.",
              "Periodic Autonomous includes Wiki attempts, desk leases and public fork branches.",
-             "Periodic Autonomous covers proofs, counterexamples and first statements when requested.",
+             "Unassigned periodic rounds compare proof work and first statements within the approved scope.",
              f"Automatic statement delivery approved: {data['statementApproval']}",
              f"Effective delivery {data['delivery']} / confirmation {data['confirmed'] or 'pending'}"]
     for key in ("subjects", "profiles", "teams", "modes", "strategies"):

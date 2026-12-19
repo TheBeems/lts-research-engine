@@ -54,9 +54,17 @@ Codex reads the signed-in weekly allowance before starting a thread, around evid
 
 Budget control is separate from the two submission modes. With **Research only** the periodic controller keeps work private. With **Autonomous** it can register Wiki attempts, acquire desk leases, publish a branch on your existing GitHub fork and open one PR for an independently reviewed original proof, counterexample or first statement. Older local-only Autonomous settings need a fresh confirmation. Confirm again without `--periodic` to require hard host controls.
 
+## Automatic choice of research
+
+Use `lts-research start --auto` without a target. In periodic Codex rounds and campaigns with One Proof Away or Quick Wins, the engine screens both existing problems and new statements. It uses the saved strategy to rank proof work and the unformalized catalogue to find a translation. It screens up to five candidates in total, sharing the pinned revision and PR inventory.
+
+When both routes are available, the lead compares a proof or counterexample with a first statement in its first metered turn. It considers feasibility, closure, translation risk and remaining time and tokens. Closing an existing problem takes priority in a tie. The private report records the candidates and reason. Only the selected target proceeds to research, independent review and any authorized submission.
+
+If one pool is empty or its listing is incomplete, the other can still supply a screened candidate. A changed shared revision, no eligible candidate or an invalid choice prevents delivery. Check `ready --text` for automatic choice. Research only keeps both routes private. Autonomous projects with earlier proof-only approval continue proof work until the expanded scope is confirmed. Exact and pending assignments take precedence.
+
 ## First mathematics statements
 
-Ask the agent to formalize a new LTS statement, or name the exact LTS path. The periodic controller can discover an unformalized question and handle one candidate through submission. An ordinary proof round keeps its existing selection strategy.
+Use `--statements` only to restrict discovery to new statements. For a specific statement, pass its exact LTS path.
 
 ```sh
 lts-research ready --statements --text

@@ -48,6 +48,12 @@ class PublicEvidence:
     def limit(self, seconds):
         self.deadline = monotonic() + seconds
 
+    def require_pages(self, remaining):
+        """Even instantaneous responses cannot bypass the public request interval."""
+        if remaining and self.deadline is not None and self.last is not None:
+            check(self.last + remaining * self.interval < self.deadline,
+                  "Insufficient discovery time for every statement page.")
+
     def permit(self, provider, operation, role):
         access = self.permissions
         route = access["roles"].get(role, {}).get("operations", {}).get(operation, {})

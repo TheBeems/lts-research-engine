@@ -168,14 +168,16 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     observed = observe(root, team["settings"], probe, run["permissions"]["network"], config_blocked, active)
     providers = providers_for(run["permissions"], catalogue,
                               probe=probe and data["subject"] == "math" and not config_blocked and not active)
-    from .journey import receipt
-    from .preferences import approval
-    delivery_mode, periodic = approval(root, run, receipt(root))
-    delivery_mode = delivery_mode or "research-only"
+    from .journey import pending, receipt
+    from .preferences import approval, mixed_discovery, statement_approval
     from .statements import requested
-    from .preferences import statement_approval
-    if requested(data["target"]) and (not periodic or
-            (delivery_mode == "autonomous" and not statement_approval(root, run, receipt(root)))):
+    trial = receipt(root)
+    delivery_mode, periodic = approval(root, run, trial)
+    delivery_mode = delivery_mode or "research-only"
+    target = data["target"] or pending(root, trial)
+    data["mixedDiscovery"] = data["subject"] == "math" and mixed_discovery(root, run, trial, target)
+    if requested(target) and (not periodic or
+            (delivery_mode == "autonomous" and not statement_approval(root, run, trial))):
         add("statement-scope", "blocked", "Statement research requires periodic checks and the selected scope.",
             "Confirm periodic Research only or Autonomous including new statements once after the trial.")
     workers, concurrency, review = roster(run, observations, observed, active, effective["tokens"], periodic=periodic)
@@ -274,6 +276,8 @@ def render(data):
              f"Budget control  {data['budgetControl']}",
              f"Policy source {settings['policySource']}, selection source {settings['selectionSource']}",
              f"Profile source {settings['profile']['source']}, team source {settings['team']['source']}"]
+    if data["mixedDiscovery"]:
+        lines.append("Automatic choice between proof work and first statements.")
     if data["nextAction"] is not None:
         lines.insert(2, f"Next action  {data['nextAction']}")
     uncapped = data["budgetControl"] == "periodic" and settings["effectivePolicy"]["tokens"] is None

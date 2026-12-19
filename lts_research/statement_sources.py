@@ -7,7 +7,7 @@ import re
 from . import intake, screen, statements
 from .config import ConfigError, check, fingerprint
 from .ledger import canonical
-from .public_evidence import DESK
+from .public_evidence import DESK, PublicEvidence
 from .targets import Graph, text
 from .verification import UPSTREAM
 
@@ -61,6 +61,8 @@ def candidates(public, exclude):
         if total is None:
             total = page["total"]
             check(type(total) is int and 0 <= total <= 100000, "Invalid statement pool.")
+            if isinstance(public, PublicEvidence):
+                public.require_pages(max(0, (total-1)//200))
         items = page["items"]
         check(page["total"] == total and isinstance(items, list) and len(items) == min(200, total-len(seen)),
               "Changing or incomplete statement pool.")
@@ -91,14 +93,14 @@ def source_material(public, github, name, problem):
                           title=text(problem["title"]), license=text(problem["license"]))).decode()
 
 
-def collect(public, github, ranked, revision, blobs, started):
+def collect(public, github, ranked, revision, blobs, started, *, inventory=None, limit=None):
     from .collector import CAP
     ranked = [name for name in ranked if f"statements/{name}.lean" not in blobs and f"proofs/{name}.lean" not in blobs]
     rejected = []
     if not ranked:
         return None, rejected, 0
-    pulls = github.pulls(revision)
-    for name in ranked[:CAP]:
+    pulls = github.pulls(revision) if inventory is None else inventory()
+    for name in ranked[:CAP if limit is None else limit]:
         key = "statements/" + name
         path = key + ".lean"
         try:

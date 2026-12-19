@@ -3,7 +3,7 @@ from hashlib import sha1
 import unittest
 from unittest.mock import patch, Mock
 
-from lts_research import automatic, collector, preferences, preflight, runtime, statements, statement_sources as sources
+from lts_research import automatic, collector, preferences, preflight, runtime, statements, statement_sources as sources, trial
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical, digest
 from tests import test_automatic as proof, test_evidence_collection as evidence
@@ -31,7 +31,8 @@ class Sources(evidence.Sources):
         return dict(protocol=proof.GUIDE)
 
     def problem(self, node):
-        assert node == NAME
+        if node != NAME:
+            return super().problem(node)
         return dict(id=node, kind="unformalized", lean="", decl="", file="", solution=None, liveAgents=0,
                     steps=[], ref=statements.reference(node), title="Twice", license="synthetic",
                     statement="Every natural is at most its double.", pending=False, solved=False, claimed=False)
@@ -80,10 +81,10 @@ class StatementDelivery(unittest.TestCase):
             return result
         self.lead.turn = turn
 
-    def prepare(self, root, run, *, target, stage, public=None):
+    def prepare(self, root, run, *, target, stage, public=None, **options):
         if public:
             public.interval = 0
-        return PREPARE(root, run, target=target, stage=stage, github=evidence.GitHub(), public=self.sources)
+        return PREPARE(root, run, target=target, stage=stage, github=evidence.GitHub(), public=self.sources, **options)
 
     def request(self, host, endpoint, *, query=None, attempt=None):
         if endpoint == "next":
@@ -117,6 +118,66 @@ class StatementDelivery(unittest.TestCase):
         self.assertEqual(events[-2]["target"], PATH[:-5])
         self.assertEqual(len(self.reviewer.prompts), 2)
         self.assertFalse(self.wiki or self.posts or self.desk)
+
+    def unassigned(self, choice, mode="autonomous"):
+        trial.run(self.root, None)
+        self.cli("confirm", "--delivery", mode, "--periodic")
+        original = self.lead.turn
+
+        def turn(*args):
+            result = original(*args)
+            if result["id"] == "1" and "candidates" in parse(args[3]):
+                extra = parse(result["answer"]) if choice == "statement" else {}
+                result["answer"] = canonical(dict(choice=choice, reason="Private screening decision", **extra)).decode()
+            return result
+        self.lead.turn = turn
+
+    def test_auto_compares_then_submits_only_statement(self):
+        self.unassigned("statement")
+        self.assertTrue(self.cli("ready")[0]["mixedDiscovery"])
+        events = self.cli("start", "--auto")
+        self.assertEqual(len(self.lead.prompts), 3)
+        decision = events[-3]["selection"]
+        self.assertEqual(decision["candidates"], dict(proof=evidence.KEY, statement=PATH[:-5]))
+        self.assertEqual(decision["kind"], "statement")
+        self.assertEqual(events[-2]["delivery"]["pr"], 7)
+        self.assertEqual([item["target"] for item in self.wiki], [NAME, NAME])
+        self.assertNotIn(decision["reason"], str([self.wiki, self.posts, self.reviewer.prompts]))
+        self.assertNotIn(evidence.KEY, self.reviewer.prompts[0])
+
+    def test_auto_can_choose_proof_with_both_available(self):
+        self.unassigned("proof", "research-only")
+        self.answer = "Private test of the exact proof goal"
+        events = self.cli("start", "--auto")
+        self.assertEqual(events[-2]["selection"]["kind"], "proof")
+        self.assertEqual(events[-1]["target"], evidence.KEY)
+        self.assertNotIn("Correction includes zero", self.reviewer.prompts[0])
+        self.assertFalse(self.posts or self.desk or self.wiki)
+
+    def test_invalid_choice_cannot_inject_assignment(self):
+        self.unassigned("statements/mo-999.lean")
+        events = self.cli("start", "--auto", expected=2)
+        self.assertEqual(events[-2]["status"], "blocked")
+        self.assertTrue(events[-1]["closed"])
+        self.assertFalse(self.posts or self.desk or self.wiki or self.reviewer.started)
+
+    def test_old_proof_approval_does_not_enter_statement_discovery(self):
+        self.unassigned("statement")
+        path = self.root/preferences.CONFIRMATION
+        path.write_bytes(canonical(dict(binding=parse(path.read_bytes())["binding"])))
+        self.assertFalse(self.cli("ready")[0]["mixedDiscovery"])
+        with patch.object(self.sources, "json", side_effect=AssertionError("Unexpected source read")), \
+                patch.object(automatic.Automatic, "begin", side_effect=ConfigError("proof only")) as begin:
+            with self.assertRaisesRegex(ConfigError, "proof only"):
+                runtime.dispatch(self.root, None, self.ignore)
+            self.assertEqual(begin.call_args.args[1]["id"], evidence.KEY)
+
+    def test_campaign_exclusion_selects_remaining_statement(self):
+        self.unassigned("unused", "research-only")
+        events = []
+        runtime.dispatch(self.root, None, events.append, exclude={evidence.KEY})
+        self.assertEqual(events[-2]["selection"]["candidates"], {"statement": PATH[:-5]})
+        self.assertFalse(self.posts or self.desk or self.wiki)
 
     def test_uncertain_question_kept_private(self):
         self.answer = '{"blocked":"Ambiguous domain"}'
