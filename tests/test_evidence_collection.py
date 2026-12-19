@@ -153,8 +153,37 @@ class Collection(unittest.TestCase):
         github.added_proofs = lambda old, new: {path}
         self.assertEqual(self.collect(public, github, target=KEY)["target"], KEY)
         path = "proofs/example.R1.H2.lean"
-        with self.assertRaisesRegex(ConfigError, "behind on this problem"):
-            self.collect(public, github, target=KEY)
+        result = self.collect(public, github, target=KEY)
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("Wiki behind on this problem.", result["rejected"][0]["reasons"])
+
+    def test_problem_search_failure_keeps_independent_candidates(self):
+        from tests.test_statements import Sources as Both, PATH
+        github = GitHub()
+        def scoped(revision, *, path):
+            if path == "proofs/example.R1.H1.lean":
+                raise ConfigError("Incomplete problem search.")
+            return []
+        github.pulls = scoped
+        result = self.collect(Both(), github, mixed=True, stage=False)
+        self.assertEqual(result["target"], PATH[:-5])
+        self.assertEqual(result["rejected"][0]["target"], KEY)
+        self.assertNotIn(KEY, result["packet"]["inventories"])
+        self.assertEqual(self.collect(github=github, target=KEY)["status"], "blocked")
+        self.assertFalse(self.dest.exists())
+        github.drift = True
+        github.pins = 0
+        with self.assertRaisesRegex(ConfigError, "changed during"):
+            self.collect(Both(), github, mixed=True, stage=False)
+
+    def test_next_proof_after_incomplete_search(self):
+        github = GitHub()
+        self.run_data["searchStrategy"] = "quick-wins"
+        with patch.object(github, "pulls", side_effect=[ConfigError("Too many hits."), []]):
+            result = self.collect(github=github, stage=False)
+        self.assertEqual(result["target"], KEY)
+        self.assertEqual(result["rejected"][0]["target"], "catalogue/example")
+        self.assertEqual(result["packet"]["candidateOrder"], [KEY])
 
     def test_quick_wins_skips_only_strictly_lower_tier(self):
         public, github = Sources(), GitHub()

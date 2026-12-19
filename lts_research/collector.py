@@ -42,6 +42,10 @@ class _Capture:
             node = path[len("proofs/"):-len(".lean")]
             check(node != root and not node.startswith(root+"."), "Wiki behind on this problem.")
 
+    def require_current(self):
+        check(0 <= time()-self.started <= FRESH, "Public evidence expired during capture.")
+        check(self.github.revision() == self.revision, "Public evidence changed during capture.")
+
 
 def local_prior(root, run, graph, packet, key):
     args = Namespace(project=root, attempt=None, similar=None, full=False, new_evidence=None)
@@ -137,7 +141,8 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
                 result = _options(proof, statement)
             else:
                 result = proof
-        check(github.revision() == revision and public.revision() == wiki, "Public evidence changed during capture.")
+        capture.require_current()
+        check(public.revision() == wiki, "Public evidence changed during capture.")
         check(0 <= time()-started <= FRESH, "Public evidence expired during capture.")
     if stage and result["status"] == "prepared":
         onboarding.require_closed(root)
@@ -214,7 +219,11 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
     order = [key_for(r, n, known) for r, n in ranked[:limit]]
     atlas_nodes = {item["node"] for item in atlas}
     for (root_id, node), key in zip(ranked[:limit], order):
-        capture.check_root(root_id)
+        try:
+            capture.check_root(root_id)
+        except ConfigError as exc:
+            rejected.append(dict(target=key, reasons=[str(exc)]))
+            continue
         if root_id not in frontiers:
             dossier = pool.submit(public.dossier, root_id)
             frontier = pool.submit(public.frontier, root_id)
@@ -245,7 +254,15 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                   if leaf["node"] == node and leaf["claim"]]
         desk["matches"].extend(active)
         path = screen.proof_path(key)
-        inventory = github.pulls(revision, path=path)
+        try:
+            inventory = github.pulls(revision, path=path)
+        except UNAVAILABLE as exc:
+            # A per-ID search can fail without invalidating the other candidates.
+            # Never create an empty inventory for that ID or continue on a stale capture.
+            capture.require_current()
+            reason = str(exc) if isinstance(exc, ConfigError) else "Problem PR search unavailable."
+            rejected.append(dict(target=key, reasons=[reason]))
+            continue
         records[key] = dict(revision=revision, repository=UPSTREAM, mainPresent=path in blobs,
                             coverage=screen.problem_coverage(path),
                             total=len(inventory), pulls=inventory, desk=desk, assumptions=assumptions[key])
