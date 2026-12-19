@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from lts_research import controller, guided, onboarding, project
 from lts_research.cli import main
-from lts_research.config import ConfigError, parse
+from lts_research.config import MODELS, ConfigError, parse
 from lts_research.store import Store
 from tests.test_guided import packet
 from tests.test_meter import event, totals
@@ -19,12 +19,22 @@ class Synthetic:
         self.thread = thread
         self.prompts = []
         self.interrupted = self.lost = False
+        self.started = False
+        self.account = "synthetic"
+        self.allowed = True
+        self.spend_limit = self.unlimited = False
+        self.credits_disabled = True
+        self.receipt = True
 
-    def start(self, *args):
-        return self.thread
+    def start(self, model, effort, instructions):
+        self.started = True
+        return dict(thread=self.thread, model=model, effort=effort, serviceTier="default", isolated=True, cancellation=True,
+                    extraCreditsDisabled=self.credits_disabled, limit=5,
+                    models={name: list(levels) for name, levels in MODELS.items()})
 
     def limits(self):
-        return dict(rateLimits=dict(credits=dict(hasCredits=False), primary=dict(
+        return dict(accountId=self.account, ordinaryUsageAllowed=self.allowed, rateLimits=dict(
+            spendControlReached=self.spend_limit, credits=dict(hasCredits=False, unlimited=self.unlimited), primary=dict(
             usedPercent=10, windowDurationMins=10080, resetsAt=int(time())//3600*3600+7200)))
 
     def interrupt(self):
@@ -33,10 +43,12 @@ class Synthetic:
     def turn(self, thread, model, effort, prompt, limit):
         self.prompts.append(prompt)
         index = len(self.prompts)
+        total = totals(120*index, 20*index, 40*index)
         for kind in ("start", "usage", "completed"):
             if not self.lost or kind != "usage":
-                self.on_event(event(thread, str(index), kind, totals(120*index, 20*index, 40*index)))
-        return dict(id=str(index), model=model, effort=effort, answer=thread+" finding "+str(index))
+                self.on_event(event(thread, str(index), kind, total))
+        final = dict(threadId=thread, turnId=str(index), total=total) if self.receipt else None
+        return dict(id=str(index), model=model, effort=effort, answer=thread+" finding "+str(index), finalUsage=final)
 
 
 class Controller(unittest.TestCase):
@@ -109,6 +121,85 @@ class Controller(unittest.TestCase):
             self.simulate()
         self.assertIsNone(onboarding.last(self.root))
         self.assertEqual(self.hosts[0].prompts, [])
+        self.assertFalse(self.hosts[0].started)
+
+    def test_denied_or_unconfirmed_allowance_stops_before_thread_or_evidence(self):
+        for field, value in (("allowed", False), ("allowed", None), ("spend_limit", True),
+                             ("unlimited", True), ("account", None)):
+            with self.subTest(field=field, value=value):
+                self.calls = 0
+                with patch.object(self.hosts[0], field, value), self.assertRaises(ConfigError):
+                    self.simulate(collect=lambda *a, **k: self.fail("unexpected discovery"))
+                self.assertFalse(self.hosts[0].started)
+                self.assertIsNone(onboarding.last(self.root))
+
+    def test_unverified_spending_controls_cannot_be_inferred_from_the_saved_team(self):
+        self.hosts[0].credits_disabled = False
+        with self.assertRaisesRegex(ConfigError, "spending controls"):
+            self.simulate()
+        self.assertIsNone(onboarding.last(self.root))
+        self.assertFalse(self.hosts[0].prompts)
+
+    def test_revocation_after_discovery_turn_stops_further_dispatch(self):
+        lead = self.hosts[0]
+        limits = lead.limits
+        with patch.object(lead, "limits", side_effect=lambda: limits() | dict(ordinaryUsageAllowed=not lead.prompts)):
+            with self.assertRaisesRegex(ConfigError, "ordinary usage"):
+                self.simulate()
+        self.assertEqual(len(lead.prompts), 1)
+        self.assertFalse(self.hosts[1].started)
+        self.assertEqual(self.events[-1]["status"], "resume-required")
+
+    def test_reviewer_must_use_the_same_account(self):
+        self.hosts[1].account = "different"
+        with self.assertRaisesRegex(ConfigError, "Account or weekly window"):
+            self.simulate()
+        self.assertFalse(self.hosts[1].started)
+        self.assertEqual(self.events[-1]["status"], "resume-required")
+
+    def test_reviewer_denial_stops_before_start(self):
+        self.hosts[1].allowed = False
+        with self.assertRaisesRegex(ConfigError, "ordinary usage"):
+            self.simulate()
+        self.assertFalse(self.hosts[1].started)
+        self.assertEqual(self.events[-1]["status"], "resume-required")
+
+    def test_completed_turn_without_final_receipt_needs_recovery(self):
+        self.hosts[0].receipt = False
+        with self.assertRaisesRegex(ConfigError, "final usage receipt"):
+            self.simulate()
+        self.assertEqual(self.events[-1]["status"], "resume-required")
+        self.assertIsNone(self.events[-1]["usage"])
+        self.assertEqual(len(self.hosts[0].prompts), 1)
+        self.assertEqual(onboarding.last(self.root)["meter"]["status"], "open")
+
+    def test_receipt_must_match_the_last_scoped_counter(self):
+        lead = self.hosts[0]
+        turn = lead.turn
+
+        def late_correction(*args):
+            answer = turn(*args)
+            answer["finalUsage"]["total"] = totals(220)
+            return answer
+
+        with patch.object(lead, "turn", side_effect=late_correction), self.assertRaisesRegex(ConfigError, "receipt"):
+            self.simulate()
+        self.assertEqual(onboarding.last(self.root)["meter"]["status"], "open")
+        self.assertEqual(self.events[-1]["status"], "resume-required")
+
+    def test_mid_turn_account_update_requires_reconciliation(self):
+        lead = self.hosts[0]
+
+        def changed(thread, *args):
+            lead.on_event(event(thread, "1", "start"))
+            lead.on_event(dict(method="account/rateLimits/updated", params={}))
+            self.fail("continued after account update")
+
+        with patch.object(lead, "turn", side_effect=changed), self.assertRaisesRegex(ConfigError, "limits changed"):
+            self.simulate()
+        self.assertTrue(lead.interrupted)
+        self.assertEqual(self.events[-1]["status"], "resume-required")
+        self.assertEqual(onboarding.last(self.root)["meter"]["status"], "open")
 
     def test_missing_counters_stop_and_block_restart(self):
         self.hosts[0].lost = True

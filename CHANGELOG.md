@@ -14,7 +14,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Host verification
 
-- Added a guarded `start --auto` entry and a [synthetic test of the managed controller](docs/automatic-start.md). Automatic live dispatch remains disabled pending host enforcement.
+- Added a guarded `start --auto` entry and [offline controller tests](docs/automatic-start.md). The lead and reviewer share readiness checks and keep usage unresolved until the final counters agree. Automatic live dispatch remains disabled pending host enforcement.
 
 - Added a fail-closed [Codex host feasibility gate](docs/host-feasibility.md) for automatic research. Desktop and the current stdio adapter lack verified team controls and enforcement of included allowance.
 
