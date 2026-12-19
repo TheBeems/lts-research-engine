@@ -23,6 +23,7 @@ def commands(groups):
     prep.add_argument("evidence", type=Path)
     actions.add_parser("track").add_argument("spec", type=Path)
     actions.add_parser("status")
+    actions.add_parser("attempts", help="inspect periodic Wiki, lease and individual PR intents")
     resume = actions.add_parser("resume")
     resume.add_argument("key")
 
@@ -210,6 +211,9 @@ def execute(args):
         authorize_read(permissions)
         return parse(github(url, repository=repo))
     access = permissions()
+    if args.action == "attempts":
+        from .automatic import status
+        return status(args.project)
     if args.action == "prepare":
         return handoff(args.project, parse(args.spec.read_bytes()), parse(args.evidence.read_bytes()), read)
     if args.action == "resume":

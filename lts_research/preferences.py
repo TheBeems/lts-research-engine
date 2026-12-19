@@ -11,6 +11,13 @@ def binding(root, run, trial, policy):
                             policy=policy, archive=shared.config(root)))
 
 
+def periodic_key(key, mode):
+    data = dict(binding=key, budgetControl="periodic")
+    if mode == "autonomous":
+        data["transport"] = "individual-proof-v1"
+    return fingerprint(data)
+
+
 def approval(root, run, trial):
     path = project.local(root, CONFIRMATION)
     if trial and path.is_file():
@@ -20,7 +27,7 @@ def approval(root, run, trial):
         mode = "autonomous" if prefs["publicSubmission"] else "research-only"
         if saved["binding"] == key:
             return mode, False
-        if saved["binding"] == fingerprint(dict(binding=key, budgetControl="periodic")):
+        if saved["binding"] == periodic_key(key, mode):
             return mode, True
     return None, False
 
@@ -39,7 +46,7 @@ def confirm(root, db, mode, *, periodic=False):
     check(policy["tokens"] is not None, "Approve one aggregate token ceiling first.")
     key = binding(root, run, trial, policy)
     if periodic:
-        key = fingerprint(dict(binding=key, budgetControl="periodic"))
+        key = periodic_key(key, mode)
     project.local(root, CONFIRMATION).unlink(missing_ok=True)
     onboarding.save(root, policy)
     journey.write(root, CONFIRMATION, dict(binding=key))
@@ -77,6 +84,7 @@ def render(data):
               if data["periodic"] else "Hard limits require a trusted enforcing host."),
              "Independent review required for submission. Paid extra credits and local Lean disabled.",
              "Research only keeps work private. Autonomous permits eligible original individual mathematics PRs.",
+             "Periodic Autonomous includes Wiki attempts, desk leases and public fork branches.",
              f"Effective delivery {data['delivery']} / confirmation {data['confirmed'] or 'pending'}"]
     for key in ("subjects", "profiles", "teams", "modes", "strategies"):
         lines.append(key + "  " + ", ".join(item["name"] if isinstance(item, dict) else item for item in c[key]))

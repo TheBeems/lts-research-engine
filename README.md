@@ -50,7 +50,7 @@ After a successful trial you can say “Keep 30% of my week and check the balanc
 
 Codex reads the signed-in weekly allowance before starting a thread, around evidence collection, before and after each lead or specialist turn and at closeout. At or below the reserve no new work starts. A turn in progress or usage elsewhere can cross the floor. Token counters are observed after replies and during streaming. Missing or inconsistent data stops progress. A new account or weekly window requires a fresh decision. Paid credits remain disabled by policy and available paid credits block this route.
 
-Budget control is separate from the two submission modes. The built-in periodic controller researches and saves locally. Even in Autonomous it leaves public delivery pending without a trusted transport. Confirm again without `--periodic` to require hard host controls.
+Budget control is separate from the two submission modes. With **Research only** the periodic controller keeps work private. With **Autonomous** it can register Wiki attempts, acquire desk leases, publish a branch on your existing GitHub fork and open one PR for an independently reviewed original proof or counterexample. Older periodic Autonomous settings need a fresh confirmation. Confirm again without `--periodic` to require hard host controls.
 
 ## Managed execution
 
@@ -62,7 +62,7 @@ This integration is tested with a synthetic host. There is no verified included-
 
 **Research only** leaves results private. **Autonomous** requires confirmed settings and a trusted contribution transport. A separately metered reviewer must explicitly approve the exact file digest. The engine checks the current lease, desk, main, novelty, origin, private archive policy, single path and fork head. A durable intent precedes each individual PR request. If the response is lost, inspect `delivery status` and reconcile with `delivery resume KEY`. Do not repeat the write. A receipt is separate from official verification, acceptance and credit.
 
-The host owns authorized lease management, safe fork preparation, attribution, PR creation and desk and Wiki follow-up. Neither mode enables batch PRs, held Wiki delivery, local Lean or paid credits. See the [delivery decision](docs/decisions/0011-delivery.md).
+The built-in route requires GitHub CLI access to a writable fork and reviewed workflow triggers. If a private archive is connected, its exact review must already be merged. Use `delivery attempts` for Wiki, lease and PR recovery. An enforcing host supplies its own transport. Neither mode enables batch PRs, held Wiki delivery, local Lean or paid credits. See the [delivery decision](docs/decisions/0011-delivery.md).
 
 ## Several rounds
 

@@ -91,11 +91,13 @@ class PublicWiki:
         self.capabilities = None
 
     @staticmethod
-    def request(path, data=None):
+    def request(path, data=None, *, attribution=None):
         conn = HTTPSConnection("wiki.lefttosolve.com", timeout=15)
         try:
             headers = {"User-Agent": "lts-research-engine/0.1 (public read-only discovery)",
                        "Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+            if attribution:
+                headers.update(attribution)
             conn.request("GET" if data is None else "POST", path, data, headers)
             reply = conn.getresponse()
             check(reply.status in (200, 202, 204), f"Wiki HTTP {reply.status}. No retry.")

@@ -221,7 +221,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     if periodic:
         requirement = next(c for c in checks if c["code"] == "host")
         requirement.update(reason="Periodic Codex checks approved. A turn can cross the reserve.",
-                           action="Use start --auto for observed research. Public delivery requires its own transport.")
+                           action="Use start --auto for observed research. Only confirmed Autonomous enables individual proof delivery.")
     policy_file = project.local(root, setup.POLICY).exists()
     next_action = actions[0]["action"] if operation == "research" else next(
         (item["action"] for item in actions if item["status"] == "blocked" and

@@ -4,7 +4,9 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
-- After explicit confirmation, `start --auto` can use periodic Codex allowance checks and observed token counters. The built-in route stops at the weekly floor and leaves public delivery pending. Existing confirmations still require hard host controls.
+- Add explicitly confirmed periodic Autonomous delivery for original individual proofs and counterexamples. Check the reviewed protocol, statement, archive, desk, fork, PR inventory and receipt. Inspect uncertain writes with `delivery attempts`. Previous local-only periodic approvals cannot enable publishing.
+
+- After explicit confirmation, `start --auto` can use periodic Codex allowance checks and observed token counters. The built-in route stops at the weekly floor. Existing confirmations still require hard host controls.
 
 - Observe reports real session costs separately from verified scientific outcomes. Yield includes accepted results per budget unit, duplicates, corrections and discarded tokens where measured. The upgrade preview recognizes the original pre-trial project guide while preserving edits.
 

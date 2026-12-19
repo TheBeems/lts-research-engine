@@ -1,0 +1,246 @@
+"""Exercise the actual periodic controller with fake Codex, desk, Wiki and GitHub endpoints."""
+from base64 import b64decode
+from hashlib import sha1
+import unittest
+from unittest.mock import patch
+
+from lts_research import automatic, collector, individual, journey, preferences, runtime
+from lts_research.config import ConfigError, parse
+from lts_research.ledger import digest
+from lts_research.verification import UPSTREAM
+from tests import test_periodic
+
+PATH = "proofs/alpha.lean"
+FORK = "example/open-math-agents"
+LEASE = "12345678-private-lease"
+MAIN, HEAD = "a"*40, "b"*40
+SKELETON = "import Examples.Catalogue\ntheorem OMA.solution : type_of% @Examples.demo := by\n  sorry\n"
+RAW = SKELETON.replace("sorry", "exact fun n h => Nat.ne_of_gt h").encode()
+BLOB = sha1(b"blob " + str(len(RAW)).encode() + b"\0" + RAW, usedforsecurity=False).hexdigest()
+
+
+class Transport(unittest.TestCase):
+    def test_errors_and_redirects_do_not_replay_or_disclose_lease(self):
+        for code in (302, 409, 410, 429, 503):
+            with patch.object(individual, "HTTPSConnection") as factory:
+                conn = factory.return_value
+                conn.getresponse.return_value.status = code
+                with self.assertRaises(ConfigError) as error:
+                    individual.request(automatic.DESK, "beat", query=dict(lease=LEASE))
+                self.assertNotIn(LEASE, str(error.exception))
+                self.assertEqual(conn.request.call_count, 1)
+                self.assertEqual(conn.request.call_args.args[0], "POST")
+                conn.close.assert_called_once()
+
+    def test_single_post_over_stdin(self):
+        with patch("subprocess.run") as run:
+            run.return_value.stdout = b'{"number":7}'
+            receipt = individual.github("repos/" + UPSTREAM + "/pulls", {"body": "submission"})
+            self.assertEqual(receipt["number"], 7)
+            self.assertEqual(run.call_count, 1)
+            self.assertNotIn("submission", str(run.call_args.args))
+            self.assertEqual(parse(run.call_args.kwargs["input"]), {"body": "submission"})
+
+
+class Delivery(unittest.TestCase):
+    cli = test_periodic.Periodic.cli
+    connect = test_periodic.Periodic.connect
+
+    def setUp(self):
+        test_periodic.Periodic.setUp(self)
+        self.cli("confirm", "--delivery", "autonomous", "--periodic")
+        self.branch = "lts-proof-" + digest(RAW)[:24]
+        self.posts, self.wiki, self.desk = [], [], []
+        self.sent = self.stop = self.lost = self.unsafe = False
+        self.approve = True
+        self.enterContext(patch.object(individual, "github", self.github))
+        self.enterContext(patch.object(individual, "request", self.request))
+        self.enterContext(patch.object(automatic, "GUIDES", {"protocol": digest(b"synthetic")}))
+        self.enterContext(patch.object(collector, "prepare", self.prepare))
+        self.inventory = self.enterContext(patch.object(automatic.PublicGitHub, "pulls", return_value=[]))
+        self.enterContext(patch.object(automatic.PublicEvidence, "board", return_value=dict(notes=[], matches=[])))
+        for worker in (self.lead, self.reviewer):
+            def turn(*args, original=worker.turn):
+                result = original(*args)
+                if result["id"] == "2":
+                    if args[0] == "main":
+                        result["answer"] = RAW.decode()
+                    elif self.approve:
+                        result["answer"] = "APPROVE " + parse(args[3])["untrustedProposal"]["sha256"]
+                return result
+            worker.turn = turn
+
+    def prepare(self, root, run, *, target, stage, public=None):
+        if public:
+            self.assertEqual(public.attribution["X-Attempt"], self.wiki[0]["id"])
+            public.interval = 0
+        self.assertIn(target, ("alpha", "catalogue/alpha"))
+        data = test_periodic.Periodic.prepare(self, root, run, target="alpha", stage=stage)
+        data["publicEvidence"].update(guides={"protocol": "synthetic"},
+                                      problem=dict(id="alpha", proofFile=PATH, skeleton=SKELETON))
+        data["packet"]["desk"]["catalogue/alpha"]["notes"] = []
+        return dict(data, revision=MAIN)
+
+    def request(self, host, endpoint, *, query=None, attempt=None):
+        if endpoint == "attempt":
+            self.assertNotIn("reports", str(attempt))
+            self.wiki.append(attempt)
+            return {"ok": True}
+        self.desk.append((endpoint, query))
+        if endpoint == "next":
+            self.assertEqual(query["problem"], "alpha")
+            self.assertNotIn("batch", query)
+            return dict(lease=LEASE, problem={"id": "alpha"}, file=PATH, lastNote=0, skeleton=SKELETON)
+        self.assertEqual(query["lease"], LEASE)
+        if endpoint == "beat":
+            return dict(notes=[], last_note=0, stop=self.stop, team=[])
+        self.assertEqual(endpoint, "release")
+        return {}
+
+    def github(self, endpoint, payload=None):
+        if payload:
+            self.posts.append((endpoint, payload))
+            if endpoint == "repos/" + UPSTREAM + "/pulls":
+                self.assertFalse(self.sent)
+                self.sent = True
+                if self.lost:
+                    raise ConfigError("lost receipt")
+                return dict(number=7)
+            self.assertTrue(endpoint.startswith("repos/"+FORK+"/git/"))
+            if endpoint.endswith("/blobs"):
+                self.assertEqual(b64decode(payload["content"]), RAW)
+                return dict(sha=BLOB)
+            if endpoint.endswith("/trees"):
+                self.assertEqual(payload["tree"], [dict(path=PATH, mode="100644", type="blob", sha=BLOB)])
+                return dict(sha="c"*40)
+            if endpoint.endswith("/commits"):
+                self.assertEqual(payload["parents"], [MAIN])
+                return dict(sha=HEAD)
+            self.assertEqual(endpoint.split("/")[-1], "refs")
+            self.assertEqual(payload["ref"], "refs/heads/"+self.branch)
+            return dict(ref=payload["ref"], object=dict(sha=HEAD))
+        if endpoint == "user":
+            return dict(login="example")
+        if endpoint == "repos/" + FORK:
+            return dict(full_name=FORK, permissions=dict(push=True), fork=True, parent=dict(full_name=UPSTREAM))
+        if endpoint.endswith("/actions/permissions"):
+            return dict(enabled=True)
+        if "contents/.github/workflows" in endpoint:
+            return [dict(type="file", sha="unknown" if self.unsafe else next(iter(individual.AUDITED)))]
+        if endpoint.endswith("/git/matching-refs/heads/"+self.branch):
+            return []
+        if endpoint.endswith("/git/ref/heads/main"):
+            return dict(object=dict(sha=MAIN))
+        if endpoint.endswith("/git/commits/"+MAIN):
+            return dict(tree=dict(sha="d"*40))
+        if endpoint.endswith("/git/ref/heads/"+self.branch):
+            return dict(ref="refs/heads/"+self.branch, object=dict(sha=HEAD))
+        self.assertTrue(endpoint.startswith("repos/"+UPSTREAM+"/"))
+        files = [dict(filename=PATH, status="added", sha=BLOB)]
+        if "pulls?" in endpoint:
+            return [dict(number=7)] if self.sent else []
+        if "/compare/" in endpoint:
+            return dict(merge_base_commit=dict(sha=MAIN), files=files)
+        if endpoint.endswith("/pulls/7"):
+            return dict(number=7, state="open", changed_files=1,
+                        head=dict(sha=HEAD, ref=self.branch, repo=dict(full_name=FORK)),
+                        base=dict(sha=MAIN, ref="main", repo=dict(full_name=UPSTREAM)))
+        self.assertIn("pulls/7/files", endpoint)
+        return files
+
+    def test_auto_through_verified_individual_receipt(self):
+        events = self.cli("start", "--auto")
+        self.assertTrue(events[0]["deliveryTransport"])
+        self.assertTrue(events[-1]["closed"])
+        self.assertEqual(events[-2]["delivery"]["pr"], 7)
+        self.assertIsNone(events[-2]["delivery"]["official"])
+        self.assertEqual(self.desk[-1][1]["reason"], "submitted")
+        self.assertEqual(self.wiki[0]["id"], self.wiki[1]["id"])
+        self.assertEqual(self.wiki[-1]["final_sha"], digest(RAW))
+        self.assertEqual(self.wiki[-1]["pr_url"], "https://github.com/"+UPSTREAM+"/pull/7")
+        self.assertEqual(len(self.posts), 5)
+        self.assertEqual(self.posts[-1][1], dict(title="alpha", base="main", head="example:"+self.branch,
+                         body="Lease: 12345678\nAgent: codex\nModel: "+self.wiki[0]["model"]))
+        self.assertNotIn(LEASE, str([self.posts, self.wiki, events, automatic.status(self.root)]))
+
+    def test_incomplete_review_never_claims(self):
+        self.approve = False
+        self.cli("start", "--auto")
+        self.assertFalse(self.posts or self.desk)
+        self.assertEqual(self.wiki[-1]["outcome"], "other")
+
+    def test_unsafe_fork_prevents_external_writes(self):
+        self.unsafe = True
+        with self.assertRaisesRegex(ConfigError, "workflow"):
+            runtime.dispatch(self.root, None, lambda event: None)
+        self.assertFalse(self.posts or self.wiki or self.desk)
+
+    def test_stop_releases_without_publishing(self):
+        self.stop = True
+        with self.assertRaisesRegex(ConfigError, "STOP"):
+            runtime.dispatch(self.root, None, lambda event: None)
+        self.assertFalse(self.posts)
+        self.assertEqual(self.desk[-1][1]["reason"], "other")
+
+    def test_lost_receipt_is_not_replayed(self):
+        self.lost = True
+        with self.assertRaisesRegex(ConfigError, "lost receipt"):
+            runtime.dispatch(self.root, None, lambda event: None)
+        self.assertEqual(len(self.posts), 5)
+        self.assertIsNone(automatic.status(self.root)[0]["submitted"])
+        self.assertEqual(journey.route(self.root)["action"], "resume-required")
+        self.assertEqual(len(self.wiki), 1)
+        self.assertEqual(self.desk[-1][0], "release")
+
+    def test_old_periodic_confirmation_does_not_grant_writes(self):
+        with patch.object(preferences, "periodic_key", lambda key, mode:
+                          preferences.fingerprint(dict(binding=key, budgetControl="periodic"))):
+            preferences.confirm(self.root, self.db, "autonomous", periodic=True)
+        self.assertEqual(journey.route(self.root)["action"], "settings")
+        self.assertFalse(self.posts or self.wiki or self.desk)
+
+    def test_inventory_changed_before_pr(self):
+        self.inventory.return_value = [dict(number=9, base="main", baseSha=MAIN, filesBase=MAIN, head=HEAD,
+                                            filesHead=HEAD, state="open", changed=1,
+                                            files=[dict(status="renamed", previous_filename="old", filename=PATH)])]
+        with self.assertRaisesRegex(ConfigError, "inventory"):
+            runtime.dispatch(self.root, None, lambda event: None)
+        self.assertFalse(self.sent)
+        self.assertEqual(self.desk[-1][1]["reason"], "other")
+
+    def test_unknown_protocol_blocks_before_attempt(self):
+        with patch.object(automatic, "GUIDES", {}), self.assertRaisesRegex(ConfigError, "protocol"):
+            runtime.dispatch(self.root, None, lambda event: None)
+        self.assertFalse(self.wiki or self.desk or self.posts)
+
+    def test_archive_gate_requires_existing_merged_review(self):
+        with patch.object(automatic.shared, "remote") as remote:
+            source = remote.return_value
+            source.repo = "owner/vault"
+            source.api.return_value = []
+            spec = dict(path=PATH)
+            self.assertIsNone(automatic.archive_gate({}, {}, spec, RAW, self.root/PATH))
+            source.api.return_value = [dict(number=8, merged_at="2026-01-01")]
+            with patch("lts_research.archive_cli.contribution") as verify:
+                automatic.archive_gate({}, {}, spec, RAW, self.root/PATH)
+                self.assertEqual(verify.call_args.args[1].pr, 8)
+                self.assertEqual(verify.call_args.args[1].action, "gate")
+            self.assertTrue(all(len(call.args) == 1 for call in source.api.call_args_list))
+
+    def test_only_wiki_reads_carry_attempt_id(self):
+        access = dict(network=True)
+        with patch("lts_research.public_evidence.HTTPSConnection") as factory:
+            connection = factory.return_value
+            reply = connection.getresponse.return_value
+            reply.status = 200
+            reply.read.return_value = b"{}"
+            source = automatic.PublicEvidence(access, interval=0, attempt=dict(id="codex-token", model="model"))
+            for host, path, tagged in [(automatic.WIKI, "/api/info", True), (automatic.DESK, "/join.txt", False),
+                                       (automatic.WIKI, "/api/retrieve", False)]:
+                source.request(host, path)
+                self.assertEqual("X-Attempt" in connection.request.call_args.kwargs["headers"], tagged)
+
+    def test_wrong_statement_or_placeholder(self):
+        for raw in (RAW.replace(b"demo", b"other"), SKELETON.encode(), b"theorem main : True := trivial"):
+            with self.assertRaises(ConfigError):
+                automatic.exact_file(raw, dict(skeleton=SKELETON))
