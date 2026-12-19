@@ -1,8 +1,9 @@
+import sys
 import unittest
 from unittest.mock import patch
 
 from lts_research.config import ConfigError, TEMPLATES
-from lts_research.host import catalogue, command
+from lts_research.host import catalogue, command, signed_in
 from lts_research.native import execute
 
 
@@ -55,6 +56,25 @@ class Host(unittest.TestCase):
         self.assertNotIn("private", str(args))
         with self.assertRaises(ConfigError):
             command("binary", {"mcp_servers": {"ambiguous.name": {}}})
+
+    def test_readiness_probe_only_reads_metadata(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as home:
+            def communicate(process, inspect):
+                return inspect(self.call, {"codexHome": home})
+
+            quota = {"rateLimits": {"credits": {"hasCredits": False}}}
+            self.replies.append(quota)
+            env = dict(CODEX_APP_RUNTIME_CLI_PATH=str(Path(sys.executable).absolute()), CODEX_HOME=home)
+            with patch.dict("os.environ", env, clear=True), patch("subprocess.Popen"), \
+                 patch("lts_research.host.communicate", side_effect=communicate):
+                result = signed_in(self.team, read_limits=True)
+            self.assertEqual(result["rateLimits"], quota)
+            self.assertEqual([method for method, _ in self.calls],
+                             ["initialized", "account/read", "mcpServerStatus/list", "model/list",
+                              "model/list", "account/rateLimits/read"])
 
     def test_probe_never_installs(self):
         from lts_research.cli import parser

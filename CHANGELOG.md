@@ -120,6 +120,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Replaced four technical presets with Quick research, Deep research and Formalization examples. The design separates personal profiles, research mode and search strategy, and defaults local Lean execution to off. [Profile contract](https://github.com/TheBeems/lts-research-engine/commit/ae90685cfd68b85c0ef3f80e91b8c2284e50cbfe)
 - Adopted a [PR-only workflow](docs/decisions/0001-delivery.md) with squash merges and automatic deletion of merged branches. Server-side protection remains dependent on GitHub plan support.
 
+- `ready` now reports saved policy, effective assignment limits, model and reasoning by role, measured startup budgets, and verified evidence in text and JSON. An opt-in probe observes authorized Codex, Wiki and GitHub metadata without model starts. `--require-ready` requires verified prerequisites for the selected operation.
+
 ### Fixed
 
 - Team previews continue to check current profile grants after saving a new revision of the selected team.
