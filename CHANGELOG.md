@@ -14,6 +14,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ### Added
 
+- Recorded [27 fresh onboarding decisions](docs/onboarding-evaluation.md) with a reproducible offline scoring check. Live startup and research costs remain unmeasured.
+
 - Added [guided installation](INSTALL.md), discoverable project skills, private settings and staged upgrades. [Sprint 10E.6](docs/sprint-10e6.md) checks readiness, starts a metered lead and enables supervised public submission by default for guided projects.
 - Session recovery requires an open session within the current host limits. A reduction handoff checks the exact reduction file as well as the target proof.
 
