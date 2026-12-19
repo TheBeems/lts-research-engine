@@ -62,6 +62,12 @@ An ordinary start means one round. To authorize several discovery rounds, specif
 
 Use `lts-research campaign-status` after interruption. Reconcile sessions, leases and receipts before the host retires the interrupted request with `campaign.acknowledge`. The unconfirmed remainder stays unknown. An interrupted request never restarts automatically.
 
+## Evaluate research
+
+In Observe mode the agent uses `lts-research --project . learning progress` for the private session ledger. It reports gross, cached and net tokens, measured weekly drops and reviewer responses. An unknown final counter keeps aggregate usage unknown. A review response alone earns no credit.
+
+For dated, verified official receipts use `learning outcomes FILE` with the existing outcome format. Include every round, even when it produced no submission. Optional per-round counts are `duplicates`, `corrections` and `discardedTokens`. Missing coverage stays unknown. Compare accepted results, unique root closures and awarded points per percentage point and per 100,000 tokens. Use the existing matched comparison procedure for strategy changes. Reports never edit settings.
+
 ## Installed research components
 
 - [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents).

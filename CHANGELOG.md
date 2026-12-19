@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Observe reports real session costs separately from verified scientific outcomes. Yield includes accepted results per budget unit, duplicates, corrections and discarded tokens where measured. The upgrade preview recognizes the original pre-trial project guide while preserving edits.
+
 - Explicit discovery campaigns bound several rounds to one aggregate allowance and preserve unknown costs across interruptions.
 
 - Only Research only and Autonomous are offered. Individual submission under a trusted host requires exact metered approval and durable duplicate protection.

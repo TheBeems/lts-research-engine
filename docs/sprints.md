@@ -1,5 +1,20 @@
 # LTS Research Engine implementation plan
 
+## Sprint 11 · Agent-led onboarding
+
+| Sprint | Delivered scope | Verification boundary |
+|---|---|---|
+| 11A | Project routing, installation Vault offer and receipt | Local |
+| 11B | Disposable trial using the controller | Simulated turns |
+| 11C | Settings conversation and confirmation | Private project |
+| 11D | Incremental changed paths and dependency handoff | Synthetic inventory |
+| 11E | Hard-limit host embedding and remaining gross budget | Enforcing host simulated |
+| 11F | Research only and Autonomous, exact approval and PR reconciliation | Transport simulated |
+| 11G | Explicit shared budget and recovery across rounds | Synthetic campaign |
+| 11H | Outcome rates, cost coverage and workflow regression | Offline |
+
+The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
+
 **Planning baseline** — 17 December 2026, [previous plan d4300d6](https://github.com/TheBeems/lts-research-engine/tree/d4300d69e518d3caec98006dc9237632bd397fea). S00 through S09 and parts 10A through 10E.3 are complete. S10 remains open. Five rounds closed in 10E.4c. Three reached measured research. Stabilization and prospective comparison tools are implemented in [10E.5](sprint-10e5.md). Release remains a separate decision. The signed-in catalogue confirms the example model IDs. Collecting enough independent research outcomes may take longer.
 
 **First usable release** — By S04 a researcher can save a personal profile with network access off, resolve an exact target, search a pinned catalogue and open the evidence behind a shortlist. By S07 a different agent can resume the investigation and propose a falsifiable next step. S10 delivers a distributable research assistant even if the learned recommendations still lack evidence.

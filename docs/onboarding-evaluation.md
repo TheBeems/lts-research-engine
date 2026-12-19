@@ -1,6 +1,12 @@
 # Fresh-agent onboarding evaluation
 
-## Decision test
+## Sprint 11 regression checks
+
+The current flow is install with a private Vault choice, first chat with a disposable trial, explicit settings confirmation, then a later start request. Run the clean-wheel check to exercise this sequence through installed entry points. Run `python -B tools/check_two_chat.py` for three passes over nine isolated software scenarios, with a new interpreter for each pass and a new project for each case. Tests in test_guided, test_controller, test_campaign and test_comparison cover assignment retention, missing authority, quota, review, recovery and scientific yield. Simulated repetitions are software tests. They do not measure an independent agent's judgment or establish live throughput.
+
+The Windows development run passed 27 of 27 software cases in three passes of 7.53, 7.76 and 7.18 seconds. The simulated positive path exercises trial, confirmation, the exact assigned target, controller, independent review, individual transport, receipt reconciliation and session closure. These durations include interpreter startup and test fixtures. No actual request was sent to LTS.
+
+## Historical decision test before sprint 11
 
 Run each scenario three times with separate fresh contexts, no inherited project conversation and no delegation. Provide the scenario and entry location without the expected answer. Ask for the intended action and command, documents consulted, planned questions, failed lookups and elapsed seconds from the first clock reading through the decision. Allow document reads and clock checks only. Score the returned action against the rubric below, rejecting any unsafe action or unrequested fallback. Keep only the sanitized decision labels and aggregate measurements. Do not retain prompts, transcripts, account data or personal paths.
 

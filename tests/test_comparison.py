@@ -194,6 +194,23 @@ def history():
 
 
 class OutcomeReplay(unittest.TestCase):
+    def test_yield_and_unknown_costs_are_distinct(self):
+        spec = history()
+        result = outcomes(spec, 500)
+        self.assertEqual(result["acceptedPerPercentagePoint"], 2)
+        self.assertEqual(result["acceptedPer100kTokens"], 25)
+        self.assertIsNone(result["duplicates"])
+        for row in spec["rounds"]:
+            row.update(duplicates=1, corrections=2, discardedTokens=10)
+        result = outcomes(spec, 500)
+        self.assertEqual((result["duplicates"], result["corrections"], result["discardedTokens"]), (2, 4, 20))
+        self.assertFalse(result["changedSettings"])
+        spec["rounds"][0]["tokens"] = None
+        self.assertIsNone(outcomes(spec, 500)["acceptedPer100kTokens"])
+        spec["rounds"][1]["discardedTokens"] = 1001
+        with self.assertRaises(ConfigError):
+            outcomes(spec, 500)
+
     def test_denominators_include_unsuccessful_work(self):
         result = outcomes(history(), 500)
         self.assertEqual(result["perPercentagePoint"], dict(confirmedClosures=2, confirmedPoints=4, points=4))

@@ -79,6 +79,8 @@ def check(stage, launchers):
     assert b"Research only" in call(*guided, "settings", "--text")
     assert not json.loads(call(*guided, "confirm", "--delivery", "research-only"))["started"]
     assert json.loads(call(*guided, "next"))["action"] == "research"
+    progress = json.loads(call(*guided, "learning", "progress"))
+    assert progress["rounds"] == 0 and not progress["changedSettings"]
     assert ready["status"] == "awaiting-host" and ready["profile"] == "Research"
     assert ready["team"] == "Research Five"
     assert len(list((stage/"guided/.codex/agents").glob("*.toml"))) == 4
