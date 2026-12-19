@@ -13,6 +13,7 @@
 | 11G | Explicit shared budget and recovery across rounds | Synthetic campaign |
 | 11H | Outcome rates, cost coverage and workflow regression | Offline |
 | 11I | Periodic allowance checks, optional aggregate caps and project approval for automatic original proof delivery | Simulated Codex, desk, Wiki and GitHub |
+| 11J | [First statements](decisions/0013-first-statements.md) from original source through independent review and a single PR | Offline simulated delivery and public read checks |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 

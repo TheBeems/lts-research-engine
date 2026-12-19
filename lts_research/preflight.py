@@ -80,6 +80,13 @@ def require(body, reduction=False):
     return result["sha256"]
 
 
+def require_path(raw, path, owner=None):
+    if path.startswith("statements/"):
+        from .statements import require as statement
+        return statement(raw, path, owner)
+    return require(raw, path.startswith("reductions/"))
+
+
 def proposal_bytes(root, state, data):
     """Keep the proposed answer and its filename out of the blind review message."""
     check(isinstance(data, dict), "Defer review until a screened candidate is available.")
@@ -90,7 +97,9 @@ def proposal_bytes(root, state, data):
           "Use a bounded project-local proposal.")
     raw = path.read_bytes()
     check(data["sha256"] == digest(raw), "Review candidate changed.")
-    if path.suffix == ".lean":
+    if path.suffix == ".lean" and (state.get("target") or "").startswith("statements/"):
+        require_path(raw, state["target"] + ".lean")
+    elif path.suffix == ".lean":
         require(raw, bool(re.search(r"\.R[1-9][0-9]*\.lean$", path.name)))
     else:
         text(raw.decode("utf-8"))

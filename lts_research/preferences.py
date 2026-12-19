@@ -36,6 +36,13 @@ def approved(root, run, trial):
     return approval(root, run, trial)[0]
 
 
+def statement_approval(root, run, trial):
+    if approval(root, run, trial) != ("autonomous", True):
+        return False
+    saved = parse(project.local(root, CONFIRMATION).read_bytes())
+    return saved.get("statements") == fingerprint(dict(binding=saved["binding"], transport="statement-v1"))
+
+
 def confirm(root, db, mode, *, periodic=False):
     onboarding.require_closed(root)
     onboarding.check_install(root)
@@ -49,7 +56,10 @@ def confirm(root, db, mode, *, periodic=False):
         key = periodic_key(key, mode)
     project.local(root, CONFIRMATION).unlink(missing_ok=True)
     onboarding.save(root, policy)
-    journey.write(root, CONFIRMATION, dict(binding=key))
+    saved = dict(binding=key)
+    if periodic and mode == "autonomous":
+        saved["statements"] = fingerprint(dict(binding=key, transport="statement-v1"))
+    journey.write(root, CONFIRMATION, saved)
     return dict(confirmed=mode, periodic=periodic, started=False, nextAction="Start LTS research")
 
 
@@ -65,6 +75,7 @@ def overview(root, db):
                 concurrency=run["team"]["effectiveLimit"], workers=run["team"]["workers"],
                 learning=run["permissions"]["learning"], independentReview="required for submission",
                 policy=policy, periodic=periodic, confirmed=confirmation, delivery=confirmation or "research-only",
+                statementApproval=statement_approval(root, run, trial),
                 vault=journey.vault(root), paidCredits=False, localLean=False,
                 choices=dict(profiles=db.listing("profile"), teams=db.listing("team"),
                              modes=MODES, strategies=STRATEGIES, delivery=MODES_SUBMISSION,
@@ -86,7 +97,8 @@ def render(data):
              "Independent review required for submission. Paid extra credits and local Lean disabled.",
              "Research only keeps work private. Autonomous permits eligible original individual mathematics PRs.",
              "Periodic Autonomous includes Wiki attempts, desk leases and public fork branches.",
-             "Choose Autonomous once per project configuration for automatic proof and counterexample PRs.",
+             "Periodic Autonomous covers proofs, counterexamples and first statements when requested.",
+             f"Automatic statement delivery approved: {data['statementApproval']}",
              f"Effective delivery {data['delivery']} / confirmation {data['confirmed'] or 'pending'}"]
     for key in ("subjects", "profiles", "teams", "modes", "strategies"):
         lines.append(key + "  " + ", ".join(item["name"] if isinstance(item, dict) else item for item in c[key]))

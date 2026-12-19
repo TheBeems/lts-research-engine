@@ -49,7 +49,10 @@ def commands(groups):
         cmd = groups.add_parser(name, help="check the effective project" if name == "ready"
                                 else "start or resume one authorized round on a metered host")
         cmd.add_argument("--subject", choices=SUBJECTS)
-        cmd.add_argument("--target")
+        assignment = cmd.add_mutually_exclusive_group()
+        assignment.add_argument("--target")
+        assignment.add_argument("--statements", action="store_const", const="statements/", dest="target",
+                                help="discover a new mathematics statement for periodic Codex")
         cmd.add_argument("--text", action="store_true", help="readable checklist")
         cmd.add_argument("--tokens", type=int, help="lower this round's aggregate ceiling")
         cmd.add_argument("--seconds", type=int, help="shorter deadline for this round")
@@ -295,6 +298,8 @@ def execute(args):
         emit(setup.policy(root))
         return 0
     if group == "start":
+        from .statements import requested
+        check(not requested(args.target) or args.auto, "Use start --auto for statement assignments.")
         from .campaign import require_owner
         previous = setup.last(root)
         if not (args.managed and previous and not previous["closed"]):

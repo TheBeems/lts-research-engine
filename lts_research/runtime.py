@@ -11,6 +11,9 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
     route = journey.route(root, target, in_campaign=campaign is not None)
     check(route["action"] == "research", "Complete onboarding or reconcile the open session first.")
     target = route["target"]
+    from .statements import requested
+    if requested(target):
+        check(host is None and route["periodic"], "Statements require periodic Codex.")
     check(guided.subject_for(None, target) == "math", "Follow the subject verifier.")
     limits = limits or {}
     check(set(limits) <= {"tokens", "seconds", "reserve"}, "Only stricter assignment limits are supported.")
@@ -23,11 +26,15 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
         policy = guided.apply_limits(data, limits)
         trial = journey.receipt(root)
         run = db.bind({})
+        if requested(target) and route["delivery"] == "autonomous":
+            check(preferences.statement_approval(root, run, trial), "Confirm the expanded statement scope once.")
         key = preferences.binding(root, run, trial, original)
 
         def current():
             selected = db.bind({})
             receipt = journey.receipt(root)
+            if requested(target) and route["delivery"] == "autonomous":
+                check(preferences.statement_approval(root, selected, receipt), "Statement approval changed.")
             check(preferences.approval(root, selected, receipt) == (route["delivery"], route["periodic"])
                   and preferences.binding(root, selected, receipt, onboarding.policy(root)) == key,
                   "Approval or settings changed. Stop and reconcile.")

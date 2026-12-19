@@ -83,8 +83,8 @@ def contribution(source, args):
     check(LEAN.fullmatch(path), "One upstream Lean path required.")
     body = args.file.read_bytes()
     check(0 < len(body) <= 524288, "Unsupported contribution size.")
-    from .preflight import require
-    require(body, path.startswith("reductions/"))
+    from .preflight import require_path
+    require_path(body, path)
     code = "contributions/" + path
     record = "evidence/" + path[:-5] + "/archive.json"
     head = source.head(MAIN)

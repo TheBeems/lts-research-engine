@@ -172,6 +172,12 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     from .preferences import approval
     delivery_mode, periodic = approval(root, run, receipt(root))
     delivery_mode = delivery_mode or "research-only"
+    from .statements import requested
+    from .preferences import statement_approval
+    if requested(data["target"]) and (not periodic or
+            (delivery_mode == "autonomous" and not statement_approval(root, run, receipt(root)))):
+        add("statement-scope", "blocked", "Statement research requires periodic checks and the selected scope.",
+            "Confirm periodic Research only or Autonomous including new statements once after the trial.")
     workers, concurrency, review = roster(run, observations, observed, active, effective["tokens"], periodic=periodic)
     data["delegation"]["review500Fits"] = review["fits"]
     archive_blocked = data["privateAutoPR"] and not archive_authorized

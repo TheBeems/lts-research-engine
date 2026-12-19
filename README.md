@@ -46,13 +46,28 @@ Say “Use Quick mode and Quick Wins, leave 40% of my week and finish within 30 
 
 ## Periodic weekly checks
 
-After the trial, say “Use Autonomous, keep 30% of my week, check between turns and submit independently reviewed proofs and counterexamples automatically.” The agent records this once with `confirm --delivery autonomous --periodic`. On each subsequent **Start LTS research** request it runs `lts-research start --auto`. No separate approval is needed per problem or PR. Choose `confirm --delivery research-only --periodic` to keep work private.
+After the trial, say “Use Autonomous, keep 30% of my week, check between turns and submit independently reviewed proofs, counterexamples and first statements automatically.” The agent records this once with `confirm --delivery autonomous --periodic`. On each subsequent **Start LTS research** request it runs `lts-research start --auto`. No separate approval is needed per problem or PR. Choose `confirm --delivery research-only --periodic` to keep work private.
 
 The weekly reserve and time limit are sufficient for a periodic round. Tokens are still measured. To add an aggregate cap use `configure --tokens N`. To remove an existing cap use `configure --no-token-limit`. Changing saved limits invalidates confirmation. For one round, pass stricter limits to `ready` and `start` instead. Hard host controls still require numeric ceilings.
 
 Codex reads the signed-in weekly allowance before starting a thread, around evidence collection, before and after each lead or specialist turn and at closeout. At or below the reserve no new work starts. A turn in progress or usage elsewhere can cross the floor. Token counters are observed after replies and during streaming. Missing or inconsistent data stops progress. A new account or weekly window requires a fresh decision. Paid credits remain disabled by policy and available paid credits block this route.
 
-Budget control is separate from the two submission modes. With **Research only** the periodic controller keeps work private. With **Autonomous** it can register Wiki attempts, acquire desk leases, publish a branch on your existing GitHub fork and open one PR for an independently reviewed original proof or counterexample. The built-in route needs an existing registered statement. New statement submissions are outside its scope. Older local-only Autonomous settings need a fresh confirmation. Confirm again without `--periodic` to require hard host controls.
+Budget control is separate from the two submission modes. With **Research only** the periodic controller keeps work private. With **Autonomous** it can register Wiki attempts, acquire desk leases, publish a branch on your existing GitHub fork and open one PR for an independently reviewed original proof, counterexample or first statement. Older local-only Autonomous settings need a fresh confirmation. Confirm again without `--periodic` to require hard host controls.
+
+## First mathematics statements
+
+Ask the agent to formalize a new LTS statement, or name the exact LTS path. The periodic controller can discover an unformalized question and handle one candidate through submission. An ordinary proof round keeps its existing selection strategy.
+
+```sh
+lts-research ready --statements --text
+lts-research start --auto --statements
+```
+
+For a specific assignment replace `--statements` in both commands with `--target statements/<id>.lean`. The initial sources are open unanswered MathOverflow (`mo-N`) and Mathematics Stack Exchange (`mse-N`) questions with comments, and complete OEIS records (`oeis-aNNNNNN`). The agent reads the original, LTS brief, desk, Wiki history and upstream inventory. Unsupported sources, conflicting submissions, uncertain translations and incomplete source evidence stop delivery.
+
+The private report includes a restatement, back-translation, both implications and ordinary and boundary checks. A fresh reviewer derives requirements from the original before seeing the proposed file. Under **Research only** the draft stays private. With **Autonomous**, check `statementApproval` in settings. Earlier approvals never expand automatically. Confirm the expanded scope once with `confirm --delivery autonomous --periodic` before publishing first statements.
+
+The lead rechecks the source, requests the exact formalize lease and submits a single file. Only the body of `theorem main` may contain the required `sorry`. The [LTS protocol](https://lefttosolve.com/join.txt) requires human review of the translation. Track official compilation, human review and merge separately. Wait for the exact file on upstream main before proof work.
 
 ## Managed execution
 

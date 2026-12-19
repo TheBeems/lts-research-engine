@@ -16,7 +16,7 @@ def resolve(graph, assigned):
     if not assigned or assigned in graph.rows:
         return assigned
     hits = [key for key, row in graph.rows.items()
-            if assigned in (".".join(key.split("/")[1:]), screen.proof_path(key), row["declaration"])]
+            if assigned in (".".join(key.split("/")[1:]), screen.contribution_path(key), row["declaration"])]
     check(len(hits) == 1, "Missing or ambiguous assignment. Supply the exact path.")
     return hits[0]
 
@@ -33,6 +33,11 @@ def save_input(root, name, data):
 
 def tree_test(graph, key):
     """Falsify the suggestion that this is the only open obligation on the pinned path."""
+    if key.startswith("statements/"):
+        return dict(hypothesis="The original has one unambiguous interpretation in Mathlib.",
+                    testedSiblings=0, unresolved=[], scope="first statement", outcome="translation-needed",
+                    nextTest="Check quantifiers, conventions and boundary cases against the full source.",
+                    verified=False)
     focus = graph.explain(key)
     others = [s for _, siblings in graph.lineage(key) for s in siblings]
     unresolved = []

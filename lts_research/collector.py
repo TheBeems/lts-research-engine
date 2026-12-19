@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 from time import time
 
-from . import intake, managed, onboarding, project, screen
+from . import intake, managed, onboarding, project, screen, statements
 from .collection_targets import catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
 from .config import check, fingerprint
 from .github_evidence import authorize_read
@@ -70,10 +70,17 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
         return dict(status="held", target=target, origin=origin if origin != "original" else "wiki-reuse")
     require_snapshot(access, "scout")
     authorize_read(access)
+    guides = public.guides(subject)
+    if statements.requested(target):
+        from .statement_sources import candidates, collect
+        check(not stage, "Use start --auto for a statement round.")
+        # Ranking is advisory. Pin the short-lived inventory only after paging the catalogue.
+        if isinstance(public, PublicEvidence):
+            public.limit(FRESH)
+        ranked = candidates(public, exclude) if target == statements.DISCOVER else [statements.node(target)]
     if github is None:
         from .public_github import PublicGitHub
         github = PublicGitHub(permissions=access, cache_path=project.local(root, "workspace/public-pr-v1.sqlite"))
-    guides = public.guides(subject)
     started = time()
     if isinstance(public, PublicEvidence):
         public.limit(FRESH)
@@ -83,6 +90,19 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
         blobs = github.tree(revision)
         wiki = wiki_pin.result()
         check(wiki[0] == revision, "Wiki and upstream main revisions differ.")
+        if statements.requested(target):
+            candidate, rejected, size = collect(public, github, ranked, revision, blobs, started)
+            if not candidate:
+                return dict(status="blocked", target=target, revision=revision, rejected=rejected, pool=size,
+                            reason="No eligible unformalized question with complete source evidence.")
+            key, graph, packet, problem, brief = candidate
+            context = public_context(public, key, graph, revision, github, blobs)
+            check(github.revision() == revision and public.revision() == wiki and 0 <= time()-started <= FRESH,
+                  "Statement evidence changed or expired.")
+            return dict(status="prepared", target=key, revision=revision, pin=graph.rows[key]["pin"],
+                        rejected=rejected, pool=size, obligations=[], packet=packet,
+                        firstQuestion="What exactly does the original ask, including its corrections and edge cases?",
+                        publicEvidence=dict(context, problem=problem, brief=brief, guides=guides, wiki=wiki))
         known, extras, fc_commit = catalogue(github, revision, blobs)
         atlas = [] if target else public.atlas()
         ranked = [locate(target, known, extras)] if target else rank_pool(run, atlas, known, blobs, extras)
