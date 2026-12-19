@@ -185,6 +185,9 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             spent = previous.get("charged", 0) + previous.get("cached", 0)
             remaining = ceiling - spent
             check(remaining > 0, "Exhausted thread budget.")
+            if periodic:
+                # Use the task deadline for research instead of the short feasibility probe timeout.
+                client.turn_timeout = max(0, client.deadline - monotonic())
             client.on_event = observe
             # The stdio client compares against cumulative thread totals, not per-turn usage.
             answer = client.turn(who, worker["model"], worker["reasoningEffort"], payload,

@@ -71,6 +71,8 @@ class Periodic(unittest.TestCase):
         self.assertEqual(events[-1]["target"], "catalogue/alpha")
         self.assertTrue(events[-1]["periodic"] and events[-1]["closed"])
         self.assertEqual(events[-1]["tokens"], 700)
+        self.assertGreater(self.lead.turn_timeout, 90)
+        self.assertGreater(self.reviewer.turn_timeout, 90)
         self.assertEqual((len(self.lead.prompts), len(self.reviewer.prompts)), (3, 2))
 
     def test_at_floor_and_stricter_assignment_do_not_start(self):
