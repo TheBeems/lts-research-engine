@@ -12,6 +12,23 @@ from .readiness import account_observation
 from .targets import Graph, text
 
 
+def _investigation_context(public):
+    """Keep the collector's public evidence separate from the local brief and Vault."""
+    def bounded(value):
+        raw = canonical(value)
+        if len(raw) <= 4096:
+            return value
+        return dict(truncated=True, jsonPrefix=raw[:4096].decode("utf8", errors="ignore"))
+
+    attempts = {node: dict(coverage=item["coverage"], pages=bounded(item["pages"]))
+                for node, item in public["previousAttempts"].items()}
+    lemmas = [dict(declaration=bounded(hit["declaration"]), definition=bounded(hit["definition"]),
+                   evidence=hit["evidence"], applicability=hit["applicability"])
+              for hit in public["lemmas"]]
+    return dict(problem=bounded(public["problem"]), previousAttempts=attempts, lemmas=lemmas,
+                lemmaSearchHasMore=public["lemmaSearchHasMore"])
+
+
 def render(record):
     if "host" not in record:
         print(canonical(record).decode())
@@ -201,10 +218,13 @@ def _run(root, db, data, emit, collect, connect):
             brief = managed.brief(root, run, decision, report)
             check(brief["pin"] == state["pin"], "Target changed before research.")
             emit(dict(research=brief))
-            source = managed.save_input(root, "public", evidence["publicEvidence"])
+            public = evidence["publicEvidence"]
+            source = managed.save_input(root, "public", public)
             last, finding = lead_turn(target=graph.open(key), assumptions=report["assumptions"],
                                       tree=report["firstTest"], question=evidence["firstQuestion"],
-                                      task="Test the cheapest falsifier. Give the argument and any remaining gap.")
+                                      publicEvidence=_investigation_context(public),
+                                      task="Compare prior attempts and check lemma applicability against the target. "
+                                           "Flag incomplete evidence. Test the cheapest falsifier and report any gap.")
             proposal = "reports/"+sid+".md"
             raw = finding.encode()
             with local(root, proposal).open("xb") as out:

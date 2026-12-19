@@ -6,7 +6,7 @@ from time import time
 import unittest
 from unittest.mock import patch
 
-from lts_research import controller, guided, onboarding, project
+from lts_research import collector, controller, guided, onboarding, project
 from lts_research.cli import main
 from lts_research.config import MODELS, ConfigError, parse
 from lts_research.store import Store
@@ -71,7 +71,8 @@ class Controller(unittest.TestCase):
         self.assertFalse(stage)
         self.assertIsNone(onboarding.last(root)["target"])
         return dict(status="prepared", target="catalogue/alpha", packet=packet(), firstQuestion="Test the gap.",
-                    publicEvidence={}, prior="private marker", rejected=[], obligations=[])
+                    publicEvidence=dict(problem={"id": "alpha"}, previousAttempts={}, lemmas=[], lemmaSearchHasMore=False),
+                    prior="private marker", rejected=[], obligations=[])
 
     def simulate(self, target=None, collect=None):
         data = guided.describe(self.root, self.db, "math", target)
@@ -107,6 +108,63 @@ class Controller(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "Assignment changed"):
             self.simulate("beta")
         self.assertEqual(self.hosts[0].prompts, [])
+
+    def test_investigation_uses_collected_public_evidence_only(self):
+        from tests.test_evidence_collection import GitHub, REDUCTION, REDUCTION_SOURCE, Sources
+        public = Sources()
+        lemma = dict(id=5, name="OMA.R_example_R1.main", file=REDUCTION, signature="H1 → H2 → True",
+                     status="proved", private=False)
+        public.lemmas = lambda query: dict(hits=[lemma], hasMore=True)
+        public.declaration = lambda number: dict(decl=lemma)
+        public.previous = lambda node: dict(pages=[dict(text="Failed public route for "+node)], coverage="unconfirmed")
+
+        def collect(root, run, **args):
+            with patch.object(collector, "local_prior", return_value={"private": "vault-only"}):
+                result = collector.prepare(root, run, public=public, github=GitHub(), **args)
+            result["publicEvidence"]["guides"] = {"protocol": "local-guide-marker"}
+            return result
+
+        self.assertEqual(self.simulate("example.R1.H1", collect), 0)
+        lead, reviewer = self.hosts
+        investigation = parse(lead.prompts[1])["publicEvidence"]
+        self.assertEqual(investigation["problem"]["id"], "example.R1.H1")
+        for node in ("example", "example.R1.H1"):
+            self.assertEqual(investigation["previousAttempts"][node], public.previous(node))
+        self.assertTrue(investigation["lemmaSearchHasMore"])
+        hit, = investigation["lemmas"]
+        self.assertEqual(hit["declaration"]["decl"]["signature"], lemma["signature"])
+        self.assertEqual(hit["definition"], REDUCTION_SOURCE)
+        self.assertEqual(hit["applicability"], "unreviewed")
+        self.assertIn(REDUCTION, hit["evidence"])
+        for prompt in lead.prompts + reviewer.prompts:
+            self.assertNotIn("vault-only", prompt)
+            self.assertNotIn("local-guide-marker", prompt)
+        for prompt in [lead.prompts[0], lead.prompts[2], *reviewer.prompts]:
+            self.assertNotIn("Failed public route", prompt)
+
+    def test_large_public_payload_is_bounded_without_truncating_the_saved_evidence(self):
+        large = "α→β"*5000
+
+        def collect(*args, **kwargs):
+            result = self.collect(*args, **kwargs)
+            result["publicEvidence"].update(
+                previousAttempts={"alpha": dict(pages=[large], coverage="unconfirmed")},
+                lemmas=[dict(declaration={"name": "lemma"}, definition=large,
+                             evidence="pinned-source", applicability="unreviewed")],
+                unexpected="excluded-field")
+            return result
+
+        self.assertEqual(self.simulate(collect=collect), 0)
+        prompt = self.hosts[0].prompts[1]
+        context = parse(prompt)["publicEvidence"]
+        self.assertNotIn("excluded-field", prompt)
+        for field in (context["previousAttempts"]["alpha"]["pages"], context["lemmas"][0]["definition"]):
+            self.assertTrue(field["truncated"])
+            self.assertLessEqual(len(field["jsonPrefix"].encode()), 4096)
+            self.assertIn("α→β", field["jsonPrefix"])
+        self.assertEqual(context["lemmas"][0]["evidence"], "pinned-source")
+        saved = parse(Path(self.events[-2]["evidence"]).read_bytes())
+        self.assertEqual(saved["lemmas"][0]["definition"], large)
 
     def test_exact_assignment_with_insufficient_review_pool(self):
         onboarding.save(self.root, dict(onboarding.policy(self.root), tokens=64000))

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- The managed controller now gives the investigating lead the collected public problem, prior attempts and candidate lemmas. Oversized excerpts are marked, and private history stays local.
+
 - Codex probes use one executable selection rule. Readiness reports exhausted weekly allowance as zero, shows the local reset time and keeps exhausted accounts blocked.
 
 - Guided install is the research entry point. Side-by-side upgrades compare settings and generated files, retain legacy publication restrictions and rebind recognized MCP registrations to the new interpreter.
