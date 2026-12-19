@@ -8,7 +8,9 @@ The [host assessment](host-feasibility.md) records the missing serving controls.
 
 The synthetic transport exercises the private session ledger before discovery, a pinned assignment or ranked selection, one lead across screening, investigation and reporting, and a separately reserved reviewer when the work fits. The reviewer must derive requirements before seeing a pinned proposal. Only the response and binding are recorded. Independent correctness and official acceptance remain unconfirmed. The lead receives public problem data. Private history stays local.
 
-The installed collector supplies the live integration point. Offline tests inject a packet and deterministic host events. They cover assignment drift, missing counters, protected review budget, weekly reserve, interrupted sessions and closeout. This first controller covers one investigation and reviewer. Additional specialist choices, longer investigations and live recovery remain unverified.
+Only the lead's investigation prompt includes the collected public problem, previous attempts for the selected node and root, and candidate lemmas with pinned source references. Check the coverage and search flags before drawing conclusions. Lemma applicability remains unreviewed. The controller keeps the complete public record locally. For each problem, set of attempt pages per node, declaration or definition exceeding 4,096 serialized UTF-8 bytes, it sends a marked JSON prefix. Treat missing material as an open question.
+
+Offline tests exercise the collector with simulated public sources and deterministic host events. They cover separation of public and private evidence, assignment drift, missing counters, protected review budget, weekly reserve, interrupted sessions and closeout. This first controller covers one investigation and reviewer. Additional specialist choices, longer investigations and live recovery remain unverified.
 
 ## Requirements for a future serving adapter
 
