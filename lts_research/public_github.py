@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from .config import ConfigError, check, parse
 from .github_evidence import authorize_read, github
-from .inventory_cache import PAGE, cached_inventory, identities
+from .inventory_cache import PAGE, cached_inventory, changed_files, identities
 from .screen import sha
 from .verification import UPSTREAM, positive
 
@@ -50,9 +50,10 @@ def connection(cursor, paths):
 
 class PublicGitHub:
     def __init__(self, permissions, *, get=github, page=connection, metadata=request,
-                 cache_path=None, batch=identities):
+                 cache_path=None, batch=identities, details=changed_files):
         self.permissions, self.get, self.page, self.metadata = permissions, get, page, metadata
         self.cache_path, self.batch = cache_path, batch
+        self.details = details
         self.cache = {}
         self.deadline = monotonic() + 300
 
