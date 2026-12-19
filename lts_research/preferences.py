@@ -11,17 +11,25 @@ def binding(root, run, trial, policy):
                             policy=policy, archive=shared.config(root)))
 
 
-def approved(root, run, trial):
+def approval(root, run, trial):
     path = project.local(root, CONFIRMATION)
     if trial and path.is_file():
         saved = parse(path.read_bytes())
         prefs = onboarding.policy(root)
-        if saved["binding"] == binding(root, run, trial, prefs):
-            return "autonomous" if prefs["publicSubmission"] else "research-only"
-    return None
+        key = binding(root, run, trial, prefs)
+        mode = "autonomous" if prefs["publicSubmission"] else "research-only"
+        if saved["binding"] == key:
+            return mode, False
+        if saved["binding"] == fingerprint(dict(binding=key, budgetControl="periodic")):
+            return mode, True
+    return None, False
 
 
-def confirm(root, db, mode):
+def approved(root, run, trial):
+    return approval(root, run, trial)[0]
+
+
+def confirm(root, db, mode, *, periodic=False):
     onboarding.require_closed(root)
     onboarding.check_install(root)
     trial = journey.receipt(root)
@@ -30,16 +38,18 @@ def confirm(root, db, mode):
     policy = onboarding.policy(root) | dict(publicSubmission=mode == "autonomous")
     check(policy["tokens"] is not None, "Approve one aggregate token ceiling first.")
     key = binding(root, run, trial, policy)
+    if periodic:
+        key = fingerprint(dict(binding=key, budgetControl="periodic"))
     project.local(root, CONFIRMATION).unlink(missing_ok=True)
     onboarding.save(root, policy)
     journey.write(root, CONFIRMATION, dict(binding=key))
-    return dict(confirmed=mode, started=False, nextAction="Start LTS research")
+    return dict(confirmed=mode, periodic=periodic, started=False, nextAction="Start LTS research")
 
 
 def overview(root, db):
     run = db.bind({})
     trial = journey.receipt(root)
-    confirmation = approved(root, run, trial)
+    confirmation, periodic = approval(root, run, trial)
     policy = onboarding.policy(root)
     return dict(profile=db.get("profile", run["profileId"])["settings"]["name"],
                 team=db.get("team", run["teamId"])["settings"]["name"],
@@ -47,7 +57,7 @@ def overview(root, db):
                 subject=(trial or {}).get("subject", "math"), target=journey.pending(root, trial),
                 concurrency=run["team"]["effectiveLimit"], workers=run["team"]["workers"],
                 learning=run["permissions"]["learning"], independentReview="required for submission",
-                policy=policy, confirmed=confirmation, delivery=confirmation or "research-only",
+                policy=policy, periodic=periodic, confirmed=confirmation, delivery=confirmation or "research-only",
                 vault=journey.vault(root), paidCredits=False, localLean=False,
                 choices=dict(profiles=db.listing("profile"), teams=db.listing("team"),
                              modes=MODES, strategies=STRATEGIES, delivery=MODES_SUBMISSION,
@@ -63,6 +73,8 @@ def render(data):
              f"{data['team']} / up to {data['concurrency']} active including the lead",
              f"Reserve {p['reserve']}% / {p['seconds']} seconds / {p['tokens'] or 'unapproved'} tokens",
              f"Learning {data['learning']} / Vault {data['vault']['choice']}",
+             ("Periodic checks before and after each turn. The reserve may be crossed during a turn."
+              if data["periodic"] else "Hard limits require a trusted enforcing host."),
              "Independent review required for submission. Paid extra credits and local Lean disabled.",
              "Research only keeps work private. Autonomous permits eligible original individual mathematics PRs.",
              f"Effective delivery {data['delivery']} / confirmation {data['confirmed'] or 'pending'}"]

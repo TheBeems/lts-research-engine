@@ -94,8 +94,15 @@ def run(root, host, emit, *, request, rounds, tokens, seconds, reserve):
             record.update(inFlight=True, session=None)
             save()
             limits = dict(tokens=cap, seconds=seconds_left, reserve=floor)
-            code = runtime.dispatch(root, host, observe, limits=limits, campaign=owner,
-                                    exclude={row["target"] for row in record["completed"]})
+            try:
+                code = runtime.dispatch(root, host, observe, limits=limits, campaign=owner,
+                                        exclude={row["target"] for row in record["completed"]})
+            except runtime.controller.ReserveReached:
+                if record.get("session"):
+                    raise
+                record["inFlight"] = False
+                reason = "weekly-reserve"
+                break
             state = onboarding.last(root)
             check(state and state["closed"] and state["id"] == record["session"], "Reconcile round closure.")
             from .sessions import report

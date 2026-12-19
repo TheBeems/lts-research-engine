@@ -55,12 +55,12 @@ def route(root, target=None, *, in_campaign=False):
             return dict(action="resume-required", campaign=campaign["request"], target=target)
     onboarding.check_install(root)
     previous = receipt(root)
-    from .preferences import approved
+    from .preferences import approval
     from .store import Store
     with Store(project.settings(root)) as db:
-        mode = approved(root, db.bind({}), previous)
+        mode, periodic = approval(root, db.bind({}), previous)
     action = "research" if mode else "settings" if previous else "trial"
-    return dict(action=action, target=target or pending(root, previous),
+    return dict(action=action, periodic=periodic, target=target or pending(root, previous),
                 vault=vault(root), delivery=mode or "research-only", publicAuthorized=False)
 
 

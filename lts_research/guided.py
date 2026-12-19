@@ -19,6 +19,8 @@ def commands(groups):
     groups.add_parser("settings", help="show current choices and examples").add_argument("--text", action="store_true")
     confirmation = groups.add_parser("confirm", help="record explicit post-trial preferences")
     confirmation.add_argument("--delivery", choices=MODES_SUBMISSION, required=True)
+    confirmation.add_argument("--periodic", action="store_true",
+                              help="approve observed Codex limits instead of requiring a hard host cap")
     trial = groups.add_parser("trial", help="rehearse a first assignment without external calls")
     trial.add_argument("--target")
     groups.add_parser("campaign-status", help="inspect the last multi-round request")
@@ -235,7 +237,7 @@ def execute(args):
         from . import preferences
         with Store(project.settings(root)) as db:
             if group == "confirm":
-                emit(preferences.confirm(root, db, args.delivery))
+                emit(preferences.confirm(root, db, args.delivery, periodic=args.periodic))
             else:
                 view = preferences.overview(root, db)
                 if args.text:

@@ -50,14 +50,15 @@ def pin_target(run, request):
     return dict(screen=result["evidence"], target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"])
 
 
-def opening(run, request, now, discover=False):
+def opening(run, request, now, discover=False, *, periodic=False):
     required = ("host", "seconds", "tokens", "leadTokens", "balance", "reserve", "limit", "authorized")
     fields(request, required if discover else required + ("snapshot", "target", "inventory"))
     check(request["authorized"] is True, "Research authorization required.")
     host = request["host"]
     fields(host, ("models", "limit", "thread", "model", "effort", "isolated", "cancellation",
                   "extraCreditsDisabled"), ("counterBaseline",))
-    check(host["isolated"] is True and host["extraCreditsDisabled"] is True
+    credit_ok = host["extraCreditsDisabled"] is (None if periodic else True)
+    check(host["isolated"] is True and credit_ok
           and host["cancellation"] is True, "Unconfirmed isolation, cancellation or spending limits.")
     workers = run["team"]["workers"]
     check(isinstance(host["models"], dict), "Missing active host capabilities.")
@@ -82,7 +83,7 @@ def opening(run, request, now, discover=False):
                 leadBaseline=meter.values(meter.counters(host["counterBaseline"])) if "counterBaseline" in host else None,
                 leadReasoning=host.get("counterBaseline", {"reasoningOutputTokens": 0}).get("reasoningOutputTokens"),
                 lead=text(host["thread"]), model=lead["model"], effort=lead["reasoningEffort"],
-                **target, discovery=discover,
+                **target, discovery=discover, periodic=periodic,
                 start=now, deadline=now+seconds, tokens=budget, leadTokens=request["leadTokens"],
                 reserve=request["reserve"], opening=request["balance"], tasks={}, closed=False)
 
@@ -313,7 +314,8 @@ def report(state):
     lead = state.get("leadCost") if state["closed"] else state.get("meter", {}).get("charged")
     discovery = state.get("discoveryCost") if state["target"] else lead
     coordination = None if lead is None or discovery is None else lead - discovery
-    return dict(coverage=coverage(state), heldByReason=holds, leadTransportLost=bool(state.get("transportLost")),
+    return dict(coverage=coverage(state), periodic=state.get("periodic", False), heldByReason=holds,
+                leadTransportLost=bool(state.get("transportLost")),
                 leadTurn=state.get("meter", {}).get("turn"),
                 screen=state.get("screen"), discoveryTokens=discovery, coordinationTokens=coordination,
                 metered=sum(m["charged"] for m in meters), meteredCached=sum(m["cached"] for m in meters),
@@ -332,10 +334,10 @@ def report(state):
                    if state.get("archiveKey") else {}))
 
 
-def transition(db, root, action, req, clock=time, *, campaign_request=None):
+def transition(db, root, action, req, clock=time, *, campaign_request=None, periodic=False):
     """Keep remote work outside the metering transaction, including during outages."""
     from . import shared
-    result = _transition(db, root, action, req, clock, campaign_request=campaign_request)
+    result = _transition(db, root, action, req, clock, campaign_request=campaign_request, periodic=periodic)
     if action not in ("start", "discover", "select", "close"):
         return result
     try:
@@ -355,7 +357,7 @@ def transition(db, root, action, req, clock=time, *, campaign_request=None):
     return result
 
 
-def _transition(db, root, action, req, clock, *, campaign_request=None):
+def _transition(db, root, action, req, clock, *, campaign_request=None, periodic=False):
     """Serialize reservations across lead restarts. A lost response cannot create another worker."""
     check(isinstance(req, dict), "Invalid session request.")
     with db.db:
@@ -384,7 +386,11 @@ def _transition(db, root, action, req, clock, *, campaign_request=None):
                 from .campaign import require_owner
                 require_owner(root, campaign_request)
                 check(state is None or state["closed"], "Close the previous session.")
-                state = opening(run, req, now, action == "discover")
+                if periodic:
+                    from .journey import receipt
+                    from .preferences import approval
+                    check(approval(root, run, receipt(root))[1], "Periodic budget checks are not approved.")
+                state = opening(run, req, now, action == "discover", periodic=periodic)
                 from .onboarding import POLICY, policy
                 if local(root, POLICY).exists():
                     limits = policy(root)
