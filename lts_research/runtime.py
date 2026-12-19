@@ -15,14 +15,12 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
     limits = limits or {}
     check(set(limits) <= {"tokens", "seconds", "reserve"}, "Only stricter assignment limits are supported.")
     with Store(project.settings(root)) as db:
-        data = guided.describe(root, db, "math", target)
+        data = guided.describe(root, db, "math", target, auto=host is None)
         check(data["status"] != "blocked", "Resolve the project readiness blockers.")
         check(not data["privateAutoPR"] or archive_authorized is True, "Private archive authority required.")
         original = onboarding.policy(root)
         check(original == data["policy"], "Policy changed before dispatch.")
-        policy = guided.effective_policy(original, limits)
-        data["policy"] = policy
-        data["delegation"]["review500Fits"] &= policy["tokens"]//5 >= data["delegation"]["startupFloor"]+500
+        policy = guided.apply_limits(data, limits)
         trial = journey.receipt(root)
         run = db.bind({})
         key = preferences.binding(root, run, trial, original)

@@ -72,8 +72,12 @@ def opening(run, request, now, discover=False, *, periodic=False):
     lead = workers["lead"]
     check("lead" in eligible and host["model"] == lead["model"]
           and host["effort"] == lead["reasoningEffort"], "Effective lead settings unavailable or mismatched.")
-    seconds, budget = positive(request["seconds"]), positive(request["tokens"])
-    check(seconds <= 3600 and positive(request["leadTokens"]) <= budget*7//10, "Invalid lead budget.")
+    seconds, budget = positive(request["seconds"]), request["tokens"]
+    check(seconds <= 3600, "Round exceeds one hour.")
+    if budget is None:
+        check(periodic and request["leadTokens"] is None, "Only periodic rounds can omit the token ceiling.")
+    else:
+        check(positive(request["leadTokens"]) <= positive(budget)*7//10, "Invalid lead budget.")
     check(balance(request["balance"]) > balance(request["reserve"]), "Reserve reached.")
     target = (dict(target=None, revision=None, snapshot=None, pin=None)
               if discover else pin_target(run, request))
@@ -94,7 +98,7 @@ def select_target(state, run, req):
     measured = meter.settle(state, None, req["finalTurn"])
     check(measured is not None and state["meter"]["status"] == "completed",
           "Complete and drain discovery before selection.")
-    check(cost(measured) < state["leadTokens"], "Lead allowance exhausted.")
+    check(state["leadTokens"] is None or cost(measured) < state["leadTokens"], "Lead allowance exhausted.")
     state.update(**pin_target(run, req), discoveryTurn=req["finalTurn"], discoveryCost=cost(measured))
 
 
@@ -131,13 +135,14 @@ def reserve(state, run, req, now, ledger, root):
         candidate_sha = candidate(root, state, req.get("candidate"))
         check(not any(t.get("candidateDigest") == candidate_sha and t["status"] == "ok"
                       for t in tasks.values()), "Reuse the completed review of this digest.")
-    pool = state["tokens"]*(2 if review else 7)//10
-    used = 0 if review else state["leadTokens"]
-    used += sum(t.get("cost") if t.get("cost") is not None else t["reserved"]
-                for t in tasks.values() if (t["role"] == "proof_reviewer") == review)
     startup = reuse.startup(ledger, role, worker)
     reserved = positive(req["tokens"]) + startup
-    check(used+reserved <= pool, "Protect review and closeout tokens.")
+    if state["tokens"] is not None:
+        pool = state["tokens"]*(2 if review else 7)//10
+        used = 0 if review else state["leadTokens"]
+        used += sum(t.get("cost") if t.get("cost") is not None else t["reserved"]
+                    for t in tasks.values() if (t["role"] == "proof_reviewer") == review)
+        check(used+reserved <= pool, "Protect review and closeout tokens.")
     deadline = now+positive(req["seconds"])
     check(deadline <= state["start"]+(state["deadline"]-state["start"])*(.9 if review else .7),
           "Protect review and closeout time.")
@@ -309,7 +314,9 @@ def report(state):
         if task.get("cost") is None:
             status = task["status"]
             holds[status if status in ("reserved", "running") else "missingUsage"] += task["reserved"]
-    held = sum(holds.values())
+    held = sum(holds.values()) if holds["lead"] is not None else None
+    exceeded = state["tokens"] is not None and (
+        known > state["tokens"] or (state.get("leadCost") or 0) > state["leadTokens"])
     meters = [owner["meter"] for owner in [state, *tasks.values()] if "meter" in owner]
     lead = state.get("leadCost") if state["closed"] else state.get("meter", {}).get("charged")
     discovery = state.get("discoveryCost") if state["target"] else lead
@@ -327,8 +334,7 @@ def report(state):
                 limit=state["limit"], deadline=state["deadline"], closed=state["closed"],
                 eligible=state["eligible"], tasks=tasks, usageSource="codex-events-and-host" if meters else "host-reported",
                 known=known, cached=cached, tokens=known if None not in totals else None, held=held,
-                overrun=any(m["overrun"] for m in meters) or known > state["tokens"] or any(t.get("overrun") for t in tasks.values())
-                or (state.get("leadCost") or 0) > state["leadTokens"],
+                overrun=exceeded or any(m["overrun"] for m in meters) or any(t.get("overrun") for t in tasks.values()),
                 independentReview="pending", official=None,
                 **({"archiveKey": state["archiveKey"], "archiveAutoPR": state["archiveBinding"]["autoPR"]}
                    if state.get("archiveKey") else {}))
@@ -394,8 +400,9 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                 from .onboarding import POLICY, policy
                 if local(root, POLICY).exists():
                     limits = policy(root)
-                    check(limits["tokens"] is not None and state["tokens"] <= limits["tokens"]
-                          and state["reserve"] >= limits["reserve"] and req["seconds"] <= limits["seconds"],
+                    cap = limits["tokens"]
+                    within_cap = periodic if cap is None else state["tokens"] is not None and state["tokens"] <= cap
+                    check(within_cap and state["reserve"] >= limits["reserve"] and req["seconds"] <= limits["seconds"],
                           "Session exceeds the saved limits. Check configure and ready.")
                 from .shared import config
                 binding = config(root)

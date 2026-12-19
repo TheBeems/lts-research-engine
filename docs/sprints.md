@@ -12,6 +12,7 @@
 | 11F | Research only and Autonomous, exact approval and PR reconciliation | Transport simulated |
 | 11G | Explicit shared budget and recovery across rounds | Synthetic campaign |
 | 11H | Outcome rates, cost coverage and workflow regression | Offline |
+| 11I | Periodic allowance checks, optional aggregate caps and project approval for automatic original proof delivery | Simulated Codex, desk, Wiki and GitHub |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 

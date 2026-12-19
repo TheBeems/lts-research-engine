@@ -98,6 +98,19 @@ class Guided(unittest.TestCase):
         run("run", "select", "--mode", "quick")
         self.assertIsNone(run("settings")["confirmed"])
 
+    def test_fresh_periodic_approval_needs_no_token_decision(self):
+        setup.install(self.root, {})
+        args = ("--project", str(self.root))
+        self.cli(*args, "trial")
+        self.cli(*args, "confirm", "--delivery", "autonomous", "--periodic")
+        with patch("sys.stdout", new_callable=StringIO) as out:
+            self.assertEqual(main([*args, "ready", "--text"]), 0)
+        self.assertIn("Autonomous approved for this project", out.getvalue())
+        self.assertIn("Private archive PRs disabled.", out.getvalue())
+        self.assertIn("no aggregate cap", out.getvalue())
+        self.assertNotIn("authority false", out.getvalue())
+        self.assertIsNone(setup.last(self.root))
+
     def test_failed_trial_retries(self):
         setup.install(self.root, {})
         args = ("--project", self.root)

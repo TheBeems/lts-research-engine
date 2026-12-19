@@ -86,7 +86,7 @@ def ingest(state, event):
             meter["records"][-1].update(status=kind, durationMs=elapsed if elapsed >= 0 else None)
         meter["status"] = kind
     uncached, cached, output = Usage(**meter["total"]).delta(Usage(**meter["base"])).totals()
-    meter.update(charged=uncached+output, cached=cached, overrun=uncached+output > limit)
+    meter.update(charged=uncached+output, cached=cached, overrun=limit is not None and uncached+output > limit)
     if owner is state and state.get("discoveryTurn") == turn:
         state["discoveryCost"] = meter["charged"]
     if owner is not state and len(meter["seen"]) == 1 and usage(meter):

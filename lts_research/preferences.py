@@ -43,7 +43,7 @@ def confirm(root, db, mode, *, periodic=False):
     check(trial and mode in MODES_SUBMISSION, "Complete the trial and choose a delivery mode.")
     run = db.bind({})
     policy = onboarding.policy(root) | dict(publicSubmission=mode == "autonomous")
-    check(policy["tokens"] is not None, "Approve one aggregate token ceiling first.")
+    check(periodic or policy["tokens"] is not None, "Hard host controls require a token ceiling.")
     key = binding(root, run, trial, policy)
     if periodic:
         key = periodic_key(key, mode)
@@ -78,13 +78,15 @@ def render(data):
     lines = [f"{data['subject']} / {data['target'] or 'discovery'}",
              f"{data['profile']} / {data['mode']} / {data['strategy']}",
              f"{data['team']} / up to {data['concurrency']} active including the lead",
-             f"Reserve {p['reserve']}% / {p['seconds']} seconds / {p['tokens'] or 'unapproved'} tokens",
+             f"Reserve {p['reserve']}% / {p['seconds']} seconds / "
+             + (f"{p['tokens']} tokens" if p["tokens"] is not None else "no aggregate token cap"),
              f"Learning {data['learning']} / Vault {data['vault']['choice']}",
              ("Periodic checks before and after each turn. The reserve may be crossed during a turn."
-              if data["periodic"] else "Hard limits require a trusted enforcing host."),
+              if data["periodic"] else "Hard host controls require a token cap. Periodic Codex checks make it optional."),
              "Independent review required for submission. Paid extra credits and local Lean disabled.",
              "Research only keeps work private. Autonomous permits eligible original individual mathematics PRs.",
              "Periodic Autonomous includes Wiki attempts, desk leases and public fork branches.",
+             "Choose Autonomous once per project configuration for automatic proof and counterexample PRs.",
              f"Effective delivery {data['delivery']} / confirmation {data['confirmed'] or 'pending'}"]
     for key in ("subjects", "profiles", "teams", "modes", "strategies"):
         lines.append(key + "  " + ", ".join(item["name"] if isinstance(item, dict) else item for item in c[key]))

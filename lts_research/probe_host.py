@@ -137,7 +137,7 @@ class ProbeHost:
                                    cumulative=turn["totals"].copy()))
             # Only a receipt after the last answer or completion can close this tool-free turn.
             turn["terminalUsage"] = bool(turn.get("done") or turn.get("answer"))
-            if u.input - u.cached + u.output > turn["limit"]:
+            if turn["limit"] is not None and u.input - u.cached + u.output > turn["limit"]:
                 self.interrupt()
                 raise ConfigError("Token ceiling exceeded.")
 

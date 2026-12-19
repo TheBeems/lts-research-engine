@@ -37,6 +37,12 @@ BEFORE_11H = {
 BEFORE_11I = {
     ".agents/skills/lts-research/SKILL.md": "6202971a8321918e20832f566e3f6e9bb3fb2e4b509563aa4c04158ed91c1996",
 }
+BEFORE_OPTIONAL_CAP = {
+    "AGENTS.md": "cf9dc781be6d9504b2380d69716ec05dbc79ce6435d86540549df8709cff522c",
+    ".agents/skills/lts-research/SKILL.md": "fe15b054f8bd4b85b9c9c1878403709712ec93d68033e2043e8ea58de41446d2",
+    ".agents/skills/lts-install/SKILL.md": "5a6ee53050ce2fd1099307d394426a38e7bbd5bf361add4b9333c21efd5cc727",
+    ".agents/skills/lts-submit/SKILL.md": "ec278d53648d016dcf114543d6b367a46c50bbee43bea02900da8dcca4cf8b8b",
+}
 BEFORE_11A = {
     "AGENTS.md": "d2cf87c270ef42da9425cf244e4dee6a53f9fbeba9d94156309b889c901461a7",
     ".agents/skills/lts-research/SKILL.md": "3269fe9be4b81a8ca8e5fedb6732e58fa9ce8234b54da2d816038e593653aa39",
@@ -67,6 +73,11 @@ def validate(p):
     n = p["tokens"]
     check(n is None or (type(n) is int and 10 <= n < 2**53), "Invalid token budget.")
     return p
+
+
+def token_limit(*caps):
+    """Keep the strictest supplied ceiling. None means no aggregate cap."""
+    return min((cap for cap in caps if cap is not None), default=None)
 
 
 def policy(root):
@@ -191,7 +202,9 @@ def migration_plan(source, changes):
         before = digest(path.read_bytes()) if path.is_file() else None
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and connected) or any(
-            name in table and before == table[name] for table in (OLD, PREVIOUS, GUIDED, BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F, BEFORE_11C, BEFORE_11A, BEFORE_11B))
+            name in table and before == table[name] for table in (
+                OLD, PREVIOUS, GUIDED, BEFORE_OPTIONAL_CAP, BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,
+                BEFORE_11C, BEFORE_11A, BEFORE_11B))
         if path.exists() and not recognized:
             conflicts.append(name)
         generated[name] = dict(before=before, after=after, changed=before != after)

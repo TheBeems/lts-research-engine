@@ -6,7 +6,7 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). Start 
 
 Open your private project and say **Start LTS research** or **Work on LTS <exact ID or path>**. On a [new computer](#new-computer), install the engine first.
 
-The [research skill](.agents/skills/lts-research/SKILL.md) checks readiness, screens for duplicate work and retrieves prior results. Tracked sessions need a host that can report usage for this session. Public submission requires explicit authorization.
+The [research skill](.agents/skills/lts-research/SKILL.md) checks readiness, screens for duplicate work and retrieves prior results. Tracked sessions need a host that can report usage for this session. Choose Autonomous once per project configuration to have the lead submit eligible results automatically.
 
 ## New computer
 
@@ -46,11 +46,13 @@ Say “Use Quick mode and Quick Wins, leave 40% of my week and finish within 30 
 
 ## Periodic weekly checks
 
-After a successful trial you can say “Keep 30% of my week and check the balance between turns.” Confirm the token ceiling, time and delivery scope together. The agent adds `--periodic` to `confirm --delivery research-only` or `confirm --delivery autonomous` with your approval. In the next chat say **Start LTS research**. The agent runs `lts-research start --auto` using the saved choice.
+After the trial, say “Use Autonomous, keep 30% of my week, check between turns and submit independently reviewed proofs and counterexamples automatically.” The agent records this once with `confirm --delivery autonomous --periodic`. On each subsequent **Start LTS research** request it runs `lts-research start --auto`. No separate approval is needed per problem or PR. Choose `confirm --delivery research-only --periodic` to keep work private.
+
+The weekly reserve and time limit are sufficient for a periodic round. Tokens are still measured. To add an aggregate cap use `configure --tokens N`. To remove an existing cap use `configure --no-token-limit`. Changing saved limits invalidates confirmation. For one round, pass stricter limits to `ready` and `start` instead. Hard host controls still require numeric ceilings.
 
 Codex reads the signed-in weekly allowance before starting a thread, around evidence collection, before and after each lead or specialist turn and at closeout. At or below the reserve no new work starts. A turn in progress or usage elsewhere can cross the floor. Token counters are observed after replies and during streaming. Missing or inconsistent data stops progress. A new account or weekly window requires a fresh decision. Paid credits remain disabled by policy and available paid credits block this route.
 
-Budget control is separate from the two submission modes. With **Research only** the periodic controller keeps work private. With **Autonomous** it can register Wiki attempts, acquire desk leases, publish a branch on your existing GitHub fork and open one PR for an independently reviewed original proof or counterexample. Older periodic Autonomous settings need a fresh confirmation. Confirm again without `--periodic` to require hard host controls.
+Budget control is separate from the two submission modes. With **Research only** the periodic controller keeps work private. With **Autonomous** it can register Wiki attempts, acquire desk leases, publish a branch on your existing GitHub fork and open one PR for an independently reviewed original proof or counterexample. The built-in route needs an existing registered statement. New statement submissions are outside its scope. Older local-only Autonomous settings need a fresh confirmation. Confirm again without `--periodic` to require hard host controls.
 
 ## Managed execution
 
@@ -66,7 +68,7 @@ The built-in route requires GitHub CLI access to a writable fork and reviewed wo
 
 ## Several rounds
 
-An ordinary start means one round. To authorize several discovery rounds, specify the count, overall time, total tokens and weekly reserve explicitly. The trusted controller calls `campaign.run` with these values and one unique request ID. Each round respects the stricter project limits, at most 60 minutes and the same account window. Previous targets are excluded. A submission, exhausted allowance or incomplete accounting stops the sequence.
+An ordinary start means one round. To authorize several discovery rounds, specify the count, overall time and weekly reserve. For periodic Codex, an aggregate campaign cap is optional. The trusted controller calls `campaign.run` with these values and one unique request ID. Each round respects the stricter project limits, at most 60 minutes and the same account window. Previous targets are excluded. A submission, exhausted allowance or incomplete accounting stops the sequence.
 
 Use `lts-research campaign-status` after interruption. Reconcile sessions, leases and receipts before the host retires the interrupted request with `campaign.acknowledge`. The unconfirmed remainder stays unknown. An interrupted request never restarts automatically.
 

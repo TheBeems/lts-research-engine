@@ -151,7 +151,7 @@ def serve(root, db, data, stream, emit):
               "No matching open session. A resume request cannot start a new round.")
     if active and not active["closed"]:
         effective = sessions.opening(run, req, now, True)
-        check(hello.get("resume") == active["id"] and active["lead"] == req["host"]["thread"]
+        check(not active.get("periodic") and hello.get("resume") == active["id"] and active["lead"] == req["host"]["thread"]
               and active["digest"] == run["digest"] and active["deadline"] > now
               and active["model"] == req["host"]["model"] and active["effort"] == req["host"]["effort"]
               and active["tokens"] <= req["tokens"] and active["limit"] <= effective["limit"]
