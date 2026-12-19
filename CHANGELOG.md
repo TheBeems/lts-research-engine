@@ -12,6 +12,10 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Sprint 10E.7 installs 18 native Markdown skills and the Research Five Codex team in new guided projects. Agents can register the official external lts-mcp and hosted Wiki MCP locally. Preserve existing teams on upgrade. See [installation and rollback](docs/sprint-10e7.md).
 
+### Host verification
+
+- Added a fail-closed [Codex host feasibility gate](docs/host-feasibility.md) for automatic research. Desktop and the current stdio adapter lack verified team controls and enforcement of included allowance.
+
 ### Added
 
 - Recorded [27 fresh onboarding decisions](docs/onboarding-evaluation.md) with a reproducible offline scoring check. Live startup and research costs remain unmeasured.
