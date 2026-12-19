@@ -20,6 +20,9 @@ LEGACY = dict(DEFAULT, publicSubmission=False)
 BEFORE_11B = {
     ".agents/skills/lts-research/SKILL.md": "e807201c18200c8d22e133de674b6c395871af7850f313bae5553dec944ce14e",
 }
+BEFORE_11C = {
+    ".agents/skills/lts-research/SKILL.md": "3126acfd9236ef53ec7f84ceda100e720c0ed8c8ace33f6efeabbfa9cdc01866",
+}
 BEFORE_11A = {
     "AGENTS.md": "d2cf87c270ef42da9425cf244e4deee6a53f9fbea9d94156309b889c901461a7",
     ".agents/skills/lts-research/SKILL.md": "3269fe9be4b81a8ca8e5fedb6732e58fa9ce8234b54da2d816038e593653aa39",
@@ -174,7 +177,7 @@ def migration_plan(source, changes):
         before = digest(path.read_bytes()) if path.is_file() else None
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and connected) or any(
-            name in table and before == table[name] for table in (OLD, PREVIOUS, GUIDED, BEFORE_11A, BEFORE_11B))
+            name in table and before == table[name] for table in (OLD, PREVIOUS, GUIDED, BEFORE_11C, BEFORE_11A, BEFORE_11B))
         if path.exists() and not recognized:
             conflicts.append(name)
         generated[name] = dict(before=before, after=after, changed=before != after)

@@ -15,6 +15,10 @@ SUBJECTS = ("math", "physics", "biology")
 
 
 def commands(groups):
+    from .preferences import MODES_SUBMISSION
+    groups.add_parser("settings", help="show current choices and examples").add_argument("--text", action="store_true")
+    confirmation = groups.add_parser("confirm", help="record explicit post-trial preferences")
+    confirmation.add_argument("--delivery", choices=MODES_SUBMISSION, required=True)
     trial = groups.add_parser("trial", help="rehearse a first assignment without external calls")
     trial.add_argument("--target")
     entry = groups.add_parser("next", help="resolve the first action in this chat without starting a model")
@@ -226,6 +230,18 @@ def execute(args):
         return 0
     root = project.project_root(args.project or Path.cwd())
     check(project.local(root,".lts/project.json").is_file(), "Open the private project or use install DIRECTORY.")
+    if group in ("settings", "confirm"):
+        from . import preferences
+        with Store(project.settings(root)) as db:
+            if group == "confirm":
+                emit(preferences.confirm(root, db, args.delivery))
+            else:
+                view = preferences.overview(root, db)
+                if args.text:
+                    print(preferences.render(view))
+                else:
+                    emit(view)
+        return 0
     if group == "trial":
         from .trial import run
         check(args.target is None or args.target.strip(), "Supply an exact target.")
@@ -244,7 +260,11 @@ def execute(args):
         setup.require_closed(root)
         check(project.local(root, setup.POLICY).exists(), "Configure a guided project. Preview upgrade first.")
         if changes:
-            setup.save(root, setup.policy(root) | changes)
+            from .preferences import CONFIRMATION
+            updated = setup.validate(setup.policy(root) | changes)
+            if updated != setup.policy(root):
+                project.local(root, CONFIRMATION).unlink(missing_ok=True)
+                setup.save(root, updated)
         emit(setup.policy(root))
         return 0
     subject = subject_for(args.subject, args.target)
