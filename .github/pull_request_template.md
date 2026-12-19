@@ -2,9 +2,9 @@
 
 <!-- Link the sprint or issue. Describe the user-visible change, scope and important trade-off. -->
 
-## Verification
+## Local verification
 
-<!-- List exact tests and results, including the failure case. Separate live, simulated and unverified behavior. -->
+<!-- Record the base, head and scope printed by tools/verify-pr.sh. Include local results, failure cases and untested platforms. Keep GitHub Actions disabled. -->
 
 ## Performance and tokens
 
@@ -18,10 +18,10 @@
 
 - [ ] Scope matches the agreed work and excludes unrelated changes.
 - [ ] Architecture, module boundaries and defaults are preserved or an ADR explains the change.
-- [ ] Automated tests pass, including relevant failure cases.
+- [ ] Required local tests pass, including relevant failure cases. No GitHub Actions were started.
 - [ ] Performance impact is measured or explained.
 - [ ] Token impact is measured or explained.
 - [ ] Scientific scope, provenance and independent verification are preserved.
 - [ ] Documentation and Unreleased are updated.
 - [ ] No credentials, private records or real agent traces are included.
-- [ ] Final diff and feedback reviewed. All checks passed on the latest head before squash merge.
+- [ ] Final diff and feedback reviewed. Local verification covers the latest head, base and PR title before squash merge.

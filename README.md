@@ -1,6 +1,21 @@
 # LTS Research Engine
 
-**Install LTS Research** · Ask your agent to [install a private project](INSTALL.md). It can use the [installation skill](.agents/skills/lts-install/SKILL.md).
+## New computer
+
+Copy this message into an agent that can install software and work with files on your computer. You can start with an empty folder. The agent handles the download and setup.
+
+```text
+Set up LTS Research Engine on this computer so I can do research.
+Get it from https://github.com/TheBeems/lts-research-engine using Git over HTTPS.
+Follow “First installation” in INSTALL.md. Install anything missing,
+connect both MCP services and check the skills and five agents. Keep my work private.
+Show me which folder to open and what to say next.
+Stop before starting research, spending credits or submitting anything.
+```
+
+If the repository is already open, say **Install LTS Research**. The agent follows the [installation guide](INSTALL.md) and [installation skill](.agents/skills/lts-install/SKILL.md).
+
+## Start a research session
 
 **Start LTS research** · Open that project and give your agent this instruction, or say **Work on LTS <exact ID or path>**. The [research skill](.agents/skills/lts-research/SKILL.md) checks readiness, screening and prior work. Tracked sessions need a host that supplies scoped usage events. Guided installations enable supervised public submission.
 
@@ -108,7 +123,7 @@ The [offline runner](docs/benchmark-protocol.md#offline-runner) generates and ch
 
 Local Lean is off by default. Saving a request for it shows a blocked backend. Hawktalktech requires a separately prepared local installation and an authorized route. The working [advisory comparison](policy.mjs) compares two methods under equal budgets and retains the baseline when evidence is weak. It has no credentials, network access or authority to change a live workflow.
 
-Run the 20 synthetic policy checks and the example consistency tests with Node.js 20 or newer. CI uses Node.js 24. No packages are required.
+Run the policy and example tests locally with Node.js 24. No packages are required. Follow the [local PR and merge checks](CONTRIBUTING.md#verify-engine-prs-and-merges-locally). Keep GitHub Actions disabled.
 
 ```sh
 node --test

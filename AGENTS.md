@@ -1,5 +1,9 @@
 # Working on LTS Research Engine
 
+**Engine PRs and merges use local tests only.** Keep GitHub Actions disabled. Never enable, dispatch, rerun or introduce automatic workflows for this repository. A request to merge when green means the local checks below must pass on the reviewed commit. Do not spend hosted runner minutes or wait for an optional GitHub run.
+
+For a new computer or a missing checkout, follow [First installation](INSTALL.md#first-installation) from the start.
+
 For **Install LTS Research** use [.agents/skills/lts-install/SKILL.md](.agents/skills/lts-install/SKILL.md). For **Start LTS research** or an assigned problem use [.agents/skills/lts-research/SKILL.md](.agents/skills/lts-research/SKILL.md) in the selected private project. Keep live work outside this checkout. The following rules cover engine development.
 
 Build a local research assistant that helps people reach independently verified results with less time and fewer tokens. Use English for project files, diagnostics, commits and reviews. Work from this repository's root.
@@ -36,5 +40,5 @@ Compare methods on equivalent workloads and budgets. Validate proposed improveme
 1. Run `node --test` with Node.js 24 and `git diff --check`. Add regression tests for changed behavior and relevant failure paths. Exercise changed integration boundaries separately. Label simulations and unavailable checks.
 2. Measure affected paths against a fixed baseline. Report cold and warm timings, memory and complete token costs where relevant, including schemas, expansions, retries and every agent. Preserve unknown costs. Never claim savings from a smaller preview alone.
 3. Update affected documentation and [Unreleased](CHANGELOG.md#unreleased). Follow the [contribution guide](CONTRIBUTING.md) and complete the [PR checklist](.github/pull_request_template.md).
-4. Work on a topic branch. Never push to `main`. Open a PR with a Conventional Commit title. Review the final diff and resolve outstanding feedback. Run `sh tools/verify-pr.sh "actual PR title" origin/main` on the clean, reviewed head. Record the resulting SHA and scope. GitHub Actions is manual. Never bypass failed, missing or pending required checks.
-5. When authorized, squash-merge the reviewed head, verify the resulting commit on `main` and confirm branch cleanup. Report what changed, test evidence, unverified boundaries and any follow-up.
+4. Work on a topic branch. Never push to `main`. Open a PR with a Conventional Commit title. Review the final diff and resolve outstanding feedback. Run `sh tools/verify-pr.sh "actual PR title" origin/main` on the clean, reviewed head. Record the resulting SHA and scope. Repeat local verification after any change to the head, base or title. If a local check fails, fix it and rerun. If GitHub requires an unexpected hosted check, report the conflict and stop the merge. Never bypass protection or start a workflow.
+5. When authorized, squash-merge the reviewed head, verify the resulting commit on `main` and confirm branch cleanup. Smoke-test S01 locally after the merge. Report what changed, test evidence, unverified boundaries and any follow-up.

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Added a copyable first-install prompt and an agent checklist for setting up a private workspace from a public HTTPS clone on a new computer. Engine PRs and merges use local verification only. GitHub Actions stays disabled.
+
 - Sprint 10E.7 installs 18 native Markdown skills and the Research Five Codex team in new guided projects. Agents can register the official external lts-mcp and hosted Wiki MCP locally. Preserve existing teams on upgrade. See [installation and rollback](docs/sprint-10e7.md).
 
 ### Added
