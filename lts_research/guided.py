@@ -8,7 +8,7 @@ import sys
 from . import native, onboarding as setup, project, sessions, shared
 from .config import ConfigError, check
 from .ledger import canonical
-from .reuse import STARTUP, startup
+from .reuse import STARTUP, startup_observations
 from .store import Store
 
 SUBJECTS = ("math", "physics", "biology")
@@ -36,15 +36,19 @@ def commands(groups):
         cmd.add_argument("--subject", choices=SUBJECTS)
         cmd.add_argument("--target")
         cmd.add_argument("--text", action="store_true", help="readable checklist")
+        cmd.add_argument("--tokens", type=int, help="lower this round's aggregate ceiling")
+        cmd.add_argument("--seconds", type=int, help="shorter deadline for this round")
+        cmd.add_argument("--reserve", type=float, help="raise this round's weekly floor")
+        cmd.add_argument("--archive-authorized", action="store_true", help="explicit authority for the configured private archive PR")
+        if name == "ready":
+            cmd.add_argument("--probe", action="store_true", help="inspect the trusted host and account metadata without model starts")
+            cmd.add_argument("--operation", choices=("research", "inspection"), default="research")
+            cmd.add_argument("--require-ready", action="store_true", help="exit 2 unless the selected operation is verified")
         if name == "start":
-            cmd.add_argument("--tokens", type=int, help="lower this round's aggregate ceiling")
-            cmd.add_argument("--seconds", type=int, help="shorter deadline for this round")
-            cmd.add_argument("--reserve", type=float, help="raise this round's weekly floor")
             host = cmd.add_mutually_exclusive_group()
             host.add_argument("--auto", action="store_true", help="check the engine-owned controller before dispatch")
             host.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
             host.add_argument("--codex", action="store_true", help="use the isolated Codex lead (default for prepared projects)")
-            cmd.add_argument("--archive-authorized", action="store_true", help="allow the configured automatic private archive PR")
 
 
 def subject_for(subject, target):
@@ -54,7 +58,7 @@ def subject_for(subject, target):
     return subject or inferred or "math"
 
 
-def describe(root, db, subject, target):
+def describe(root, db, subject, target, *, readiness_options=None):
     run = db.bind({})
     access = run["permissions"]
     prefs = setup.policy(root)
@@ -66,8 +70,10 @@ def describe(root, db, subject, target):
     def add(code, status, why, action):
         checks.append(dict(code=code, status=status, reason=why, action=action))
 
-    team = db.get("team", run["teamId"])["settings"]
-    profile = db.get("profile", run["profileId"])["settings"]
+    team_record = db.get("team", run["teamId"])
+    profile_record = db.get("profile", run["profileId"])
+    team = team_record["settings"]
+    profile = profile_record["settings"]
     add("local", "ok", "Project guide and SQLite settings match.", "Use project-local commands.")
     if active:
         add("resume", "blocked", "A session is open.", "Reconcile the current thread and session before continuing.")
@@ -95,11 +101,14 @@ def describe(root, db, subject, target):
                          for op, route in role["operations"].items() if op == "problem.search")
     if sqlite_allowed:
         catalogue = project.local(root, "workspace/discovery.sqlite")
+    catalogue_state = "absent" if sqlite_allowed else "disabled"
     if catalogue and catalogue.is_file():
         try:
             proof = setup.smoke(catalogue)
+            catalogue_state = "ready"
             add("catalogue", "ok", proof["revision"], "Listing only. Verify the current target separately.")
         except (sqlite3.Error, OSError, ValueError, ConfigError, TypeError):
+            catalogue_state = "unavailable"
             add("catalogue", "warning", "Unusable local listing.", "Rebuild into a new file before use.")
     if subject == "math":
         from .planning import CONTEXT_INPUTS, missing_inputs
@@ -115,6 +124,11 @@ def describe(root, db, subject, target):
             try:
                 packet = parse(source.read_bytes())
                 current = 0 <= time()-packet["observedAt"] <= 300
+                if current and readiness_options is not None:
+                    from .screen import sha
+                    graph = Graph(packet["snapshot"])
+                    current = bool(graph.complete and graph.rows and not any(graph.problems.values())
+                                   and sha(packet["main"]) == graph.revision)
                 if current and missing:
                     missing = missing_inputs(Graph(packet["snapshot"]), run, **packet.get("context", {}))
             except (OSError, ValueError, ConfigError, TypeError, KeyError):
@@ -153,16 +167,19 @@ def describe(root, db, subject, target):
     cfg = shared.config(root)
     if cfg and cfg["autoPR"]:
         add("privatePR", "warning", "Close attempts a private archive PR.", "Verify authority before opening.")
-    hold = STARTUP
+    observed = {}
     reviewer = run["team"]["workers"].get("proof_reviewer")
-    if reviewer and state:
+    if state and (readiness_options is not None or reviewer):
         from contextlib import closing
         path = project.local(root, "vault/sessions.sqlite")
         with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True)) as ledger:
             if ledger.execute("SELECT 1 FROM sqlite_master WHERE name='starts'").fetchone():
-                hold = startup(ledger, "proof_reviewer", reviewer)
+                observed = {role: startup_observations(ledger, role, worker)
+                            for role, worker in run["team"]["workers"].items() if role != "lead"
+                            and (readiness_options is not None or role == "proof_reviewer")}
+    hold = max([STARTUP, *observed.get("proof_reviewer", [])])
     fits = bool(reviewer and reviewer["moduleRole"] and (prefs["tokens"] or 0)//5 >= hold+500)
-    return dict(subject=subject, target=target, project=str(root), profile=profile["name"], team=team["name"],
+    result = dict(subject=subject, target=target, project=str(root), profile=profile["name"], team=team["name"],
                 limit=run["team"]["effectiveLimit"], lead=team["lead"], mode=run["researchMode"],
                 strategy=run["searchStrategy"], learning=access["learning"], history=info["history"],
                 policy=prefs, localLean=False, paidCredits=False, publicAuthorized=False,
@@ -171,6 +188,17 @@ def describe(root, db, subject, target):
                 closeout=dict(held=0 if not active else sessions.report(state)["held"], session=state["id"] if active else None),
                 status="blocked" if any(c["status"] == "blocked" for c in checks) else "awaiting-host",
                 checks=checks)
+    if readiness_options is not None:
+        from .readiness import extend
+        extend(result, root, run, profile_record, team_record, state if active else None,
+               cfg, catalogue_state, observed, **readiness_options)
+    return result
+
+
+def effective_policy(saved, changes):
+    limits = setup.validate(saved | changes)
+    return saved | {key: min(saved[key], limits[key]) if saved[key] is not None else None
+                    for key in ("tokens", "seconds")} | {"reserve": max(saved["reserve"], limits["reserve"])}
 
 
 def emit(result):
@@ -203,15 +231,20 @@ def execute(args):
         return 0
     subject = subject_for(args.subject, args.target)
     with Store(folder) as db:
+        if group == "ready":
+            from .readiness import render
+            data = describe(root, db, subject, args.target, readiness_options=dict(
+                effective=effective_policy(setup.policy(root), changes), assignment=changes,
+                probe=args.probe, archive_authorized=args.archive_authorized, operation=args.operation))
+            if args.text:
+                print(render(data))
+            else:
+                emit(data)
+            default_blocked = data["legacyBlocked"] if args.operation == "research" else data["status"] == "blocked"
+            return 2 if default_blocked or (args.require_ready and data["status"] != "ready") else 0
         data = describe(root, db, subject, args.target)
-        if group == "start":
-            p = data["policy"]
-            limits = setup.validate(p | changes)
-            for key in ("tokens","seconds"):
-                if p[key] is not None:
-                    p[key] = min(p[key], limits[key])
-            p["reserve"] = max(p["reserve"], limits["reserve"])
-            data["delegation"]["review500Fits"] &= (p["tokens"] or 0)//5 >= data["delegation"]["startupFloor"]+500
+        p = data["policy"] = effective_policy(data["policy"], changes)
+        data["delegation"]["review500Fits"] &= (p["tokens"] or 0)//5 >= data["delegation"]["startupFloor"]+500
         if args.text:
             check(not getattr(args, "managed", False), "Managed requests use JSONL.")
             if group == "start" and args.auto:
@@ -226,8 +259,6 @@ def execute(args):
             return start(root, db, data, args.archive_authorized, emit)
         else:
             emit(data)
-        if group == "ready":
-            return 2 if data["status"] == "blocked" else 0
         if subject != "math":
             return 2
         if not args.managed:

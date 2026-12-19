@@ -1,8 +1,10 @@
+from contextlib import closing
 from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
 import json
+import sqlite3
 import sys
 import tomllib
 import unittest
@@ -89,6 +91,118 @@ class Guided(unittest.TestCase):
         for k,v in setup.skills().items():
             self.assertEqual((self.root/k).read_bytes(),v)
 
+    def test_ready_text_reports_same_saved_effective_and_unverified_settings(self):
+        setup.install(self.root, self.opts)
+        args = ("--project", self.root, "ready", "--tokens", "10000", "--reserve", "40", "--seconds", "120")
+        with patch("subprocess.Popen", side_effect=AssertionError("unexpected probe")):
+            data = self.cli(*args, "--require-ready", expected=2)
+            self.assertEqual(self.cli(*args, "--operation", "inspection", "--require-ready")["status"], "ready")
+            with patch("sys.stdout", new_callable=StringIO) as out:
+                self.assertEqual(main([*map(str, args), "--text"]), 0)
+        self.assertEqual(data["policy"]["tokens"], 65000)
+        self.assertEqual(data["settings"]["effectivePolicy"],
+                         data["policy"] | dict(tokens=10000, reserve=40, seconds=120))
+        self.assertEqual(setup.policy(self.root), data["policy"])
+        self.assertEqual(data["status"], "awaiting-host")
+        self.assertEqual(data["operations"]["localInspection"], "ready")
+        self.assertIsNone(data["hostEvidence"]["balance"]["remaining"])
+        self.assertIsNone(data["concurrency"]["verifiedLimit"])
+        self.assertFalse(data["independentReview"]["fits"])
+        self.assertEqual(len(data["workers"]), 5)
+        for role, worker in data["workers"].items():
+            self.assertIn(f"{role}  {worker['model']} / {worker['reasoningEffort']}", out.getvalue())
+        self.assertIn("saved 65000, assignment 10000, effective 10000", out.getvalue())
+        self.assertIn(data["nextAction"], out.getvalue())
+
+    def test_ready_probe_distinguishes_catalogue_and_balance_from_runtime(self):
+        setup.install(self.root, self.opts)
+        args = ("--project", self.root, "ready", "--probe")
+        window = dict(usedPercent=40, resetsAt=int(time())+3600, windowDurationMins=10080)
+        info = dict(models={k: list(v) for k,v in MODELS.items()},
+                    rateLimits=dict(ordinaryUsageAllowed=True,
+                                    rateLimits=dict(credits=dict(hasCredits=False), primary=window)))
+        with patch("lts_research.readiness.native.install", return_value={"host": {"settingsMatch": True}}), \
+             patch("lts_research.readiness.PublicWiki.request", return_value=canonical(dict(ltsCommit=SHA))) as wiki, \
+             patch("lts_research.readiness.github_main", return_value=SHA) as git, \
+             patch("lts_research.readiness.host.signed_in", return_value=info) as catalogue:
+            data = self.cli(*args, "--target", "catalogue/beta", "--require-ready", expected=2)
+            self.assertTrue(catalogue.call_args.kwargs["read_limits"])
+            self.assertEqual(data["hostEvidence"]["balance"]["remaining"], 60)
+            self.assertEqual(data["status"], "awaiting-host")
+            self.assertEqual(data["operations"]["hostBinding"], "awaiting-host")
+            self.assertFalse(data["hostEvidence"]["paidCreditEnforcementVerified"])
+            self.assertEqual(data["concurrency"]["advertisedLimit"], 5)
+            wiki.assert_called_once_with("/api/info")
+            git.assert_called_once_with()
+            self.assertEqual(data["providers"]["wiki-http"]["revision"], SHA)
+            self.assertEqual(data["providers"]["github-evidence"]["revision"], SHA)
+            self.assertEqual(self.cli(*args, "--reserve", "60")["status"], "blocked")
+            bucket = info["rateLimits"]["rateLimits"]
+            for permission, spent, status in ((False, False, "blocked"), (None, False, "unknown"),
+                                              (True, True, "blocked")):
+                limits = dict(ordinaryUsageAllowed=permission, rateLimitsByLimitId={
+                    "codex": bucket | dict(spendControlReached=spent, ordinaryUsageAllowed=True)})
+                catalogue.return_value = info | dict(rateLimits=limits)
+                observation = self.cli(*args)["hostEvidence"]["balance"]
+                self.assertIs(observation["ordinaryUsageAllowed"], permission)
+                self.assertEqual(observation["status"], status)
+                self.assertIsNone(observation["remaining"])
+            catalogue.return_value = info | {"rateLimits": None, "models": {}}
+            unavailable = self.cli(*args)
+        self.assertIsNone(unavailable["hostEvidence"]["balance"]["remaining"])
+        self.assertEqual(unavailable["status"], "blocked")
+        self.assertEqual(unavailable["workers"]["lead"]["availability"], "unavailable")
+        self.assertIsNone(setup.last(self.root))
+
+    def test_ready_probe_honors_network_permission_and_private_archive_authority(self):
+        setup.install(self.root, self.opts)
+        args = ("--project", self.root, "ready")
+        with Store(project.settings(self.root)) as db:
+            profile = db.get("profile", db.bind({})["profileId"])
+            db.save("profile", profile["settings"] | {"network": False}, key=profile["id"], expected=1)
+        with patch("lts_research.readiness.host.signed_in", side_effect=AssertionError("unexpected account read")), \
+             patch("lts_research.readiness.PublicWiki.request", side_effect=AssertionError("unexpected provider read")), \
+             patch("lts_research.readiness.github_main", side_effect=AssertionError("unexpected GitHub read")), \
+             patch("lts_research.readiness.native.install", return_value={"host": {"settingsMatch": True}}):
+            self.assertEqual(self.cli(*args, "--probe")["providerStatus"], "denied-by-profile")
+        (self.root/".lts/shared.json").write_bytes(canonical(dict(repo="example/lts-research-vault", id=1, autoPR=True)))
+        self.assertEqual(self.cli(*args)["status"], "blocked")
+        authorized = self.cli(*args, "--archive-authorized")
+        self.assertTrue(authorized["archive"]["authorized"])
+        self.assertFalse(authorized["publicSubmission"]["authorized"])
+
+    def test_ready_github_probe_reads_only_public_main(self):
+        from lts_research.readiness import github_main
+
+        with patch("lts_research.readiness.HTTPSConnection") as connect:
+            conn = connect.return_value
+            response = conn.getresponse.return_value
+            response.status = 200
+            response.read.return_value = canonical(dict(ref="refs/heads/main", object=dict(type="commit", sha=SHA)))
+            self.assertEqual(github_main(), SHA)
+            connect.assert_called_once_with("api.github.com", timeout=10)
+            self.assertEqual(conn.request.call_args.args, ("GET", f"/repos/{UPSTREAM}/git/ref/heads/main"))
+            self.assertNotIn("Authorization", conn.request.call_args.kwargs["headers"])
+            conn.close.assert_called_once_with()
+
+    def test_ready_open_session_and_matching_measured_startup(self):
+        setup.install(self.root, self.opts)
+        self.stream(None, [hello(), *turn()], 2)
+        with closing(sqlite3.connect(self.root/"vault/sessions.sqlite")) as db, db:
+            db.execute("CREATE TABLE starts(role TEXT,model TEXT,effort TEXT,cost INTEGER)")
+            db.executemany("INSERT INTO starts VALUES(?,?,?,?)", [
+                ("proof_reviewer", "gpt-6.2-sol", "max", 19000),
+                ("proof_reviewer", "gpt-6.2-sol", "high", 30000),
+                ("reducer", "gpt-6.3-astra", "high", 15000)])
+        with patch("subprocess.Popen", side_effect=AssertionError("unexpected probe")):
+            data = self.cli("--project", self.root, "ready", "--probe", expected=2)
+        self.assertEqual(data["status"], "resume-required")
+        self.assertEqual(data["concurrency"]["trackedActiveRoles"], ["lead"])
+        self.assertIsNone(data["concurrency"]["liveActiveAgents"])
+        self.assertEqual(data["delegation"]["startupFloor"], 19000)
+        self.assertEqual(data["independentReview"]["minimumRoundTokens"], 97500)
+        self.assertEqual(data["workers"]["reducer"]["startup"]["effectiveTokens"], 15000)
+
     def test_markdown_and_five_native_roles(self):
         from lts_research.skill_files import NAMES, SKILLS
         setup.install(self.root, self.opts)
@@ -169,6 +283,35 @@ class Guided(unittest.TestCase):
             self.assertEqual(route["subject"],name)
             self.assertIn("duplicates",[r["code"] for r in route["checks"]])
         self.assertIsNone(setup.last(self.other))
+
+    def test_legacy_upgrade_keeps_denial_and_reports_explicit_changes(self):
+        project.initialize(self.root, pilot=True)
+        plan = setup.upgrade(self.root, self.other, dict(publicSubmission=True, tokens=70000), False)["preview"]
+        self.assertEqual(plan["policySource"], "legacy")
+        self.assertFalse(plan["before"]["policy"]["publicSubmission"])
+        self.assertTrue(plan["after"]["policy"]["publicSubmission"])
+        self.assertEqual(plan["after"]["policy"]["tokens"], 70000)
+        for field in ("permissions", "profile", "team", "archive"):
+            self.assertEqual(plan["before"][field], plan["after"][field])
+        self.assertTrue(setup.upgrade(self.root, self.other, {}, True)["applied"])
+        self.assertFalse(project.doctor(self.other)["publication"])
+        self.assertFalse((self.root/setup.POLICY).exists())
+
+    def test_rebind_recognized_mcp_and_preserve_edited_guide(self):
+        setup.install(self.root, self.opts)
+        with patch("sys.executable", "old-python"):
+            setup.interpreter(self.root)
+            self.cli("--project", self.root, "setup", "codex", "--connect-mcp")
+        plan = setup.upgrade(self.root, self.other, {}, True)["preview"]
+        self.assertEqual(plan["before"]["interpreter"], "old-python")
+        self.assertTrue(plan["generated"][".codex/config.toml"]["changed"])
+        self.assertEqual(plan["after"]["interpreter"], sys.executable)
+        self.assertIn("old-python", (self.root/".codex/config.toml").read_text())
+        self.assertFalse("old-python" in (self.other/".codex/config.toml").read_text())
+        (self.root/"AGENTS.md").write_text("personal")
+        dest = self.root.with_name("another")
+        self.assertIn("AGENTS.md", setup.upgrade(self.root, dest, {}, True)["conflicts"])
+        self.assertFalse(dest.exists())
 
     def test_side_by_side_and_conflict(self):
         setup.install(self.root,self.opts)

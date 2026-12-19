@@ -31,7 +31,9 @@ def _quota(limits, reserve, now, measured_at):
         return "missing-or-unusable"
     if not _number(reserve) or not 0 <= reserve <= 100 or reset <= now:
         return "missing-or-unusable"
-    if limits.get("ordinaryUsageAllowed") is not True:
+    bucket = (limits.get("rateLimitsByLimitId") or {}).get("codex", limits.get("rateLimits"))
+    if (limits.get("ordinaryUsageAllowed") is not True or bucket.get("spendControlReached") is True
+            or bucket["credits"].get("unlimited") is True):
         return "included-usage-unconfirmed"
     return "above-reserve" if balance > reserve else "reserve-reached"
 

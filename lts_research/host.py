@@ -53,7 +53,7 @@ def catalogue(team, call):
                 catalogueMatch=not blocked, activeMcpTools=0)
 
 
-def signed_in(team):
+def signed_in(team, *, read_limits=False):
     binary = os.environ.get("CODEX_APP_RUNTIME_CLI_PATH") or shutil.which("codex")
     check(binary and Path(binary).is_absolute() and Path(binary).is_file(), "Select a trusted Codex runtime.")
     home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex").resolve()
@@ -64,7 +64,13 @@ def signed_in(team):
 
     def inspect(call, init):
         check(Path(init["codexHome"]).resolve() == home, "Unexpected Codex home.")
-        return catalogue(team, call)
+        result = catalogue(team, call)
+        if read_limits:
+            try:
+                result["rateLimits"] = call(12, "account/rateLimits/read", {})
+            except ConfigError:
+                result["rateLimits"] = None
+        return result
 
     with temporary_home() as folder:
         proc = subprocess.Popen(command(binary, settings), cwd=folder, env=env, stdin=subprocess.PIPE,

@@ -21,6 +21,8 @@ def parser():
     project.commands(root, groups)
     from . import guided
     guided.commands(groups)
+    from . import collector
+    collector.commands(groups)
     from . import native
     native.commands(groups)
     history = groups.add_parser("telemetry", help="replay private perRole reports offline")
@@ -165,6 +167,11 @@ def main(argv=None):
         if args.group in ("install", "upgrade", "configure", "ready", "start"):
             from .guided import execute
             return execute(args)
+        if args.group == "prepare":
+            from .collector import execute
+            result = execute(args)
+            sys.stdout.buffer.write(canonical(result) + b"\n")
+            return 0 if result["status"] == "prepared" else 2
         if args.group == "init":
             require(args.project is None and args.config_dir is None, "Use a new directory.")
             print(json.dumps(project.initialize(args.directory, args.pilot)))

@@ -1,0 +1,186 @@
+"""Read-only public collection and private preparation under the active profile."""
+from argparse import Namespace
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import re
+from time import time
+
+from . import intake, managed, onboarding, project, screen
+from .collection_targets import catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
+from .config import check, fingerprint
+from .github_evidence import authorize_read
+from .ledger import digest
+from .prepare import history
+from .public_evidence import PublicEvidence
+from .target_cli import require_snapshot
+from .targets import Graph
+from .vault import target as vault_target
+from .verification import UPSTREAM
+
+FRESH = 300
+CAP = 5
+
+
+def local_prior(root, run, graph, packet, key):
+    args = Namespace(project=root, attempt=None, similar=None, full=False, new_evidence=None)
+    current = vault_target(graph.rows[key], fingerprint(packet["snapshot"]), packet["assumptions"][key])
+    return history(args, run["permissions"]["storage"], current, None)
+
+
+def public_context(public, key, graph, revision, github, blobs):
+    node = ".".join(key.split("/")[1:])
+    row = graph.rows[key]
+    failures = {node: public.previous(node)}
+    root = key.split("/")[1]
+    if node != root:
+        failures[root] = public.previous(root)
+    name = row["declaration"].rsplit(".", 1)[-1]
+    ideas = public.lemmas(name if name not in ("main", "H1", "H2", "H3", "H4") else node)
+    check(isinstance(ideas["hits"], list) and type(ideas["hasMore"]) is bool, "Invalid reusable lemma results.")
+    sources = []
+    hits = [h for h in ideas["hits"] if h["status"] in ("proved", "solved") and h["private"] is False]
+    for hit in hits[:3]:
+        evidence = public.declaration(hit["id"])
+        decl = evidence.get("decl", evidence)
+        check(all(decl[k] == hit[k] for k in ("name", "signature", "file", "status")),
+              "Wiki lemma search and declaration disagree.")
+        path = decl["file"]
+        if path in blobs:
+            sources.append(dict(declaration=evidence, definition=github.source(revision, path),
+                                evidence=pinned_url(revision, path), applicability="unreviewed"))
+    return dict(previousAttempts=failures, lemmas=sources, lemmaSearchHasMore=ideas["hasMore"])
+
+
+def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original"):
+    """Build a pinned packet. For an open managed session pass stage=False."""
+    check(subject in ("math", "physics", "biology"), "Unknown preparation subject.")
+    root = project.project_root(Path(root))
+    access = run["permissions"]
+    public = PublicEvidence(access) if public is None else public
+    if stage:
+        onboarding.require_closed(root)
+    if subject != "math":
+        guides = public.guides(subject)
+        return dict(status="subject-handoff", subject=subject, target=target,
+                    contract=f"https://lefttosolve.com/{subject}/verify",
+                    contractDigest=digest(guides["contract"].encode()),
+                    firstQuestion="What is new compared with the strongest prior result for the exact subject ID?")
+    check(origin in ("original", "wiki-frontier", "wiki-reuse"), "Unresolved contribution provenance.")
+    if origin != "original" or run["searchStrategy"] == "reuse-close" and target is None:
+        return dict(status="held", target=target, origin=origin if origin != "original" else "wiki-reuse")
+    require_snapshot(access, "scout")
+    authorize_read(access)
+    if github is None:
+        from .public_github import PublicGitHub
+        github = PublicGitHub(permissions=access, cache_path=project.local(root, "workspace/public-pr-v1.sqlite"))
+    guides = public.guides(subject)
+    started = time()
+    if isinstance(public, PublicEvidence):
+        public.limit(FRESH)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        wiki_pin = pool.submit(public.revision)
+        revision = screen.sha(github.revision())
+        blobs = github.tree(revision)
+        wiki = wiki_pin.result()
+        check(wiki[0] == revision, "Wiki and upstream main revisions differ.")
+        known, extras, fc_commit = catalogue(github, revision, blobs)
+        atlas = [] if target else public.atlas()
+        ranked = [locate(target, known, extras)] if target else rank_pool(run, atlas, known, blobs, extras)
+        if not ranked:
+            return dict(status="blocked", target=None, revision=revision, rejected=[], reason="No eligible public candidates.")
+        pulls = pool.submit(github.pulls, revision)
+        rows, assumptions, frontiers, details, records, rejected = {}, {}, {}, {}, {}, []
+        selected = None
+        order = [key_for(r, n, known) for r, n in ranked[:CAP]]
+        atlas_nodes = {item["node"] for item in atlas}
+        for (root_id, node), key in zip(ranked[:CAP], order):
+            if root_id not in frontiers:
+                dossier = pool.submit(public.dossier, root_id)
+                frontier = pool.submit(public.frontier, root_id)
+                frontiers[root_id] = frontier.result()
+                additions, scopes = tree_rows(github, revision, blobs, known, root_id, dossier.result(),
+                                              frontiers[root_id], fc_commit, atlas_nodes)
+                rows.update(additions)
+                assumptions.update(scopes)
+            check(key in rows, "Exact declaration absent from pinned source.")
+            board = pool.submit(public.board, node, revision)
+            problem = pool.submit(public.problem, node)
+            root_board = pool.submit(public.board, root_id, revision) if root_id != node else None
+            desk = board.result()
+            details[key] = problem.result()
+            check(details[key]["id"] == node and details[key]["proofFile"] == screen.proof_path(key)
+                  and type(details[key]["liveAgents"]) is int and details[key]["liveAgents"] >= 0,
+                  "Desk problem and proof path disagree.")
+            if details[key]["solution"] is not None or details[key]["liveAgents"] > 0:
+                desk["matches"].append({"source": "live problem state"})
+            if root_board:
+                original = root_board.result()
+                # Record all ancestor notes. An unrelated completed subgoal is not a duplicate.
+                named = re.compile(r"(?<![\w.-])" + re.escape(node) + r"(?![\w.-])")
+                desk["matches"].extend(match for match in original["matches"]
+                                       if "note" in match and named.search(match["note"]))
+                desk["rootNotes"] = original["notes"]
+            active = [leaf["node"] for leaf in frontiers[root_id]["leaves"]
+                      if leaf["node"] == node and leaf["claim"]]
+            desk["matches"].extend(active)
+            inventory = pulls.result()
+            records[key] = dict(revision=revision, repository=UPSTREAM, mainPresent=screen.proof_path(key) in blobs,
+                                coverage=dict(open=True, closed=True, merged=True, batches=True),
+                                total=len(inventory), pulls=inventory, desk=desk, assumptions=assumptions[key])
+            packet = intake.assemble(revision, {1: list(rows.values())}, 1, records, started)
+            graph, pin = Graph(packet["snapshot"]), fingerprint(packet["snapshot"])
+            result = screen.evaluate(graph, key, pin, packet["inventories"][key], strategy=run["searchStrategy"])
+            reasons = result["reasons"] + (["not-open"] if rows[key]["status"] != "open" else [])
+            if desk["matches"]:
+                reasons.append("desk-review-required")
+            if reasons:
+                rejected.append(dict(target=key, reasons=sorted(set(reasons))))
+                continue
+            selected = key
+            break
+        if selected:
+            context = public_context(public, selected, graph, revision, github, blobs)
+            context["problem"] = details[selected]
+        current_wiki = pool.submit(public.revision)
+        check(github.revision() == revision and current_wiki.result() == wiki, "Public evidence changed during capture.")
+        check(0 <= time()-started <= FRESH, "Public evidence expired during capture.")
+    if not selected:
+        return dict(status="blocked", target=target, revision=revision, rejected=rejected, pool=len(ranked))
+    packet["candidateOrder"] = list(records)
+    packet["poolSize"] = len(ranked)
+    prior = local_prior(root, run, graph, packet, selected)
+    obligations = managed.tree_test(graph, selected)
+    result = dict(status="prepared", target=selected, revision=revision, pin=graph.rows[selected]["pin"],
+                  rejected=rejected, pool=len(ranked), obligations=obligations["unresolved"],
+                  firstQuestion=obligations["nextTest"], prior=prior,
+                  guides={k: digest(v.encode()) for k, v in guides.items()},
+                  public=dict(priorAttemptCoverage={key: item["coverage"]
+                                                    for key, item in context["previousAttempts"].items()},
+                              lemmaCount=len(context["lemmas"])))
+    if stage:
+        onboarding.require_closed(root)
+        result["public"]["evidence"] = managed.save_input(root, "public", dict(context, guides=guides, wiki=wiki))
+        intake.write(root, packet)
+    else:
+        result.update(packet=packet, publicEvidence=dict(context, guides=guides, wiki=wiki))
+    return result
+
+
+def commands(groups):
+    cmd = groups.add_parser("prepare", help="collect pinned public research evidence without starting a session")
+    cmd.add_argument("--target", help="exact upstream ID or target path")
+    cmd.add_argument("--subject", choices=("math", "physics", "biology"))
+    cmd.add_argument("--origin", choices=("original", "wiki-frontier", "wiki-reuse"), default="original",
+                     help="provenance of an assigned target")
+
+
+def execute(args):
+    from .guided import subject_for
+    from .store import Store
+
+    check(args.config_dir is None, "Use a private project instead of global settings.")
+    check(args.target or args.origin == "original", "Specify the exact Wiki assignment.")
+    root = project.project_root(args.project or Path.cwd())
+    with Store(project.settings(root)) as db:
+        return prepare(root, db.bind({}), target=args.target, subject=subject_for(args.subject, args.target),
+                       origin=args.origin)

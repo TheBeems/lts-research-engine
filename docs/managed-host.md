@@ -6,7 +6,7 @@ The operator starts with [installation](../INSTALL.md). The [research skill](../
 
 | Entry | Effect |
 |---|---|
-| `ready` | Read local checks and capability requirements. Never starts a model. |
+| `ready` | Inspect saved policy, effective assignment limits and verified evidence. `--probe` can inspect staged Codex settings, authorized signed-in catalogue and quota metadata, and public Wiki and GitHub revisions without starting a model. `--require-ready` requires verified prerequisites for the selected operation. |
 | `start` or `start --target ID` | On explicit assignment with current staged inputs, run one isolated tool-free Codex lead at the selected model and effort. The effective concurrency for this adapter is one. Save the first test privately and settle the session. |
 | `start --managed` | Connect an external controller that already owns a scoped event feed, cancellation and authorization. Keep the same lead through reporting. This route supports native delegation under the existing reservation rules. |
 | `start --subject physics` or `--subject biology` | Hand off to the current subject contract and duplicate checks. No math ledger or model launch. |
