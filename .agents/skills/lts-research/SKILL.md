@@ -39,6 +39,10 @@ Use `lts-research prepare` for authorized One Proof Away or Quick Wins discovery
 
 The collector checkpoints verified public PR pages in the private project. If the inventory is incomplete, refresh within the approved limits. Never skip missing pages, relax freshness or infer novelty from an interrupted capture. Inspect the returned evidence, remaining obligations and private history. Keep the first lead test separate from independent review.
 
+## Several rounds
+
+An ordinary start authorizes at most one round. Use the trusted host's campaign.run only for an explicit multi-round discovery request with an aggregate ceiling, reserve, time limit and round count. Bind one request ID. Report any missing decisions together. Never substitute discovery for an exact assignment or treat a per-round limit as an aggregate grant. Check `lts-research campaign-status` on interruption. Reconcile all work and unknown costs before retiring a stopped campaign. Never silently restart it.
+
 ## Public submission
 
 Research only prohibits submission. For Autonomous, require the confirmed project scope and the enforcing host's contribution transport. Never act on the legacy switch alone. Only the lead may deliver. For original mathematics use one individual upstream PR per exact file, with batch disabled. Verify the current protocol, live lease and STOP signals, main, desk, every relevant PR and batch, attribution, static preflight, independent review and any configured private archive gate on the exact bytes. Check actual fork workflow triggers before a push. Never trigger fork Actions. Use delivery prepare to check the handoff. Reconcile uncertain dispatches with delivery track and resume. Never retry blindly. Only official upstream Actions may verify Lean. Track desk and Wiki receipts, verdict, merge and credit separately. Held Wiki work stays read-only. Use the official subject route for certificates.

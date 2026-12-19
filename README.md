@@ -56,6 +56,12 @@ This integration is tested with a synthetic host. There is no verified included-
 
 The host owns authorized lease management, safe fork preparation, attribution, PR creation and desk and Wiki follow-up. Neither mode enables batch PRs, held Wiki delivery, local Lean or paid credits. See the [delivery decision](docs/decisions/0011-delivery.md).
 
+## Several rounds
+
+An ordinary start means one round. To authorize several discovery rounds, specify the count, overall time, total tokens and weekly reserve explicitly. The trusted controller calls `campaign.run` with these values and one unique request ID. Each round respects the stricter project limits, at most 60 minutes and the same account window. Previous targets are excluded. A submission, exhausted allowance or incomplete accounting stops the sequence.
+
+Use `lts-research campaign-status` after interruption. Reconcile sessions, leases and receipts before the host retires the interrupted request with `campaign.acknowledge`. The unconfirmed remainder stays unknown. An interrupted request never restarts automatically.
+
 ## Installed research components
 
 - [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents).

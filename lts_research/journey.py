@@ -43,11 +43,16 @@ def pending(root, trial):
     return None
 
 
-def route(root, target=None):
+def route(root, target=None, *, in_campaign=False):
     state = onboarding.last(root)
     check(target is None or target.strip(), "Supply an exact target or omit it.")
     if state and not state["closed"]:
         return dict(action="resume-required", target=target, sessionTarget=state.get("target"))
+    if not in_campaign:
+        from .campaign import status
+        campaign = status(root)
+        if campaign and campaign["status"] != "closed":
+            return dict(action="resume-required", campaign=campaign["request"], target=target)
     onboarding.check_install(root)
     previous = receipt(root)
     from .preferences import approved
