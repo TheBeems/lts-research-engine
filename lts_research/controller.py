@@ -119,7 +119,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
         request = dict(authorized=True, seconds=int(deadline-time()), balance=opening, reserve=policy["reserve"],
                        tokens=policy["tokens"], leadTokens=limit, limit=data["limit"],
                        host=binding)
-        state = sessions.transition(db, root, "discover", request)
+        state = sessions.transition(db, root, "discover", request,
+                                    campaign_request=campaign["request"] if campaign is not None else None)
         sid = state["session"]
         stop = state["deadline"] - request["seconds"] * .1
         emit(dict(session=sid, mode="auto", assigned=data["target"], opening=opening))

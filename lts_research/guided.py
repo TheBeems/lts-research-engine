@@ -272,6 +272,11 @@ def execute(args):
                 setup.save(root, updated)
         emit(setup.policy(root))
         return 0
+    if group == "start":
+        from .campaign import require_owner
+        previous = setup.last(root)
+        if not (args.managed and previous and not previous["closed"]):
+            require_owner(root)
     subject = subject_for(args.subject, args.target)
     with Store(folder) as db:
         if group == "ready":

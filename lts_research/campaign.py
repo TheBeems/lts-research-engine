@@ -22,6 +22,15 @@ def status(root):
         return data
 
 
+def require_owner(root, request=None):
+    current = status(root)
+    if current and current["status"] != "closed":
+        check(request is not None and current["request"] == request and current["inFlight"]
+              and current.get("session") is None, "Reconcile the pending campaign before opening a session.")
+    else:
+        check(request is None, "Missing active campaign.")
+
+
 def exclusive(operation):
     from functools import wraps
     @wraps(operation)
@@ -48,7 +57,7 @@ def run(root, host, emit, *, request, rounds, tokens, seconds, reserve):
     floor = max(saved["reserve"], reserve)
     record = dict(request=request, status="running", deadline=time()+seconds, reserve=floor, rounds=rounds,
                   budget=tokens, remaining=tokens, completed=[], inFlight=False)
-    owner = dict(deadline=record["deadline"])
+    owner = dict(request=request, deadline=record["deadline"])
     confirmation = project.local(root, ".lts/confirmation.json").read_bytes()
     with closing(sqlite3.connect(project.local(root, "vault/campaigns.sqlite"))) as db:
         with db:

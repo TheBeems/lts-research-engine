@@ -49,6 +49,12 @@ class Campaign(unittest.TestCase):
         self.assertTrue(campaign.status(self.root)["inFlight"])
         self.assertIsNone(campaign.status(self.root)["remaining"])
         self.assertEqual(campaign.journey.route(self.root)["action"], "resume-required")
+        from lts_research import sessions
+        from lts_research.cli import main
+        with patch("sys.stdin.readline", side_effect=AssertionError), patch("sys.stderr"):
+            self.assertEqual(main(["--project", str(self.root), "start", "--managed"]), 1)
+        with Store(project.settings(self.root)) as db, self.assertRaisesRegex(ConfigError, "pending campaign"):
+            sessions.transition(db, self.root, "discover", {})
         with self.assertRaises(ConfigError):
             self.execute()
         self.assertIsNone(campaign.acknowledge(self.root, "one")["remaining"])
