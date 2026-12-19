@@ -240,10 +240,11 @@ class Controller(unittest.TestCase):
         from lts_research import managed
         tree = managed.tree_test
         def unresolved(graph, key):
-            return tree(graph, key) | dict(unresolved=["catalogue/alpha/H1"])
+            return tree(graph, key) | dict(unresolved=["catalogue/beta"])
         with patch.object(managed, "tree_test", unresolved):
             self.assertEqual(self.simulate(), 0)
         self.assertEqual(len(reducer.prompts), 1)
+        self.assertEqual(parse(reducer.prompts[0])["dependency"], controller.Graph(packet()["snapshot"]).open("catalogue/beta"))
         self.assertIn("dependency finding", self.hosts[0].prompts[1])
         self.assertNotIn("dependency finding", self.hosts[2].prompts[0])
         self.assertEqual(self.events[-1]["tokens"], 840)

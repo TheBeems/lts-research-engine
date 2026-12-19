@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from time import monotonic, time
 
 from . import managed, meter, onboarding, sessions
-from .config import check
+from .config import check, parse
 from .host_feasibility import assess_host
 from .lead import INSTRUCTIONS
 from .ledger import canonical, digest
@@ -185,6 +185,12 @@ def _run(root, db, data, emit, collect, connect):
             seconds = min(int(request["seconds"]*.15), int(state["start"]+request["seconds"]*.7-time())-2)
             if seconds < 1 or limit+floor+1000 > policy["tokens"]*7//10:
                 return None
+            key = obligations[0]
+            if key not in graph.rows or graph.explain(key)["progress"] is None:
+                return None
+            dependency = graph.open(key)
+            if len(canonical(dependency)) > 8192:
+                return None
             question = ("Derive the smallest missing implication from the exact assumptions. "
                         "Check whether this unresolved dependency matters. " + str(obligations[0])[:512])
             reserved = step("reserve", role=role, question=question, tokens=1000, seconds=seconds,
@@ -195,7 +201,8 @@ def _run(root, db, data, emit, collect, connect):
                 who = bound["thread"]
                 step("started", task=task, thread=who, isolated=bound["isolated"], balance=guard(end),
                      model=bound["model"], effort=bound["effort"])
-                final, result = ask(client, who, worker, reserved["message"], reserved["reserved"], end, task)
+                message = canonical(parse(reserved["message"]) | dict(dependency=dependency)).decode()
+                final, result = ask(client, who, worker, message, reserved["reserved"], end, task)
             finished = step("finish", task=task, status="ok", terminated=True, result=result,
                             finalTurn=final, usage=None)
             check(finished["tasks"][task]["status"] == "ok", "Quarantined dependency analysis.")
