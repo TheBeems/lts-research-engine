@@ -72,7 +72,7 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     authorize_read(access)
     if github is None:
         from .public_github import PublicGitHub
-        github = PublicGitHub(permissions=access)
+        github = PublicGitHub(permissions=access, cache_path=project.local(root, "workspace/public-pr-v1.sqlite"))
     guides = public.guides(subject)
     started = time()
     if isinstance(public, PublicEvidence):

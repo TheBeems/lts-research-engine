@@ -10,14 +10,12 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Sprint 10E.7 installs 18 native Markdown skills and the Research Five Codex team in new guided projects. Agents can register the official external lts-mcp and hosted Wiki MCP locally. Preserve existing teams on upgrade. See [installation and rollback](docs/sprint-10e7.md).
 
-### Evidence collection
-
-- Added [`lts-research prepare`](docs/evidence.md#collect-current-public-evidence) to collect and screen current mathematical targets, stage a private evidence packet and identify the first unresolved obligation without starting a research session.
-
 ### Added
 
 - Added [guided installation](INSTALL.md), discoverable project skills, private settings and staged upgrades. [Sprint 10E.6](docs/sprint-10e6.md) checks readiness, starts a metered lead and enables supervised public submission by default for guided projects.
 - Session recovery requires an open session within the current host limits. A reduction handoff checks the exact reduction file as well as the target proof.
+
+- Added [`lts-research prepare`](docs/evidence.md#collect-current-public-evidence) for pinned mathematics assignments and discovery. Cold GitHub inventory reads resume from local checkpoints and revalidate every PR identity before selection.
 
 - Recorded the [larger LTS role trial](docs/sprint-10e5h.md#paired-role-results) and verified the private Vault round trip. Both policies scored 8/12 on author tasks and 6/6 on reviews. Sol used 46.9% fewer estimated credits on eight matched author pairs. Five interrupted turns prevent an all-in cost comparison.
 

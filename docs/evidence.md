@@ -75,3 +75,9 @@ The collector reads the current public protocol and Wiki guide, pins GitHub main
 A successful result identifies the exact revision and target, rejected candidates, remaining obligations and the first question. The validated packet is staged atomically at `workspace/current.json` and supporting public evidence stays in the private project. A revision mismatch, incomplete screening or expired capture blocks preparation. Active desk notes can require review. Read the resulting evidence before starting. Use the already-authorized managed or isolated start flow when ready.
 
 The collector uses read-only public requests. It opens no lease and starts no session. Use `--subject physics` or `--subject biology` for the official verifier handoff. Subject-specific research and biology's exact prior-submission review continue through their existing routes. Managed controllers can call `lts_research.collector.prepare(..., stage=False)` for the same packet in memory.
+
+### Cold inventory and recovery
+
+The collector saves public PR pages in `workspace/public-pr-v1.sqlite` under the private project. Pages are ordered by creation time. Each checkpoint binds file names and counts to the exact PR number, base and head. A later preparation reloads completed pages, reads the tail again and rechecks every identity, state, cursor boundary and total. Changed pages require fresh paths. A missing page, expired refresh or upstream drift leaves novelty unknown. Repeat preparation within the approved budget. Never hand-edit the cache to make screening pass.
+
+A read-only metadata sample returned 291,383 PRs. The initial historical file scan can span many invocations. A 100-row request with file data failed on the oldest page. A 25-row request and two compact identity pages succeeded. These are schema and transport samples. Completion of a full live refresh within the five-minute freshness window is unverified. No research session was started.

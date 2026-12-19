@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 from .config import ConfigError, check, parse
 from .github_evidence import authorize_read, github
+from .inventory_cache import PAGE, cached_inventory, identities
 from .screen import sha
 from .verification import UPSTREAM, positive
 
@@ -16,14 +17,14 @@ CATALOGUE = "google-deepmind/formal-conjectures"
 QUERY = """query($cursor:String, $paths:Boolean!) {
   repository(owner:"lefttosolve2",name:"open-math-agents") {
     nameWithOwner
-    pullRequests(first:100, after:$cursor, orderBy:{field:CREATED_AT,direction:DESC}) {
+    pullRequests(first:PAGE_SIZE, after:$cursor, orderBy:{field:CREATED_AT,direction:ASC}) {
       totalCount pageInfo { endCursor hasNextPage }
       nodes { number state baseRefName baseRefOid headRefOid changedFiles
         files(first:10) @include(if:$paths) { totalCount nodes { path changeType } }
       }
     }
   }
-}"""
+}""".replace("PAGE_SIZE", str(PAGE))
 
 
 def request(*args, source=False):
@@ -48,8 +49,10 @@ def connection(cursor, paths):
 
 
 class PublicGitHub:
-    def __init__(self, permissions, *, get=github, page=connection, metadata=request):
+    def __init__(self, permissions, *, get=github, page=connection, metadata=request,
+                 cache_path=None, batch=identities):
         self.permissions, self.get, self.page, self.metadata = permissions, get, page, metadata
+        self.cache_path, self.batch = cache_path, batch
         self.cache = {}
         self.deadline = monotonic() + 300
 
@@ -158,15 +161,19 @@ class PublicGitHub:
 
     def pulls(self, revision):
         check(self.revision() == revision, "Upstream revision changed.")
-        rows = self.index(True)
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            lists = list(pool.map(self.files, rows.values()))
-        expected = {k: {field: v for field, v in row.items() if field != "files"}
-                    for k, row in rows.items()}
-        check(self.index(False) == expected and self.revision() == revision,
-              "Upstream changed during PR screening.")
+        if self.cache_path is not None:
+            pairs = cached_inventory(self, self.cache_path)
+        else:
+            rows = self.index(True)
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                lists = list(pool.map(self.files, rows.values()))
+            expected = {k: {field: v for field, v in row.items() if field != "files"}
+                        for k, row in rows.items()}
+            check(self.index(False) == expected, "Upstream changed during PR screening.")
+            pairs = zip(rows.values(), lists)
+        check(self.revision() == revision, "Upstream changed during PR screening.")
         result = []
-        for row, files in zip(rows.values(), lists):
+        for row, files in pairs:
             number, count = row["number"], row["changedFiles"]
             head, base = row["headRefOid"], row["baseRefOid"]
             if row["baseRefName"] == "main" and row["state"] == "OPEN":
