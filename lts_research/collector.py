@@ -51,7 +51,7 @@ def public_context(public, key, graph, revision, github, blobs):
     return dict(previousAttempts=failures, lemmas=sources, lemmaSearchHasMore=ideas["hasMore"])
 
 
-def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original"):
+def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original", exclude=()):
     """Build a pinned packet. For an open managed session pass stage=False."""
     check(subject in ("math", "physics", "biology"), "Unknown preparation subject.")
     root = project.project_root(Path(root))
@@ -86,6 +86,8 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
         known, extras, fc_commit = catalogue(github, revision, blobs)
         atlas = [] if target else public.atlas()
         ranked = [locate(target, known, extras)] if target else rank_pool(run, atlas, known, blobs, extras)
+        if not target and exclude:
+            ranked = [(r, n) for r, n in ranked if key_for(r, n, known) not in exclude]
         if not ranked:
             return dict(status="blocked", target=None, revision=revision, rejected=[], reason="No eligible public candidates.")
         pulls = pool.submit(github.pulls, revision)

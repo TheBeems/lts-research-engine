@@ -5,10 +5,10 @@ from .config import check
 from .store import Store
 
 
-def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=False):
+def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=False, campaign=None, exclude=()):
     """The host owns the hard limits and cancellation. The engine owns reservations and evidence."""
     root = project.project_root(root)
-    route = journey.route(root, target)
+    route = journey.route(root, target, in_campaign=campaign is not None)
     check(route["action"] == "research", "Complete onboarding or reconcile the open session first.")
     target = route["target"]
     check(guided.subject_for(None, target) == "math", "Follow the subject verifier.")
@@ -35,6 +35,10 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
                   "Approval or settings changed. Stop and reconcile.")
 
         current()
+        if campaign is not None:
+            from time import time
+            policy["seconds"] = min(policy["seconds"], int(campaign["deadline"]-time()))
+            check(policy["seconds"] >= 2, "Campaign deadline reached.")
         with host.enforce(tokens=policy["tokens"], seconds=policy["seconds"], reserve=policy["reserve"],
                           concurrency=data["limit"], paid_credits=False) as scope:
             check(scope.included_only is True and scope.hard_limits is True and scope.final_receipts is True,
@@ -53,5 +57,7 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
             autonomous = route["delivery"] == "autonomous"
             if autonomous:
                 check(callable(getattr(scope, "contribution", None)), "No authorized delivery transport.")
-            return controller._run(root, db, data, emit, prepare, scope.connect, validate=current,
+            from functools import partial
+            collect = partial(prepare, exclude=exclude) if exclude else prepare
+            return controller._run(root, db, data, emit, collect, scope.connect, validate=current, campaign=campaign,
                                    deliver=deliver if autonomous else None)

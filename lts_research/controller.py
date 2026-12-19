@@ -79,11 +79,13 @@ def _thread(connect, worker, deadline, instructions, authorize):
             host.on_event = None
 
 
-def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None):
+def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None, campaign=None):
     """Call only from the verified adapter, or with an isolated synthetic transport in tests."""
     onboarding.require_closed(root)
     policy, run = data["policy"], db.bind({})
     deadline = time()+policy["seconds"]
+    if campaign is not None:
+        deadline = min(deadline, campaign["deadline"])
     workers = run["team"]["workers"]
     lead = workers["lead"]
     limit = policy["tokens"] // 2
@@ -100,6 +102,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None)
         check(isinstance(account, str) and account.strip(), "Missing account binding.")
         current = (account, observed["resetsAt"])
         check(window is None or window == current, "Account or weekly window changed.")
+        if campaign is not None:
+            check(campaign.setdefault("window", current) == current, "Campaign account or week changed.")
         window = current
         check(time() < stop and observed["remaining"] > policy["reserve"], "Stop at the time or weekly floor.")
         check(run["digest"] == db.bind({})["digest"], "Configuration changed.")
@@ -115,7 +119,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None)
         request = dict(authorized=True, seconds=int(deadline-time()), balance=opening, reserve=policy["reserve"],
                        tokens=policy["tokens"], leadTokens=limit, limit=data["limit"],
                        host=binding)
-        state = sessions.transition(db, root, "discover", request)
+        state = sessions.transition(db, root, "discover", request,
+                                    campaign_request=campaign["request"] if campaign is not None else None)
         sid = state["session"]
         stop = state["deadline"] - request["seconds"] * .1
         emit(dict(session=sid, mode="auto", assigned=data["target"], opening=opening))

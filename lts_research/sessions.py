@@ -332,10 +332,10 @@ def report(state):
                    if state.get("archiveKey") else {}))
 
 
-def transition(db, root, action, req, clock=time):
+def transition(db, root, action, req, clock=time, *, campaign_request=None):
     """Keep remote work outside the metering transaction, including during outages."""
     from . import shared
-    result = _transition(db, root, action, req, clock)
+    result = _transition(db, root, action, req, clock, campaign_request=campaign_request)
     if action not in ("start", "discover", "select", "close"):
         return result
     try:
@@ -355,7 +355,7 @@ def transition(db, root, action, req, clock=time):
     return result
 
 
-def _transition(db, root, action, req, clock):
+def _transition(db, root, action, req, clock, *, campaign_request=None):
     """Serialize reservations across lead restarts. A lost response cannot create another worker."""
     check(isinstance(req, dict), "Invalid session request.")
     with db.db:
@@ -381,6 +381,8 @@ def _transition(db, root, action, req, clock):
                 run = current(db, root, selection)
             dispatch = None
             if action in ("start", "discover"):
+                from .campaign import require_owner
+                require_owner(root, campaign_request)
                 check(state is None or state["closed"], "Close the previous session.")
                 state = opening(run, req, now, action == "discover")
                 from .onboarding import POLICY, policy

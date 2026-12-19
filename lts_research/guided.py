@@ -21,6 +21,7 @@ def commands(groups):
     confirmation.add_argument("--delivery", choices=MODES_SUBMISSION, required=True)
     trial = groups.add_parser("trial", help="rehearse a first assignment without external calls")
     trial.add_argument("--target")
+    groups.add_parser("campaign-status", help="inspect the last multi-round request")
     entry = groups.add_parser("next", help="resolve the first action in this chat without starting a model")
     entry.add_argument("--target")
     groups.add_parser("local-only", help="record a declined GitHub Vault offer")
@@ -242,6 +243,10 @@ def execute(args):
                 else:
                     emit(view)
         return 0
+    if group == "campaign-status":
+        from .campaign import status
+        emit(status(root))
+        return 0
     if group == "trial":
         from .trial import run
         check(args.target is None or args.target.strip(), "Supply an exact target.")
@@ -267,6 +272,11 @@ def execute(args):
                 setup.save(root, updated)
         emit(setup.policy(root))
         return 0
+    if group == "start":
+        from .campaign import require_owner
+        previous = setup.last(root)
+        if not (args.managed and previous and not previous["closed"]):
+            require_owner(root)
     subject = subject_for(args.subject, args.target)
     with Store(folder) as db:
         if group == "ready":
