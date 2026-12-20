@@ -78,7 +78,7 @@ def subject_for(subject, target):
     return subject or inferred or "math"
 
 
-def describe(root, db, subject, target, *, readiness_options=None, auto=False):
+def describe(root, db, subject, target, *, readiness_options=None, auto=False, private_trial=False):
     run = db.bind({})
     access = run["permissions"]
     prefs = setup.policy(root)
@@ -113,7 +113,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False):
     except (OSError, ConfigError):
         add("setup", "blocked", "Codex files or project skills are missing or changed.",
             "Preview setup codex or a side-by-side upgrade. Preserve personal files.")
-    if prefs["tokens"] is None:
+    if prefs["tokens"] is None and not private_trial:
         from .journey import receipt
         from .preferences import approval
         periodic = approval(root, run, receipt(root))[1]
@@ -189,7 +189,8 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False):
             "Check the selected host and required subject tools in INSTALL.md.")
     add("host", "required", "Effective settings, cancellation and scoped counters need host evidence.",
         "Use the managed host connection. A model catalogue alone is insufficient.")
-    add("balance", "required", "A fresh weekly measurement is required.", "Read the weekly window at the decision.")
+    if not private_trial:
+        add("balance", "required", "A fresh weekly measurement is required.", "Read the weekly window at the decision.")
     cfg = shared.config(root)
     if cfg and cfg["autoPR"]:
         add("privatePR", "warning", "Close attempts a private archive PR.", "Verify authority before opening.")

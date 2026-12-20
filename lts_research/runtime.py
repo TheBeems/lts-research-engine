@@ -1,15 +1,35 @@
 """An embedding API for trusted hosts. Never load a controller from project files."""
-from . import controller, guided, journey, onboarding, preferences, project
+from . import controller, guided, journey, onboarding, preferences, project, shared
 from .collector import prepare
 from .config import check
 from .store import Store
 
 
+def private_trial(root, host, emit, *, authorized=False, seconds=900, target=None):
+    """Start one explicitly authorized, time-bounded, private mathematics trial."""
+    check(authorized is True, "Explicit private trial authorization is required.")
+    check(host is not None, "A trusted enforcing host is required for a private trial.")
+    check(type(seconds) is int and 1 <= seconds <= 900, "Private trial time must be 1–900 seconds.")
+    return _dispatch(root, host, emit, target=target, limits={"seconds": seconds}, private_trial=True)
+
+
 def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=False, campaign=None, exclude=()):
     """None selects the explicitly confirmed periodic Codex route. Never switch after failure."""
+    return _dispatch(root, host, emit, target=target, limits=limits, archive_authorized=archive_authorized,
+                     campaign=campaign, exclude=exclude)
+
+
+def _dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=False, campaign=None, exclude=(),
+              private_trial=False):
     root = project.project_root(root)
     route = journey.route(root, target, in_campaign=campaign is not None)
-    check(route["action"] == "research", "Complete onboarding or reconcile the open session first.")
+    if private_trial:
+        check(host is not None and campaign is None and not archive_authorized and not exclude
+              and route["action"] in ("settings", "research"), "Complete the local trial and use a single private run.")
+        check(not onboarding.policy(root)["publicSubmission"] and not shared.config(root),
+              "Private trials require a research-only project and no archive.")
+    else:
+        check(route["action"] == "research", "Complete onboarding or reconcile the open session first.")
     target = route["target"]
     from .statements import requested
     if requested(target):
@@ -18,27 +38,36 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
     limits = limits or {}
     check(set(limits) <= {"tokens", "seconds", "reserve"}, "Only stricter assignment limits are supported.")
     with Store(project.settings(root)) as db:
-        data = guided.describe(root, db, "math", target, auto=host is None)
+        data = guided.describe(root, db, "math", target, auto=host is None, private_trial=private_trial)
         check(data["status"] != "blocked", "Resolve the project readiness blockers.")
         check(not data["privateAutoPR"] or archive_authorized is True, "Private archive authority required.")
         original = onboarding.policy(root)
         check(original == data["policy"], "Policy changed before dispatch.")
         policy = guided.apply_limits(data, limits)
+        if private_trial:
+            check(policy["tokens"] is None and policy["seconds"] <= 900 and set(limits) == {"seconds"},
+                  "Private trials use only a time limit and cannot override a saved cap.")
         trial = journey.receipt(root)
         run = db.bind({})
         mixed = host is None and preferences.mixed_discovery(root, run, trial, target)
         if requested(target) and route["delivery"] == "autonomous":
             check(preferences.statement_approval(root, run, trial), "Confirm the expanded statement scope once.")
         key = preferences.binding(root, run, trial, original)
+        approval = (None, False) if private_trial and route["action"] == "settings" else (
+            route["delivery"], route["periodic"])
+        if private_trial:
+            check(not run["permissions"]["localLean"]["effective"], "Local Lean is disabled for private trials.")
 
         def current():
             selected = db.bind({})
             receipt = journey.receipt(root)
             if (mixed or requested(target)) and route["delivery"] == "autonomous":
                 check(preferences.statement_approval(root, selected, receipt), "Statement approval changed.")
-            check(preferences.approval(root, selected, receipt) == (route["delivery"], route["periodic"])
+            check(preferences.approval(root, selected, receipt) == approval
                   and preferences.binding(root, selected, receipt, onboarding.policy(root)) == key,
                   "Approval or settings changed. Stop and reconcile.")
+            if private_trial:
+                check(not project.local(root, ".lts/STOP").exists(), "Stop signal present.")
 
         current()
         if campaign is not None:
@@ -67,11 +96,20 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
             finally:
                 if transport:
                     transport.finish()
-        with host.enforce(tokens=policy["tokens"], seconds=policy["seconds"], reserve=policy["reserve"],
+        with host.enforce(tokens=policy["tokens"], seconds=policy["seconds"],
+                          reserve=None if private_trial else policy["reserve"],
                           concurrency=data["limit"], paid_credits=False) as scope:
             check(scope.included_only is True and scope.hard_limits is True and scope.final_receipts is True,
                   "Host cannot enforce included-only execution, budgets and final receipts.")
             current()
+            if private_trial:
+                account = getattr(scope, "authenticated_account", None)
+                check(isinstance(account, str) and bool(account.strip()) and getattr(scope, "time_only", False) is True,
+                      "Host must verify account binding and enforce a deadline without a weekly quota probe.")
+                emit(dict(budgetControl="private-time-only", seconds=policy["seconds"],
+                          weeklyCheck=False, deliveryTransport=False))
+                return controller._run(root, db, data, emit, collect, scope.connect, validate=current,
+                                       private_trial_account=account)
             def deliver(record, guard):
                 from .submission import submit
                 guard()

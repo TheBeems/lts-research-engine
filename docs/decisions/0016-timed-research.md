@@ -29,3 +29,34 @@ During a Wiki rebuild cool down reads. A complete pinned catalogue root without 
 ## Verification and rollback
 
 Simulate a busy first window, independent review, Wiki outage, advancing heads, changed siblings, desk settlement, conflicting batches and lost receipts. Run the local PR verifier. Omit `--continuous` for single-round behavior. For a full rollback stop new starts, inspect `campaign-status` and `delivery attempts`, reconcile pending operations and restore the previous engine and matching project copy. No automatic replay or history migration.
+
+## Private hosted trial
+
+Use `runtime.private_trial(root, host, emit, authorized=True, seconds=900)` only
+for one approved, private mathematics trial after the local rehearsal. The API
+uses the saved team and research strategy. Research Five allows up to five
+agents including the lead; it does not force unused specialists to start.
+The shorter saved project deadline still applies. No schedule or persistent
+approval is created. A saved aggregate cap is not cleared: the trial refuses
+that configuration. There is no provider subscription or quota override.
+
+The host must enforce a hard deadline even if evidence collection or a worker
+stalls, disable paid extra credits, provide final usage receipts and prove
+that execution is included-only. Its enforcement scope receives
+`tokens=None, reserve=None, paid_credits=False`, and must attest
+`time_only=True` and provide its authenticated account identifier as
+`authenticated_account`. Every connected client must expose
+`authenticated_account()` reporting that same account. Existing model,
+isolation and cancellation checks remain per thread. Never derive these
+attestations from user text, a project file or a guessed quota. Usage is
+measured; the opening and closing weekly allowance remain unknown.
+
+The built-in Codex CLI adapter does not attest to this enforcement contract.
+The embedding API fails closed without such a host and is not a fallback
+for a failed Codex sign-in. Standalone, periodic, managed and Autonomous
+execution retain their current policy. The trial refuses an Autonomous
+configuration, a connected archive, assignments for new statements and an
+unreconciled session. It never acquires leases, publishes or mirrors files.
+Create `.lts/STOP` to stop further trial turns; the trusted host also owns
+cancellation and hard timeout. Synthetic adapter tests cover the happy path,
+missing authority, account mismatch, a stop between turns and a saved cap.
