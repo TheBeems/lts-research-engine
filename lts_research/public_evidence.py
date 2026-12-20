@@ -1,5 +1,6 @@
 """Fixed-origin public reads for the preparation command."""
 from http.client import HTTPSConnection
+import logging
 import re
 from threading import Lock
 from time import monotonic, sleep
@@ -13,9 +14,17 @@ from .targets import text
 DESK = "lefttosolve.com"
 WIKI = "wiki.lefttosolve.com"
 MAX = 8_388_608
+WIKI_DELAYS = (4, 8, 16)
+
+
+class _TransientWikiRead(ConfigError):
+    """Only idempotent problem reads may be retried."""
 
 
 def get(host, path, *, attribution=None):
+    endpoint = path.partition("?")[0]
+    problem_read = host == WIKI and endpoint.startswith(("/api/problem/", "/api/frontier/"))
+    location = host + endpoint if problem_read else host
     conn = HTTPSConnection(host, timeout=15)
     try:
         headers = {"User-Agent": "lts-research-engine (read-only preparation)"}
@@ -23,12 +32,18 @@ def get(host, path, *, attribution=None):
             headers.update(attribution)
         conn.request("GET", path, headers=headers)
         reply = conn.getresponse()
-        check(reply.status == 200, f"Public evidence unavailable from {host} (HTTP {reply.status}).")
+        if reply.status != 200:
+            message = f"Public evidence unavailable from {location} (HTTP {reply.status})."
+            if (problem_read and reply.status in (404, 408, 500, 502, 503, 504)
+                    and reply.getheader("Retry-After") is None):
+                raise _TransientWikiRead(message)
+            raise ConfigError(message)
         raw = reply.read(MAX + 1)
         check(0 < len(raw) <= MAX, "Empty or oversized public response.")
         return raw
     except TimeoutError as exc:
-        raise ConfigError(f"Public evidence timed out at {host}.") from exc
+        error = _TransientWikiRead if problem_read else ConfigError
+        raise error(f"Public evidence timed out at {location}.") from exc
     finally:
         conn.close()
 
@@ -69,13 +84,24 @@ class PublicEvidence:
             if next_request > now:
                 sleep(next_request - now)
             self.last = monotonic()
+            check(self.deadline is None or self.last < self.deadline, "Public evidence expired during capture.")
 
     def request(self, host, path):
-        check(self.permissions["network"] is True, "Public network access is disabled.")
-        self.rate()
-        if self.attribution and host == WIKI:
-            return self.fetch(host, path, attribution=self.attribution)
-        return self.fetch(host, path)
+        for delay in (*WIKI_DELAYS, None):
+            check(self.permissions["network"] is True, "Public network access is disabled.")
+            self.rate()
+            try:
+                if self.attribution and host == WIKI:
+                    return self.fetch(host, path, attribution=self.attribution)
+                return self.fetch(host, path)
+            except _TransientWikiRead as exc:
+                if delay is None:
+                    raise
+                if self.deadline is not None and monotonic() + delay >= self.deadline:
+                    raise ConfigError(f"{exc} Insufficient capture time for retry.") from exc
+                logging.getLogger(__name__).warning("%s Retrying in %d seconds.", exc, delay)
+                # Keep the shared rate lock free for other reads during backoff.
+                sleep(delay)
 
     def wiki_request(self, path, data=None):
         if data is None:

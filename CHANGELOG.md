@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Retry transient Wiki dossier and frontier reads up to three times within the capture window. Diagnostics identify the endpoint without query strings or request headers.
+
 - Screen the exact problem before research and delivery. GitHub searches include indexed batch mentions and all PR states. Unchanged file lists are reused locally. Incomplete results block the candidate. [Coverage limits and rollback](docs/decisions/0015-problem-screening.md).
 
 - Unassigned periodic `start --auto` rounds and campaigns now compare solving a registered problem with formalizing a first statement. One Proof Away and Quick Wins support this choice within the approved scope. The private report explains the selection. `--statements` remains available to request statement work exclusively.

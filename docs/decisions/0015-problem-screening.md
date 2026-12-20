@@ -20,6 +20,8 @@ Quick Wins orders every eligible catalogue root before any atlas leaf. When that
 
 Within the Quick Wins catalogue tier, prefer problems without a reduction tree before comparing declaration lengths. This limits the number of sibling files needed to validate a candidate. For mixed Quick Wins, break ties between equally difficult first statements by hashing the pinned revision and public ID. This avoids repeatedly spending the same two slots on short titles with desk conflicts. Fixed assignments, difficulty ordering and the five-candidate limit are unchanged.
 
+Wiki problem and frontier GETs may return a temporary 404 during discovery. Retry 404, 408, 500, 502, 503, 504 and timeouts after 4, 8 and 16 seconds, subject to the shared request interval and the original capture deadline. A Retry-After header defers the request to a later capture. Log the endpoint without query strings or headers. Never replay writes, retry invalid evidence or treat an unavailable dossier as empty. A persistent error rejects that candidate. A revision change still invalidates the capture.
+
 ## Alternatives
 
 An exhaustive scan can find opaque batches but needs a separate indexing service at current scale. A title-only search is cheaper and misses references included only in batch descriptions or verdict comments.
