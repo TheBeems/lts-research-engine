@@ -2,9 +2,15 @@
 
 **Date** — 2026-12-19
 
-**Status** — Proposed
+**Status** — Accepted. [Timed research](0016-timed-research.md) updates the refresh, retry and delivery rules below.
 
 **Related** — Sprint 11L, [automatic choice](0014-automatic-choice.md)
+
+## Current screening behavior
+
+The engine checks the exact contribution path before work and again before delivery. A changed Wiki build time alone does not invalidate a capture. When a revision advances, the engine checks the problem family, dependencies and shared inputs. A comparison at the 300-file limit requires both complete trees. In continuous discovery, five candidates form one shortlist. The engine can refill it within the remaining budget.
+
+A closed PR on the same path requires attribution review. The lead and independent reviewer receive the earlier file, author and discussion. Incomplete or changed history holds publication of that file. During a Wiki rebuild, the engine can continue private work where the pinned source and desk provide sufficient evidence. See [ADR 0016](0016-timed-research.md) for the current limits and recovery steps.
 
 ## Context
 
