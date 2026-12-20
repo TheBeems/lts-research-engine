@@ -138,7 +138,7 @@ def journal(root, action, arg=None, *, get=None, clock=time):
         return state
 
 
-def handoff(root, spec, evidence, get, clock=time):
+def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
     """Recheck the proposed file and remote branch. The lead controls public writes."""
     from .onboarding import policy
     from .shared import config
@@ -164,7 +164,11 @@ def handoff(root, spec, evidence, get, clock=time):
     from .archive_cli import review
     review(evidence["review"], path, local(root,spec["file"]).read_bytes())
     check(evidence["review"]["revision"] == revision, "Review revision changed.")
-    if config(root):
+    if verify_main:
+        # Trusted periodic caller already checked the exact local review and session.
+        revision = sha(evidence["screen"]["main"])
+        verify_main(revision)
+    elif config(root):
         gate = evidence.get("archive", {})
         check(gate.get("archiveVerified") is True and gate.get("path") == path
               and gate.get("sha256") == spec["sha256"] and sha(gate.get("merge")),
@@ -175,6 +179,10 @@ def handoff(root, spec, evidence, get, clock=time):
     check(evidence["screen"]["main"] == revision, "Refresh delivery evidence.")
     decision, _ = choose(root, run, evidence["target"], evidence["screen"])
     check(decision, "Target screening blocked delivery.")
+    if not verify_main:
+        from .problem_inventory import history_matches
+        check(not history_matches(evidence["screen"]["inventories"][evidence["target"]]),
+              "Review historical contributions before handoff.")
     if path.startswith("reductions/"):
         from .screen import evaluate
         from .target_cli import read_snapshot
@@ -192,9 +200,12 @@ def handoff(root, spec, evidence, get, clock=time):
     check(comparison["merge_base_commit"]["sha"] == revision and len(files) == 1
           and files[0]["filename"] == path and files[0]["status"] == "added"
           and files[0]["sha"] == expected, "Require a single exact added file on current main.")
-    check(inspect(spec, expected, state, get)[0] == "repeat-preflight"
+    check(inspect(spec, expected, state, get)[0] == "repeat-preflight", "Reconcile the exact PR or fork head.")
+    current = sha(get(UPSTREAM, "git/ref/heads/main")["object"]["sha"])
+    if verify_main:
+        verify_main(current)
+    check((verify_main or current == revision)
           and policy(root)["publicSubmission"] and blob(root, spec) == expected
-          and get(UPSTREAM, "git/ref/heads/main")["object"]["sha"] == revision
           and clock() < evidence["leaseUntil"] and clock()-evidence["observedAt"] <= 300,
           "Delivery state changed. Repeat preflight.")
     return dict(publicSubmission=True, submitted=False, origin="original", batch=False, key=state["key"],

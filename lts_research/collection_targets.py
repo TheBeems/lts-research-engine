@@ -105,10 +105,13 @@ def rank_pool(run, atlas, known, blobs, extras):
         if item["proof"] is None and f"proofs/{node}.lean" not in blobs and f"proofs/{root}.lean" not in blobs:
             candidates[node] = (0 if strategy == "one-proof-away" else 1, len(text(item["nodeStatement"])), root, node)
     if strategy == "quick-wins":
+        # Short declarations can have large reduction trees. Prefer roots
+        # without that extra verification work within the catalogue tier.
+        reduced = {m[1] for path in blobs if (m := re.fullmatch(r"reductions/(.+)\.R[1-9][0-9]*\.lean", path))}
         for row in known.rows:
             node = row["id"]
             if row["status"] in ("known", "warmup") and f"proofs/{node}.lean" not in blobs:
-                candidates[node] = (0, len(row["text"]), node, node)
+                candidates[node] = (0, (node in reduced, len(row["text"])), node, node)
     ordered = sorted(candidates.values(), key=lambda row: (row[0], row[1], row[3]))
     return [(root, node) for _, _, root, node in ordered]
 

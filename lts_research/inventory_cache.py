@@ -37,13 +37,14 @@ def identity(row):
     return {key: row[key] for key in FIELDS.split()}
 
 
-def changed_files(numbers, request):
+def changed_files(numbers, request, *, paths=True):
     """Fetch only changed comparisons, including identities in the same response."""
     check(0 < len(numbers) <= DETAILS and all(positive(n) for n in numbers), "Invalid PR detail batch.")
     fields = " ".join(f"p{i}:pullRequest(number:{n}){{...Comparison}}" for i, n in enumerate(numbers))
+    selection = " files(first:10){totalCount nodes{path changeType}}" if paths else ""
     query = ('query{repository(owner:"lefttosolve2",name:"open-math-agents"){nameWithOwner '
              + fields + "}} fragment Comparison on PullRequest{" + FIELDS
-             + " changedFiles files(first:10){totalCount nodes{path changeType}}}")
+             + " changedFiles" + selection + "}")
     result = request("graphql", "-f", "query=" + query)
     check(not result.get("errors"), "Incomplete PR detail response.")
     repo = result["data"]["repository"]

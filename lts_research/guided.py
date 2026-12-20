@@ -63,6 +63,8 @@ def commands(groups):
             cmd.add_argument("--operation", choices=("research", "inspection"), default="research")
             cmd.add_argument("--require-ready", action="store_true", help="exit 2 unless the selected operation is verified")
         if name == "start":
+            cmd.add_argument("--continuous", action="store_true",
+                             help="keep selecting fresh problems under one shared periodic budget")
             host = cmd.add_mutually_exclusive_group()
             host.add_argument("--auto", action="store_true", help="check the engine-owned controller before dispatch")
             host.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
@@ -319,6 +321,18 @@ def execute(args):
             return 2 if default_blocked or (args.require_ready and data["status"] != "ready") else 0
         data = describe(root, db, subject, args.target, auto=args.auto)
         apply_limits(data, changes)
+        if args.continuous:
+            from uuid import uuid4
+            from . import campaign
+            check(args.auto and not args.target and not data["target"] and subject == "math"
+                  and data["status"] != "blocked", "Continuous mode requires unassigned automatic mathematics.")
+            check(not data["privateAutoPR"] or args.archive_authorized, "Authorize private archive PRs first.")
+            policy = data["policy"]
+            result = campaign.run(root, None, emit, request=uuid4().hex, rounds=None,
+                                  seconds=policy["seconds"], tokens=policy["tokens"], reserve=policy["reserve"],
+                                  archive_authorized=args.archive_authorized)
+            emit(result)
+            return 0 if result["status"] == "closed" else 2
         if args.text:
             check(not getattr(args, "managed", False), "Managed requests use JSONL.")
             if group == "start" and args.auto:

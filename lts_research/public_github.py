@@ -1,6 +1,7 @@
-"""Read the complete upstream PR connection, including closed batches, without search."""
+"""Read problem PRs or explicitly enumerate the complete upstream connection."""
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
+import re
 import subprocess
 from time import monotonic
 from urllib.parse import quote
@@ -55,10 +56,13 @@ class PublicGitHub:
         self.cache_path, self.batch = cache_path, batch
         self.details = details
         self.cache = {}
+        self.catalogue_blobs = {}
         self.deadline = monotonic() + 300
 
     def authorize(self):
-        check(monotonic() < self.deadline, "GitHub evidence collection expired.")
+        if monotonic() >= self.deadline:
+            from .scope import Refresh
+            raise Refresh("GitHub evidence collection expired.")
         authorize_read(self.permissions)
 
     def read(self, path, repository=UPSTREAM):
@@ -68,9 +72,39 @@ class PublicGitHub:
     def revision(self):
         return sha(self.read("git/ref/heads/main")["object"]["sha"])
 
+    def problem_changes(self, older, revision):
+        """Return a complete forward diff confined to individual problem files."""
+        self.authorize()
+        diff = self.metadata("--method", "GET",
+                             f"repos/{UPSTREAM}/compare/{sha(older)}...{sha(revision)}?per_page=1")
+        files = diff["files"]
+        # The first page has at most 300 files. At the boundary truncation is ambiguous.
+        check(diff["status"] == "ahead" and diff["behind_by"] == 0
+              and diff["base_commit"]["sha"] == diff["merge_base_commit"]["sha"] == older
+              and isinstance(files, list) and 0 < len(files) <= 300
+              and len({f["filename"] for f in files}) == len(files),
+              "Wiki comparison missing, divergent or possibly truncated.")
+        if len(files) == 300:
+            # GitHub caps comparison output. Only two complete trees can establish
+            # absence of shared or target changes at that boundary.
+            before, after = self.tree(older), self.tree(revision)
+            files = [dict(filename=p, status="modified" if p in after else "removed")
+                     for p in before.keys() | after.keys() if before.get(p) != after.get(p)]
+        files = [f for f in files if not ((f["filename"] == "README.md" or
+                 re.fullmatch(r"docs/[\w./-]+\.md", f["filename"])) and ".." not in f["filename"]
+                 and "previous_filename" not in f and f["status"] in ("added", "modified", "removed"))]
+        paths = {f["filename"] for f in files if f["status"] in ("added", "modified")
+                 and "previous_filename" not in f and ".." not in f["filename"]
+                 and re.fullmatch(r"(proofs|statements|reductions)/[A-Za-z0-9_][A-Za-z0-9_.-]*\.lean", f["filename"])}
+        check(len(paths) == len(files), "Changes outside individual problem files.")
+        return paths
+
     def tree(self, revision):
         self.authorize()
-        return self._tree(sha(revision)).copy()
+        tree = self._tree(sha(revision))
+        if "data/catalog.json" in tree:
+            self.catalogue_blobs[revision] = tree["data/catalog.json"]
+        return tree.copy()
 
     @lru_cache(maxsize=2)
     def _tree(self, revision):
@@ -97,6 +131,10 @@ class PublicGitHub:
 
     def source(self, revision, path):
         self.authorize()
+        if path == "data/catalog.json" and revision in self.catalogue_blobs:
+            blob = self.catalogue_blobs[revision]
+            return self.metadata("--method", "GET", "-H", "Accept: application/vnd.github.raw+json",
+                                 f"repos/{UPSTREAM}/git/blobs/{blob}", source=True)
         return self._source(UPSTREAM, sha(revision), path)
 
     def catalogue_source(self, commit, path):
@@ -145,9 +183,11 @@ class PublicGitHub:
         key = (number, base, head, count)
         if key in self.cache:
             return self.cache[key]
-        conn = row["files"]
-        check(conn and conn["totalCount"] == count, "Incomplete file connection.")
-        nodes = conn["nodes"]
+        nodes = []
+        if "files" in row:
+            conn = row["files"]
+            check(conn and conn["totalCount"] == count, "Incomplete file connection.")
+            nodes = conn["nodes"]
         if len(nodes) == count and all(f["changeType"] != "RENAMED" for f in nodes):
             files = [dict(filename=f["path"], status=f["changeType"].lower()) for f in nodes]
         else:
@@ -164,9 +204,17 @@ class PublicGitHub:
             "Duplicate paths or missing rename evidence.")
         return files
 
-    def pulls(self, revision):
-        check(self.revision() == revision, "Upstream revision changed.")
-        if self.cache_path is not None:
+    def pulls(self, revision, *, path=None):
+        from .scope import validate, root_of
+        before = self.revision()
+        if path is None:
+            check(before == revision, "Upstream revision changed.")
+        else:
+            validate(self, revision, before, root_of(path))
+        if path is not None:
+            from .problem_inventory import scoped_pairs
+            pairs = scoped_pairs(self, path)
+        elif self.cache_path is not None:
             pairs = cached_inventory(self, self.cache_path)
         else:
             rows = self.index(True)
@@ -176,13 +224,19 @@ class PublicGitHub:
                         for k, row in rows.items()}
             check(self.index(False) == expected, "Upstream changed during PR screening.")
             pairs = zip(rows.values(), lists)
-        check(self.revision() == revision, "Upstream changed during PR screening.")
+        after = self.revision()
+        if path is None:
+            check(after == revision, "Upstream changed during PR screening.")
+        elif after != before:
+            validate(self, revision, after, root_of(path))
         result = []
         for row, files in pairs:
             number, count = row["number"], row["changedFiles"]
             head, base = row["headRefOid"], row["baseRefOid"]
-            if row["baseRefName"] == "main" and row["state"] == "OPEN":
+            if path is None and row["baseRefName"] == "main" and row["state"] == "OPEN":
                 check(base == revision, "Open PR base differs from pinned main.")
+            elif path and row["baseRefName"] == "main" and row["state"] == "OPEN" and base != revision:
+                validate(self, revision, base, root_of(path))
             self.cache[number, base, head, count] = files
             result.append(dict(number=number, base=row["baseRefName"], state=row["state"].lower(),
                                head=head, filesHead=head, baseSha=base, filesBase=base,

@@ -6,7 +6,7 @@ import re
 
 from . import intake, screen, statements
 from .config import ConfigError, check, fingerprint
-from .ledger import canonical
+from .ledger import canonical, digest
 from .public_evidence import DESK, PublicEvidence
 from .targets import Graph, text
 from .verification import UPSTREAM
@@ -53,7 +53,7 @@ def original(public, github, name):
                 license=text(row["content_license"]), comments=[text(c["body"]) for c in comments])
 
 
-def candidates(public, exclude):
+def listing(public, exclude):
     """Scan every listing page before selecting up to five supported, free targets."""
     seen, ranked, total = set(), [], None
     while total is None or len(seen) < total:
@@ -74,7 +74,19 @@ def candidates(public, exclude):
                     and row["pending"] is False
                     and row["solved"] is False and row["claimed"] is False and row["liveAgents"] == 0):
                 ranked.append((row["difficulty"], len(text(row["title"])), name))
-    return [name for _, _, name in sorted(ranked)]
+    return sorted(ranked)
+
+
+def rank_statements(rows, revision=None):
+    # Titles describe the source, not necessarily the effort. Distribute equal
+    # difficulty across revisions without reshuffling a fixed snapshot.
+    if revision is not None:
+        rows = sorted(rows, key=lambda r: (r[0], digest((revision + "/" + r[2]).encode())))
+    return [name for _, _, name in rows]
+
+
+def candidates(public, exclude):
+    return rank_statements(listing(public, exclude))
 
 
 def check_problem(problem, name, *, leased=False):
@@ -93,21 +105,22 @@ def source_material(public, github, name, problem):
                           title=text(problem["title"]), license=text(problem["license"]))).decode()
 
 
-def collect(public, github, ranked, revision, blobs, started, *, inventory=None, limit=None):
+def collect(public, github, ranked, revision, blobs, started, *, check_root=None, limit=None):
     from .collector import CAP
     ranked = [name for name in ranked if f"statements/{name}.lean" not in blobs and f"proofs/{name}.lean" not in blobs]
     rejected = []
     if not ranked:
         return None, rejected, 0
-    pulls = github.pulls(revision) if inventory is None else inventory()
     for name in ranked[:CAP if limit is None else limit]:
         key = "statements/" + name
         path = key + ".lean"
         try:
+            if check_root:
+                check_root(name)
             problem = public.problem(name)
             check_problem(problem, name)
             desk = public.board(name, revision)
-            check(desk["complete"] and not desk["matches"] and desk["notes"] == [],
+            check(desk["complete"] and not desk["matches"],
                   "Desk conflict or notes requiring attribution review.")
             brief = public.request(DESK, "/p/"+name+"/agent.txt").decode()
             check("STATEMENT ONLY" in brief and "FORMALIZE:" in brief and path in brief
@@ -121,8 +134,9 @@ def collect(public, github, ranked, revision, blobs, started, *, inventory=None,
             row = dict(id=key, revision=revision, source=dict(path=problem["ref"]),
                        declaration=statements.namespace(name)+".main", statement=statement, definitions=definitions,
                        status="open", origin="original", children=[], signals=[], evidence=problem["ref"])
+            pulls = github.pulls(revision, path=path)
             record = dict(revision=revision, repository=UPSTREAM, mainPresent=False, desk=desk,
-                          assumptions=statement, coverage=dict(open=True, closed=True, merged=True, batches=True),
+                          assumptions=statement, coverage=screen.problem_coverage(path),
                           pulls=pulls, total=len(pulls))
             packet = intake.assemble(revision, {1: [row]}, 1, {key: record}, started)
             graph = Graph(packet["snapshot"])
@@ -131,6 +145,8 @@ def collect(public, github, ranked, revision, blobs, started, *, inventory=None,
         except (ConfigError, KeyError, UnicodeError, HTTPException, OSError) as exc:
             rejected.append(dict(target=key, reasons=[str(exc) if isinstance(exc, ConfigError) else "Source unavailable"]))
             continue
-        check(time()-started <= 300 and github.revision() == revision, "Refresh statement evidence.")
+        if time()-started > 300:
+            from .scope import Refresh
+            raise Refresh("Refresh statement evidence.")
         return (key, graph, packet, problem, brief), rejected, len(ranked)
     return None, rejected, len(ranked)

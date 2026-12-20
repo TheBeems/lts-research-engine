@@ -60,6 +60,10 @@ def github(endpoint, payload=None):
     return parse(result.stdout)
 
 
+class DeskStop(ConfigError):
+    """Definitive desk refusal or settlement, with no active lease."""
+
+
 def request(host, endpoint, *, query=None, attempt=None):
     """No redirects. Lease credentials and attempt data stay out of process arguments and errors."""
     check((host == DESK and endpoint in ("next", "beat", "release") and attempt is None)
@@ -75,6 +79,10 @@ def request(host, endpoint, *, query=None, attempt=None):
         conn.request("GET" if endpoint == "next" else "POST", path,
                      body=canonical(attempt) if attempt else None, headers=headers)
         reply = conn.getresponse()
+        if endpoint == "next" and reply.status == 409:
+            raise DeskStop("Desk refused the exact claim. Skip pending work.")
+        if endpoint == "beat" and reply.status == 410:
+            raise DeskStop("Desk STOP. Problem settled.")
         check(200 <= reply.status < 300, f"{endpoint} not confirmed (HTTP {reply.status}).")
         raw = reply.read(2_000_001)
         check(len(raw) <= 2_000_000, "Invalid delivery response size.")
@@ -84,6 +92,8 @@ def request(host, endpoint, *, query=None, attempt=None):
         check(isinstance(result, dict) and not result.get("error") and result.get("ok", True) is True,
               f"{endpoint} refused.")
         return result
+    except DeskStop:
+        raise
     except (OSError, HTTPException, ValueError):
         raise ConfigError(f"{endpoint} not confirmed. Inspect delivery status.") from None
     finally:
@@ -91,6 +101,8 @@ def request(host, endpoint, *, query=None, attempt=None):
 
 
 class Fork:
+    verify_main = None
+
     def __init__(self, revision):
         self.revision = sha(revision)
         self.owner = github("user")["login"]
@@ -113,8 +125,11 @@ class Fork:
                 check(isinstance(rows, list) and 0 < len(rows) < 1000 and
                       all(row["type"] == "file" and row["sha"] in AUDITED for row in rows),
                       "Unreviewed fork workflow. Inspect triggers before any push.")
-        check(self.read(UPSTREAM, "git/ref/heads/main")["object"]["sha"] == self.revision,
-              "Refresh changed upstream main.")
+        current = sha(self.read(UPSTREAM, "git/ref/heads/main")["object"]["sha"])
+        if self.verify_main:
+            self.verify_main(current)
+        else:
+            check(current == self.revision, "Refresh changed upstream main.")
 
     def stage(self, spec, raw, expected, before_write):
         def post(path, body):

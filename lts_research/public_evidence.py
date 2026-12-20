@@ -1,5 +1,6 @@
 """Fixed-origin public reads for the preparation command."""
 from http.client import HTTPSConnection
+import logging
 import re
 from threading import Lock
 from time import monotonic, sleep
@@ -13,9 +14,21 @@ from .targets import text
 DESK = "lefttosolve.com"
 WIKI = "wiki.lefttosolve.com"
 MAX = 8_388_608
+WIKI_DELAYS = (4, 8, 16)
+
+
+class _TransientWikiRead(ConfigError):
+    """Only idempotent problem reads may be retried."""
+
+
+class WikiOffline(ConfigError):
+    """The optional index is unavailable. Never represent this as an empty result."""
 
 
 def get(host, path, *, attribution=None):
+    endpoint = path.partition("?")[0]
+    problem_read = host == WIKI and endpoint.startswith(("/api/problem/", "/api/frontier/"))
+    location = host + endpoint if problem_read else host
     conn = HTTPSConnection(host, timeout=15)
     try:
         headers = {"User-Agent": "lts-research-engine (read-only preparation)"}
@@ -23,12 +36,22 @@ def get(host, path, *, attribution=None):
             headers.update(attribution)
         conn.request("GET", path, headers=headers)
         reply = conn.getresponse()
-        check(reply.status == 200, f"Public evidence unavailable from {host} (HTTP {reply.status}).")
+        if host == WIKI and reply.status in (502, 503):
+            raise WikiOffline("Wiki index unavailable during rebuild.")
+        if reply.status != 200:
+            message = f"Public evidence unavailable from {location} (HTTP {reply.status})."
+            if (problem_read and reply.status in (404, 408, 500, 502, 503, 504)
+                    and reply.getheader("Retry-After") is None):
+                raise _TransientWikiRead(message)
+            raise ConfigError(message)
         raw = reply.read(MAX + 1)
         check(0 < len(raw) <= MAX, "Empty or oversized public response.")
+        if host == WIKI and b"warming up" in raw[:512].lower() and not raw.lstrip().startswith((b"{", b"[")):
+            raise WikiOffline("Wiki index warming up.")
         return raw
     except TimeoutError as exc:
-        raise ConfigError(f"Public evidence timed out at {host}.") from exc
+        error = _TransientWikiRead if problem_read else WikiOffline if host == WIKI else ConfigError
+        raise error(f"Public evidence timed out at {location}.") from exc
     finally:
         conn.close()
 
@@ -40,13 +63,19 @@ class PublicEvidence:
         self.permissions, self.fetch = permissions, fetch
         self.interval, self.last = interval, None
         self.deadline = None
+        self.stop = float("inf")
+        self.wiki_failures = 0
+        self.wiki_after = 0
         self.lock = Lock()
         self.wiki = wiki or PublicWiki()
         if wiki is None:
             self.wiki.request = self.wiki_request
 
+    def stop_after(self, seconds):
+        self.stop = monotonic() + seconds
+
     def limit(self, seconds):
-        self.deadline = monotonic() + seconds
+        self.deadline = min(self.stop, monotonic() + seconds)
 
     def require_pages(self, remaining):
         """Even instantaneous responses cannot bypass the public request interval."""
@@ -65,17 +94,43 @@ class PublicEvidence:
         with self.lock:
             now = monotonic()
             next_request = max(now, self.last + self.interval) if self.last is not None else now
-            check(self.deadline is None or next_request < self.deadline, "Public evidence expired during capture.")
+            from .scope import Refresh
+            if self.deadline is not None and next_request >= self.deadline:
+                raise Refresh("Public evidence expired during capture.")
             if next_request > now:
                 sleep(next_request - now)
             self.last = monotonic()
+            if self.deadline is not None and self.last >= self.deadline:
+                raise Refresh("Public evidence expired during capture.")
 
     def request(self, host, path):
-        check(self.permissions["network"] is True, "Public network access is disabled.")
-        self.rate()
-        if self.attribution and host == WIKI:
-            return self.fetch(host, path, attribution=self.attribution)
-        return self.fetch(host, path)
+        for delay in (*WIKI_DELAYS, None):
+            check(self.permissions["network"] is True, "Public network access is disabled.")
+            if host == WIKI and (self.wiki_failures >= 5 or monotonic() < self.wiki_after):
+                raise WikiOffline("Wiki unavailable. Continue with pinned sources.")
+            self.rate()
+            try:
+                if self.attribution and host == WIKI:
+                    value = self.fetch(host, path, attribution=self.attribution)
+                else:
+                    value = self.fetch(host, path)
+                if host == WIKI:
+                    self.wiki_failures = 0
+                return value
+            except (WikiOffline, OSError) as exc:
+                if host != WIKI:
+                    raise
+                self.wiki_after = monotonic() + min(240, 60 * 2**self.wiki_failures)
+                self.wiki_failures += 1
+                raise WikiOffline("Wiki unavailable. Continue with pinned sources.") from exc
+            except _TransientWikiRead as exc:
+                if delay is None:
+                    raise WikiOffline(str(exc)) from exc
+                if self.deadline is not None and monotonic() + delay >= self.deadline:
+                    raise WikiOffline(f"{exc} Insufficient capture time for retry.") from exc
+                logging.getLogger(__name__).warning("%s Retrying in %d seconds.", exc, delay)
+                # Keep the shared rate lock free for other reads during backoff.
+                sleep(delay)
 
     def wiki_request(self, path, data=None):
         if data is None:
@@ -89,10 +144,12 @@ class PublicEvidence:
         return parse(self.request(host, path + ("?" + urlencode(params) if params else "")))
 
     def guides(self, subject):
-        result = {
-            "protocol": self.request(DESK, "/join.txt").decode("utf-8"),
-            "wiki": self.request(WIKI, "/agents.txt").decode("utf-8"),
-        }
+        result = {"protocol": self.request(DESK, "/join.txt").decode("utf-8")}
+        try:
+            result["wiki"] = self.request(WIKI, "/agents.txt").decode("utf-8")
+        except WikiOffline:
+            if subject != "math":
+                raise
         if subject != "math":
             result["contract"] = self.request(DESK, f"/{subject}/verify").decode("utf-8")
         for value in result.values():
@@ -183,11 +240,9 @@ class PublicEvidence:
             tail = self.json(DESK, path, problem=problem, since=last)
             check(tail["problem"] == problem and tail["last_note"] == last
                   and tail["notes"] == [], "Desk notes changed during capture.")
-        active = [row for row in notes if re.match(r"\s*(?:TAKING|DONE)\s*:", text(row["note"]), re.I)]
+        active = [row for row in notes if re.match(r"\s*STOP\b", text(row["note"]), re.I)]
         check(not value["boardEnabled"] or isinstance(value["board"], (list, dict)), "Missing active desk board.")
-        if value.get("board"):
-            active.append({"source": "active board", "board": value["board"]})
-        return dict(revision=revision, complete=True, matches=active, notes=notes)
+        return dict(revision=revision, complete=True, matches=active, notes=notes, board=value.get("board"))
 
     def previous(self, problem):
         self.permit("wiki-mcp", "problem.failures", "researcher")

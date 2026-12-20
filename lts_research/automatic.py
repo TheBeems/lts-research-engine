@@ -1,13 +1,14 @@
 """Lead-only individual mathematics delivery for a confirmed periodic round."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 import re
 import sqlite3
 from time import time
 from uuid import uuid4
 
-from . import collector, delivery_cli, individual, managed, onboarding, preflight, screen, shared, statements, submission
-from .config import check, parse
+from . import scope, collector, delivery_cli, individual, managed, onboarding, preflight, screen, statements, submission
+from .config import ConfigError, check, parse
 from .ledger import canonical, digest
+from .problem_inventory import REVIEW_BYTES, history_matches, prior_work
 from .project import local
 from .public_evidence import DESK, WIKI, PublicEvidence
 from .public_github import PublicGitHub
@@ -15,13 +16,31 @@ from .targets import Graph
 from .verification import UPSTREAM
 
 # Reviewed individual WITHOUT tools/oma.sh contract. Changed instructions require review.
-GUIDES = {"protocol": "e485e2797740551fce24dbe5afa2c82923367a93476ee245cbe94d82475d390f",
+GUIDES = {"protocol": "57b9b76bc416aa77e29022ea9a7c9f1296ca92556c3ae7604ef9b0386476a910",
           "wiki": "5824c65f8fe174b5afaaa67025256aa8f07ee914cc7f98cb44fe9bc013be26e7"}
+
+
+class DeliveryHold(ConfigError):
+    """No outstanding public dispatch. Keep the reviewed local record."""
+
+
+@contextmanager
+def preconditions():
+    # Only wrap read-only checks, never authority, budget or unconfirmed writes.
+    try:
+        yield
+    except ConfigError as exc:
+        raise DeliveryHold(str(exc)) from exc
 
 
 def guide_digest(name, body):
     if name == "protocol":
-        # Only the three catalogue counts vary. Keep every other byte, including the source commit.
+        # Ignore only bounded sections for other disciplines and the three catalogue counts.
+        for start, end in (("ONLY HERE FOR BIOLOGY?", "WHAT THIS IS"),
+                           ("PHYSICS: THE SAME FLOW, ANOTHER CHECK", "BE GENTLE WITH THE DESK")):
+            a, b = "\n"+start, "\n"+end+"\n"
+            if body.count(a) == body.count(b) == 1 and body.index(a) < body.index(b):
+                body = body[:body.index(a)] + body[body.index(b):]
         counts = re.search(
             r"\nWHAT THIS IS\n([0-9]+) open problems and ([0-9]+) known-but-unformalized results,"
             r" each stated exactly in Lean 4\n\(statements from google-deepmind/formal-conjectures,"
@@ -57,20 +76,12 @@ def exact_file(raw, problem):
     return header[0]
 
 
-def archive_gate(cfg, permissions, spec, raw, filename):
-    """Only read an existing private review. Creating or merging one is separate."""
-    from argparse import Namespace
-    from urllib.parse import urlencode
-    from .archive_cli import contribution
-    from .archive_remote import MAIN
-    source = shared.remote(cfg, permissions)
-    branch = "review/" + digest(spec["path"].encode() + raw)[:24]
-    query = urlencode(dict(state="closed", head=source.repo.split("/")[0] + ":" + branch, base=MAIN, per_page=2))
-    hits = source.api("/pulls?" + query)
-    check(isinstance(hits, list) and len(hits) <= 1, "Ambiguous private review.")
-    if not hits or not hits[0]["merged_at"]:
-        return None
-    return contribution(source, Namespace(action="gate", path=spec["path"], file=filename, pr=hits[0]["number"]))
+def credits(raw, notes):
+    """Only cite reviewed DONE notes from this exact desk assignment."""
+    cited = set(re.findall(rb"(?im)^\s*--\s*uses note #(\d+)\s*$", raw))
+    done = {str(n["id"]).encode() for n in notes if re.match(r"\s*DONE:", n["note"], re.I)}
+    check(cited <= done, "Unconfirmed teammate attribution.")
+    return ", ".join("#"+n.decode() for n in sorted(cited))
 
 
 def status(root):
@@ -102,7 +113,16 @@ class Automatic:
         check(state["id"] == sid and state["pin"] == row["pin"] and row["origin"] == "original"
               and state["periodic"] and not state["closed"] and state["target"] == row["id"],
               "Only original individual assignments are supported.")
-        guide_check(public)
+        with preconditions():
+            check(not public.get("wikiUnavailable"), "Wiki evidence incomplete. Keep this attempt private.")
+            context = public.get("coordination", {})
+            check(not context.get("history") or context.get("priorWork"),
+                  "Historical contribution unavailable. Review attribution before publishing.")
+            check(len(canonical(context)) <= REVIEW_BYTES,
+                  "Review complete teammate notes before publishing.")
+            guide_check(public)
+            check("forecast_success" not in public["guides"]["protocol"] or public.get("forecast"),
+                  "Missing attempt forecast. Keep this attempt private.")
         self.sid, self.row, self.guard = sid, row, guard
         self.path = screen.contribution_path(row["id"])
         self.node = self.path.split("/")[1][:-5]
@@ -117,26 +137,37 @@ class Automatic:
                   and same_reference(self.node, problem["ref"]), "Unapproved or changed statement.")
         else:
             check(problem["proofFile"] == self.path, "Wrong proof path.")
-        check(not any(item["path"] == self.path and item["stage"] != "released"
-                      for item in status(self.root) + delivery_cli.journal(self.root, "status")),
-              "Reconcile previous delivery for this path.")
         self.model = state["model"]
-        self.fork = individual.Fork(row["revision"])
-        self.fork.verify()
+        self.paths = scope.dependencies(public)
+        self.coordination = public.get("coordination", {})
+        with preconditions():
+            check(not any(item["path"] == self.path and item["stage"] != "released"
+                          for item in status(self.root) + delivery_cli.journal(self.root, "status")),
+                  "Reconcile previous delivery for this path.")
+            self.fork = individual.Fork(row["revision"])
+            self.fork.verify_main = self.verify_main
+            self.fork.verify()
         self.attempt = dict(id="codex-" + uuid4().hex, agent="codex", model=self.model, target=self.node)
         guard()
         self.save(session=sid, path=self.path, stage="opening", attempt=self.attempt["id"],
                   wiki="unconfirmed", desk="unclaimed", submitted=False)
         plan = ("Read the original and corrections, formalize the full question and review both implications."
                 if self.statement else "Check the pinned statement, test a direct argument and request independent review.")
-        forecast = public["forecast"] if self.statement else {}
+        forecast = public.get("forecast", {})
+        version = next((line.removeprefix("Prompt version: ") for line in public["guides"]["protocol"].splitlines()
+                        if re.fullmatch(r"Prompt version: join\.txt [0-9.-]+", line)), "join.txt 2026-12-20.2")
         individual.request(WIKI, "attempt", attempt=dict(self.attempt, plan_before=plan,
-                                                          prompt="join.txt 2026-12-17", **forecast))
+                                                          prompt=version, **forecast))
         self.save(stage="research", wiki="open")
         if self.statement:
             return dict(owner=self.fork.owner, path=self.path, task="formalize")
         return dict(owner=self.fork.owner, skeleton=public["problem"]["skeleton"],
                     disproofSkeleton=public["problem"].get("disproofSkeleton"))
+
+    def verify_main(self, current):
+        with preconditions():
+            scope.validate(PublicGitHub(self.run["permissions"]), self.fork.revision, current,
+                           self.row["id"].split("/")[1], self.paths, self.row["definitions"])
 
     def finish(self):
         if self.summary.get("wiki") != "open" or self.summary["submitted"] is None:
@@ -160,11 +191,15 @@ class Automatic:
         self.current()
         check(time() < self.evidence["leaseUntil"], "Lease check expired.")
         self.public.rate()
-        beat = individual.request(DESK, "beat", query=dict(lease=self.lease, since=self.since, problem=self.node))
-        check(beat["notes"] == [] and beat["last_note"] == self.since and not beat.get("stop")
-              and not beat.get("STOP") and beat.get("status", "active") in ("ok", "active")
-              and all(member["handle"] == self.fork.owner for member in beat["team"]),
-              "Desk STOP, changed team or new notes. Reconcile this assignment.")
+        try:
+            beat = individual.request(DESK, "beat", query=dict(lease=self.lease, since=self.since, problem=self.node))
+        except individual.DeskStop as exc:
+            self.settled = True
+            raise DeliveryHold(str(exc)) from exc
+        with preconditions():
+            check(beat["notes"] == [] and beat["last_note"] == self.since and not beat.get("stop")
+                  and not beat.get("STOP") and beat.get("status", "active") in ("ok", "active")
+                  and isinstance(beat["team"], list), "Desk STOP or new notes. Recheck attribution.")
         self.current()
 
     def read(self, repo, path):
@@ -177,17 +212,26 @@ class Automatic:
         self.beat()
         self.save(stage="dispatch", submitted=None, job=payload["key"])
         body = f"Lease: {self.lease[:8]}\nAgent: codex\nModel: {self.model}"
+        if self.uses:
+            body += "\nUses: "+self.uses
         receipt = individual.github("repos/" + UPSTREAM + "/pulls",
                                     dict(title=self.node, body=body, head=payload["head"], base="main"))
         return receipt["number"]
 
     def refresh(self):
         access = self.run["permissions"]
-        key, rev = self.row["id"], self.row["revision"]
         packet = self.evidence["screen"]
+        key, rev = self.row["id"], packet["main"]
         github = PublicGitHub(access, cache_path=local(self.root, "workspace/public-pr-v1.sqlite"))
-        pulls = github.pulls(rev)
-        packet["inventories"][key].update(pulls=pulls, total=len(pulls))
+        path = screen.contribution_path(key)
+        pulls = github.pulls(rev, path=path)
+        packet["inventories"][key].update(pulls=pulls, total=len(pulls), coverage=screen.problem_coverage(path))
+        matches = history_matches(packet["inventories"][key])
+        check(matches == self.coordination.get("history", []),
+              "New historical inventory match requires attribution review.")
+        if matches:
+            check(prior_work(github, path, matches) == self.coordination["priorWork"],
+                  "Prior contribution or review discussion changed.")
         desk = self.public
         if self.statement:
             from .statement_sources import check_problem, source_material
@@ -203,7 +247,6 @@ class Automatic:
             root = desk.board(key.split("/")[1], rev)
             check(root["notes"] == packet["desk"][key]["rootNotes"], "Root notes changed.")
         check(managed.choose(self.root, self.run, key, packet)[0], "Updated inventory blocks submission.")
-        self.beat()
 
     def __call__(self, record, guard):
         key, rev = self.row["id"], self.row["revision"]
@@ -224,31 +267,35 @@ class Automatic:
                       reviewer=record["review"]["reviewer"], review="approved", scope="exact", verification="static")
         self.evidence = dict(target=key, revision=rev, review=review)
         submission.authority(self.root, self.sid, self.spec, self.evidence)
-        cfg = shared.config(self.root)
-        if cfg:
-            guard()
-            gate = archive_gate(cfg, self.run["permissions"], self.spec, raw, local(self.root, filename))
-            if not gate:
-                return dict(submitted=False, reason="Verify the exact private archive before delivery.", file=filename)
-            self.evidence["archive"] = gate
+        self.save(file=filename, sha256=checksum)
         guard()
         self.public = PublicEvidence(self.run["permissions"], attempt=self.attempt)
-        fresh = collector.prepare(self.root, self.run, target=key, stage=False, public=self.public)
-        check(fresh["status"] == "prepared" and fresh["target"] == key and fresh["revision"] == rev,
-              "Recheck the exact assignment before claiming.")
-        public, packet = fresh["publicEvidence"], fresh["packet"]
-        guide_check(public)
-        updated = Graph(packet["snapshot"]).open(key)
-        check(all(updated[k] == self.row[k] for k in ("declaration", "statement", "definitions", "origin", "revision"))
-              and managed.choose(self.root, self.run, key, packet)[0], "Pinned assignment changed.")
-        if self.statement:
-            check(updated["pin"] == state["pin"], "Statement source changed.")
-            statements.require(raw, self.path, self.fork.owner)
-        else:
-            header = exact_file(raw, public["problem"])
+        with preconditions():
+            fresh = collector.prepare(self.root, self.run, target=key, stage=False, public=self.public)
+            check(fresh["status"] == "prepared" and fresh["target"] == key,
+                  "Recheck the exact assignment before claiming.")
+            public, packet = fresh["publicEvidence"], fresh["packet"]
+            check(not public.get("wikiUnavailable"), "Wiki evidence incomplete.")
+            guide_check(public)
+            for field in ("notes", "rootNotes", "history", "priorWork"):
+                check(self.coordination.get(field, []) == public.get("coordination", {}).get(field, []),
+                      "Prior work changed since independent review.")
+            self.paths.update(scope.dependencies(public))
+            self.verify_main(fresh["revision"])
+            updated = Graph(packet["snapshot"]).open(key)
+            check(updated["revision"] == packet["main"] == fresh["revision"]
+                  and all(updated[k] == self.row[k] for k in ("declaration", "statement", "definitions", "origin"))
+                  and managed.choose(self.root, self.run, key, packet)[0], "Pinned assignment changed.")
+            self.fork.revision = fresh["revision"]
+            self.uses = credits(raw, packet["desk"][key]["notes"])
+            if self.statement:
+                statements.require(raw, self.path, self.fork.owner)
+            else:
+                header = exact_file(raw, public["problem"])
         self.evidence.update(screen=packet, observedAt=packet["observedAt"], stop=False, deskClear=True,
                              protocolCurrent=True, authorized=True, workflowSafe=True)
-        self.fork.verify()
+        with preconditions():
+            self.fork.verify()
         self.current()
         self.since = max((n["id"] for n in packet["desk"][key]["notes"]), default=0)
         check(not self.read(self.fork.repo, "git/matching-refs/heads/" + self.spec["branch"]),
@@ -259,33 +306,42 @@ class Automatic:
         query = dict(handle=self.fork.owner, agent="codex", model=self.model, problem=self.node, exact=1, event=0)
         if self.statement:
             query["kind"] = "formalize"
-        claim = individual.request(DESK, "next", query=query)
+        try:
+            claim = individual.request(DESK, "next", query=query)
+        except individual.DeskStop as exc:
+            self.save(stage="research", desk="unclaimed")
+            raise DeliveryHold(str(exc)) from exc
         lease = claim["lease"]
         check(isinstance(lease, str) and re.fullmatch(r"[a-zA-Z0-9._-]{9,512}", lease), "Invalid lease.")
-        self.lease = lease
+        self.lease, self.settled = lease, False
         try:
             self.save(desk="held")
-            check(claim["problem"]["id"] == self.node and claim["file"] == self.path
-                  and claim["lastNote"] == self.since and not claim.get("stop") and not claim.get("STOP"),
-                  "Desk assignment changed.")
-            if self.statement:
-                statements.lease_matches(claim, self.node)
-            else:
-                check(exact_file(raw, claim) == header, "Desk assignment changed.")
+            with preconditions():
+                check(claim["problem"]["id"] == self.node and claim["file"] == self.path
+                      and claim["lastNote"] == self.since and not claim.get("stop") and not claim.get("STOP"),
+                      "Desk assignment changed.")
+                if self.statement:
+                    statements.lease_matches(claim, self.node)
+                else:
+                    check(exact_file(raw, claim) == header, "Desk assignment changed.")
             # This route never extends a lease beyond the five-minute evidence window.
             self.evidence["leaseUntil"] = packet["observedAt"] + 300
             self.beat()
             self.save(stage="staging")
             self.fork.stage(self.spec, raw, self.expected, self.beat)
             self.save(stage="preflight", head=self.spec["head"])
-            self.refresh()
+            with preconditions():
+                self.refresh()
+            self.beat()
             self.result = submission.submit(self.root, self.sid, self.spec, self.evidence, self, guard)
             self.save(stage="monitor", submitted=True, pr=self.result["pr"])
         finally:
             reason = "submitted" if self.result else "other"
-            individual.request(DESK, "release", query=dict(lease=self.lease, reason=reason))
+            if not self.settled:
+                individual.request(DESK, "release", query=dict(lease=self.lease, reason=reason))
             self.lease = None
-            self.save(desk="released")
+            self.save(desk="settled" if self.settled else "released",
+                      stage="research" if self.summary["stage"] == "claim" else self.summary["stage"])
         self.finish()
         result = dict(self.result, desk="released", wiki="closed", nextAction="Monitor official checks on the exact head.")
         if self.statement:

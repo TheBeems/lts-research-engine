@@ -4,6 +4,7 @@ import re
 
 from .config import check, choice, fields, fingerprint, parse
 from .ledger import canonical, digest
+from .problem_inventory import coverage as problem_coverage
 from .targets import text
 from .verification import UPSTREAM, positive
 
@@ -60,10 +61,16 @@ def evaluate(graph, key, pin, evidence, *, strategy=None, reduction_path=None):
           "Wrong repository, snapshot, revision or proof path.")
     reasons = list(graph.explain(key)["blockedBy"])
     coverage = evidence["coverage"]
-    fields(coverage, ("open", "closed", "merged", "batches"))
+    scoped = isinstance(coverage, dict) and "scope" in coverage
+    if scoped:
+        check(reduction_path is None and coverage == problem_coverage(path)
+              and coverage["completeSearch"] is True and coverage["exhaustive"] is False,
+              "Wrong problem search coverage.")
+    else:
+        fields(coverage, ("open", "closed", "merged", "batches"))
     rows = evidence["pulls"]
     check(isinstance(rows, list) and type(evidence["total"]) is int, "Expected PR inventory.")
-    if not all(v is True for v in coverage.values()) or len(rows) != evidence["total"]:
+    if (not scoped and not all(v is True for v in coverage.values())) or len(rows) != evidence["total"]:
         reasons.append("incomplete-inventory")
     if evidence["mainPresent"] is not False:
         reasons.append("present-on-main" if evidence["mainPresent"] is True else "unknown-main")
@@ -78,7 +85,7 @@ def evaluate(graph, key, pin, evidence, *, strategy=None, reduction_path=None):
         files = row["files"]
         check(isinstance(files, list), "Expected file list.")
         if (sha(row["head"]) != sha(row["filesHead"]) or sha(row["baseSha"]) != sha(row["filesBase"])
-                or (row["base"] == "main" and row["state"] == "open" and row["baseSha"] != graph.revision)
+                or (not scoped and row["base"] == "main" and row["state"] == "open" and row["baseSha"] != graph.revision)
                 or not positive(row["changed"]) or len(files) != row["changed"]):
             reasons.append("stale-or-incomplete-files")
         names = set()
@@ -90,10 +97,16 @@ def evaluate(graph, key, pin, evidence, *, strategy=None, reduction_path=None):
             names.add(name)
             if status == "renamed":
                 text(file["previous_filename"])
+                if scoped and file["previous_filename"] == path:
+                    matches.append(number)
+                    if row["state"] == "open":
+                        reasons.append("review-history")
             if name == path and status != "removed":
                 matches.append(number)
-                reasons.append("duplicate" if row["base"] == "main" and row["state"] == "open"
-                               else "review-history")
+                if row["base"] == "main" and row["state"] == "open":
+                    reasons.append("duplicate")
+                elif not scoped:
+                    reasons.append("review-history")
     differences = []
     row = graph.rows[key]
     if "reuse" in evidence:
@@ -109,6 +122,7 @@ def evaluate(graph, key, pin, evidence, *, strategy=None, reduction_path=None):
     elif strategy == "reuse-close" or row["origin"] == "wiki-reuse" or "reuse" in row["signals"]:
         reasons.append("missing-reuse-context")
     return dict(eligible=not reasons, path=path, reasons=sorted(set(reasons)), matches=sorted(matches),
+                **({"searchScope": coverage} if scoped else {}),
                 differences=differences, evidence=fingerprint(evidence), verified=False)
 
 
@@ -157,7 +171,12 @@ def execute(args):
     result = evaluate(graph, args.target, pin, evidence, strategy=run["searchStrategy"])
     if args.refresh:
         from .github_evidence import refresh_inventory
-        refresh_inventory(run["permissions"], evidence)
+        if "scope" in evidence["coverage"]:
+            from .public_github import PublicGitHub
+            rows = PublicGitHub(run["permissions"]).pulls(graph.revision, path=evidence["path"])
+            evidence.update(total=len(rows), pulls=rows)
+        else:
+            refresh_inventory(run["permissions"], evidence)
         result = evaluate(graph, args.target, pin, evidence, strategy=run["searchStrategy"])
         with args.refresh.open("xb") as stream:
             stream.write(canonical(evidence))

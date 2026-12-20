@@ -47,6 +47,9 @@ def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=F
             check(policy["seconds"] >= 2, "Campaign deadline reached.")
         from functools import partial
         collect = partial(prepare, exclude=exclude) if exclude else prepare
+        if campaign and campaign.get("continuous"):
+            from .collector import refill
+            collect = partial(refill, prepare, exclude=exclude, deadline=campaign["deadline"])
         if host is None:
             from .probe_host import connect
             check(route["periodic"], "Approve periodic checks before using the observed Codex route.")

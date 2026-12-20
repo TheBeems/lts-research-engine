@@ -2,19 +2,19 @@
 from argparse import Namespace
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from functools import cached_property
 from http.client import HTTPException
 from pathlib import Path
 import re
 from time import time
 
-from . import intake, managed, onboarding, project, screen, statements
+from . import scope, intake, managed, onboarding, project, screen, statements
 from .collection_targets import catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
 from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
 from .ledger import digest
 from .prepare import history
-from .public_evidence import PublicEvidence
+from .problem_inventory import history_matches, prior_work
+from .public_evidence import PublicEvidence, WikiOffline
 from .target_cli import require_snapshot
 from .targets import Graph
 from .vault import target as vault_target
@@ -27,7 +27,7 @@ UNAVAILABLE = (ConfigError, OSError, HTTPException, KeyError, TypeError, Unicode
 
 @dataclass(frozen=True)
 class _Capture:
-    """One pinned inventory, loaded only when a candidate needs screening."""
+    """One pinned revision shared by the problem-specific checks."""
     pool: ThreadPoolExecutor
     public: PublicEvidence
     github: object
@@ -36,10 +36,65 @@ class _Capture:
     started: float
     guides: dict
     wiki: tuple
+    changed: set
 
-    @cached_property
-    def pulls(self):
-        return self.pool.submit(self.github.pulls, self.revision)
+    def check_root(self, root):
+        for path in self.changed:
+            node = path.split("/")[1][:-len(".lean")]
+            check(node != root and not node.startswith(root+".") and not root.startswith(node+"."),
+                  "Wiki behind on this problem.")
+
+    def require_current(self):
+        if not 0 <= time()-self.started <= FRESH:
+            raise scope.Refresh("Public evidence expired during capture.")
+
+    def confirm(self, result):
+        self.require_current()
+        current = self.github.revision()
+        if current != self.revision and not hasattr(self.github, "problem_changes"):
+            raise scope.Refresh("Public evidence changed during capture.")
+        try:
+            wiki = self.public.revision() if self.wiki else None
+        except WikiOffline:
+            wiki = None
+        options = result.get("options", {"selected": result})
+        for item in options.values():
+            if item["status"] != "prepared":
+                continue
+            context, key = item["publicEvidence"], item["target"]
+            root = key.split("/")[1]
+            paths = scope.dependencies(context)
+            source = Graph(item["packet"]["snapshot"]).open(key)["definitions"]
+            try:
+                scope.validate(self.github, self.revision, current, root, paths, source)
+                if wiki and wiki[0] != self.wiki[0]:
+                    scope.validate(self.github, self.wiki[0], wiki[0], root, paths, source)
+            except scope.Refresh as exc:
+                item["rejected"].append(dict(target=key, reasons=[str(exc)]))
+                item.update(status="blocked", reason=str(exc), refresh=True)
+                item.pop("packet")
+                item.pop("publicEvidence")
+                continue
+            if not wiki:
+                context["wikiUnavailable"] = True
+            context["observedMain"] = current
+            desk = item["packet"]["desk"][key]
+            inventory = item["packet"]["inventories"][key]
+            matches = history_matches(inventory)
+            context["coordination"] = dict(notes=desk.get("notes", []), rootNotes=desk.get("rootNotes", []),
+                                           board=desk.get("board"), active=context["problem"].get("liveAgents", 0),
+                                           history=matches)
+            if matches:
+                try:
+                    context["coordination"]["priorWork"] = prior_work(self.github, inventory["path"], matches)
+                except UNAVAILABLE:
+                    context["coordination"]["priorWork"] = None
+        self.require_current()
+        return _options(**options) if "options" in result else result
+
+
+def _without_wiki():
+    return dict(previousAttempts={}, lemmas=[], lemmaSearchHasMore=True, wikiUnavailable=True)
 
 
 def local_prior(root, run, graph, packet, key):
@@ -48,7 +103,7 @@ def local_prior(root, run, graph, packet, key):
     return history(args, run["permissions"]["storage"], current, None)
 
 
-def public_context(public, key, graph, revision, github, blobs):
+def public_context(public, key, graph, revision, github, blobs, changed):
     node = ".".join(key.split("/")[1:])
     row = graph.rows[key]
     failures = {node: public.previous(node)}
@@ -66,10 +121,45 @@ def public_context(public, key, graph, revision, github, blobs):
         check(all(decl[k] == hit[k] for k in ("name", "signature", "file", "status")),
               "Wiki lemma search and declaration disagree.")
         path = decl["file"]
+        check(path not in changed, "Wiki behind on a reusable lemma.")
         if path in blobs:
             sources.append(dict(declaration=evidence, definition=github.source(revision, path),
                                 evidence=pinned_url(revision, path), applicability="unreviewed"))
     return dict(previousAttempts=failures, lemmas=sources, lemmaSearchHasMore=ideas["hasMore"])
+
+
+def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, until, **options):
+    """One discovery session, fresh evidence for each subsequent shortlist."""
+    check(not stage and target is None, "Never replace an assignment.")
+    rejected, seen = [], set(exclude)
+    deadline = min(deadline, until)
+    public = PublicEvidence(run["permissions"])
+    public.stop_after(deadline-time())
+    refreshed = False
+    while time() < deadline:
+        checkpoint()
+        public.limit(min(FRESH, deadline-time()))
+        try:
+            result = collect(root, run, target=None, stage=False, public=public, exclude=set(seen), **options)
+        except scope.Refresh as exc:
+            if refreshed:
+                return dict(status="blocked", target=None, reason=str(exc), rejected=rejected)
+            refreshed = True
+            continue
+        if result["status"] != "blocked":
+            for item in result.get("options", {"selected": result}).values():
+                item["rejected"] = rejected + item["rejected"]
+            return result
+        if result.get("refresh") and not refreshed:
+            refreshed = True
+            continue
+        more = [r for r in result.get("rejected", []) if r.get("target") and r["target"] not in seen]
+        if not more:
+            return dict(result, rejected=rejected + result.get("rejected", []))
+        rejected.extend(more)
+        seen.update(r["target"] for r in more)
+        refreshed = False
+    return dict(status="blocked", target=None, reason="Time limit reached.", rejected=rejected)
 
 
 def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original",
@@ -97,17 +187,25 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     guides = public.guides(subject)
     listing_issue = None
     if mixed or statements.requested(target):
-        from .statement_sources import candidates
+        from .statement_sources import listing, rank_statements
         check(not stage, "Use start --auto for a statement round.")
         # Ranking is advisory. Pin the short-lived inventory only after paging the catalogue.
         if isinstance(public, PublicEvidence):
             public.limit(min(FRESH, discovery_seconds))
         try:
-            names = candidates(public, exclude) if mixed or target == statements.DISCOVER else [statements.node(target)]
+            if mixed or target == statements.DISCOVER:
+                if mixed and isinstance(public, PublicEvidence):
+                    if not hasattr(public, "statement_ranking"):
+                        public.statement_ranking = listing(public, ())
+                    ranked = [row for row in public.statement_ranking if "statements/"+row[2] not in exclude]
+                else:
+                    ranked = listing(public, exclude)
+            else:
+                names = [statements.node(target)]
         except UNAVAILABLE as exc:
             if not mixed:
                 raise
-            names = []
+            ranked = []
             listing_issue = str(exc) if isinstance(exc, ConfigError) else "Statement listing unavailable."
     if github is None:
         from .public_github import PublicGitHub
@@ -118,10 +216,21 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     with ThreadPoolExecutor(max_workers=4) as pool:
         wiki_pin = pool.submit(public.revision)
         revision = screen.sha(github.revision())
+        if mixed or target == statements.DISCOVER:
+            rotate = mixed and run["searchStrategy"] == "quick-wins"
+            names = rank_statements(ranked, revision if rotate else None)
         blobs = github.tree(revision)
-        wiki = wiki_pin.result()
-        check(wiki[0] == revision, "Wiki and upstream main revisions differ.")
-        capture = _Capture(pool, public, github, revision, blobs, started, guides, wiki)
+        try:
+            wiki = wiki_pin.result()
+        except WikiOffline:
+            wiki = None
+        try:
+            changed = set() if not wiki or wiki[0] == revision else github.problem_changes(wiki[0], revision)
+        except ConfigError:
+            # Never mix unverifiable Wiki declarations with current sources.
+            wiki, changed = None, set()
+        check(changed <= blobs.keys(), "Wiki comparison disagrees with pinned tree.")
+        capture = _Capture(pool, public, github, revision, blobs, started, guides, wiki, changed)
         if statements.requested(target):
             result = _statement(capture, names, target)
         else:
@@ -135,8 +244,7 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
                 result = _options(proof, statement)
             else:
                 result = proof
-        check(github.revision() == revision and public.revision() == wiki, "Public evidence changed during capture.")
-        check(0 <= time()-started <= FRESH, "Public evidence expired during capture.")
+        result = capture.confirm(result)
     if stage and result["status"] == "prepared":
         onboarding.require_closed(root)
         result["public"]["evidence"] = managed.save_input(root, "public", result.pop("publicEvidence"))
@@ -148,13 +256,16 @@ def _statement(capture, names, target, limit=CAP, mixed=False):
     from .statement_sources import collect
     public, github, revision, blobs = capture.public, capture.github, capture.revision, capture.blobs
     candidate, rejected, size = collect(public, github, names, revision, blobs, capture.started,
-                                        inventory=lambda: capture.pulls.result(), limit=limit)
+                                        check_root=capture.check_root, limit=limit)
     if not candidate:
         return dict(status="blocked", target=target, revision=revision, rejected=rejected, pool=size,
                     reason="No eligible unformalized question with complete source evidence.")
     key, graph, packet, problem, brief = candidate
     try:
-        context = public_context(public, key, graph, revision, github, blobs)
+        context = (public_context(public, key, graph, revision, github, blobs, capture.changed)
+                   if capture.wiki else _without_wiki())
+    except WikiOffline:
+        context = _without_wiki()
     except UNAVAILABLE:
         if not mixed:
             raise
@@ -174,6 +285,7 @@ def _options(proof, statement):
     rejected = proof["rejected"] + statement["rejected"]
     if not available:
         return dict(status="blocked", target=None, rejected=rejected, revision=proof["revision"],
+                    refresh=any(item.get("refresh") for item in options.values()),
                     reason=proof["reason"] + " " + statement["reason"])
     kind, item = next(iter(available.items()))
     other = statement if kind == "proof" else proof
@@ -185,55 +297,103 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
     public, github, revision, blobs = capture.public, capture.github, capture.revision, capture.blobs
     pool, started, guides, wiki = capture.pool, capture.started, capture.guides, capture.wiki
     known, extras, fc_commit = catalogue(github, revision, blobs)
+    # Every Quick Wins catalogue candidate outranks every atlas leaf. Avoid paging
+    # the lower tier only when it cannot affect any of the available screening slots.
+    leading = []
+    if not target and run["searchStrategy"] == "quick-wins":
+        leading = [(r, n) for r, n in rank_pool(run, [], known, blobs, extras)
+                   if key_for(r, n, known) not in exclude]
+    catalogue_only = len(leading) >= limit
     try:
-        atlas = [] if target else public.atlas()
+        atlas = [] if target or catalogue_only or not wiki else public.atlas()
+    except WikiOffline:
+        atlas = []
     except UNAVAILABLE:
         if not mixed:
             raise
         return dict(status="blocked", target=None, revision=revision, rejected=[], reason="Proof atlas unavailable.")
-    ranked = [locate(target, known, extras)] if target else rank_pool(run, atlas, known, blobs, extras)
-    if not target and exclude:
-        ranked = [(r, n) for r, n in ranked if key_for(r, n, known) not in exclude]
+    if target:
+        ranked = [locate(target, known, extras)]
+    elif catalogue_only:
+        ranked = leading
+    else:
+        ranked = [(r, n) for r, n in rank_pool(run, atlas, known, blobs, extras)
+                  if key_for(r, n, known) not in exclude]
     if not ranked:
         return dict(status="blocked", target=None, revision=revision, rejected=[], reason="No eligible proof candidates.")
-    pulls = capture.pulls
     rows, assumptions, frontiers, details, records, rejected = {}, {}, {}, {}, {}, []
     selected = None
+    desk_only = set()
     order = [key_for(r, n, known) for r, n in ranked[:limit]]
     atlas_nodes = {item["node"] for item in atlas}
     for (root_id, node), key in zip(ranked[:limit], order):
-        if root_id not in frontiers:
-            dossier = pool.submit(public.dossier, root_id)
-            frontier = pool.submit(public.frontier, root_id)
-            frontiers[root_id] = frontier.result()
-            additions, scopes = tree_rows(github, revision, blobs, known, root_id, dossier.result(),
-                                          frontiers[root_id], fc_commit, atlas_nodes)
-            rows.update(additions)
-            assumptions.update(scopes)
-        check(key in rows, "Exact declaration absent from pinned source.")
-        board = pool.submit(public.board, node, revision)
-        problem = pool.submit(public.problem, node)
-        root_board = pool.submit(public.board, root_id, revision) if root_id != node else None
-        desk = board.result()
-        details[key] = problem.result()
-        check(details[key]["id"] == node and details[key]["proofFile"] == screen.proof_path(key)
-              and type(details[key]["liveAgents"]) is int and details[key]["liveAgents"] >= 0,
-              "Desk problem and proof path disagree.")
-        if details[key]["solution"] is not None or details[key]["liveAgents"] > 0:
-            desk["matches"].append({"source": "live problem state"})
-        if root_board:
-            original = root_board.result()
-            # Record all ancestor notes. An unrelated completed subgoal is not a duplicate.
-            named = re.compile(r"(?<![\w.-])" + re.escape(node) + r"(?![\w.-])")
-            desk["matches"].extend(match for match in original["matches"]
-                                   if "note" in match and named.search(match["note"]))
-            desk["rootNotes"] = original["notes"]
-        active = [leaf["node"] for leaf in frontiers[root_id]["leaves"]
-                  if leaf["node"] == node and leaf["claim"]]
-        desk["matches"].extend(active)
-        inventory = pulls.result()
-        records[key] = dict(revision=revision, repository=UPSTREAM, mainPresent=screen.proof_path(key) in blobs,
-                            coverage=dict(open=True, closed=True, merged=True, batches=True),
+        try:
+            capture.check_root(root_id)
+        except ConfigError as exc:
+            rejected.append(dict(target=key, reasons=[str(exc)]))
+            continue
+        try:
+            if root_id not in frontiers:
+                try:
+                    if not wiki:
+                        raise WikiOffline("Missing Wiki revision.")
+                    dossier = pool.submit(public.dossier, root_id)
+                    leaves = pool.submit(public.frontier, root_id).result()
+                    files = dossier.result()
+                except (WikiOffline, OSError):
+                    # tree_rows still verifies the *complete* pinned tree. Only a
+                    # simple catalogue root can be reconstructed without Wiki declarations.
+                    if root_id not in known.index or node != root_id:
+                        raise
+                    desk_only.add(root_id)
+                    files = dict(files=[], decls=[])
+                    leaves = dict(settled=False, disproved=False, leaves=[])
+                additions, scopes = tree_rows(github, revision, blobs, known, root_id, files,
+                                              leaves, fc_commit, atlas_nodes)
+                frontiers[root_id] = leaves
+                rows.update(additions)
+                assumptions.update(scopes)
+            check(key in rows, "Exact declaration absent from pinned source.")
+            board = pool.submit(public.board, node, revision)
+            problem = pool.submit(public.problem, node)
+            root_board = pool.submit(public.board, root_id, revision) if root_id != node else None
+            desk = board.result()
+            details[key] = problem.result()
+            check(details[key]["id"] == node and details[key]["proofFile"] == screen.proof_path(key)
+                  and type(details[key]["liveAgents"]) is int and details[key]["liveAgents"] >= 0,
+                  "Desk problem and proof path disagree.")
+            if (details[key]["solution"] is not None or any(details[key].get(field) for field in
+                    ("pending", "solved", "flagged", "misstated", "editorialHold"))):
+                desk["matches"].append({"source": "live problem state"})
+            if root_board:
+                original = root_board.result()
+                # Record all ancestor notes. An unrelated completed subgoal is not a duplicate.
+                named = re.compile(r"(?<![\w.-])" + re.escape(node) + r"(?![\w.-])")
+                desk["matches"].extend(match for match in original["matches"]
+                                       if "note" in match and named.search(match["note"]))
+                desk["rootNotes"] = original["notes"]
+            active = [leaf["node"] for leaf in frontiers[root_id]["leaves"]
+                      if leaf["node"] == node and leaf["claim"]]
+            desk["matches"].extend(active)
+        except UNAVAILABLE as exc:
+            if target:
+                raise
+            capture.require_current()
+            reason = str(exc) if isinstance(exc, ConfigError) else "Problem evidence unavailable."
+            rejected.append(dict(target=key, reasons=[reason]))
+            continue
+        path = screen.proof_path(key)
+        try:
+            inventory = github.pulls(revision, path=path)
+        except UNAVAILABLE as exc:
+            # A per-ID search can fail without invalidating the other candidates.
+            # Never create an empty inventory for that ID or continue on a stale capture.
+            capture.require_current()
+            reason = str(exc) if isinstance(exc, ConfigError) else "Problem PR search unavailable."
+            rejected.append(dict(target=key, reasons=[reason]))
+            continue
+        records[key] = dict(revision=revision, repository=UPSTREAM, mainPresent=path in blobs,
+                            coverage=screen.problem_coverage(path),
                             total=len(inventory), pulls=inventory, desk=desk, assumptions=assumptions[key])
         packet = intake.assemble(revision, {1: list(rows.values())}, 1, records, started)
         graph, pin = Graph(packet["snapshot"]), fingerprint(packet["snapshot"])
@@ -250,7 +410,10 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         return dict(status="blocked", target=target, revision=revision, rejected=rejected, pool=len(ranked),
                     reason="No screened proof candidate was eligible.")
     try:
-        context = public_context(public, selected, graph, revision, github, blobs)
+        context = (_without_wiki() if selected.split("/")[1] in desk_only else
+                   public_context(public, selected, graph, revision, github, blobs, capture.changed))
+    except WikiOffline:
+        context = _without_wiki()
     except UNAVAILABLE:
         if not mixed:
             raise
@@ -263,7 +426,8 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
     prior = local_prior(root, run, graph, packet, selected)
     obligations = managed.tree_test(graph, selected)
     result = dict(status="prepared", target=selected, revision=revision, pin=graph.rows[selected]["pin"],
-                  rejected=rejected, pool=len(ranked), obligations=obligations["unresolved"],
+                  rejected=rejected, pool=len(ranked), catalogueOnly=catalogue_only,
+                  obligations=obligations["unresolved"],
                   firstQuestion=obligations["nextTest"], prior=prior,
                   guides={k: digest(v.encode()) for k, v in guides.items()},
                   public=dict(priorAttemptCoverage={key: item["coverage"]

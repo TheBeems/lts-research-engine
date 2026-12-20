@@ -49,7 +49,7 @@ class GitHub:
         assert (revision, path) == (FC, "Example.lean")
         return "theorem tiny : True := by trivial"
 
-    def pulls(self, revision):
+    def pulls(self, revision, *, path):
         assert revision == MAIN
         return []
 
@@ -135,12 +135,160 @@ class Collection(unittest.TestCase):
         self.assertEqual(result["packet"]["candidateOrder"], [KEY])
         self.assertFalse(self.dest.exists())
 
-    def test_mixed_screening_shares_inventory_and_respects_both_exclusions(self):
+    def test_search_coverage_bound_to_exact_path(self):
+        packet = self.collect(stage=False)["packet"]
+        coverage = packet["inventories"][KEY]["coverage"]
+        self.assertEqual(coverage["node"], "example.R1.H1")
+        self.assertFalse(coverage["exhaustive"])
+        coverage["node"] = "example.R1.H2"
+        with self.assertRaisesRegex(ConfigError, "coverage"):
+            managed.choose(self.root, self.run_data, None, packet)
+
+    def test_closed_pr_handoff_includes_source_author_and_review(self):
+        from lts_research.verification import UPSTREAM
+        github = GitHub()
+        path = "proofs/example.R1.H1.lean"
+        github.pulls = lambda rev, **kwargs: [dict(number=12, base="main", state="closed", head=FC, filesHead=FC,
+            baseSha=MAIN, filesBase=MAIN, changed=1, files=[dict(filename=path, status="added")])]
+        source = github.source
+        github.source = lambda rev, name: "prior lemma" if (rev, name) == (FC, path) else source(rev, name)
+        def read(route):
+            if route == "pulls/12":
+                return dict(number=12, state="closed", head=dict(sha=FC), base=dict(repo=dict(full_name=UPSTREAM)),
+                            user=dict(login="contributor"), body="prior proposal")
+            return [dict(user=dict(login="reader"), body=route)]
+        github.read = read
+        result = self.collect(github=github, target=KEY, stage=False)
+        item, = result["publicEvidence"]["coordination"]["priorWork"]
+        self.assertEqual((item["author"], item["proposedFile"]), ("contributor", "prior lemma"))
+        self.assertEqual([row["stream"] for row in item["discussion"]],
+                         ["issues/12/comments", "pulls/12/reviews", "pulls/12/comments"])
+        github.read = lambda route: read(route) if route == "pulls/12" else [{}]*100
+        result = self.collect(github=github, target=KEY, stage=False)
+        self.assertIsNone(result["publicEvidence"]["coordination"]["priorWork"])
+
+    def test_confirm_compares_content_instead_of_build_stamp(self):
+        for changes, expected in [({"proofs/other.lean"}, "prepared"),
+                                  ({"proofs/example.R1.H2.lean"}, "blocked")]:
+            github, public = GitHub(drift=True), Sources()
+            github.problem_changes = lambda old, new: changes
+            public.revision = iter([(MAIN, "build"), (MAIN, "rebuilt")]).__next__
+            result = self.collect(public, github, target=KEY, stage=False)
+            self.assertEqual(result["status"], expected)
+
+    def test_wiki_outage_requires_complete_catalogue_root_and_marks_private(self):
+        public, github = Sources(), GitHub()
+        public.revision = unittest.mock.Mock(side_effect=collector.WikiOffline())
+        self.assertEqual(self.collect(public, github, stage=False)["status"], "blocked")
+        github.tree = lambda revision: {"data/catalog.json": MAIN}
+        result = self.collect(public, github, target="example", stage=False)
+        self.assertTrue(result["publicEvidence"]["wikiUnavailable"])
+        self.assertTrue(result["publicEvidence"]["lemmaSearchHasMore"])
+        self.assertFalse(public.queries)
+
+    def test_wiki_lag_only_for_other_problems(self):
+        public, github = Sources(), GitHub()
+        public.revision = lambda: (FC, "old")
+        original = github.tree(MAIN)
+        path = "proofs/other.lean"
+        github.tree = lambda rev: {**original, path: MAIN}
+        github.problem_changes = lambda old, new: {path}
+        self.assertEqual(self.collect(public, github, target=KEY)["target"], KEY)
+        for path in ("proofs/example.R1.H2.lean", "reductions/example.R1.lean"):
+            result = self.collect(public, github, target=KEY)
+            self.assertEqual(result["status"], "blocked")
+            self.assertIn("Wiki behind on this problem.", result["rejected"][0]["reasons"])
+        path = "statements/other.lean"
+        result = self.collect(public, github, target="extra/other")
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("Wiki behind on this problem.", result["rejected"][0]["reasons"])
+
+    def test_unavailable_dossier_is_local_to_discovery_candidate(self):
+        from tests.test_statements import Sources as Both, PATH
+        with patch.object(Both, "dossier", side_effect=ConfigError("Incomplete Wiki problem dossier.")):
+            result = self.collect(Both(), stage=False, mixed=True)
+            self.assertEqual(result["target"], PATH[:-5])
+            self.assertIn("Incomplete Wiki problem dossier.", result["rejected"][0]["reasons"])
+            self.assertNotIn(KEY, result["packet"]["inventories"])
+            with self.assertRaisesRegex(ConfigError, "Incomplete Wiki"):
+                self.collect(Both(), target=KEY)
+        self.assertFalse(self.dest.exists())
+
+    def test_changed_reusable_lemma_blocks_dependent_candidate(self):
+        public, github = Sources(), GitHub()
+        public.revision = lambda: (FC, "old")
+        path = "proofs/other.lean"
+        original = github.tree(MAIN)
+        github.tree = lambda rev: {**original, path: MAIN}
+        github.problem_changes = lambda old, new: {path}
+        hit = dict(id=1, name="helper", signature="True", file=path, status="proved", private=False)
+        public.lemmas = lambda query: dict(hits=[hit], hasMore=False)
+        public.declaration = lambda key: hit
+        with self.assertRaisesRegex(ConfigError, "reusable lemma"):
+            self.collect(public, github, target=KEY)
+        self.assertFalse(self.dest.exists())
+
+    def test_problem_search_failure_keeps_independent_candidates(self):
+        from tests.test_statements import Sources as Both, PATH
+        github = GitHub()
+        def scoped(revision, *, path):
+            if path == "proofs/example.R1.H1.lean":
+                raise ConfigError("Incomplete problem search.")
+            return []
+        github.pulls = scoped
+        result = self.collect(Both(), github, mixed=True, stage=False)
+        self.assertEqual(result["target"], PATH[:-5])
+        self.assertEqual(result["rejected"][0]["target"], KEY)
+        self.assertNotIn(KEY, result["packet"]["inventories"])
+        self.assertEqual(self.collect(github=github, target=KEY)["status"], "blocked")
+        self.assertFalse(self.dest.exists())
+        github.drift = True
+        github.pins = 0
+        with self.assertRaisesRegex(ConfigError, "changed during"):
+            self.collect(Both(), github, mixed=True, stage=False)
+
+    def test_next_proof_after_incomplete_search(self):
+        github = GitHub()
+        self.run_data["searchStrategy"] = "quick-wins"
+        with patch.object(github, "pulls", side_effect=[ConfigError("Too many hits."), []]):
+            result = self.collect(github=github, stage=False)
+        self.assertEqual(result["target"], KEY)
+        self.assertEqual(result["rejected"][0]["target"], "catalogue/example")
+        self.assertEqual(result["packet"]["candidateOrder"], [KEY])
+
+    def test_quick_wins_prefers_simple_root_before_short_reduction_tree(self):
+        from types import SimpleNamespace
+        known = SimpleNamespace(index={"short", "long"}, rows=[
+            dict(id="short", text="A", status="known"), dict(id="long", text="More", status="warmup")])
+        self.run_data["searchStrategy"] = "quick-wins"
+        self.run_data["missingInputs"] = []
+        def order(*paths):
+            return [n for _, n in collector.rank_pool(self.run_data, [], known, dict.fromkeys(paths), set())]
+        self.assertEqual(order("reductions/short.R2.lean"), ["long", "short"])
+        self.assertEqual(order("reductions/shorter.R2.lean"), ["short", "long"])
+        self.assertEqual(order("proofs/long.lean"), ["short"])
+
+    def test_quick_wins_skips_only_strictly_lower_tier(self):
+        public, github = Sources(), GitHub()
+        self.run_data["searchStrategy"] = "quick-wins"
+        self.run_data["missingInputs"] = []
+        with patch.object(collector, "CAP", 1), patch.object(public, "atlas", wraps=public.atlas) as atlas:
+            result = self.collect(public, github, stage=False)
+            self.assertEqual(result["target"], "catalogue/example")
+            self.assertTrue(result["catalogueOnly"])
+            atlas.assert_not_called()
+            result = self.collect(public, github, stage=False, exclude={"catalogue/example"})
+            self.assertEqual(result["target"], KEY)
+            atlas.assert_called_once()
+
+    def test_mixed_screening_scopes_each_inventory_and_respects_both_exclusions(self):
         from tests.test_statements import Sources as Both, PATH
         github = GitHub()
         with patch.object(github, "pulls", wraps=github.pulls) as inventory:
             result = self.collect(Both(), github, mixed=True, stage=False)
-            inventory.assert_called_once_with(MAIN)
+            self.assertEqual([c.kwargs["path"] for c in inventory.call_args_list],
+                             ["proofs/example.R1.H1.lean", PATH])
+            self.assertTrue(all(c.args == (MAIN,) for c in inventory.call_args_list))
         self.assertEqual(result["status"], "choice")
         proof, statement = (result["options"][kind] for kind in ("proof", "statement"))
         self.assertEqual((proof["target"], statement["target"]), (KEY, PATH[:-5]))
