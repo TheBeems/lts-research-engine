@@ -144,6 +144,29 @@ class Collection(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "coverage"):
             managed.choose(self.root, self.run_data, None, packet)
 
+    def test_closed_pr_handoff_includes_source_author_and_review(self):
+        from lts_research.verification import UPSTREAM
+        github = GitHub()
+        path = "proofs/example.R1.H1.lean"
+        github.pulls = lambda rev, **kwargs: [dict(number=12, base="main", state="closed", head=FC, filesHead=FC,
+            baseSha=MAIN, filesBase=MAIN, changed=1, files=[dict(filename=path, status="added")])]
+        source = github.source
+        github.source = lambda rev, name: "prior lemma" if (rev, name) == (FC, path) else source(rev, name)
+        def read(route):
+            if route == "pulls/12":
+                return dict(number=12, state="closed", head=dict(sha=FC), base=dict(repo=dict(full_name=UPSTREAM)),
+                            user=dict(login="contributor"), body="prior proposal")
+            return [dict(user=dict(login="reader"), body=route)]
+        github.read = read
+        result = self.collect(github=github, target=KEY, stage=False)
+        item, = result["publicEvidence"]["coordination"]["priorWork"]
+        self.assertEqual((item["author"], item["proposedFile"]), ("contributor", "prior lemma"))
+        self.assertEqual([row["stream"] for row in item["discussion"]],
+                         ["issues/12/comments", "pulls/12/reviews", "pulls/12/comments"])
+        github.read = lambda route: read(route) if route == "pulls/12" else [{}]*100
+        result = self.collect(github=github, target=KEY, stage=False)
+        self.assertIsNone(result["publicEvidence"]["coordination"]["priorWork"])
+
     def test_confirm_compares_content_instead_of_build_stamp(self):
         for changes, expected in [({"proofs/other.lean"}, "prepared"),
                                   ({"proofs/example.R1.H2.lean"}, "blocked")]:

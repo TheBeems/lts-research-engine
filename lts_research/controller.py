@@ -8,6 +8,7 @@ from .host_feasibility import assess_host
 from .lead import INSTRUCTIONS
 from .ledger import canonical, digest
 from .project import local
+from .problem_inventory import REVIEW_BYTES
 from .readiness import account_observation
 from .targets import Graph, text
 
@@ -32,7 +33,7 @@ def _investigation_context(public):
                    evidence=hit["evidence"], applicability=hit["applicability"])
               for hit in public["lemmas"]]
     return dict(problem=bounded(public["problem"]), previousAttempts=attempts, lemmas=lemmas,
-                submission=public.get("submission"), coordination=bounded(public.get("coordination", {}), 16000),
+                submission=public.get("submission"), coordination=bounded(public.get("coordination", {}), REVIEW_BYTES),
                 wikiUnavailable=public.get("wikiUnavailable", False),
                 lemmaSearchHasMore=public["lemmaSearchHasMore"])
 
@@ -453,6 +454,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                     "When supplied, keep the exact submission skeleton import and theorem, "
                     "fill the owner credit, preserve attribution and omit private text. "
                     "Keep -- uses note #N for every DONE lemma used on this target. "
+                    "Compare historical files, authors and discussion for novelty and credit. "
                     "Avoid duplicating active work. Flag unclear credit instead of drafting.")
             if statement:
                 task = statements.TASK

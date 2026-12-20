@@ -107,6 +107,8 @@ class Delivery(unittest.TestCase):
         data["publicEvidence"].update(guides={"protocol": GUIDE},
                                       problem=dict(id="alpha", proofFile=PATH, skeleton=SKELETON))
         data["packet"]["desk"]["catalogue/alpha"]["notes"] = []
+        if hasattr(self, "coordination"):
+            data["publicEvidence"]["coordination"] = self.coordination
         return dict(data, revision=MAIN)
 
     def request(self, host, endpoint, *, query=None, attempt=None):
@@ -209,6 +211,26 @@ class Delivery(unittest.TestCase):
         self.cli("start", "--auto")
         self.assertFalse(self.posts or self.desk)
         self.assertEqual(self.wiki[-1]["outcome"], "other")
+
+    def test_missing_historical_file_keeps_research_private(self):
+        self.coordination = dict(history=[dict(number=12, head=HEAD)], priorWork=None)
+        events = self.cli("start", "--auto")
+        self.assertTrue(events[-1]["closed"])
+        self.assertIn("attribution", next(e["delivery"]["reason"] for e in events if "delivery" in e))
+        self.assertFalse(self.posts or self.desk or self.wiki)
+
+    def test_new_historical_comment_requires_fresh_review(self):
+        self.coordination = dict(history=[dict(number=12, head=HEAD)],
+                                 priorWork=[dict(author="prior-author", proposedFile="earlier lemma")])
+        self.inventory.return_value = [dict(number=12, state="closed", base="main", baseSha=MAIN,
+            filesBase=MAIN, head=HEAD, filesHead=HEAD, changed=1, files=[dict(filename=PATH, status="added")])]
+        with patch.object(automatic, "prior_work", return_value=[dict(discussion=["new correction"])]):
+            events = self.cli("start", "--auto")
+        self.assertIn("earlier lemma", self.lead.prompts[1])
+        self.assertNotIn("prior-author", self.reviewer.prompts[0])
+        self.assertIn("prior-author", self.reviewer.prompts[1])
+        self.assertIn("discussion changed", events[-2]["delivery"]["reason"])
+        self.assertFalse(self.sent)
 
     def test_unsafe_fork_prevents_external_writes(self):
         self.unsafe = True

@@ -22,6 +22,8 @@ A global revision lock is cheap to implement and cancels unrelated work. Blindly
 
 ## Consequences
 
+For closed PRs touching the same path, provide the lead and second review turn with the exact earlier file, author, description, conversation, reviews and inline comments. Recheck the material before dispatch. Hold delivery if the source is unavailable, the discussion reaches a page boundary, the combined handoff exceeds 16,000 bytes or the evidence changes. Manual handoff still blocks matching history.
+
 During a Wiki rebuild cool down reads. A complete pinned catalogue root without reduction files or a fully sourced first statement may still support private work. Missing history stays explicit. Do not infer novelty or publish from degraded evidence. Use the [desk protocol](https://lefttosolve.com/join.txt) and [Wiki instructions](https://wiki.lefttosolve.com/agents.txt). Any uncertain write, unconfirmed cost or changed approval requires reconciliation. Budget checks occur between turns and can overshoot within a turn. No paid credits or local Lean.
 
 ## Verification and rollback

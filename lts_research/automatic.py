@@ -8,6 +8,7 @@ from uuid import uuid4
 from . import scope, collector, delivery_cli, individual, managed, onboarding, preflight, screen, statements, submission
 from .config import ConfigError, check, parse
 from .ledger import canonical, digest
+from .problem_inventory import REVIEW_BYTES, history_matches, prior_work
 from .project import local
 from .public_evidence import DESK, WIKI, PublicEvidence
 from .public_github import PublicGitHub
@@ -114,7 +115,10 @@ class Automatic:
               "Only original individual assignments are supported.")
         with preconditions():
             check(not public.get("wikiUnavailable"), "Wiki evidence incomplete. Keep this attempt private.")
-            check(len(canonical(public.get("coordination", {}))) <= 16000,
+            context = public.get("coordination", {})
+            check(not context.get("history") or context.get("priorWork"),
+                  "Historical contribution unavailable. Review attribution before publishing.")
+            check(len(canonical(context)) <= REVIEW_BYTES,
                   "Review complete teammate notes before publishing.")
             guide_check(public)
             check("forecast_success" not in public["guides"]["protocol"] or public.get("forecast"),
@@ -222,8 +226,12 @@ class Automatic:
         path = screen.contribution_path(key)
         pulls = github.pulls(rev, path=path)
         packet["inventories"][key].update(pulls=pulls, total=len(pulls), coverage=screen.problem_coverage(path))
-        check(collector.history_matches(packet["inventories"][key]) == self.coordination.get("history", []),
+        matches = history_matches(packet["inventories"][key])
+        check(matches == self.coordination.get("history", []),
               "New historical inventory match requires attribution review.")
+        if matches:
+            check(prior_work(github, path, matches) == self.coordination["priorWork"],
+                  "Prior contribution or review discussion changed.")
         desk = self.public
         if self.statement:
             from .statement_sources import check_problem, source_material
@@ -269,7 +277,7 @@ class Automatic:
             public, packet = fresh["publicEvidence"], fresh["packet"]
             check(not public.get("wikiUnavailable"), "Wiki evidence incomplete.")
             guide_check(public)
-            for field in ("notes", "rootNotes", "history"):
+            for field in ("notes", "rootNotes", "history", "priorWork"):
                 check(self.coordination.get(field, []) == public.get("coordination", {}).get(field, []),
                       "Prior work changed since independent review.")
             self.paths.update(scope.dependencies(public))

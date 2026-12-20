@@ -13,6 +13,7 @@ from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
 from .ledger import digest
 from .prepare import history
+from .problem_inventory import history_matches, prior_work
 from .public_evidence import PublicEvidence, WikiOffline
 from .target_cli import require_snapshot
 from .targets import Graph
@@ -78,18 +79,18 @@ class _Capture:
                 context["wikiUnavailable"] = True
             context["observedMain"] = current
             desk = item["packet"]["desk"][key]
+            inventory = item["packet"]["inventories"][key]
+            matches = history_matches(inventory)
             context["coordination"] = dict(notes=desk.get("notes", []), rootNotes=desk.get("rootNotes", []),
                                            board=desk.get("board"), active=context["problem"].get("liveAgents", 0),
-                                           history=history_matches(item["packet"]["inventories"][key]))
+                                           history=matches)
+            if matches:
+                try:
+                    context["coordination"]["priorWork"] = prior_work(self.github, inventory["path"], matches)
+                except UNAVAILABLE:
+                    context["coordination"]["priorWork"] = None
         self.require_current()
         return _options(**options) if "options" in result else result
-
-
-def history_matches(inventory):
-    path = inventory["path"]
-    return sorted((dict(number=r["number"], head=r["head"]) for r in inventory["pulls"]
-                   if r["state"] != "open" and any(path in (f["filename"], f.get("previous_filename"))
-                                                    for f in r["files"])), key=lambda hit: hit["number"])
 
 
 def _without_wiki():

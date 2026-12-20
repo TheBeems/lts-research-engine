@@ -179,6 +179,10 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
     check(evidence["screen"]["main"] == revision, "Refresh delivery evidence.")
     decision, _ = choose(root, run, evidence["target"], evidence["screen"])
     check(decision, "Target screening blocked delivery.")
+    if not verify_main:
+        from .problem_inventory import history_matches
+        check(not history_matches(evidence["screen"]["inventories"][evidence["target"]]),
+              "Review historical contributions before handoff.")
     if path.startswith("reductions/"):
         from .screen import evaluate
         from .target_cli import read_snapshot

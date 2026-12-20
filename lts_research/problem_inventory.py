@@ -10,6 +10,40 @@ from .verification import UPSTREAM, positive
 
 PAGE = 100
 MAX_HITS = 300
+REVIEW_BYTES = 16000
+
+
+def history_matches(inventory):
+    path = inventory["path"]
+    return sorted((dict(number=r["number"], head=r["head"]) for r in inventory["pulls"]
+                   if r["state"] != "open" and any(path in (f["filename"], f.get("previous_filename"))
+                                                    for f in r["files"])), key=lambda hit: hit["number"])
+
+
+def prior_work(client, path, matches):
+    """Read pinned public files and all three discussion streams for attribution."""
+    from .targets import text
+    coverage(path)
+    work = []
+    for hit in matches:
+        number, head = hit["number"], hit["head"]
+        check(positive(number), "Invalid prior PR.")
+        pull = f"pulls/{number}"
+        row = client.read(pull)
+        check(row["number"] == number and row["state"] == "closed" and row["head"]["sha"] == head
+              and row["base"]["repo"]["full_name"] == UPSTREAM, "Changed historical PR.")
+        item = dict(number=number, head=head, author=text(row["user"]["login"]), path=path,
+                    proposedFile=text(client.source(head, path)), description=row["body"], discussion=[])
+        work.append(item)
+        check(len(canonical(work)) <= REVIEW_BYTES, "Historical files exceed the review window.")
+        for route in (f"issues/{number}/comments", pull+"/reviews", pull+"/comments"):
+            rows = client.read(route+"?per_page=100")
+            check(isinstance(rows, list) and len(rows) < 100, "Incomplete historical discussion.")
+            for comment in rows:
+                item["discussion"].append(dict(stream=route, author=text(comment["user"]["login"]),
+                                               body=comment["body"], state=comment.get("state")))
+            check(len(canonical(work)) <= REVIEW_BYTES, "Historical discussion exceeds the review window.")
+    return work
 
 
 def coverage(path):
