@@ -44,20 +44,25 @@ def exclusive(operation):
 
 
 @exclusive
-def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve):
+def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, archive_authorized=False):
     root = project.project_root(root)
     route = journey.route(root)
     check(route["action"] == "research" and not route["target"], "Resolve the exact assignment separately.")
+    continuous = rounds is None
     check(isinstance(request, str) and 1 <= len(request) <= 128 and request.strip()
-          and type(rounds) is int and rounds > 0 and type(seconds) is int and seconds > 0,
+          and (continuous or type(rounds) is int and rounds > 0) and type(seconds) is int and seconds > 0,
           "Require a unique request, count and time limit.")
     saved = onboarding.policy(root)
+    if continuous:
+        check(host is None and route["periodic"], "Continuous mode requires approved periodic control.")
+        seconds = min(seconds, saved["seconds"])
+        tokens = onboarding.token_limit(saved["tokens"], tokens)
     check(tokens is not None or (host is None and route["periodic"]), "Hard host controls require a token ceiling.")
     onboarding.validate(saved | dict(tokens=tokens, reserve=reserve))
     floor = max(saved["reserve"], reserve)
     record = dict(request=request, status="running", deadline=time()+seconds, reserve=floor, rounds=rounds,
                   budget=tokens, remaining=tokens, completed=[], inFlight=False)
-    owner = dict(request=request, deadline=record["deadline"])
+    owner = dict(request=request, deadline=record["deadline"], continuous=continuous)
     confirmation = project.local(root, ".lts/confirmation.json").read_bytes()
     with closing(sqlite3.connect(project.local(root, "vault/campaigns.sqlite"))) as db:
         with db:
@@ -72,7 +77,11 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve):
             with db:
                 db.execute("UPDATE campaigns SET data=? WHERE id=?", (canonical(record), request))
 
+        skipped = set()
+
         def observe(event):
+            if continuous:
+                skipped.update(r["target"] for r in event.get("rejected", []) if r.get("target"))
             if event.get("mode") == "auto" and "session" in event:
                 record["session"] = event["session"]
                 save()
@@ -82,7 +91,7 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve):
             emit(event)
 
         reason = "round-limit"
-        for _ in range(rounds):
+        while continuous or len(record["completed"]) < rounds:
             cap = onboarding.token_limit(saved["tokens"], record["remaining"])
             seconds_left = min(saved["seconds"], int(record["deadline"]-time()))
             if (cap is not None and cap < 10) or seconds_left < 2:
@@ -91,12 +100,14 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve):
             check(saved == onboarding.policy(root)
                   and confirmation == project.local(root, ".lts/confirmation.json").read_bytes(),
                   "Settings changed between rounds.")
+            record.pop("delivery", None)
             record.update(inFlight=True, session=None)
             save()
             limits = dict(tokens=cap, seconds=seconds_left, reserve=floor)
             try:
                 code = runtime.dispatch(root, host, observe, limits=limits, campaign=owner,
-                                        exclude={row["target"] for row in record["completed"]})
+                                        archive_authorized=archive_authorized,
+                                        exclude=skipped | {row["target"] for row in record["completed"]})
             except runtime.controller.ReserveReached:
                 if record.get("session"):
                     raise
@@ -108,14 +119,19 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve):
             from .sessions import report
             row = report(state)
             gross = None if row["tokens"] is None else row["tokens"] + row["cached"]
-            record["completed"].append(dict(session=row["session"], target=row["target"], gross=gross))
+            record["completed"].append(dict(session=row["session"], target=row["target"], gross=gross,
+                                            delivery=record.get("delivery")))
             record.update(inFlight=False, remaining=None if gross is None or tokens is None else record["remaining"]-gross)
             save()
+            if continuous and not row["target"] and not row.get("leadTurn") and not row.get("tasks"):
+                reason = "no-eligible-target"
+                break
             if gross is None or (cap is not None and gross > cap) or row["overrun"]:
                 record.update(status="resume-required", reason="unknown-or-excess-cost")
                 save()
                 return record
-            if code or row["closing"] <= floor or not row["target"] or record.get("delivery", {}).get("submitted"):
+            if (code or row["closing"] <= floor or not row["target"]
+                    or not continuous and record.get("delivery", {}).get("submitted")):
                 reason = "stop"
                 break
         record.update(reason=reason, status="closed")

@@ -31,7 +31,7 @@ class WikiRetry(unittest.TestCase):
         self.connection.getresponse.side_effect = [response(s) for s in statuses]
 
     def test_recovers_on_last_retry_and_preserves_attribution(self):
-        self.responses(404, TimeoutError(), 503, 200)
+        self.responses(404, TimeoutError(), 504, 200)
         with self.assertLogs(api.__name__, "WARNING") as logs:
             result = self.source.json(api.WIKI, "/api/problem/example", query="private-query")
         self.assertEqual(result, {"ok": True})
@@ -52,6 +52,17 @@ class WikiRetry(unittest.TestCase):
         self.assertEqual(self.connection.request.call_count, 4)
         self.assertEqual(self.waits, [4, 8, 16])
 
+    def test_rebuild_cools_down_without_blocking_the_desk(self):
+        self.responses(503, 200, 200)
+        for _ in range(2):
+            with self.assertRaises(api.WikiOffline):
+                self.source.request(api.WIKI, "/api/info")
+        self.assertEqual(self.connection.request.call_count, 1)
+        self.source.request(api.DESK, "/join.txt")
+        self.advance(60)
+        self.source.request(api.WIKI, "/api/info")
+        self.assertEqual(self.connection.request.call_count, 3)
+
     def test_deadline_prevents_retry(self):
         self.responses(404)
         self.source.limit(4)
@@ -62,7 +73,7 @@ class WikiRetry(unittest.TestCase):
 
     def test_rate_limit_still_applies_after_backoff(self):
         self.source.interval = 6
-        self.responses(502, 200)
+        self.responses(500, 200)
         with self.assertLogs(api.__name__):
             self.source.request(api.WIKI, "/api/problem/example")
         self.assertEqual(self.waits, [4, 2])
@@ -72,7 +83,7 @@ class WikiRetry(unittest.TestCase):
         for host, route, code, after in [
                 (api.DESK, path, 404, None), (api.WIKI, "/api/info", 404, None),
                 (api.WIKI, path, 403, None), (api.WIKI, path, 429, None),
-                (api.WIKI, path, 503, "120")]:
+                (api.WIKI, path, 504, "120")]:
             with self.subTest(host=host, route=route, code=code):
                 self.source.last = None
                 self.responses(code, retry_after=after)

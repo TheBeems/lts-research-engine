@@ -56,7 +56,9 @@ Budget control is separate from the two submission modes. With **Research only**
 
 ## Automatic choice of research
 
-Use `lts-research start --auto` without a target. In periodic Codex rounds and campaigns with One Proof Away or Quick Wins, the engine screens both existing problems and new statements. It uses the saved strategy to rank proof work and the unformalized catalogue to find a translation. It screens up to five candidates in total, sharing the pinned revision and PR inventory.
+Use `lts-research start --auto` without a target. In periodic Codex rounds and campaigns with One Proof Away or Quick Wins, the engine screens both existing problems and new statements. It uses the saved strategy to rank proof work and the unformalized catalogue to find a translation. Each shortlist screens up to five candidates at one pinned revision with a separate PR search for each path.
+
+For an explicitly requested time window use `lts-research start --auto --continuous --seconds 3600` in the approved private project. Add `--archive-authorized` only for authorized private archive PRs. The engine refills rejected shortlists, skips attempted targets and continues after confirmed delivery within one time and allowance budget. A saved shorter limit still applies. Fixed assignments stay separate. See [timed research](docs/decisions/0016-timed-research.md) for stop conditions.
 
 When both routes are available, the lead compares a proof or counterexample with a first statement in its first metered turn. It considers feasibility, closure, translation risk and remaining time and tokens. Closing an existing problem takes priority in a tie. The private report records the candidates and reason. Only the selected target proceeds to research, independent review and any authorized submission.
 
@@ -87,7 +89,7 @@ This integration is tested with a synthetic host. There is no verified included-
 
 **Research only** leaves results private. **Autonomous** requires confirmed settings and a trusted contribution transport. A separately metered reviewer must explicitly approve the exact file digest. The engine checks the current lease, desk, main, novelty, origin, private archive policy, single path and fork head. A durable intent precedes each individual PR request. If the response is lost, inspect `delivery status` and reconcile with `delivery resume KEY`. Do not repeat the write. A receipt is separate from official verification, acceptance and credit.
 
-The built-in route requires GitHub CLI access to a writable fork and reviewed workflow triggers. If a private archive is connected, its exact review must already be merged. Use `delivery attempts` for Wiki, lease and PR recovery. An enforcing host supplies its own transport. Neither mode enables batch PRs, held Wiki delivery, local Lean or paid credits. See the [delivery decision](docs/decisions/0011-delivery.md).
+The built-in route requires GitHub CLI access to a writable fork and reviewed workflow triggers or disabled fork Actions. A metered independent review of the exact local bytes allows periodic Autonomous delivery while private archiving proceeds separately. Manual handoff and enforcing hosts retain the configured archive check. Use `delivery attempts` for Wiki, lease and PR recovery. Neither mode enables batch PRs, held Wiki delivery, local Lean or paid credits. See the [delivery decision](docs/decisions/0011-delivery.md) and [periodic update](docs/decisions/0016-timed-research.md).
 
 ## Several rounds
 

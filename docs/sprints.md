@@ -16,6 +16,7 @@
 | 11J | [First statements](decisions/0013-first-statements.md) from original source through independent review and a single PR | Offline simulated delivery and public read checks |
 | 11K | [Automatic choice](decisions/0014-automatic-choice.md) between proof work and first statements | Synthetic sources, metered turns and submission receipts |
 | 11L | [Problem-specific PR screening](decisions/0015-problem-screening.md) for discovery and delivery | Synthetic GitHub, Wiki and desk evidence |
+| 11M | [Timed research](decisions/0016-timed-research.md) with problem-specific refresh, rolling selection and independent delivery | Synthetic five-role research, service failures and individual receipts |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 

@@ -73,6 +73,22 @@ class Campaign(unittest.TestCase):
         with patch("lts_research.sessions.report", lambda row: row | dict(tokens=None)):
             self.assertEqual(self.execute()["status"], "resume-required")
 
+    def test_continuous_receipt_and_hold_respect_one_cap(self):
+        with Store(project.settings(self.root)) as db:
+            preferences.confirm(self.root, db, "research-only", periodic=True)
+        def dispatch(root, host, emit, **kwargs):
+            result = self.dispatch(root, host, emit, **kwargs)
+            self.rows[-1].update(tokens=29000)
+            emit(dict(delivery=dict(submitted=len(self.calls) == 1)))
+            return result
+        self.opts.update(rounds=None, tokens=90000)
+        with patch("lts_research.runtime.dispatch", dispatch):
+            outcome = self.execute()
+        self.assertEqual(outcome["reason"], "budget")
+        self.assertEqual([item["limits"]["tokens"] for item in self.calls], [90000, 60000, 30000])
+        self.assertTrue(outcome["completed"][0]["delivery"]["submitted"])
+        self.assertFalse(outcome["completed"][1]["delivery"]["submitted"])
+
     def test_unknown_cost_or_floor_stops(self):
         with patch("lts_research.sessions.report", lambda row: row | dict(tokens=None)):
             self.assertEqual(self.execute()["status"], "resume-required")
