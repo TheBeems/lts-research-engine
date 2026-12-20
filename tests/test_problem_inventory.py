@@ -137,6 +137,17 @@ class Scoped(unittest.TestCase):
             self.pulls()
         self.assertEqual(self.remote.requests.count("pulls/7/files?per_page=100&page=1"), 2)
 
+    def test_capped_comparison_uses_both_trees(self):
+        api = self.api()
+        diff = dict(status="ahead", behind_by=0, base_commit=dict(sha=CLOSED),
+                    merge_base_commit=dict(sha=CLOSED),
+                    files=[dict(filename=f"proofs/x{i}.lean", status="added") for i in range(300)])
+        with patch.object(api, "metadata", return_value=diff), patch.object(api, "tree") as tree:
+            tree.side_effect = [{}, {PATH: HEAD, "README.md": MAIN}, {}, {"lakefile.toml": HEAD}]
+            self.assertEqual(api.problem_changes(CLOSED, MAIN), {PATH})
+            with self.assertRaises(ConfigError):
+                api.problem_changes(CLOSED, MAIN)
+
     def test_wiki_compare_requires_complete_forward_problem_diff(self):
         api = self.api()
         diff = dict(status="ahead", behind_by=0, base_commit=dict(sha=CLOSED),

@@ -60,7 +60,9 @@ class PublicGitHub:
         self.deadline = monotonic() + 300
 
     def authorize(self):
-        check(monotonic() < self.deadline, "GitHub evidence collection expired.")
+        if monotonic() >= self.deadline:
+            from .scope import Refresh
+            raise Refresh("GitHub evidence collection expired.")
         authorize_read(self.permissions)
 
     def read(self, path, repository=UPSTREAM):
@@ -79,8 +81,18 @@ class PublicGitHub:
         # The first page has at most 300 files. At the boundary truncation is ambiguous.
         check(diff["status"] == "ahead" and diff["behind_by"] == 0
               and diff["base_commit"]["sha"] == diff["merge_base_commit"]["sha"] == older
-              and isinstance(files, list) and 0 < len(files) < 300,
+              and isinstance(files, list) and 0 < len(files) <= 300
+              and len({f["filename"] for f in files}) == len(files),
               "Wiki comparison missing, divergent or possibly truncated.")
+        if len(files) == 300:
+            # GitHub caps comparison output. Only two complete trees can establish
+            # absence of shared or target changes at that boundary.
+            before, after = self.tree(older), self.tree(revision)
+            files = [dict(filename=p, status="modified" if p in after else "removed")
+                     for p in before.keys() | after.keys() if before.get(p) != after.get(p)]
+        files = [f for f in files if not ((f["filename"] == "README.md" or
+                 re.fullmatch(r"docs/[\w./-]+\.md", f["filename"])) and ".." not in f["filename"]
+                 and "previous_filename" not in f and f["status"] in ("added", "modified", "removed"))]
         paths = {f["filename"] for f in files if f["status"] in ("added", "modified")
                  and "previous_filename" not in f and ".." not in f["filename"]
                  and re.fullmatch(r"(proofs|statements|reductions)/[A-Za-z0-9_][A-Za-z0-9_.-]*\.lean", f["filename"])}
@@ -193,7 +205,12 @@ class PublicGitHub:
         return files
 
     def pulls(self, revision, *, path=None):
-        check(self.revision() == revision, "Upstream revision changed.")
+        from .scope import validate, root_of
+        before = self.revision()
+        if path is None:
+            check(before == revision, "Upstream revision changed.")
+        else:
+            validate(self, revision, before, root_of(path))
         if path is not None:
             from .problem_inventory import scoped_pairs
             pairs = scoped_pairs(self, path)
@@ -207,13 +224,19 @@ class PublicGitHub:
                         for k, row in rows.items()}
             check(self.index(False) == expected, "Upstream changed during PR screening.")
             pairs = zip(rows.values(), lists)
-        check(self.revision() == revision, "Upstream changed during PR screening.")
+        after = self.revision()
+        if path is None:
+            check(after == revision, "Upstream changed during PR screening.")
+        elif after != before:
+            validate(self, revision, after, root_of(path))
         result = []
         for row, files in pairs:
             number, count = row["number"], row["changedFiles"]
             head, base = row["headRefOid"], row["baseRefOid"]
-            if row["baseRefName"] == "main" and row["state"] == "OPEN":
+            if path is None and row["baseRefName"] == "main" and row["state"] == "OPEN":
                 check(base == revision, "Open PR base differs from pinned main.")
+            elif path and row["baseRefName"] == "main" and row["state"] == "OPEN" and base != revision:
+                validate(self, revision, base, root_of(path))
             self.cache[number, base, head, count] = files
             result.append(dict(number=number, base=row["baseRefName"], state=row["state"].lower(),
                                head=head, filesHead=head, baseSha=base, filesBase=base,

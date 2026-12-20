@@ -7,13 +7,13 @@ from pathlib import Path
 import re
 from time import time
 
-from . import intake, managed, onboarding, project, screen, statements
+from . import scope, intake, managed, onboarding, project, screen, statements
 from .collection_targets import catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
 from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
 from .ledger import digest
 from .prepare import history
-from .public_evidence import PublicEvidence
+from .public_evidence import PublicEvidence, WikiOffline
 from .target_cli import require_snapshot
 from .targets import Graph
 from .vault import target as vault_target
@@ -44,8 +44,56 @@ class _Capture:
                   "Wiki behind on this problem.")
 
     def require_current(self):
-        check(0 <= time()-self.started <= FRESH, "Public evidence expired during capture.")
-        check(self.github.revision() == self.revision, "Public evidence changed during capture.")
+        if not 0 <= time()-self.started <= FRESH:
+            raise scope.Refresh("Public evidence expired during capture.")
+
+    def confirm(self, result):
+        self.require_current()
+        current = self.github.revision()
+        if current != self.revision and not hasattr(self.github, "problem_changes"):
+            raise scope.Refresh("Public evidence changed during capture.")
+        try:
+            wiki = self.public.revision() if self.wiki else None
+        except WikiOffline:
+            wiki = None
+        options = result.get("options", {"selected": result})
+        for item in options.values():
+            if item["status"] != "prepared":
+                continue
+            context, key = item["publicEvidence"], item["target"]
+            root = key.split("/")[1]
+            paths = scope.dependencies(context)
+            source = Graph(item["packet"]["snapshot"]).open(key)["definitions"]
+            try:
+                scope.validate(self.github, self.revision, current, root, paths, source)
+                if wiki and wiki[0] != self.wiki[0]:
+                    scope.validate(self.github, self.wiki[0], wiki[0], root, paths, source)
+            except scope.Refresh as exc:
+                item["rejected"].append(dict(target=key, reasons=[str(exc)]))
+                item.update(status="blocked", reason=str(exc), refresh=True)
+                item.pop("packet")
+                item.pop("publicEvidence")
+                continue
+            if not wiki:
+                context["wikiUnavailable"] = True
+            context["observedMain"] = current
+            desk = item["packet"]["desk"][key]
+            context["coordination"] = dict(notes=desk.get("notes", []), rootNotes=desk.get("rootNotes", []),
+                                           board=desk.get("board"), active=context["problem"].get("liveAgents", 0),
+                                           history=history_matches(item["packet"]["inventories"][key]))
+        self.require_current()
+        return _options(**options) if "options" in result else result
+
+
+def history_matches(inventory):
+    path = inventory["path"]
+    return sorted((dict(number=r["number"], head=r["head"]) for r in inventory["pulls"]
+                   if r["state"] != "open" and any(path in (f["filename"], f.get("previous_filename"))
+                                                    for f in r["files"])), key=lambda hit: hit["number"])
+
+
+def _without_wiki():
+    return dict(previousAttempts={}, lemmas=[], lemmaSearchHasMore=True, wikiUnavailable=True)
 
 
 def local_prior(root, run, graph, packet, key):
@@ -77,6 +125,40 @@ def public_context(public, key, graph, revision, github, blobs, changed):
             sources.append(dict(declaration=evidence, definition=github.source(revision, path),
                                 evidence=pinned_url(revision, path), applicability="unreviewed"))
     return dict(previousAttempts=failures, lemmas=sources, lemmaSearchHasMore=ideas["hasMore"])
+
+
+def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, until, **options):
+    """One discovery session, fresh evidence for each subsequent shortlist."""
+    check(not stage and target is None, "Never replace an assignment.")
+    rejected, seen = [], set(exclude)
+    deadline = min(deadline, until)
+    public = PublicEvidence(run["permissions"])
+    public.stop_after(deadline-time())
+    refreshed = False
+    while time() < deadline:
+        checkpoint()
+        public.limit(min(FRESH, deadline-time()))
+        try:
+            result = collect(root, run, target=None, stage=False, public=public, exclude=set(seen), **options)
+        except scope.Refresh as exc:
+            if refreshed:
+                return dict(status="blocked", target=None, reason=str(exc), rejected=rejected)
+            refreshed = True
+            continue
+        if result["status"] != "blocked":
+            for item in result.get("options", {"selected": result}).values():
+                item["rejected"] = rejected + item["rejected"]
+            return result
+        if result.get("refresh") and not refreshed:
+            refreshed = True
+            continue
+        more = [r for r in result.get("rejected", []) if r.get("target") and r["target"] not in seen]
+        if not more:
+            return dict(result, rejected=rejected + result.get("rejected", []))
+        rejected.extend(more)
+        seen.update(r["target"] for r in more)
+        refreshed = False
+    return dict(status="blocked", target=None, reason="Time limit reached.", rejected=rejected)
 
 
 def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original",
@@ -111,7 +193,12 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
             public.limit(min(FRESH, discovery_seconds))
         try:
             if mixed or target == statements.DISCOVER:
-                ranked = listing(public, exclude)
+                if mixed and isinstance(public, PublicEvidence):
+                    if not hasattr(public, "statement_ranking"):
+                        public.statement_ranking = listing(public, ())
+                    ranked = [row for row in public.statement_ranking if "statements/"+row[2] not in exclude]
+                else:
+                    ranked = listing(public, exclude)
             else:
                 names = [statements.node(target)]
         except UNAVAILABLE as exc:
@@ -132,8 +219,15 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
             rotate = mixed and run["searchStrategy"] == "quick-wins"
             names = rank_statements(ranked, revision if rotate else None)
         blobs = github.tree(revision)
-        wiki = wiki_pin.result()
-        changed = set() if wiki[0] == revision else github.problem_changes(wiki[0], revision)
+        try:
+            wiki = wiki_pin.result()
+        except WikiOffline:
+            wiki = None
+        try:
+            changed = set() if not wiki or wiki[0] == revision else github.problem_changes(wiki[0], revision)
+        except ConfigError:
+            # Never mix unverifiable Wiki declarations with current sources.
+            wiki, changed = None, set()
         check(changed <= blobs.keys(), "Wiki comparison disagrees with pinned tree.")
         capture = _Capture(pool, public, github, revision, blobs, started, guides, wiki, changed)
         if statements.requested(target):
@@ -149,9 +243,7 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
                 result = _options(proof, statement)
             else:
                 result = proof
-        capture.require_current()
-        check(public.revision() == wiki, "Public evidence changed during capture.")
-        check(0 <= time()-started <= FRESH, "Public evidence expired during capture.")
+        result = capture.confirm(result)
     if stage and result["status"] == "prepared":
         onboarding.require_closed(root)
         result["public"]["evidence"] = managed.save_input(root, "public", result.pop("publicEvidence"))
@@ -169,7 +261,10 @@ def _statement(capture, names, target, limit=CAP, mixed=False):
                     reason="No eligible unformalized question with complete source evidence.")
     key, graph, packet, problem, brief = candidate
     try:
-        context = public_context(public, key, graph, revision, github, blobs, capture.changed)
+        context = (public_context(public, key, graph, revision, github, blobs, capture.changed)
+                   if capture.wiki else _without_wiki())
+    except WikiOffline:
+        context = _without_wiki()
     except UNAVAILABLE:
         if not mixed:
             raise
@@ -189,6 +284,7 @@ def _options(proof, statement):
     rejected = proof["rejected"] + statement["rejected"]
     if not available:
         return dict(status="blocked", target=None, rejected=rejected, revision=proof["revision"],
+                    refresh=any(item.get("refresh") for item in options.values()),
                     reason=proof["reason"] + " " + statement["reason"])
     kind, item = next(iter(available.items()))
     other = statement if kind == "proof" else proof
@@ -208,7 +304,9 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                    if key_for(r, n, known) not in exclude]
     catalogue_only = len(leading) >= limit
     try:
-        atlas = [] if target or catalogue_only else public.atlas()
+        atlas = [] if target or catalogue_only or not wiki else public.atlas()
+    except WikiOffline:
+        atlas = []
     except UNAVAILABLE:
         if not mixed:
             raise
@@ -224,6 +322,7 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         return dict(status="blocked", target=None, revision=revision, rejected=[], reason="No eligible proof candidates.")
     rows, assumptions, frontiers, details, records, rejected = {}, {}, {}, {}, {}, []
     selected = None
+    desk_only = set()
     order = [key_for(r, n, known) for r, n in ranked[:limit]]
     atlas_nodes = {item["node"] for item in atlas}
     for (root_id, node), key in zip(ranked[:limit], order):
@@ -234,10 +333,21 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
             continue
         try:
             if root_id not in frontiers:
-                dossier = pool.submit(public.dossier, root_id)
-                frontier = pool.submit(public.frontier, root_id)
-                leaves = frontier.result()
-                additions, scopes = tree_rows(github, revision, blobs, known, root_id, dossier.result(),
+                try:
+                    if not wiki:
+                        raise WikiOffline("Missing Wiki revision.")
+                    dossier = pool.submit(public.dossier, root_id)
+                    leaves = pool.submit(public.frontier, root_id).result()
+                    files = dossier.result()
+                except (WikiOffline, OSError):
+                    # tree_rows still verifies the *complete* pinned tree. Only a
+                    # simple catalogue root can be reconstructed without Wiki declarations.
+                    if root_id not in known.index or node != root_id:
+                        raise
+                    desk_only.add(root_id)
+                    files = dict(files=[], decls=[])
+                    leaves = dict(settled=False, disproved=False, leaves=[])
+                additions, scopes = tree_rows(github, revision, blobs, known, root_id, files,
                                               leaves, fc_commit, atlas_nodes)
                 frontiers[root_id] = leaves
                 rows.update(additions)
@@ -251,7 +361,8 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
             check(details[key]["id"] == node and details[key]["proofFile"] == screen.proof_path(key)
                   and type(details[key]["liveAgents"]) is int and details[key]["liveAgents"] >= 0,
                   "Desk problem and proof path disagree.")
-            if details[key]["solution"] is not None or details[key]["liveAgents"] > 0:
+            if (details[key]["solution"] is not None or any(details[key].get(field) for field in
+                    ("pending", "solved", "flagged", "misstated", "editorialHold"))):
                 desk["matches"].append({"source": "live problem state"})
             if root_board:
                 original = root_board.result()
@@ -298,7 +409,10 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         return dict(status="blocked", target=target, revision=revision, rejected=rejected, pool=len(ranked),
                     reason="No screened proof candidate was eligible.")
     try:
-        context = public_context(public, selected, graph, revision, github, blobs, capture.changed)
+        context = (_without_wiki() if selected.split("/")[1] in desk_only else
+                   public_context(public, selected, graph, revision, github, blobs, capture.changed))
+    except WikiOffline:
+        context = _without_wiki()
     except UNAVAILABLE:
         if not mixed:
             raise

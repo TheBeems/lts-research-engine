@@ -199,15 +199,20 @@ class StatementDelivery(unittest.TestCase):
 
     def test_wrong_lease_released(self):
         self.task = "prove"
-        with self.assertRaisesRegex(ConfigError, "skeleton"):
-            runtime.dispatch(self.root, None, self.ignore, target=PATH)
+        self.held("skeleton")
         self.assertEqual(self.desk[-1][1]["reason"], "other")
         self.assertFalse(self.posts)
 
+    def held(self, reason):
+        events = []
+        self.assertEqual(runtime.dispatch(self.root, None, events.append, target=PATH), 0)
+        self.assertTrue(events[-1]["closed"])
+        self.assertFalse(events[-2]["delivery"]["submitted"])
+        self.assertIn(reason, events[-2]["delivery"]["reason"])
+
     def test_stop_releases_before_any_branch(self):
         self.stop = True
-        with self.assertRaisesRegex(ConfigError, "STOP"):
-            runtime.dispatch(self.root, None, self.ignore, target=PATH)
+        self.held("STOP")
         self.assertFalse(self.posts)
         self.assertEqual(self.desk[-1][1]["reason"], "other")
 
@@ -220,8 +225,7 @@ class StatementDelivery(unittest.TestCase):
                 self.sources.body = "Changed question"
             return result
         self.lead.turn = turn
-        with self.assertRaisesRegex(ConfigError, "changed"):
-            runtime.dispatch(self.root, None, self.ignore, target=PATH)
+        self.held("changed")
         self.assertFalse(self.desk or self.posts)
 
     @staticmethod
@@ -231,8 +235,8 @@ class StatementDelivery(unittest.TestCase):
     def test_correction_before_dispatch(self):
         changed = Sources()
         changed.body += " edited"
-        with patch.object(automatic.PublicEvidence, "json", changed.json), self.assertRaisesRegex(ConfigError, "changed"):
-            runtime.dispatch(self.root, None, self.ignore, target=PATH)
+        with patch.object(automatic.PublicEvidence, "json", changed.json):
+            self.held("changed")
         self.assertFalse(self.sent)
         self.assertEqual(self.desk[-1][1]["reason"], "other")
 
@@ -240,8 +244,7 @@ class StatementDelivery(unittest.TestCase):
         self.inventory.return_value = [dict(number=3, state="closed", base="main", baseSha=proof.MAIN,
             filesBase=proof.MAIN, head=proof.HEAD, filesHead=proof.HEAD, changed=2,
             files=[dict(filename="other", status="added"), dict(filename=PATH, previous_filename="x", status="renamed")])]
-        with self.assertRaisesRegex(ConfigError, "inventory"):
-            runtime.dispatch(self.root, None, self.ignore, target=PATH)
+        self.held("inventory")
         self.assertFalse(self.sent)
 
 

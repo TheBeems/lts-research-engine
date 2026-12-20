@@ -47,6 +47,19 @@ class Transport(unittest.TestCase):
                 self.assertEqual(conn.request.call_args.args[0], "POST")
                 conn.close.assert_called_once()
 
+    def test_team_credit_requires_exact_done_note(self):
+        raw = b"-- uses note #7\n-- uses note #7\n"
+        self.assertEqual(automatic.credits(raw, [dict(id=7, note="DONE: lemma")]), "#7")
+        with self.assertRaises(ConfigError):
+            automatic.credits(raw, [dict(id=7, note="TAKING: lemma")])
+
+    def test_only_non_math_sections_are_ignored(self):
+        body = GUIDE.replace("WHAT THIS IS", "ONLY HERE FOR BIOLOGY?\nbio\nWHAT THIS IS")
+        body += "\nPHYSICS: THE SAME FLOW, ANOTHER CHECK\nphysics\nBE GENTLE WITH THE DESK\nRate"
+        expected = automatic.guide_digest("protocol", body)
+        self.assertEqual(automatic.guide_digest("protocol", body.replace("physics", "x").replace("bio", "y")), expected)
+        self.assertNotEqual(automatic.guide_digest("protocol", body.replace("Rate", "x")), expected)
+
     def test_single_post_over_stdin(self):
         with patch("subprocess.run") as run:
             run.return_value.stdout = b'{"number":7}'
@@ -199,14 +212,16 @@ class Delivery(unittest.TestCase):
 
     def test_unsafe_fork_prevents_external_writes(self):
         self.unsafe = True
-        with self.assertRaisesRegex(ConfigError, "workflow"):
-            runtime.dispatch(self.root, None, lambda event: None)
+        events = self.cli("start", "--auto")
+        self.assertTrue(events[-1]["closed"])
+        self.assertIn("workflow", next(e["delivery"]["reason"] for e in events if "delivery" in e))
         self.assertFalse(self.posts or self.wiki or self.desk)
 
     def test_stop_releases_without_publishing(self):
         self.stop = True
-        with self.assertRaisesRegex(ConfigError, "STOP"):
-            runtime.dispatch(self.root, None, lambda event: None)
+        events = self.cli("start", "--auto")
+        self.assertIn("STOP", events[-2]["delivery"]["reason"])
+        self.assertTrue(events[-1]["closed"])
         self.assertFalse(self.posts)
         self.assertEqual(self.desk[-1][1]["reason"], "other")
 
@@ -231,30 +246,67 @@ class Delivery(unittest.TestCase):
         self.inventory.return_value = [dict(number=9, base="main", baseSha=MAIN, filesBase=MAIN, head=HEAD,
                                             filesHead=HEAD, state="open", changed=1,
                                             files=[dict(status="renamed", previous_filename="old", filename=PATH)])]
-        with self.assertRaisesRegex(ConfigError, "inventory"):
-            runtime.dispatch(self.root, None, lambda event: None)
+        events = self.cli("start", "--auto")
+        self.assertIn("inventory", events[-2]["delivery"]["reason"])
         self.inventory.assert_called_with(MAIN, path=PATH)
         self.assertFalse(self.sent)
         self.assertEqual(self.desk[-1][1]["reason"], "other")
 
     def test_unknown_protocol_blocks_before_attempt(self):
-        with patch.object(automatic, "GUIDES", {}), self.assertRaisesRegex(ConfigError, "protocol"):
-            runtime.dispatch(self.root, None, lambda event: None)
+        with patch.object(automatic, "GUIDES", {}):
+            events = self.cli("start", "--auto")
+        self.assertTrue(events[-1]["closed"])
+        self.assertIn("protocol", next(e["delivery"]["reason"] for e in events if "delivery" in e))
+        self.assertTrue((self.root/"reports"/(events[-1]["session"]+".json")).is_file())
         self.assertFalse(self.wiki or self.desk or self.posts)
 
-    def test_archive_gate_requires_existing_merged_review(self):
-        with patch.object(automatic.shared, "remote") as remote:
-            source = remote.return_value
-            source.repo = "owner/vault"
-            source.api.return_value = []
-            spec = dict(path=PATH)
-            self.assertIsNone(automatic.archive_gate({}, {}, spec, RAW, self.root/PATH))
-            source.api.return_value = [dict(number=8, merged_at="2026-01-01")]
-            with patch("lts_research.archive_cli.contribution") as verify:
-                automatic.archive_gate({}, {}, spec, RAW, self.root/PATH)
-                self.assertEqual(verify.call_args.args[1].pr, 8)
-                self.assertEqual(verify.call_args.args[1].action, "gate")
-            self.assertTrue(all(len(call.args) == 1 for call in source.api.call_args_list))
+    def test_verified_periodic_file_does_not_wait_for_vault_merge(self):
+        from lts_research import shared
+        from lts_research.delivery_cli import handoff
+        def connected(*args, **kwargs):
+            with patch.object(shared, "config", return_value=dict(autoPR=True)), \
+                    patch.object(shared, "remote", side_effect=AssertionError("Unexpected Vault read")):
+                return handoff(*args, **kwargs)
+        with patch.object(automatic.delivery_cli, "handoff", connected):
+            events = self.cli("start", "--auto")
+        self.assertTrue(events[-2]["delivery"]["submitted"])
+        entry = automatic.status(self.root)[0]
+        self.assertEqual(digest((self.root/entry["file"]).read_bytes()), entry["sha256"])
+
+    def test_main_can_advance_after_staging_only_outside_the_reviewed_scope(self):
+        def advanced(endpoint, payload=None):
+            if endpoint.endswith("/git/ref/heads/main") and self.posts:
+                return dict(object=dict(sha="e"*40))
+            return self.github(endpoint, payload)
+        with patch.object(individual, "github", advanced), patch.object(
+                automatic.PublicGitHub, "problem_changes", return_value={"proofs/beta.lean"}) as diff:
+            events = self.cli("start", "--auto")
+        self.assertTrue(events[-2]["delivery"]["submitted"])
+        diff.assert_called_with(MAIN, "e"*40)
+
+    def test_sibling_change_prevents_dispatch(self):
+        def advanced(endpoint, payload=None):
+            if endpoint.endswith("/git/ref/heads/main") and self.posts:
+                return dict(object=dict(sha="e"*40))
+            return self.github(endpoint, payload)
+        with patch.object(individual, "github", advanced), patch.object(
+                automatic.PublicGitHub, "problem_changes", return_value={"proofs/alpha.R1.H2.lean"}):
+            events = self.cli("start", "--auto")
+        self.assertFalse(self.sent)
+        self.assertIn("dependency", events[-2]["delivery"]["reason"])
+        self.assertEqual(self.desk[-1][0], "release")
+
+    def test_settled_lease_is_not_replayed_or_released(self):
+        def settled(host, endpoint, **kwargs):
+            if endpoint == "beat":
+                raise individual.DeskStop("Desk STOP")
+            return self.request(host, endpoint, **kwargs)
+        with patch.object(individual, "request", settled):
+            events = self.cli("start", "--auto")
+        self.assertTrue(events[-1]["closed"])
+        self.assertFalse(self.posts)
+        self.assertEqual([entry[0] for entry in self.desk], ["next"])
+        self.assertEqual(automatic.status(self.root)[0]["desk"], "settled")
 
     def test_only_wiki_reads_carry_attempt_id(self):
         access = dict(network=True)

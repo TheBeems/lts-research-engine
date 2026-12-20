@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Continue unassigned periodic mathematics with `start --auto --continuous`. Refresh shortlists under one deadline and allowance. Compare changes to the selected problem, preserve work during Wiki outages and handle publication holds separately. Periodic Autonomous can publish locally reviewed bytes while private archiving is pending. [Decision and recovery](docs/decisions/0016-timed-research.md).
+
 - Retry transient Wiki dossier and frontier reads up to three times within the capture window. Diagnostics identify the endpoint without query strings or request headers.
 
 - Screen the exact problem before research and delivery. GitHub searches include indexed batch mentions and all PR states. Unchanged file lists are reused locally. Incomplete results block the candidate. [Coverage limits and rollback](docs/decisions/0015-problem-screening.md).

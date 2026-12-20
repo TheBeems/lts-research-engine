@@ -85,7 +85,7 @@ def evaluate(graph, key, pin, evidence, *, strategy=None, reduction_path=None):
         files = row["files"]
         check(isinstance(files, list), "Expected file list.")
         if (sha(row["head"]) != sha(row["filesHead"]) or sha(row["baseSha"]) != sha(row["filesBase"])
-                or (row["base"] == "main" and row["state"] == "open" and row["baseSha"] != graph.revision)
+                or (not scoped and row["base"] == "main" and row["state"] == "open" and row["baseSha"] != graph.revision)
                 or not positive(row["changed"]) or len(files) != row["changed"]):
             reasons.append("stale-or-incomplete-files")
         names = set()
@@ -99,11 +99,14 @@ def evaluate(graph, key, pin, evidence, *, strategy=None, reduction_path=None):
                 text(file["previous_filename"])
                 if scoped and file["previous_filename"] == path:
                     matches.append(number)
-                    reasons.append("review-history")
+                    if row["state"] == "open":
+                        reasons.append("review-history")
             if name == path and status != "removed":
                 matches.append(number)
-                reasons.append("duplicate" if row["base"] == "main" and row["state"] == "open"
-                               else "review-history")
+                if row["base"] == "main" and row["state"] == "open":
+                    reasons.append("duplicate")
+                elif not scoped:
+                    reasons.append("review-history")
     differences = []
     row = graph.rows[key]
     if "reuse" in evidence:

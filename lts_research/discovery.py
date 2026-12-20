@@ -100,6 +100,9 @@ class PublicWiki:
                 headers.update(attribution)
             conn.request("GET" if data is None else "POST", path, data, headers)
             reply = conn.getresponse()
+            if reply.status in (502, 503, 504):
+                from .public_evidence import WikiOffline
+                raise WikiOffline(f"Wiki HTTP {reply.status}. No retry.")
             check(reply.status in (200, 202, 204), f"Wiki HTTP {reply.status}. No retry.")
             raw = reply.read(8_388_609)
             check(len(raw) <= 8_388_608, "Response too large.")
@@ -109,7 +112,8 @@ class PublicWiki:
                 raw = frames[0]
             return raw
         except TimeoutError as exc:
-            raise ConfigError("Wiki timeout. No retry.") from exc
+            from .public_evidence import WikiOffline
+            raise WikiOffline("Wiki timeout. No retry.") from exc
         finally:
             conn.close()
 

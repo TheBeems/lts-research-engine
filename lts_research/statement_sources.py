@@ -120,7 +120,7 @@ def collect(public, github, ranked, revision, blobs, started, *, check_root=None
             problem = public.problem(name)
             check_problem(problem, name)
             desk = public.board(name, revision)
-            check(desk["complete"] and not desk["matches"] and desk["notes"] == [],
+            check(desk["complete"] and not desk["matches"],
                   "Desk conflict or notes requiring attribution review.")
             brief = public.request(DESK, "/p/"+name+"/agent.txt").decode()
             check("STATEMENT ONLY" in brief and "FORMALIZE:" in brief and path in brief
@@ -145,6 +145,8 @@ def collect(public, github, ranked, revision, blobs, started, *, check_root=None
         except (ConfigError, KeyError, UnicodeError, HTTPException, OSError) as exc:
             rejected.append(dict(target=key, reasons=[str(exc) if isinstance(exc, ConfigError) else "Source unavailable"]))
             continue
-        check(time()-started <= 300 and github.revision() == revision, "Refresh statement evidence.")
+        if time()-started > 300:
+            from .scope import Refresh
+            raise Refresh("Refresh statement evidence.")
         return (key, graph, packet, problem, brief), rejected, len(ranked)
     return None, rejected, len(ranked)

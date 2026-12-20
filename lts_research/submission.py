@@ -39,7 +39,9 @@ def submit(root, sid, spec, evidence, transport, guard):
     delivery_cli.validate(spec)
     authority(root, sid, spec, evidence)
     guard()
-    payload = delivery_cli.handoff(root, spec, evidence, transport.read)
+    from .automatic import Automatic
+    verify = transport.verify_main if isinstance(transport, Automatic) else None
+    payload = delivery_cli.handoff(root, spec, evidence, transport.read, verify_main=verify)
     key = payload["key"]
     with closing(sqlite3.connect(project.local(root, "vault/delivery.sqlite"))) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS dispatch(path TEXT PRIMARY KEY, job TEXT UNIQUE)")

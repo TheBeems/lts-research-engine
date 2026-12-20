@@ -144,6 +144,25 @@ class Collection(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "coverage"):
             managed.choose(self.root, self.run_data, None, packet)
 
+    def test_confirm_compares_content_instead_of_build_stamp(self):
+        for changes, expected in [({"proofs/other.lean"}, "prepared"),
+                                  ({"proofs/example.R1.H2.lean"}, "blocked")]:
+            github, public = GitHub(drift=True), Sources()
+            github.problem_changes = lambda old, new: changes
+            public.revision = iter([(MAIN, "build"), (MAIN, "rebuilt")]).__next__
+            result = self.collect(public, github, target=KEY, stage=False)
+            self.assertEqual(result["status"], expected)
+
+    def test_wiki_outage_requires_complete_catalogue_root_and_marks_private(self):
+        public, github = Sources(), GitHub()
+        public.revision = unittest.mock.Mock(side_effect=collector.WikiOffline())
+        self.assertEqual(self.collect(public, github, stage=False)["status"], "blocked")
+        github.tree = lambda revision: {"data/catalog.json": MAIN}
+        result = self.collect(public, github, target="example", stage=False)
+        self.assertTrue(result["publicEvidence"]["wikiUnavailable"])
+        self.assertTrue(result["publicEvidence"]["lemmaSearchHasMore"])
+        self.assertFalse(public.queries)
+
     def test_wiki_lag_only_for_other_problems(self):
         public, github = Sources(), GitHub()
         public.revision = lambda: (FC, "old")
