@@ -12,6 +12,7 @@ from .skill_files import installed as skills
 from .config import check, fields, parse
 from .ledger import canonical, digest
 from .store import Store
+from .private_path import outside_git
 
 POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
@@ -148,16 +149,20 @@ def smoke(path):
     return dict(revision=source.revision, pin=source.pin, querySucceeded=True, matches=hit["total"])
 
 
+def outside_project(root):
+    return outside_git(root) and not any((d/".lts/project.json").exists() for d in root.parents)
+
+
 def install(root, changes, pages=None, preview=False):
     root = project.project_root(root)
     prefs = validate(DEFAULT | changes)
+    check(outside_project(root), "Choose a private parent outside existing projects.")
     if root.exists():
         check(project.local(root, POLICY).is_file(), "Choose a new directory or use upgrade for an older project.")
         current = policy(root)
         check(all(current[k] == v for k, v in changes.items()), "Settings differ. Use configure explicitly.")
         return dict(created=False, project=str(root), checks=check_install(root), policy=current)
-    check(root.parent.is_dir() and not any((d/".git").exists() or (d/".lts/project.json").exists()
-                                         for d in root.parents), "Choose a private parent outside existing projects.")
+    check(root.parent.is_dir(), "Choose a private parent outside existing projects.")
     default_team = native.research_team()
     result = dict(project=str(root), policy=prefs, created=False, setup="codex", team=default_team["name"],
                   profile="Research", catalogue="import pages" if pages else "authorized Wiki atlas")
@@ -188,7 +193,7 @@ def install(root, changes, pages=None, preview=False):
             build(path, Catalogue("probe", [dict(id="a", decl="a", source="probe", status="test", text="a")]))
             check(smoke(path)["matches"] == 1, "SQLite lookup failed.")
         result.update(created=True, checks=check_install(stage))
-        check(not root.exists(), "Destination changed during installation.")
+        check(not root.exists() and outside_project(root), "Destination changed during installation.")
         stage.rename(root)
     return result
 
@@ -246,7 +251,7 @@ def upgrade(source, destination, changes, apply):
     source = project.project_root(source)
     dest = project.project_root(destination)
     check(not dest.exists() and dest.parent.is_dir() and source not in dest.parents
-          and not any((d/".git").exists() or (d/".lts/project.json").exists() for d in dest.parents),
+          and outside_project(dest),
           "Choose an unused private destination outside the source.")
     marker = parse(project.local(source, ".lts/project.json").read_bytes())
     check(marker["version"] == 1, "Unsupported project marker.")
@@ -280,6 +285,6 @@ def upgrade(source, destination, changes, apply):
         require_closed(stage)
         result["checks"] = check_install(stage)
         require_closed(source)
-        check(not dest.exists(), "Destination already exists.")
+        check(not dest.exists() and outside_project(dest), "Destination changed during upgrade.")
         stage.rename(dest)
     return dict(result, applied=True)

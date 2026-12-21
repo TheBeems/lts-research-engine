@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Allow private project installation beside the engine in Linux workspaces with empty read-only Git markers. Real repositories, worktrees and ambiguous markers remain blocked.
+
 - Add `dot plan` and a private, time-boxed Dot trial ledger. The Engine ranks pre-cleared mathematics targets, checks pinned desk and duplicate evidence, and records external worker reservations and observed termination. It never launches agents, inspects a Codex account or publishes results on this route. [Dot coordinator protocol](docs/dot-mode.md).
 
 - Add an opt-in, private, time-only mathematics trial for trusted embedding hosts. The trial can run for at most 15 minutes without polling weekly allowance or requiring an aggregate token ceiling. Account binding, cancellable isolation, final usage receipts and included-only enforcement remain mandatory. No submissions or archive writes. [Trial host contract](docs/decisions/0016-timed-research.md#private-hosted-trial).
