@@ -4,6 +4,9 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Preserve Unicode progress on Windows and support explicit local retirement of expired, fully metered discovery. Ignore paired guide version metadata while retaining instruction checks.
+- Follow exact individual PRs during continuous Autonomous work, recognize narrowly scoped pathless rejections, and keep landing, verification, credit and points separate. Add an explicit read-only LTS receipt check.
+
 - Let a Dot coordinator use the installed GitHub connector for public mathematics preparation and exact scoped PR checks, without a second GitHub CLI login. For large trees, optionally fetch the exact connector-pinned revision with Git before any large API request. The existing evidence gates still apply.
 
 - Add an optional commit-pinned [public LTS source cache and persistent GitHub cooldown](docs/source-cache.md). Immutable local reads spare the API; current source provenance, desk and PR evidence still require verification.

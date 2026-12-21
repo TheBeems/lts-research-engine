@@ -167,10 +167,14 @@ def mcp(argv=None):
 
 
 def main(argv=None):
+    if argv is None:
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = parser().parse_args(argv)
     try:
         from . import project
-        if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "campaign-status"):
+        if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "campaign-status", "campaign-recover"):
             from .guided import execute
             return execute(args)
         if args.group == "dot":

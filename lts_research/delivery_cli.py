@@ -23,6 +23,8 @@ def commands(groups):
     prep.add_argument("evidence", type=Path)
     actions.add_parser("track").add_argument("spec", type=Path)
     actions.add_parser("status")
+    actions.add_parser("follow-up", help="refresh due official verdicts for submitted individual PRs")
+    actions.add_parser("outcomes", help="read saved verdicts offline")
     actions.add_parser("attempts", help="inspect periodic Wiki, lease and individual PR intents")
     resume = actions.add_parser("resume")
     resume.add_argument("key")
@@ -224,6 +226,11 @@ def execute(args):
         authorize_read(permissions)
         return parse(github(url, repository=repo))
     access = permissions()
+    if args.action in ("follow-up", "outcomes"):
+        from . import followup
+        if args.action == "follow-up":
+            followup.refresh(args.project, permissions)
+        return dict(outcomes=followup.saved(args.project))
     if args.action == "attempts":
         from .automatic import status
         return status(args.project)

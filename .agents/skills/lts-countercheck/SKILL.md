@@ -19,4 +19,4 @@ description: Stress-test a candidate theorem, proof, or computational certificat
 
 Example: if a search verifies all routes up to size n, a valid rival is failure just outside the tested range. An admissible counterexample refutes the general claim; more successes at larger finite sizes do not establish it. A proof covering every admissible size would change the verdict.
 
-Use static inspection only. Only the official upstream LTS GitHub Actions determine acceptance. Respect any separate independent review requirement, and do not send private work to external search tools or publish anything on the strength of this skill.
+Use static inspection only. Only the official upstream LTS checkers determine acceptance. Respect any separate independent review requirement, and do not send private work to external search tools or publish anything on the strength of this skill.

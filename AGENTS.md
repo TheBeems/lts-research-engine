@@ -27,7 +27,7 @@ Run research from the selected private project root and follow its [AGENTS.md](l
 
 ## Deliver and close
 
-Offer Autonomous once after the trial. A saved Autonomous decision covers eligible submissions in subsequent rounds. Use the periodic Codex transport or an enforcing host. Only the lead submits. Research only keeps work private. Follow [$lts-submit](.agents/skills/lts-submit/SKILL.md). Keep held Wiki work read-only. Never run Lean locally or on a personal fork. Only official upstream LTS Actions can verify Lean.
+Offer Autonomous once after the trial. A saved Autonomous decision covers eligible submissions in subsequent rounds. Use the periodic Codex transport or an enforcing host. Only the lead submits. Research only keeps work private. Follow [$lts-submit](.agents/skills/lts-submit/SKILL.md). Keep held Wiki work read-only. Never run Lean locally or on a personal fork. Only official upstream LTS checkers can verify Lean.
 
 Release any lease and close through the host. Save the evidence, scope, remaining obligation, next test, time and measured costs privately. Keep unknowns explicit. Report independent review, official verdict, merge and credit separately.
 

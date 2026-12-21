@@ -17,6 +17,7 @@
 | 11K | [Automatic choice](decisions/0014-automatic-choice.md) between proof work and first statements | Synthetic sources, metered turns and submission receipts |
 | 11L | [Problem-specific PR screening](decisions/0015-problem-screening.md) for discovery and delivery | Synthetic GitHub, Wiki and desk evidence |
 | 11M | [Timed research](decisions/0016-timed-research.md) with problem-specific refresh, rolling selection and independent delivery | Synthetic five-role research, service failures and individual receipts |
+| 11N | [Continuity and verdict follow-up](decisions/0017-verdict-followup.md) for periodic work | Synthetic interruption, PR artifacts and site receipts |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 

@@ -24,6 +24,10 @@ def commands(groups):
     trial = groups.add_parser("trial", help="rehearse a first assignment without external calls")
     trial.add_argument("--target")
     groups.add_parser("campaign-status", help="inspect the last multi-round request")
+    recovery = groups.add_parser("campaign-recover", help="retire expired discovery locally, preview by default")
+    recovery.add_argument("--request", required=True)
+    recovery.add_argument("--session", required=True)
+    recovery.add_argument("--apply", action="store_true")
     entry = groups.add_parser("next", help="resolve the first action in this chat without starting a model")
     entry.add_argument("--target")
     groups.add_parser("local-only", help="record a declined GitHub Vault offer")
@@ -238,7 +242,12 @@ def apply_limits(data, changes):
 
 
 def emit(result):
-    print(canonical(result).decode(), flush=True)
+    raw = canonical(result)
+    try:
+        print(raw.decode(), flush=True)
+    except UnicodeEncodeError:
+        # Embedded hosts may provide a legacy text stream. Preserve every JSON value.
+        print(json.dumps(result, ensure_ascii=True, sort_keys=True), flush=True)
 
 
 def execute(args):
@@ -270,6 +279,10 @@ def execute(args):
                     print(preferences.render(view))
                 else:
                     emit(view)
+        return 0
+    if group == "campaign-recover":
+        from .campaign import recover_discovery
+        emit(recover_discovery(root, args.request, args.session, apply=args.apply))
         return 0
     if group == "campaign-status":
         from .campaign import status
