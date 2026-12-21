@@ -458,6 +458,24 @@ class ExactDeskLeaf(unittest.TestCase):
             result = self.collect(public, github, target=self.key, stage=False)
             self.assertEqual(result["status"], "blocked")
 
+    def test_legacy_registered_helper_does_not_extend_hypothesis(self):
+        source = self.source.replace("theorem main", "theorem legacy_helper : H2 := by trivial\n"
+                                     "private lemma also_legacy : H1 := by trivial\ntheorem main")
+        result = self.collect(self.desk(), self.pinned(source=source), target=self.key, stage=False)
+        rows = result["packet"]["snapshot"]["pages"][0]["rows"]
+        row = next(row for row in rows if row["id"] == self.key)
+        self.assertEqual(row["statement"], "True")
+        self.assertIn("legacy_helper", row["definitions"])
+
+    def test_nested_helper_and_unfinished_body_remain_ambiguous(self):
+        for replacement in ("  theorem legacy_helper : H2 := by trivial\ntheorem main",
+                            "theorem legacy_helper : H2 := by trivial\ntheorem main"):
+            source = self.source.replace("theorem main", replacement)
+            if replacement.startswith("theorem"):
+                source = source.replace("def H2 : Prop := True", "def H2 : Prop := (True")
+            with self.assertRaisesRegex(ConfigError, "Ambiguous pinned hypothesis"):
+                self.collect(self.desk(), self.pinned(source=source), target=self.key)
+
     def test_corrupt_blob_and_ambiguous_scope_refuse(self):
         for source, corrupted, reason in [
                 (self.source, True, "pinned Git blob"),

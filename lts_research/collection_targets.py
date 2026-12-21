@@ -15,6 +15,11 @@ HYP = re.compile(r"^def\s+(H[1-9][0-9]*)\s*:\s*Prop\s*:=", re.M)
 MAIN = re.compile(r"^theorem\s+main\b", re.M)
 
 
+HELPER = re.compile(
+    r"^(?:private[ \t]+)?(?:theorem|lemma)[ \t]+([A-Za-z_][A-Za-z0-9_']*)"
+    r"(?=[ \t\n:(\[{])", re.M)
+
+
 def pinned_statements(code):
     """Extract registered statements, never a Wiki display signature. No Lean execution."""
     mains = list(MAIN.finditer(code))
@@ -23,10 +28,25 @@ def pinned_statements(code):
     headers = list(HYP.finditer(code))
     bodies = {}
     for header, following in zip(headers, headers[1:] + [main]):
-        check(header.end() < following.start() and
-              header[1] not in bodies and not DECLARATION.search(code, header.end(), following.start()),
+        check(header.end() < following.start() and header[1] not in bodies,
               "Ambiguous pinned hypothesis boundary.")
-        bodies[header[1]] = text(code[header.end():following.start()].strip())
+        boundaries = list(DECLARATION.finditer(code, header.end(), following.start()))
+        # A legacy accepted reduction can contain top-level helper proofs
+        # between exported declarations. Do not include them in the Prop.
+        helpers = set()
+        for command in boundaries:
+            helper = HELPER.match(code, command.start(), following.start())
+            check(helper and helper[1] != "main" and not re.fullmatch(r"H[0-9]+", helper[1])
+                  and helper[1] not in helpers, "Ambiguous pinned hypothesis boundary.")
+            helpers.add(helper[1])
+        end = boundaries[0].start() if boundaries else following.start()
+        body = text(code[header.end():end].strip())
+        if boundaries:
+            tokens = re.sub(r'"(?:\\.|[^"\\])*"|«[^»]*»', "", body, flags=re.S)
+            check(not re.search(r"(?:[,:;=+]|→|↔|∧|∨)\s*$", tokens)
+                  and all(tokens.count(a) == tokens.count(b) for a, b in ("()", "[]", "{}", "⟨⟩")),
+                  "Ambiguous pinned hypothesis before helper.")
+        bodies[header[1]] = body
     # Preserve binders. Only the registered proof and placeholder forms are supported.
     # A nested assignment to a tactic block is ambiguous without a Lean parser.
     tail = code[main.end():]
