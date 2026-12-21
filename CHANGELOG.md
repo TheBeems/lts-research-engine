@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an opt-in Dot connector protocol for saving and restoring selected private checkpoints without a local GitHub token. [Protocol](docs/dot-vault-connector.md).
+
 - Allow private project installation beside the engine in Linux workspaces with empty read-only Git markers. Real repositories, worktrees and ambiguous markers remain blocked.
 
 - Add `dot plan` and a private, time-boxed Dot trial ledger. The Engine ranks pre-cleared mathematics targets, checks pinned desk and duplicate evidence, and records external worker reservations and observed termination. It never launches agents, inspects a Codex account or publishes results on this route. [Dot coordinator protocol](docs/dot-mode.md).
