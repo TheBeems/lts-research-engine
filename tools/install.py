@@ -10,6 +10,8 @@ import tempfile
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from lts_research.private_path import outside_git
 
 
 def verify(wheel, expected=None):
@@ -35,8 +37,8 @@ def install(args):
     project = args.directory.absolute()
     if env == project or env in project.parents or project in env.parents:
         raise SystemExit("Use separate environment and project directories.")
-    if not env.parent.is_dir() or not project.parent.is_dir() or any(
-            (d/".git").exists() for d in (env,project,*env.parents,*project.parents)):
+    if not env.parent.is_dir() or not project.parent.is_dir() or not all(
+            outside_git(d) for d in (env, project)):
         raise SystemExit("Choose an existing private parent outside Git.")
     if bool(args.wheel) != bool(args.sha256):
         raise SystemExit("Supply both --wheel and --sha256 for offline installation.")

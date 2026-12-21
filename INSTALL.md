@@ -23,7 +23,7 @@ Start with mathematics unless the user requested another subject. Skip developer
 
 Clone the public source over HTTPS. No GitHub account, invitation, personal token, SSH key or GitHub CLI login is required to download or install the engine. If the public URL fails or asks for credentials, check the exact address and network. Report any remaining access problem. Never substitute a different repository.
 
-Use three separate, user-owned locations. These examples are siblings under the home directory. Keep both the environment and the research project outside every Git working tree. Avoid shared or automatically synchronized folders. Research history is plaintext.
+Use three separate, user-owned locations. These examples are siblings under the home directory. Keep both the environment and the research project outside every Git working tree. On Linux, an empty directory named `.git` on a read-only mount is treated as a platform marker, not a working tree. Writable, nonempty, redirected or unreadable Git markers still block installation. Avoid shared or automatically synchronized folders. Research history is plaintext.
 
 | Folder | Purpose |
 |---|---|
