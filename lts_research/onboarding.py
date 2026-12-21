@@ -126,6 +126,8 @@ def last(root):
 
 
 def require_closed(root):
+    from .dot_mode import active as dot_active
+    check(not dot_active(root), "Close or reconcile the open Dot trial first.")
     state = last(root)
     check(not state or state["closed"], "Close or reconcile the existing session first.")
 

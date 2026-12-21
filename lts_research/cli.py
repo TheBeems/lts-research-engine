@@ -21,6 +21,8 @@ def parser():
     project.commands(root, groups)
     from . import guided
     guided.commands(groups)
+    from . import dot_mode
+    dot_mode.commands(groups)
     from . import collector
     collector.commands(groups)
     from . import native
@@ -167,6 +169,10 @@ def main(argv=None):
         if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "campaign-status"):
             from .guided import execute
             return execute(args)
+        if args.group == "dot":
+            from .dot_mode import execute
+            print(json.dumps(execute(args), sort_keys=True))
+            return 0
         if args.group == "prepare":
             from .collector import execute
             result = execute(args)
