@@ -403,6 +403,8 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
             dispatch = None
             if action in ("start", "discover"):
                 from .campaign import require_owner
+                from .dot_mode import active as dot_active
+                check(not dot_active(root), "Close or reconcile the open Dot trial first.")
                 require_owner(root, campaign_request)
                 check(state is None or state["closed"], "Close the previous session.")
                 if periodic:
