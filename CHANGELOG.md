@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Allow an older private round PR to report its original base during explicit index refresh. The live history still has to match a chain of verified round merges.
+
 - Opt in to verified squash merges for private round PRs. Checkpoint files, the archive index and the synchronized local copy must agree. Existing PR-only connections keep their policy.
 
 - Remove individual token and time budgets from periodic Codex rounds. Keep the shared limits, usage accounting and review requirement. Skip recent automatic targets for 24 hours, avoid late specialist starts and keep incomplete notes out of publication review.

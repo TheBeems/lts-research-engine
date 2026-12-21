@@ -147,13 +147,16 @@ class RoundMerge(unittest.TestCase):
         base, new = "6"*40, "7"*40
         branch = "round/" + self.key
         src.heads[branch] = TOPIC
-        src.heads[HISTORY] = src.pr["base"]["sha"] = base
+        src.heads[HISTORY] = base
+        src.pr["mergeable"] = False
         src.trees[base] = src.trees[src.parent].copy()
         src.add(HISTORY, "README.md", src.blob(src.trees[base]["README.md"]) + b"prior row\n")
 
         def refresh():
             return archive_cli.pending(self.root, AUTO, src, self.key, merge=True, refresh=True)
 
+        with patch.dict(src.pr["base"], sha="8"*40), self.assertRaisesRegex(ConfigError, "Unexpected old"):
+            refresh()
         with self.assertRaisesRegex(ConfigError, "outside verified"):
             refresh()
         prior = dict(status="archived", verified=True, merge=base, parent=src.parent)
@@ -176,6 +179,8 @@ class RoundMerge(unittest.TestCase):
             if path == "/git/refs/heads/"+branch:
                 self.assertEqual((method, body), ("PATCH", dict(sha=new, force=False)))
                 src.heads[branch] = src.pr["head"]["sha"] = new
+                src.pr["base"]["sha"] = base
+                src.pr["mergeable"] = True
                 raise ArchiveUnavailable("lost update reply")
             if path == "/pulls/9/merge":
                 self.assertEqual(body, dict(sha=new, merge_method="squash"))
@@ -190,7 +195,18 @@ class RoundMerge(unittest.TestCase):
         src.create_commit, src.api = create, remote
         with self.assertRaises(ArchiveUnavailable):
             refresh()
-        self.assertTrue(refresh()["verified"])
+        stale = dict(src.pr, head=dict(src.pr["head"], sha=TOPIC))
+        def delayed(path, *args, **kwargs):
+            if path == "/pulls/9" and stale:
+                reply = stale.copy()
+                stale.clear()
+                return reply
+            return remote(path, *args, **kwargs)
+
+        src.api = delayed
+        with patch("lts_research.archive_merge.sleep") as pause:
+            self.assertTrue(refresh()["verified"])
+            pause.assert_called_once_with(1)
         self.assertIn(b"prior row", src.blob(src.trees[MERGE]["README.md"]))
         self.assertEqual(self.flush()["previous"], TOPIC)
 

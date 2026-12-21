@@ -41,6 +41,8 @@ On a successful close, `archiveReceipt` has status `archived` and `verified: tru
 
 For a separately authorized backlog, process PRs oldest first. If the index has moved solely through previously verified round merges, use `archive flush KEY --merge --refresh-index`. This preserves the original topic and current history as parents, updates the topic without force and verifies the complete result again before squash. Other changes require manual review. See [decision 0019](decisions/0019-round-merges.md).
 
+During refresh the PR can report the original base while the archive ref has advanced. The engine verifies the live branch separately. After a topic update only the exact previous head triggers short read retries. A different head stops the operation.
+
 ## Reviewed contributions
 
 For a new original proof or reduction, review the final bytes independently. Provide one JSON object with the exact upstream `path`, lower-case `sha256`, full statement `revision`, distinct `author` and `reviewer`, `review` set to `approved`, `scope` and `verification`. These are operator attestations. Verify the sources and attribution before staging. The tool checks consistency and does not authenticate the reviewer.

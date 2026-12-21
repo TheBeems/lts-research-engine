@@ -1,14 +1,20 @@
 """Verify and squash one private round. Never merge a contribution or an LTS PR."""
 from contextlib import closing
+from time import sleep
 
 from . import shared
 from .archive_remote import ArchiveUnavailable, HISTORY, blob_id, oid
 from .config import check, parse
 
 
-def _pull(source, number, key, head):
+def _pull(source, number, key, head, *, previous=None):
     check(type(number) is int and number > 0, "Invalid archive PR.")
-    pr = source.api(f"/pulls/{number}")
+    for delay in (1, 2, 4, None):
+        pr = source.api(f"/pulls/{number}")
+        if not previous or pr["head"]["sha"] != previous or delay is None:
+            break
+        # After a fast-forward GitHub can briefly serve the old PR. Retry only the read.
+        sleep(delay)
     for side in ("base", "head"):
         repo = pr[side]["repo"]
         check(repo["id"] == source.identity and repo["full_name"] == source.repo and repo["private"] is True,
@@ -46,7 +52,9 @@ def refresh_index(db, root, cfg, source, row, receipt, save):
         pr = _pull(source, receipt["pr"], key, head)
         if pr["merged"] is True:
             return receipt
-        check(pr["state"] == "open" and pr["draft"] is False and pr["base"]["sha"] == current
+        # A conflicting PR can still report its original base after the live ref advances.
+        # The live ref must independently trace back to the topic parent below.
+        check(pr["state"] == "open" and pr["draft"] is False and pr["base"]["sha"] in (parent, current)
               and source.tree(head, full=True) == _expected(source, parent, row), "Unexpected old archive PR.")
         records = db.execute("SELECT receipt FROM archive_queue WHERE repo=? AND receipt IS NOT NULL", (cfg["id"],))
         chain = {r["merge"]: r["parent"] for (raw,) in records if (r := parse(raw)).get("verified")
@@ -106,7 +114,7 @@ def finish(root, cfg, source, row, receipt):
     expected = _expected(source, parent, row)
     check(source.tree(head, full=True) == expected, "Archive PR contains unexpected changes.")
     source.verify(cfg["id"])
-    pr = _pull(source, number, key, head)
+    pr = _pull(source, number, key, head, previous=receipt.get("previous"))
     merge = None
     if pr["merged"] is False:
         check(pr["state"] == "open" and pr["draft"] is False and pr.get("mergeable") is not False
