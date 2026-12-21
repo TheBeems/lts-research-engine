@@ -16,6 +16,17 @@ class RateLimited(ConfigError):
         self.until = until
 
 
+class GitHubLoginRequired(ConfigError):
+    """The GitHub CLI itself, not a connector in the calling chat, needs login."""
+
+    def __init__(self):
+        super().__init__(
+            "GitHub CLI is not authenticated on this machine. "
+            "Connect it with gh auth login --hostname github.com, then rerun preparation. "
+            "Evidence remains unconfirmed."
+        )
+
+
 def refusal(stderr, headers, now):
     message = stderr.decode("utf-8", errors="replace")
     if not (re.search(r"\bHTTP[ /:]+429\b|\(HTTP 429\)|\b429 Too Many Requests\b|returned error: 429", message, re.I)
@@ -61,6 +72,16 @@ def gh(args, *, invoke=subprocess.run):
     denied = refusal(result.stderr, headers, time())
     if denied:
         raise denied
+    if result.returncode:
+        # Match only the known CLI login prompt or an explicit HTTP 401.
+        # Never echo diagnostics: providers may include sensitive request data.
+        login = re.search(
+            rb'(?:to get started with GitHub CLI, please run:\s+gh auth login'
+            rb'|you are not logged into any GitHub hosts|\(HTTP 401\))',
+            result.stderr, re.I,
+        )
+        if login or headers.get(":status") == "401":
+            raise GitHubLoginRequired()
     check(result.returncode == 0 and (not headers or headers[":status"].startswith("2")),
           "GitHub read unavailable. Evidence remains unconfirmed.")
     return raw
