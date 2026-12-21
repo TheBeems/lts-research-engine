@@ -15,3 +15,5 @@ lts-research --project . prepare --from-queue
 - **Before submitting:** use the existing delivery gate and exact novelty recheck. A shortlist does not bypass the GitHub, desk, independent review, visibility or official Lean requirements.
 
 The queue is project-local. Rolling back means not using the new commands; existing snapshots, sessions and private Vault records are unchanged.
+
+For repeated preparation in the same workspace, see the [public source cache and GitHub cooldown](source-cache.md).

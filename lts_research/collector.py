@@ -209,7 +209,7 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
             listing_issue = str(exc) if isinstance(exc, ConfigError) else "Statement listing unavailable."
     if github is None:
         from .public_github import PublicGitHub
-        github = PublicGitHub(permissions=access, cache_path=project.local(root, "workspace/public-pr-v1.sqlite"))
+        github = PublicGitHub.for_project(access, root)
     started = time()
     if isinstance(public, PublicEvidence):
         public.limit(FRESH)
