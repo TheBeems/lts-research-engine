@@ -102,6 +102,39 @@ class Periodic(unittest.TestCase):
         self.assertFalse(self.reviewer.started)
         self.assertIsNone(onboarding.policy(self.root)["tokens"])
 
+    def test_no_individual_ceiling_even_on_review_revision(self):
+        self.uncapped()
+        original = rehearsal.totals
+        def large(n, cached=20, out=40):
+            return original(n*140, cached, out)
+        with patch.object(rehearsal, "totals", large), patch.object(
+                self.reviewer, "turn", wraps=self.reviewer.turn) as turns:
+            result = self.cli("start", "--auto")[-1]
+        task, = result["tasks"].values()
+        self.assertEqual([c.args[-1] for c in turns.call_args_list], [None, None])
+        self.assertTrue(task["cost"] > 20500 and task["status"] == "ok")
+        self.assertIsNone(task["reserved"])
+        self.assertIsNone(task["workTokens"])
+        self.assertIsNone(parse(self.reviewer.prompts[-1])["remaining"])
+        self.assertEqual(result["tokens"]+result["cached"], 84200)
+        self.assertFalse(result["overrun"])
+
+    def test_optional_cap_is_shared_including_cache(self):
+        self.uncapped()
+        with patch.object(self.reviewer, "turn", wraps=self.reviewer.turn) as review, patch.object(
+                self.lead, "turn", wraps=self.lead.turn) as lead:
+            result = self.cli("start", "--auto", "--tokens", "30000")[-1]
+        self.assertEqual([c.args[-1] for c in lead.call_args_list], [30000, 30000, 29680])
+        self.assertEqual([c.args[-1] for c in review.call_args_list], [29680, 29680])
+        self.assertEqual(result["tokens"]+result["cached"], 800)
+        self.assertTrue(result["closed"])
+
+    def test_shared_gross_overrun_still_stops(self):
+        self.uncapped()
+        self.cli("start", "--auto", "--tokens", "155", expected=1)
+        self.assertTrue(onboarding.last(self.root)["meter"]["overrun"])
+        self.assertFalse(self.reviewer.started)
+
     def test_uncapped_stops_on_weekly_floor(self):
         self.uncapped()
         self.assert_floor_stop()

@@ -209,14 +209,15 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
                             for role, worker in run["team"]["workers"].items() if role != "lead"
                             and (readiness_options is not None or role == "proof_reviewer")}
     hold = max([STARTUP, *observed.get("proof_reviewer", [])])
+    share = 1 if auto else 5
     fits = bool(reviewer and reviewer["moduleRole"] and
-                (prefs["tokens"] is None or prefs["tokens"]//5 >= hold+500))
+                (prefs["tokens"] is None or prefs["tokens"]//share >= hold+500))
     result = dict(subject=subject, target=target, project=str(root), profile=profile["name"], team=team["name"],
                 limit=run["team"]["effectiveLimit"], lead=team["lead"], mode=run["researchMode"],
                 strategy=run["searchStrategy"], learning=access["learning"], history=info["history"],
                 policy=prefs, localLean=False, paidCredits=False, publicAuthorized=False,
                 privateAutoPR=bool(cfg and cfg["autoPR"]), providerStatus="unprobed",
-                delegation=dict(startupFloor=hold, review500Fits=fits, hostVerified=False),
+                delegation=dict(startupFloor=hold, review500Fits=fits, hostVerified=False, sharedBudget=auto),
                 closeout=dict(held=0 if not active else sessions.report(state)["held"], session=state["id"] if active else None),
                 status="blocked" if any(c["status"] == "blocked" for c in checks) else "awaiting-host",
                 checks=checks)
@@ -237,7 +238,8 @@ def effective_policy(saved, changes):
 def apply_limits(data, changes):
     p = data["policy"] = effective_policy(data["policy"], changes)
     if p["tokens"] is not None:
-        data["delegation"]["review500Fits"] &= p["tokens"]//5 >= data["delegation"]["startupFloor"]+500
+        share = 1 if data["delegation"].get("sharedBudget") else 5
+        data["delegation"]["review500Fits"] &= p["tokens"]//share >= data["delegation"]["startupFloor"]+500
     return p
 
 

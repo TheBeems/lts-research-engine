@@ -212,6 +212,22 @@ class Delivery(unittest.TestCase):
         self.assertFalse(self.posts or self.desk)
         self.assertEqual(self.wiki[-1]["outcome"], "other")
 
+    def test_screening_note_never_starts_publication_review(self):
+        original = self.lead.turn
+        def note(*args):
+            result = original(*args)
+            if result["id"] == "2":
+                result["answer"] = "**Screening result: incomplete. No submission drafted.**"
+            return result
+        with patch.object(self.lead, "turn", note):
+            events = self.cli("start", "--auto")
+        record = next(row for row in events if "candidate" in row)
+        self.assertEqual(record["review"], dict(status="pending", reason="incomplete-screening"))
+        self.assertTrue((self.root/record["candidate"]["file"]).is_file())
+        self.assertTrue(events[-1]["closed"])
+        self.assertFalse(self.reviewer.started or self.posts or self.desk)
+        self.assertEqual(self.wiki[-1]["outcome"], "other")
+
     def test_missing_historical_file_keeps_research_private(self):
         self.coordination = dict(history=[dict(number=12, head=HEAD)], priorWork=None)
         events = self.cli("start", "--auto")
