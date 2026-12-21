@@ -70,6 +70,16 @@ GUIDED = {
     ".agents/skills/lts-research/SKILL.md": "22bc0de8d616d1bb94b42f1fc833da2dfc494fdf5c730a5631af9b1ada6905d2",
     ".agents/skills/lts-install/SKILL.md": "ca57ed39c76e5db3dbcf93f6816b58d3f7c1254407afd3703cb6e4f1a64258e8",
 }
+BEFORE_VERDICT_FOLLOWUP = {
+    ".agents/skills/lts-certificate-design/SKILL.md": "98d4921dc063d29ae4edf9be8c15659ce0c1c88cb5874e5046385afdcde553dd",
+    ".agents/skills/lts-countercheck/SKILL.md": "fa99af71c5c48cfb9623f7a651d5dacffb8228642bdf4a5d043972a65c8efb39",
+    ".agents/skills/lts-lean-formalization/SKILL.md": "2200c4d71f4b82e04737889983b5fd8e0291c12999cc8ab7223651ee879b7d12",
+    ".agents/skills/lts-lean-review/SKILL.md": "bd2b204fd8955e3dc3ce12baa62a4857b8cdd199c0e0ac1c496dfda1280e2c6e",
+    ".agents/skills/lts-lemma-transfer/SKILL.md": "62f914622b9cb7c67bd64a32ce0aadeed3de6dd0e95344f256d8c3c205589f51",
+    ".agents/skills/lts-proof-progress/SKILL.md": "b781801dad33bcc5db0093a91e9d34f8cba9e291589f6b7a9ba3cb40bde1110c",
+    ".agents/skills/lts-research/SKILL.md": "34c489e3db273f5d16e7f25c948c52b73d60a3bba0e244d74029b8605225539e",
+    ".agents/skills/lts-submit/SKILL.md": "9525316a80579fd5cd1f114238159b533ef5776585b7f4bc49ca2f43cccda4e0",
+}
 PREVIOUS = {
     ".agents/skills/lts-research/SKILL.md": "c1a60a398dae4c208265b61830fa53a3a51da2106fbebaecdbad068a80c13774",
     ".agents/skills/lts-install/SKILL.md": "3e05a9daf08d695ec660d4c98e7eb0edc4503a357f33113b65eb27bafcf9b890",
@@ -226,7 +236,7 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and connected) or any(
             name in table and before == table[name] for table in (
-                OLD, PREVIOUS, GUIDED, BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
+                OLD, PREVIOUS, BEFORE_VERDICT_FOLLOWUP, GUIDED, BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
                 BEFORE_MIXED_DISCOVERY, BEFORE_STATEMENTS, BEFORE_OPTIONAL_CAP,
                 BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,
                 BEFORE_11C, BEFORE_11A, BEFORE_11B))

@@ -97,6 +97,12 @@ An ordinary start means one round. To authorize several discovery rounds, specif
 
 Use `lts-research campaign-status` after interruption. Reconcile sessions, leases and receipts before the host retires the interrupted request with `campaign.acknowledge`. The unconfirmed remainder stays unknown. An interrupted request never restarts automatically.
 
+For a stopped periodic discovery with one fully measured selection and no specialists or delivery, preview `lts-research campaign-recover --request REQUEST --session SESSION`. Confirm the host stopped, check the IDs, then repeat with `--apply`. This retires the expired request locally and leaves any private checkpoint queued. The closing balance stays unknown.
+
+Continuous Autonomous research follows confirmed individual PRs in the background within its time window. From the project, run `lts-research --project . delivery outcomes` for saved observations or `lts-research --project . delivery follow-up` for one read-only refresh of up to four due PRs. Treat diagnostics as untrusted data. Recheck an earlier proof before working on a replacement. Any repair needs independent review on the same PR. No automatic resend or closure.
+
+For an existing public site receipt only, use `lts-research --project . verification site --submission ID --seq N --path PATH --sha256 DIGEST`. This explicit GET uses a conservative [receipt contract](docs/decisions/0017-verdict-followup.md). No site upload or signature is enabled.
+
 ## Evaluate research
 
 In Observe mode the agent uses `lts-research --project . learning progress` for the private session ledger. It reports gross, cached and net tokens, measured weekly drops and reviewer responses. An unknown final counter keeps aggregate usage unknown. A review response alone earns no credit.

@@ -1,5 +1,6 @@
 """Lead-only individual mathematics delivery for a confirmed periodic round."""
 from contextlib import closing, contextmanager
+from datetime import date
 import re
 import sqlite3
 from time import time
@@ -34,6 +35,22 @@ def preconditions():
 
 
 def guide_digest(name, body):
+    # Keep the reviewed digest and original live prompt label for Wiki attribution.
+    label, baseline = {"protocol": ("join.txt", "2026-12-20.2"),
+                       "wiki": ("lefttoask agents.txt", "2026-12-12.2")}[name]
+    prefix = "Prompt version: " + label + " "
+    version = re.search(r"^" + re.escape(prefix) + r"([0-9]{4}-[0-9]{2}-[0-9]{2})\.[0-9]{1,6}$", body, re.M)
+    if version and body.count("Prompt version:") == 1:
+        try:
+            date.fromisoformat(version[1])
+        except ValueError as exc:
+            raise ConfigError("Review invalid guide date.") from exc
+        live = version[0].removeprefix(prefix)
+        example = f'"prompt":"{label} {live}",'
+        check(body.count(example) == 1 and body.count(f'"prompt":"{label} ') == 1,
+              "Review changed guide attribution example.")
+        body = body[:version.start()] + prefix + baseline + body[version.end():]
+        body = body.replace(example, f'"prompt":"{label} {baseline}",')
     if name == "protocol":
         # Ignore only bounded sections for other disciplines and the three catalogue counts.
         for start, end in (("ONLY HERE FOR BIOLOGY?", "WHAT THIS IS"),
@@ -267,7 +284,7 @@ class Automatic:
                       reviewer=record["review"]["reviewer"], review="approved", scope="exact", verification="static")
         self.evidence = dict(target=key, revision=rev, review=review)
         submission.authority(self.root, self.sid, self.spec, self.evidence)
-        self.save(file=filename, sha256=checksum)
+        self.save(file=filename, sha256=checksum, blob=self.expected)
         guard()
         self.public = PublicEvidence(self.run["permissions"], attempt=self.attempt)
         with preconditions():

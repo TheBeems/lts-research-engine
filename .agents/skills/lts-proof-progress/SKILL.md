@@ -17,4 +17,4 @@ Before substantial lemma work, answer all five questions in the private attempt 
 
 Use one route per alternative. A reduction proving `A → B → T` supplies the implication. A and B remain distinct prerequisites. Preserve parallel work on independent siblings. Treat a stale focus as a reason to reassess the route.
 
-Separate the proved change, supporting evidence, bookkeeping and open mathematics. Give a first test with a stopping condition. Report a counterexample at its actual scope. Request independent review. Leave delivery to the authorized lead and Lean execution to official upstream LTS Actions.
+Separate the proved change, supporting evidence, bookkeeping and open mathematics. Give a first test with a stopping condition. Report a counterexample at its actual scope. Request independent review. Leave delivery to the authorized lead and Lean execution to official upstream LTS checkers.

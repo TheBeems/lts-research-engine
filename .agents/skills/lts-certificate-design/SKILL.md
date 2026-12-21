@@ -15,4 +15,4 @@ Example: to prove a finite graph diameter is exactly d, a pair with distance d p
 
 ## Check feasibility before generating a large certificate
 
-Define a compact row, its validity predicate and a composition lemma. Inspect a difficult row and both endpoints statically. Estimate fixed and per-row costs, proof size and coverage. Redesign if the projection is unsafe. Keep one permitted proof file. Only official upstream LTS Actions may execute Lean.
+Define a compact row, its validity predicate and a composition lemma. Inspect a difficult row and both endpoints statically. Estimate fixed and per-row costs, proof size and coverage. Redesign if the projection is unsafe. Keep one permitted proof file. Only official upstream LTS checkers may execute Lean.

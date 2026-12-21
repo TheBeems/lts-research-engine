@@ -15,4 +15,4 @@ description: Decide whether a verified lemma, reduction, or proof method transfe
 
 Example: a result for loop-free simple graphs does not directly prove a statement for multigraphs. A bridge must preserve the measured property after collapsing parallel edges; otherwise test a graph with one doubled edge before adapting the proof.
 
-Use authorized Wiki tools for discovery. Keep private work local. Only official upstream LTS Actions may execute Lean.
+Use authorized Wiki tools for discovery. Keep private work local. Only official upstream LTS checkers may execute Lean.
