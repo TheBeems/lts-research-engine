@@ -255,6 +255,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
                 openSession={key: active[key] for key in ("model", "effort", "tokens", "reserve", "deadline")}
                 if active else None,
                 archive=dict(configured=bool(archive), automatic=data["privateAutoPR"],
+                             autoMerge=bool(archive and archive.get("autoMerge")),
                              authorized=bool(data["privateAutoPR"] and archive_authorized)),
                 publicSubmission=dict(enabled=effective["publicSubmission"], authorized=False, mode=delivery_mode,
                                       projectApproved=delivery_mode == "autonomous"),
@@ -310,6 +311,8 @@ def render(data):
     if data["privateAutoPR"]:
         archive = ("Private archive PRs authorized." if data["archive"]["authorized"]
                    else "Private archive PRs require separate approval.")
+        if data["archive"]["autoMerge"]:
+            archive += " Includes verified squash merges to research-vault."
     lines += [f"Concurrency  saved {c['savedLimit']}, effective policy {c['effectiveLimit']}, "
                     f"catalogue {value(c['advertisedLimit'])}, verified limit {value(c['verifiedLimit'])}, "
                     f"tracked active {c['trackedActiveAgents']}, live active {value(c['liveActiveAgents'])}",

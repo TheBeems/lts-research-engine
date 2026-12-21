@@ -54,6 +54,33 @@ class Native(unittest.TestCase):
         self.assertEqual(pending(self.root, cfg), [dict(key=closed["archiveKey"], receipt=None)])
         self.assertEqual(pending(self.root, dict(cfg, id=8)), [])
 
+    def test_automatic_round_merge_at_close_and_persisted_verification(self):
+        from unittest.mock import patch
+        from tests.test_archive_merge import AUTO, Vault
+        (self.root/".lts/shared.json").write_bytes(canonical(AUTO))
+        install(self.root, self.team)
+        source = Vault()
+        with patch("lts_research.shared.Remote", return_value=source):
+            started = self.call("start", **self.start)
+            closed = self.call("close", session=started["session"], usage=self.usage, balance=55)
+        self.assertEqual(closed, self.call("status"))
+        self.assertTrue(closed["archiveReceipt"]["verified"])
+        self.assertEqual(source.puts, 1)
+
+    def test_private_merge_conflict_preserves_closed_session_and_proposal(self):
+        from unittest.mock import patch
+        from tests.test_archive_merge import AUTO, Vault
+        (self.root/".lts/shared.json").write_bytes(canonical(AUTO))
+        install(self.root, self.team)
+        source = Vault()
+        source.conflict = True
+        with patch("lts_research.shared.Remote", return_value=source):
+            started = self.call("start", **self.start)
+            closed = self.call("close", session=started["session"], usage=self.usage, balance=55)
+        self.assertTrue(closed["closed"])
+        self.assertIn("archiveAttention", closed)
+        self.assertEqual(self.call("status")["archiveReceipt"]["status"], "proposed")
+
     def begin(self):
         install(self.root, self.team)
         state = self.call("start", **self.start)

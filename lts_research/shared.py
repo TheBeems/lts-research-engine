@@ -20,9 +20,11 @@ def config(root):
     if not path.exists():
         return None
     data = parse(path.read_bytes())
-    fields(data, ("repo", "id", "autoPR"))
+    fields(data, ("repo", "id", "autoPR"), ("autoMerge",))
     name(data["repo"])
     check(type(data["id"]) is int and type(data["autoPR"]) is bool, "Invalid archive binding.")
+    check(type(data.get("autoMerge", False)) is bool and (not data.get("autoMerge") or data["autoPR"]),
+          "Automatic merging requires automatic private PRs.")
     return data
 
 
@@ -197,24 +199,41 @@ def checkpoint(state, summary, tokens):
     return row
 
 
-def submit_round(source, row):
+def round_files(row):
     key = row["id"]
     check(re.fullmatch("[0-9a-f]{24}", key), "Invalid checkpoint.")
     path = f"rounds/{key}/record.json"
-    head = source.head(HISTORY)
-    tree = source.tree(head)
     raw = canonical(row) + b"\n"
     report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
-    files = {path: raw, f"rounds/{key}/report.md": report}
-    if path in tree:
-        check(all(tree.get(k) == blob_id(data) for k, data in files.items()), "Conflicting round.")
-        return dict(status="archived", head=head)
+    return {path: raw, f"rounds/{key}/report.md": report}
+
+
+def index_line(row):
+    key = row["id"]
+    tokens = row["tokens"] if row["tokens"] is not None else "unknown"
+    return (f"| [{key}](rounds/{key}/) | {row['started'][:10]} | {row['target']} | "
+            f"[Report](rounds/{key}/report.md) | — | [Record](rounds/{key}/record.json) | {tokens} |")
+
+
+def indexed_files(source, row, tree):
+    key = row["id"]
+    files = round_files(row)
+    check(not any(p.startswith(f"rounds/{key}/") for p in tree), "Existing archive directory.")
     if "README.md" in tree:
         index = source.blob(tree["README.md"]).decode()
         marker = "|---|---|---|---|---|---|---:|"
-        check(index.count(marker) == 1, "Reconcile the round index.")
-        tokens = row["tokens"] if row["tokens"] is not None else "unknown"
-        link = f"| [{key}](rounds/{key}/) | {row['started'][:10]} | {row['target']} | "
-        link += f"[Report](rounds/{key}/report.md) | — | [Record]({path}) | {tokens} |"
-        files["README.md"] = index.replace(marker, marker + "\n" + link).encode()
+        check(index.count(marker) == 1 and f"rounds/{key}/" not in index, "Reconcile the round index.")
+        files["README.md"] = index.replace(marker, marker + "\n" + index_line(row)).encode()
+    return files
+
+
+def submit_round(source, row):
+    key = row["id"]
+    files = round_files(row)
+    head = source.head(HISTORY)
+    tree = source.tree(head)
+    if f"rounds/{key}/record.json" in tree:
+        check(all(tree.get(k) == blob_id(data) for k, data in files.items()), "Conflicting round.")
+        return dict(status="archived", head=head)
+    files = indexed_files(source, row, tree)
     return source.proposal(HISTORY, head, "round/" + key, "docs(round): record " + key, files)

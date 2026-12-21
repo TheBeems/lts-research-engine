@@ -76,6 +76,30 @@ class Guided(unittest.TestCase):
         with patch.object(setup, "last", return_value={"closed": False}):
             self.cli(*args, "trial", expected=1)
 
+    def test_private_merge_is_separate_from_pr_and_research_authority(self):
+        from tests.test_archive_merge import Vault
+        setup.install(self.root, self.opts)
+        args = ("--project", self.root)
+        remote = Vault()
+
+        def archive(*options):
+            with patch("sys.stdout") as out:
+                out.buffer = BytesIO()
+                self.assertEqual(main(["--project", str(self.root), "archive", *options]), 0)
+
+        with patch("lts_research.archive_cli.Remote", return_value=remote), \
+             patch("lts_research.shared.Remote", return_value=remote):
+            archive("connect", remote.repo, "--auto-pr")
+            self.assertFalse(self.cli(*args, "next")["vault"]["autoMerge"])
+            archive("auto-merge", "on")
+            self.assertTrue(self.cli(*args, "next")["vault"]["autoMerge"])
+            ready = self.cli(*args, "ready")
+            self.assertTrue(ready["archive"]["autoMerge"])
+            self.assertFalse(ready["archive"]["authorized"])
+            archive("auto-merge", "off")
+            self.assertFalse(self.cli(*args, "next")["vault"]["autoMerge"])
+            self.assertEqual(remote.proposals, 0)
+
     def test_conversation_confirmation(self):
         setup.install(self.root, {"publicSubmission": True})
         args = ("--project", self.root)

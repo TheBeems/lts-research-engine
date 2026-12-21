@@ -14,7 +14,8 @@ OFFER = "Would you like your own private research Vault on GitHub, or local stor
 def vault(root):
     cfg = shared.config(root)
     if cfg:
-        return dict(choice="connected", repository=cfg["repo"], autoPR=cfg["autoPR"])
+        return dict(choice="connected", repository=cfg["repo"], autoPR=cfg["autoPR"],
+                    autoMerge=cfg.get("autoMerge", False))
     path = project.local(root, ".lts/local-only")
     return dict(choice="local") if path.is_file() else dict(choice="ask", question=OFFER)
 

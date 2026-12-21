@@ -6,7 +6,7 @@ from time import time
 from uuid import uuid4
 
 from . import meter, reuse, review_context
-from .config import check, fields, parse
+from .config import ConfigError, check, fields, parse
 from .ledger import Usage, canonical, digest
 from .native import files_for, inspect
 from .project import local
@@ -376,6 +376,8 @@ def report(state):
                 known=known, cached=cached, tokens=known if None not in totals else None, held=held,
                 overrun=exceeded_limit or any(m["overrun"] for m in meters) or any(t.get("overrun") for t in tasks.values()),
                 independentReview="pending", official=None,
+                **({"archiveAutoMerge": True} if state.get("archiveKey") and
+                   state["archiveBinding"].get("autoMerge") else {}),
                 **({"archiveKey": state["archiveKey"], "archiveAutoPR": state["archiveBinding"]["autoPR"]}
                    if state.get("archiveKey") else {}))
 
@@ -395,12 +397,21 @@ def transition(db, root, action, req, clock=time, *, campaign_request=None, peri
                 result["shared"] = prior
         elif "archiveKey" in result:
             cfg = shared.config(root)
+            if result.get("archiveAutoMerge"):
+                check(cfg and cfg.get("autoMerge"), "Private archive merge permission changed.")
             if cfg and cfg["autoPR"] and result["archiveAutoPR"]:
                 from .archive_cli import pending
-                pending(root, cfg, shared.remote(cfg, permissions), result["archiveKey"])
-    except shared.SAFE:
+                merge = bool(cfg.get("autoMerge") and result.get("archiveAutoMerge"))
+                receipt = pending(root, cfg, shared.remote(cfg, permissions), result["archiveKey"], merge=merge)
+                if merge:
+                    result["archiveReceipt"] = receipt
+    except shared.SAFE as exc:
         if action != "close":
             result["shared"] = dict(status="unavailable")
+        elif result.get("archiveAutoMerge"):
+            reason = str(exc) if isinstance(exc, ConfigError) else "Private archive verification unavailable."
+            result["archiveAttention"] = dict(reason=reason, key=result["archiveKey"],
+                                              action="Inspect archive pending before archive flush KEY --merge.")
     return result
 
 
@@ -424,7 +435,12 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                 from .telemetry import session
                 return session(state) if state else {"session": None}
             if action == "status":
-                return report(state) if state else {"session": None}
+                result = report(state) if state else {"session": None}
+                if result.get("archiveAutoMerge"):
+                    row = ledger.execute("SELECT receipt FROM archive_queue WHERE id=?", (result["archiveKey"],)).fetchone()
+                    if row and row[0]:
+                        result["archiveReceipt"] = parse(row[0])
+                return result
             run = None
             if action in ("start", "discover", "select", "reserve", "revise", "started") or req.get("status") == "ok":
                 run = current(db, root, selection)

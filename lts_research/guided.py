@@ -61,7 +61,7 @@ def commands(groups):
         cmd.add_argument("--tokens", type=int, help="lower this round's aggregate ceiling")
         cmd.add_argument("--seconds", type=int, help="shorter deadline for this round")
         cmd.add_argument("--reserve", type=float, help="raise this round's weekly floor")
-        cmd.add_argument("--archive-authorized", action="store_true", help="explicit authority for the configured private archive PR")
+        cmd.add_argument("--archive-authorized", action="store_true", help="authorize the configured private round PR and merge policy")
         if name == "ready":
             cmd.add_argument("--probe", action="store_true", help="inspect the trusted host and account metadata without model starts")
             cmd.add_argument("--operation", choices=("research", "inspection"), default="research")
@@ -197,7 +197,9 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
         add("balance", "required", "A fresh weekly measurement is required.", "Read the weekly window at the decision.")
     cfg = shared.config(root)
     if cfg and cfg["autoPR"]:
-        add("privatePR", "warning", "Close attempts a private archive PR.", "Verify authority before opening.")
+        message = ("Close verifies and squash-merges a private archive PR." if cfg.get("autoMerge")
+                   else "Close attempts a private archive PR.")
+        add("privatePR", "warning", message, "Verify authority before opening.")
     observed = {}
     reviewer = run["team"]["workers"].get("proof_reviewer")
     if state and (readiness_options is not None or reviewer):
