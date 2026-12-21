@@ -51,3 +51,5 @@ CLI or background job is implied. Do not start a live run as a development
 test. Verify behavior via synthetic CLI tests and the local PR checks. A
 standard Engine session cannot start while a Dot trial remains open. To roll
 back, reconcile and close workers first, then stop using the `dot` commands.
+
+A trusted Dot can separately use the [private checkpoint connector](dot-vault-connector.md) after a round. This does not enable remote access inside the Dot trial.

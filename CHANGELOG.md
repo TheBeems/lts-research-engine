@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an opt-in Dot connector protocol for saving and restoring selected private checkpoints without a local GitHub token. [Protocol](docs/dot-vault-connector.md).
+
 - Use the host's configured HTTPS proxy for public Wiki requests, while rejecting redirects and keeping request and response limits.
 
 - Allow private project installation beside the engine in Linux workspaces with empty read-only Git markers. Real repositories, worktrees and ambiguous markers remain blocked.

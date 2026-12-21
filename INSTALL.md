@@ -47,7 +47,7 @@ Verify the origin and record the revision locally. Keep credentials out of repor
 
 Read the checkout's [research guide](AGENTS.md) and [installation skill](.agents/skills/lts-install/SKILL.md). Use the [agent checklist](#agent-checklist) to track progress as you run the [Windows](#windows-powershell) or [Linux](#linux) commands below. On macOS use the POSIX commands with a verified Python 3.11+ and check compatibility locally. The supported test platforms are Windows and Linux.
 
-Continue with [both external MCP connections](#external-mcp-connections). Use the same environment interpreter for installation, registration and checks. The installer writes the Markdown skills and Codex files into the private project. Never copy those generated files, credentials or research history into the source checkout. Keep the optional shared Vault disconnected unless separately requested.
+Continue with [both external MCP connections](#external-mcp-connections). The Wiki client uses the host's configured HTTPS proxy, if one is present. Keep TLS verification enabled and use only the official Wiki endpoint. Use the same environment interpreter for installation, registration and checks. The installer writes the Markdown skills and Codex files into the private project. Never copy those generated files, credentials or research history into the source checkout. Keep the optional shared Vault disconnected unless separately requested.
 
 ### 4. Verify and hand over
 
@@ -119,6 +119,25 @@ cd "$project"
 | Live mathematics | Verify [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) with authentication where required, a trusted signed-in Codex runtime with app-server support, authorized Wiki HTTP and MCP routes, and access to current upstream and desk evidence. Use the normal sign-in flows. Never ask for a token in chat. No local Lean, Lake or Elan. |
 | Physics and biology | Read the current [physics](https://lefttosolve.com/physics/verify) or [biology](https://lefttosolve.com/biology/verify) contract and [protocol](https://lefttosolve.com/join.txt). Check Python, Git, curl, gh and the subject client where required. Check Docker for sandbox replay. Keep the certificate files together. For biology compare the desk, all prior submissions and batches before investigation. |
 | Optional | A shared private Vault needs separate approval and GitHub access. Leave it disconnected when unused. Node 24 is for engine development checks. |
+
+## Choose a private Vault connection
+
+- **Dot / Marvin with a connected GitHub account:** use the [Dot connector
+  route](docs/dot-vault-connector.md). The coordinator verifies the exact
+  private repository, its numeric ID, access, and existing archive branch,
+  then binds the private project. This route does not use `gh auth login` or
+  put a token in the engine's workspace. It saves only selected, reviewed
+  checkpoints, read back by digest. Installation and binding do not upload.
+- **Standalone CLI or Codex without that connector:** use the existing
+  [GitHub CLI Vault workflow](.agents/skills/lts-install/SKILL.md#private-vault-choice)
+  or keep the Vault local. Do not copy credentials from a browser, project,
+  or another computer. A Dot binding does not authenticate a standalone CLI.
+
+After a Dot installation, read the connector binding status and test a local
+byte-for-byte restore before the first real checkpoint. A live upload is
+verified separately by reading back the exact committed file. Keep the
+research project outside Git on a durable private volume; never treat a
+local installation or an ephemeral CLI login as a backup.
 
 ## Configure once
 
