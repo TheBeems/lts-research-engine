@@ -57,6 +57,29 @@ class DotGithubTests(unittest.TestCase):
             self.assertEqual(repo.source(pin, "data/catalog.json"), "source")
             read.assert_called_once_with(f"https://raw.githubusercontent.com/{UPSTREAM}/{pin}/data/catalog.json")
 
+    def test_compare_accepts_only_pinned_sha_pairs(self):
+        older, newer = "a"*40, "b"*40
+        root = Path(self.enterContext(TemporaryDirectory()))
+        (root/"workspace").mkdir()
+        url = f"{API}repos/{UPSTREAM}/compare/{older}...{newer}?per_page=1"
+        path = "proofs/other.R1.H1.lean"
+
+        def read(candidate):
+            self.assertEqual(candidate, url)
+            self.assertTrue(approved(candidate))
+            return json.dumps(dict(status="ahead", behind_by=0, base_commit=dict(sha=older),
+                                   merge_base_commit=dict(sha=older),
+                                   files=[dict(filename=path, status="added")]))
+
+        with patch.object(Mailbox, "__init__", return_value=None), patch.object(Mailbox, "read", side_effect=read):
+            repo = client(root, permissions(), root)
+            self.assertEqual(repo.problem_changes(older, newer), {path})
+        for denied in (url.replace("...", ".."), url.replace("...", "/../"),
+                       url.replace(older, "main"), url.replace(older, "%2e%2e"),
+                       url.replace(UPSTREAM, "TheBeems/lts-research-vault"),
+                       url+"&token=bad"):
+            self.assertFalse(approved(denied), denied)
+
     def test_opt_in_git_fetch_uses_only_the_live_connector_pin_once(self):
         pin = "a"*40
         root = Path(self.enterContext(TemporaryDirectory()))

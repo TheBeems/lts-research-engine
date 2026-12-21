@@ -23,11 +23,11 @@ LIMIT = 64_000_000
 def approved(url):
     """Only bounded public reads needed by preparation; never expand a response URL."""
     p = urlsplit(url)
-    if p.scheme != "https" or p.fragment or "%" in p.netloc or ".." in p.path or "\\" in p.path:
+    if p.scheme != "https" or p.fragment or "%" in p.netloc or "\\" in p.path:
         return False
     repos = "(?:" + "|".join(map(re.escape, REPOS)) + ")"
     if p.netloc == "raw.githubusercontent.com":
-        return not p.query and bool(re.fullmatch(
+        return ".." not in p.path and not p.query and bool(re.fullmatch(
             rf"/{repos}/[0-9a-f]{{40}}/[A-Za-z0-9_./-]+", p.path))
     if p.netloc != "api.github.com":
         return False
@@ -36,6 +36,7 @@ def approved(url):
         q = params.pop("q", "")
         return (bool(re.fullmatch(r'repo:lefttosolve2/open-math-agents is:pr in:title,body,comments "[a-zA-Z0-9_.-]{1,200}"', q))
                 and set(params) <= {"per_page", "page", "sort", "order"})
+    # The exact API grammar rejects traversal; compare needs a literal SHA...SHA.
     return bool(re.fullmatch(
         rf"/repos/{re.escape(UPSTREAM)}/(?:git/(?:refs?/heads/main|(?:commits|trees|blobs)/[0-9a-f]{{40}})"
         r"|compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40}|pulls/\d+(?:/(?:files|reviews|comments))?"
