@@ -17,6 +17,9 @@ def commands(groups):
     link = actions.add_parser("connect")
     link.add_argument("repo", help="OWNER/lts-research-vault")
     link.add_argument("--auto-pr", action="store_true", help="allow private round PRs at close")
+    link.add_argument("--auto-merge", action="store_true", help="verify and squash private round PRs at close")
+    actions.add_parser("auto-merge", help="change future automatic round merges").add_argument(
+        "policy", choices=("on", "off"))
     for action in ("disconnect", "sync", "observe", "pending"):
         actions.add_parser(action)
     lookup = actions.add_parser("lookup")
@@ -27,7 +30,10 @@ def commands(groups):
     follow.add_argument("snapshot", type=Path)
     follow.add_argument("evidence", type=Path)
     follow.add_argument("--owner", required=True)
-    actions.add_parser("flush").add_argument("key")
+    flush = actions.add_parser("flush")
+    flush.add_argument("key")
+    flush.add_argument("--merge", action="store_true", help="verify and squash this exact round under auto-merge")
+    flush.add_argument("--refresh-index", action="store_true", help="include earlier verified round merges")
     for action in ("stage", "gate"):
         cmd = actions.add_parser(action)
         cmd.add_argument("path", help="upstream path, e.g. reductions/example.R1.lean")
@@ -46,7 +52,8 @@ def queue(db, cfg, state, summary, tokens):
     return row["id"]
 
 
-def pending(root, cfg, source=None, key=None):
+def pending(root, cfg, source=None, key=None, *, merge=False, refresh=False):
+    check(not refresh or merge, "Index refresh requires an explicit round merge.")
     path = local(root, "vault/sessions.sqlite")
     if not path.exists():
         check(key is None, "Missing checkpoint.")
@@ -58,13 +65,32 @@ def pending(root, cfg, source=None, key=None):
         if key is None:
             rows = db.execute("SELECT id,receipt FROM archive_queue WHERE repo=?", (cfg["id"],))
             return [dict(key=k, receipt=parse(r) if r else None) for k, r in rows]
-        row = db.execute("SELECT record FROM archive_queue WHERE id=? AND repo=?", (key, cfg["id"])).fetchone()
+        row = db.execute("SELECT record,receipt FROM archive_queue WHERE id=? AND repo=?", (key, cfg["id"])).fetchone()
         check(row is not None, "No checkpoint for this repository.")
         checkpoint = parse(row[0])
         check(key == checkpoint["id"], "Wrong queued round.")
-        receipt = shared.submit_round(source, checkpoint)
-        with db:
-            db.execute("UPDATE archive_queue SET receipt=? WHERE id=?", (canonical(receipt), key))
+
+        def save(receipt):
+            with db:
+                db.execute("UPDATE archive_queue SET receipt=? WHERE id=? AND repo=?",
+                           (canonical(receipt), key, cfg["id"]))
+
+        receipt = parse(row[1]) if row[1] else None
+        if merge:
+            check(cfg.get("autoMerge") is True and shared.config(root) == cfg,
+                  "Enable automatic private merges before using --merge.")
+        if not merge or not receipt:
+            if receipt and receipt.get("verified"):
+                return receipt
+            receipt = shared.submit_round(source, checkpoint)
+            save(receipt)
+        if merge:
+            from .archive_merge import finish
+            if refresh and receipt["status"] == "proposed":
+                from .archive_merge import refresh_index
+                receipt = refresh_index(db, root, cfg, source, checkpoint, receipt, save)
+            receipt = finish(root, cfg, source, checkpoint, receipt)
+            save(receipt)
         return receipt
 
 
@@ -140,12 +166,25 @@ def execute(args):
         shared.network(p)
         src = Remote(args.repo)
         cfg = dict(repo=src.repo, id=src.identity, autoPR=args.auto_pr)
+        if args.auto_merge:
+            cfg.update(autoPR=True, autoMerge=True)
         result = shared.sync(root, cfg, src)
         with path.open("xb") as f:
             f.write(canonical(cfg))
         return dict(result, **cfg)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
+    if action == "auto-merge":
+        from . import journey, onboarding
+        onboarding.require_closed(root)
+        check(cfg["autoPR"], "Automatic private PRs must be enabled first.")
+        if args.policy == "on":
+            shared.remote(cfg, p)
+            cfg["autoMerge"] = True
+        else:
+            cfg.pop("autoMerge", None)
+        journey.write(root, ".lts/shared.json", cfg)
+        return cfg
     if action == "followups":
         from .continuations import followups
         from .target_cli import read_snapshot, require_snapshot
@@ -170,5 +209,5 @@ def execute(args):
     if action == "sync":
         return shared.sync(root, cfg, src)
     if action == "flush":
-        return pending(root, cfg, src, args.key)
+        return pending(root, cfg, src, args.key, merge=args.merge, refresh=args.refresh_index)
     return contribution(src, args)

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Opt in to verified squash merges for private round PRs. Checkpoint files, the archive index and the synchronized local copy must agree. Existing PR-only connections keep their policy.
+
 - Remove individual token and time budgets from periodic Codex rounds. Keep the shared limits, usage accounting and review requirement. Skip recent automatic targets for 24 hours, avoid late specialist starts and keep incomplete notes out of publication review.
 
 - Preserve Unicode progress on Windows and support explicit local retirement of expired, fully metered discovery. Ignore paired guide version metadata while retaining instruction checks.

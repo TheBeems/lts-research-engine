@@ -28,18 +28,27 @@ def blob_id(data):
     return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
 
 
+class ArchiveUnavailable(ConfigError):
+    """The outcome of a private request is unknown."""
+
+
 class Remote:
     def __init__(self, repo, identity=None):
         self.repo = name(repo)
+        self.verify(identity)
+
+    def verify(self, identity):
         info = self.api("")
-        check(info["full_name"] == repo and info["private"] is True and info["visibility"] == "private"
+        check(info["full_name"] == self.repo and info["private"] is True and info["visibility"] == "private"
               and info["default_branch"] == MAIN and type(info["id"]) is int,
               "Expected the selected private Vault with main as its default branch.")
+        check(identity is None or identity == info["id"], "Archive identity changed.")
         self.identity = info["id"]
-        check(identity is None or identity == self.identity, "Archive identity changed.")
 
-    def api(self, path, body=None):
+    def api(self, path, body=None, *, method=None):
         cmd = ["gh", "api", "--hostname", "github.com", "repos/" + self.repo + path]
+        if method:
+            cmd.extend(["--method", method])
         if body is not None:
             cmd.extend(["--input", "-"])
         try:
@@ -47,16 +56,22 @@ class Remote:
                                capture_output=True, timeout=30, check=True)
             return parse(p.stdout)
         except (OSError, subprocess.SubprocessError) as exc:
-            raise ConfigError("Private GitHub request failed. Check access and reconcile before retry.") from exc
+            raise ArchiveUnavailable("Private GitHub request failed. Check access and reconcile before retry.") from exc
 
     def head(self, branch):
         ref = self.api("/git/ref/heads/" + branch)
         check(ref["ref"] == "refs/heads/" + branch, "Unexpected reference.")
         return oid(ref["object"]["sha"])
 
-    def tree(self, commit):
+    def tree(self, commit, *, full=False):
         data = self.api("/git/trees/" + oid(commit) + "?recursive=1")
         check(data["truncated"] is False, "Partial Git tree. Snapshot unchanged.")
+        if full:
+            # Include executables, links and submodules in the comparison.
+            entries = [f for f in data["tree"] if f["mode"] != "040000"]
+            tree = {f["path"]: (f["mode"], oid(f["sha"])) for f in entries}
+            check(len(tree) == len(entries), "Duplicate Git path.")
+            return tree
         return {f["path"]: oid(f["sha"]) for f in data["tree"] if f["mode"] == "100644"}
 
     def blob(self, sha, limit=524288):
@@ -65,6 +80,14 @@ class Remote:
         raw = base64.b64decode(item["content"].replace("\n", ""), validate=True)
         check(len(raw) == item["size"] and blob_id(raw) == sha, "Git blob mismatch.")
         return raw
+
+    def create_commit(self, parent, title, files, *, previous=None):
+        entries = [dict(path=k, mode="100644", type="blob", content=v.decode()) for k, v in files.items()]
+        root = self.api("/git/commits/" + oid(parent))["tree"]["sha"]
+        tree = self.api("/git/trees", dict(base_tree=oid(root), tree=entries))
+        parents = [oid(previous), parent] if previous else [parent]
+        commit = self.api("/git/commits", dict(tree=oid(tree["sha"]), parents=parents, message=title))
+        return oid(commit["sha"])
 
     def proposal(self, base, parent, branch, title, files):
         """Reconcile deterministic branches, including a lost response after a POST."""
@@ -84,11 +107,7 @@ class Remote:
             check(tree == {**before, **{k: blob_id(v) for k, v in files.items()}}, "Unrelated changes.")
         else:
             check(not prs and self.head(base) == parent, "Reconcile prior PR or changed archive first.")
-            entries = [dict(path=k, mode="100644", type="blob", content=v.decode()) for k, v in files.items()]
-            root = self.api("/git/commits/" + oid(parent))["tree"]["sha"]
-            tree = self.api("/git/trees", dict(base_tree=oid(root), tree=entries))
-            commit = self.api("/git/commits", dict(tree=oid(tree["sha"]), parents=[parent], message=title))
-            sha = oid(commit["sha"])
+            sha = self.create_commit(parent, title, files)
             self.api("/git/refs", dict(ref=ref, sha=sha))
         if prs:
             pr = prs[0]
