@@ -144,7 +144,7 @@ def _thread(connect, worker, deadline, instructions, authorize, *, periodic=Fals
 
 
 def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None, campaign=None, periodic=False,
-         mixed=False):
+         mixed=False, private_trial_account=None):
     """Strict receipts by default. Periodic sessions use observed stdio counters explicitly."""
     onboarding.require_closed(root)
     policy, run = data["policy"], db.bind({})
@@ -154,7 +154,11 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
     workers = run["team"]["workers"]
     lead = workers["lead"]
     budget = policy["tokens"]
-    check(periodic or budget is not None, "Hard host controls require a token ceiling.")
+    private_trial = private_trial_account is not None
+    check(not private_trial or (not periodic and budget is None and policy["seconds"] <= 900
+                               and deliver is None and campaign is None),
+          "Private trials cannot use publishing, a campaign, or a different budget route.")
+    check(periodic or private_trial or budget is not None, "Hard host controls require a token ceiling.")
     limit = None if budget is None else budget // 2
     window = None
 
@@ -162,6 +166,11 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
         nonlocal window
         if validate is not None:
             validate()
+        if private_trial:
+            identify = getattr(client, "authenticated_account", None)
+            check(callable(identify) and identify() == private_trial_account, "Authenticated host account changed.")
+            check(time() < stop and run["digest"] == db.bind({})["digest"], "Time elapsed or configuration changed.")
+            return None
         raw = client.limits()
         observed = account_observation(raw)
         at_floor = periodic and observed["remaining"] is not None and observed["remaining"] <= policy["reserve"]
@@ -192,7 +201,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                        tokens=policy["tokens"], leadTokens=limit, limit=data["limit"],
                        host=binding)
         state = sessions.transition(db, root, "discover", request,
-                                    campaign_request=campaign["request"] if campaign is not None else None, periodic=periodic)
+                                    campaign_request=campaign["request"] if campaign is not None else None,
+                                    periodic=periodic, private_trial=private_trial)
         sid = state["session"]
         stop = state["deadline"] - request["seconds"] * .1
         emit(dict(session=sid, mode="auto", periodic=periodic, assigned=data["target"], opening=opening))

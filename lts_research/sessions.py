@@ -50,7 +50,7 @@ def pin_target(run, request):
     return dict(screen=result["evidence"], target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"])
 
 
-def opening(run, request, now, discover=False, *, periodic=False):
+def opening(run, request, now, discover=False, *, periodic=False, private_trial=False):
     required = ("host", "seconds", "tokens", "leadTokens", "balance", "reserve", "limit", "authorized")
     fields(request, required if discover else required + ("snapshot", "target", "inventory"))
     check(request["authorized"] is True, "Research authorization required.")
@@ -74,11 +74,16 @@ def opening(run, request, now, discover=False, *, periodic=False):
           and host["effort"] == lead["reasoningEffort"], "Effective lead settings unavailable or mismatched.")
     seconds, budget = positive(request["seconds"]), request["tokens"]
     check(seconds <= 3600, "Round exceeds one hour.")
+    if private_trial:
+        check(not periodic and seconds <= 900 and budget is None and request["balance"] is None,
+              "Private trial must be time-bounded without a weekly measurement.")
     if budget is None:
-        check(periodic and request["leadTokens"] is None, "Only periodic rounds can omit the token ceiling.")
+        check((periodic or private_trial) and request["leadTokens"] is None,
+              "Only periodic rounds or private trials can omit the token ceiling.")
     else:
         check(positive(request["leadTokens"]) <= positive(budget)*7//10, "Invalid lead budget.")
-    check(balance(request["balance"]) > balance(request["reserve"]), "Reserve reached.")
+    if not private_trial:
+        check(balance(request["balance"]) > balance(request["reserve"]), "Reserve reached.")
     target = (dict(target=None, revision=None, snapshot=None, pin=None)
               if discover else pin_target(run, request))
     return dict(id=uuid4().hex, digest=run["digest"], team=run["teamId"], profile=run["profileId"],
@@ -87,7 +92,7 @@ def opening(run, request, now, discover=False, *, periodic=False):
                 leadBaseline=meter.values(meter.counters(host["counterBaseline"])) if "counterBaseline" in host else None,
                 leadReasoning=host.get("counterBaseline", {"reasoningOutputTokens": 0}).get("reasoningOutputTokens"),
                 lead=text(host["thread"]), model=lead["model"], effort=lead["reasoningEffort"],
-                **target, discovery=discover, periodic=periodic,
+                **target, **({"privateTrial": True} if private_trial else {}), discovery=discover, periodic=periodic,
                 start=now, deadline=now+seconds, tokens=budget, leadTokens=request["leadTokens"],
                 reserve=request["reserve"], opening=request["balance"], tasks={}, closed=False)
 
@@ -225,7 +230,12 @@ def update(state, run, action, req, now):
                   "Keep lost lead usage unknown and identify the interrupted turn.")
         else:
             req = dict(req, usage=meter.settle(state, req["usage"], req.get("finalTurn")))
-        state.update(closed=True, end=now, closing=balance(req["balance"]), leadCost=cost(req["usage"]),
+        closing = req["balance"]
+        if state.get("privateTrial"):
+            check(closing is None, "Private trial closing allowance must remain unobserved.")
+        else:
+            closing = balance(closing)
+        state.update(closed=True, end=now, closing=closing, leadCost=cost(req["usage"]),
                      leadUsage=req["usage"])
         return
     check(action in ("started", "finish", "reconcile", "unused"), "Unknown transition.")
@@ -330,7 +340,9 @@ def report(state):
                 profile=state["profile"], team=state["team"], mode=state["mode"], strategy=state["strategy"],
                 snapshot=state["snapshot"], pin=state["pin"], digest=state["digest"],
                 start=state["start"], end=state.get("end"), opening=state["opening"],
-                closing=state.get("closing"), reserve=state["reserve"], budget=state["tokens"],
+                closing=state.get("closing"), reserve=None if state.get("privateTrial") else state["reserve"],
+                **({"budgetControl": "private-time-only"} if state.get("privateTrial") else {}),
+                budget=state["tokens"],
                 limit=state["limit"], deadline=state["deadline"], closed=state["closed"],
                 eligible=state["eligible"], tasks=tasks, usageSource="codex-events-and-host" if meters else "host-reported",
                 known=known, cached=cached, tokens=known if None not in totals else None, held=held,
@@ -340,10 +352,11 @@ def report(state):
                    if state.get("archiveKey") else {}))
 
 
-def transition(db, root, action, req, clock=time, *, campaign_request=None, periodic=False):
+def transition(db, root, action, req, clock=time, *, campaign_request=None, periodic=False, private_trial=False):
     """Keep remote work outside the metering transaction, including during outages."""
     from . import shared
-    result = _transition(db, root, action, req, clock, campaign_request=campaign_request, periodic=periodic)
+    result = _transition(db, root, action, req, clock, campaign_request=campaign_request, periodic=periodic,
+                         private_trial=private_trial)
     if action not in ("start", "discover", "select", "close"):
         return result
     try:
@@ -363,7 +376,7 @@ def transition(db, root, action, req, clock=time, *, campaign_request=None, peri
     return result
 
 
-def _transition(db, root, action, req, clock, *, campaign_request=None, periodic=False):
+def _transition(db, root, action, req, clock, *, campaign_request=None, periodic=False, private_trial=False):
     """Serialize reservations across lead restarts. A lost response cannot create another worker."""
     check(isinstance(req, dict), "Invalid session request.")
     with db.db:
@@ -396,12 +409,19 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                     from .journey import receipt
                     from .preferences import approval
                     check(approval(root, run, receipt(root))[1], "Periodic budget checks are not approved.")
-                state = opening(run, req, now, action == "discover", periodic=periodic)
+                if private_trial:
+                    from .journey import receipt
+                    from .onboarding import policy
+                    from .shared import config
+                    check(action == "discover" and campaign_request is None and receipt(root)
+                          and not policy(root)["publicSubmission"] and not config(root),
+                          "Private trial requires an isolated local research project.")
+                state = opening(run, req, now, action == "discover", periodic=periodic, private_trial=private_trial)
                 from .onboarding import POLICY, policy
                 if local(root, POLICY).exists():
                     limits = policy(root)
                     cap = limits["tokens"]
-                    within_cap = periodic if cap is None else state["tokens"] is not None and state["tokens"] <= cap
+                    within_cap = (periodic or private_trial) if cap is None else state["tokens"] is not None and state["tokens"] <= cap
                     check(within_cap and state["reserve"] >= limits["reserve"] and req["seconds"] <= limits["seconds"],
                           "Session exceeds the saved limits. Check configure and ready.")
                 from .shared import config
@@ -416,7 +436,9 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                 if action in ("select", "reserve", "revise", "started"):
                     meter.guard(state)
                     check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")
-                    check(state["start"] <= now < state["deadline"] and balance(req["balance"]) > state["reserve"],
+                    allowance_ok = (req["balance"] is None if state.get("privateTrial")
+                                    else balance(req["balance"]) > state["reserve"])
+                    check(state["start"] <= now < state["deadline"] and allowance_ok,
                           "Time or allowance exhausted.")
                 if action == "meter":
                     fields(req, ("session", "event"))

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an opt-in, private, time-only mathematics trial for trusted embedding hosts. The trial can run for at most 15 minutes without polling weekly allowance or requiring an aggregate token ceiling. Account binding, cancellable isolation, final usage receipts and included-only enforcement remain mandatory. No submissions or archive writes. [Trial host contract](docs/decisions/0016-timed-research.md#private-hosted-trial).
+
 - Continue unassigned periodic mathematics with `start --auto --continuous`. Refresh shortlists under one deadline and allowance. Compare changes to the selected problem, preserve work during Wiki outages and handle publication holds separately. Periodic Autonomous can publish locally reviewed bytes while private archiving is pending. [Decision and recovery](docs/decisions/0016-timed-research.md).
 
 - Retry transient Wiki dossier and frontier reads up to three times within the capture window. During a rebuild, pause Wiki requests and keep eligible work private. [Screening and attribution rules](docs/decisions/0015-problem-screening.md#current-screening-behavior).
