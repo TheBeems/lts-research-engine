@@ -4,10 +4,12 @@ import logging
 import re
 from threading import Lock
 from time import monotonic, sleep
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
+from urllib.request import Request, build_opener
 
 from .config import ConfigError, check, parse
-from .discovery import PublicWiki, page_check
+from .discovery import NoWikiRedirect, PublicWiki, page_check
 from .screen import sha
 from .targets import text
 
@@ -25,7 +27,28 @@ class WikiOffline(ConfigError):
     """The optional index is unavailable. Never represent this as an empty result."""
 
 
+def desk_get(path):
+    # Use the standard HTTPS proxy and TLS checks. Never follow a redirect or retry.
+    check(path.startswith("/") and not path.startswith("//")
+          and not any(c in path for c in "\r\n"), "Invalid public desk path.")
+    request = Request(f"https://{DESK}"+path,
+                      headers={"User-Agent": "lts-research-engine (read-only preparation)"})
+    try:
+        with build_opener(NoWikiRedirect()).open(request, timeout=15) as reply:
+            check(reply.status == 200, f"Public desk unavailable (HTTP {reply.status}).")
+            raw = reply.read(MAX+1)
+            check(0 < len(raw) <= MAX, "Empty or oversized public response.")
+            return raw
+    except HTTPError as exc:
+        exc.close()
+        raise ConfigError(f"Public desk unavailable (HTTP {exc.code}). No retry.") from exc
+    except (OSError, URLError) as exc:
+        raise ConfigError("Public desk connection unavailable. No retry.") from exc
+
+
 def get(host, path, *, attribution=None):
+    if host == DESK:
+        return desk_get(path)
     endpoint = path.partition("?")[0]
     problem_read = host == WIKI and endpoint.startswith(("/api/problem/", "/api/frontier/"))
     location = host + endpoint if problem_read else host

@@ -1,6 +1,7 @@
 """Deterministic public read failures without live requests or real waits."""
 import unittest
 from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 from lts_research import public_evidence as api
 from lts_research.config import ConfigError
@@ -13,6 +14,7 @@ class WikiRetry(unittest.TestCase):
         self.enterContext(patch.object(api, "monotonic", side_effect=lambda: self.now))
         self.enterContext(patch.object(api, "sleep", side_effect=self.advance))
         self.connection = self.enterContext(patch.object(api, "HTTPSConnection")).return_value
+        self.desk = self.enterContext(patch.object(api, "build_opener")).return_value.open
         self.source = api.PublicEvidence(dict(network=True), attempt=dict(id="private-id", model="test"))
         self.source.limit(300)
 
@@ -53,7 +55,10 @@ class WikiRetry(unittest.TestCase):
         self.assertEqual(self.waits, [4, 8, 16])
 
     def test_rebuild_cools_down_without_blocking_the_desk(self):
-        self.responses(503, 200, 200)
+        self.responses(503, 200)
+        reply = self.desk.return_value.__enter__.return_value
+        reply.status = 200
+        reply.read.return_value = b"{}"
         for _ in range(2):
             with self.assertRaises(api.WikiOffline):
                 self.source.request(api.WIKI, "/api/info")
@@ -61,7 +66,8 @@ class WikiRetry(unittest.TestCase):
         self.source.request(api.DESK, "/join.txt")
         self.advance(60)
         self.source.request(api.WIKI, "/api/info")
-        self.assertEqual(self.connection.request.call_count, 3)
+        self.assertEqual(self.connection.request.call_count, 2)
+        self.desk.assert_called_once()
 
     def test_deadline_prevents_retry(self):
         self.responses(404)
@@ -87,6 +93,8 @@ class WikiRetry(unittest.TestCase):
             with self.subTest(host=host, route=route, code=code):
                 self.source.last = None
                 self.responses(code, retry_after=after)
+                if host == api.DESK:
+                    self.desk.side_effect = HTTPError("https://lefttosolve.com", code, "unavailable", {}, None)
                 with self.assertRaisesRegex(ConfigError, f"HTTP {code}"):
                     self.source.request(host, route)
                 self.assertFalse(self.waits)

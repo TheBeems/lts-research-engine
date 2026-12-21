@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add a small live-first LTS shortlist. Save public candidate IDs locally, recheck the next candidate live, and use `prepare --from-queue` to run the existing exact-source and duplicate checks. The local shortlist never grants eligibility. [Workflow](docs/live-shortlist.md).
+
 - Add an opt-in Dot connector protocol for saving and restoring selected private checkpoints without a local GitHub token. [Protocol](docs/dot-vault-connector.md).
 
 - Use the host's configured HTTPS proxy for public Wiki requests, while rejecting redirects and keeping request and response limits.
