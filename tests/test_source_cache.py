@@ -105,6 +105,13 @@ class LocalSource(unittest.TestCase):
         mirror._run = git
         self.assertEqual(mirror.sync(pin)["revision"], pin)
         self.assertIn("https://github.com/lefttosolve2/open-math-agents.git", calls[0][0])
+        self.assertEqual(calls[0][0][-1], "refs/heads/main")
+        calls.clear()
+        self.assertEqual(mirror.sync(pin, exact=True)["revision"], pin)
+        self.assertEqual(calls[0][0][-1], pin)
+        calls.clear()
+        self.assertEqual(mirror.sync(pin, exact=True, tree_only=True)["revision"], pin)
+        self.assertIn("--filter=blob:none", calls[0][0])
         calls.clear()
         with self.assertRaisesRegex(ConfigError, "moved"):
             mirror.sync("b"*40)

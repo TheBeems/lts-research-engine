@@ -332,10 +332,10 @@ class Delivery(unittest.TestCase):
 
     def test_only_wiki_reads_carry_attempt_id(self):
         access = dict(network=True)
-        with (patch("lts_research.public_evidence.HTTPSConnection") as factory,
+        with (patch("lts_research.public_evidence.build_opener") as factory,
               patch("lts_research.public_evidence.desk_get", return_value=b"{}") as desk):
-            connection = factory.return_value
-            reply = connection.getresponse.return_value
+            open_request = factory.return_value.open
+            reply = open_request.return_value.__enter__.return_value
             reply.status = 200
             reply.read.return_value = b"{}"
             source = automatic.PublicEvidence(access, interval=0, attempt=dict(id="codex-token", model="model"))
@@ -345,7 +345,7 @@ class Delivery(unittest.TestCase):
                 if host == automatic.DESK:
                     desk.assert_called_once_with(path)
                 else:
-                    self.assertEqual("X-Attempt" in connection.request.call_args.kwargs["headers"], tagged)
+                    self.assertEqual(open_request.call_args.args[0].has_header("X-attempt"), tagged)
 
     def test_wrong_statement_or_placeholder(self):
         for raw in (RAW.replace(b"demo", b"other"), SKELETON.encode(), b"theorem main : True := trivial"):

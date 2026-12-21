@@ -1,5 +1,7 @@
 """Fixed-origin public reads for the preparation command."""
-from http.client import HTTPSConnection
+from http.client import HTTPException
+from socket import gaierror
+from ssl import SSLError
 import logging
 import re
 from threading import Lock
@@ -27,12 +29,32 @@ class WikiOffline(ConfigError):
     """The optional index is unavailable. Never represent this as an empty result."""
 
 
+def public_request(host, path, attribution=None):
+    # Same fixed-origin HTTPS transport on desktops and proxy-only cloud hosts.
+    check(host in (DESK, WIKI) and path.startswith("/") and not path.startswith("//")
+          and not any(c in path for c in "\r\n"), "Invalid public evidence URL.")
+    headers = {"User-Agent": "lts-research-engine (read-only preparation)"}
+    if host == WIKI and attribution and not path.startswith("/api/retrieve"):
+        headers.update(attribution)
+    return Request(f"https://{host}" + path, headers=headers)
+
+
+def connection_issue(exc):
+    reason = getattr(exc, "reason", exc)
+    if isinstance(reason, TimeoutError):
+        return "timed out"
+    if isinstance(reason, gaierror):
+        return "DNS resolution failed"
+    if isinstance(reason, SSLError):
+        return "TLS verification or handshake failed"
+    if isinstance(reason, HTTPException):
+        return "HTTP response interrupted"
+    return "connection unavailable"
+
+
 def desk_get(path):
-    # Use the standard HTTPS proxy and TLS checks. Never follow a redirect or retry.
-    check(path.startswith("/") and not path.startswith("//")
-          and not any(c in path for c in "\r\n"), "Invalid public desk path.")
-    request = Request(f"https://{DESK}"+path,
-                      headers={"User-Agent": "lts-research-engine (read-only preparation)"})
+    # Never follow redirects, change providers or retry a desk read.
+    request = public_request(DESK, path)
     try:
         with build_opener(NoWikiRedirect()).open(request, timeout=15) as reply:
             check(reply.status == 200, f"Public desk unavailable (HTTP {reply.status}).")
@@ -42,8 +64,10 @@ def desk_get(path):
     except HTTPError as exc:
         exc.close()
         raise ConfigError(f"Public desk unavailable (HTTP {exc.code}). No retry.") from exc
-    except (OSError, URLError) as exc:
-        raise ConfigError("Public desk connection unavailable. No retry.") from exc
+    except (OSError, HTTPException) as exc:
+        endpoint = urlsplit(path).path
+        raise ConfigError(
+            f"Public desk {endpoint}: {connection_issue(exc)}. No retry.") from exc
 
 
 def get(host, path, *, attribution=None):
@@ -52,31 +76,29 @@ def get(host, path, *, attribution=None):
     endpoint = path.partition("?")[0]
     problem_read = host == WIKI and endpoint.startswith(("/api/problem/", "/api/frontier/"))
     location = host + endpoint if problem_read else host
-    conn = HTTPSConnection(host, timeout=15)
+    request = public_request(host, path, attribution)
     try:
-        headers = {"User-Agent": "lts-research-engine (read-only preparation)"}
-        if attribution and host == WIKI and not path.startswith("/api/retrieve"):
-            headers.update(attribution)
-        conn.request("GET", path, headers=headers)
-        reply = conn.getresponse()
-        if host == WIKI and reply.status in (502, 503):
-            raise WikiOffline("Wiki index unavailable during rebuild.")
-        if reply.status != 200:
-            message = f"Public evidence unavailable from {location} (HTTP {reply.status})."
-            if (problem_read and reply.status in (404, 408, 500, 502, 503, 504)
-                    and reply.getheader("Retry-After") is None):
-                raise _TransientWikiRead(message)
-            raise ConfigError(message)
-        raw = reply.read(MAX + 1)
-        check(0 < len(raw) <= MAX, "Empty or oversized public response.")
-        if host == WIKI and b"warming up" in raw[:512].lower() and not raw.lstrip().startswith((b"{", b"[")):
-            raise WikiOffline("Wiki index warming up.")
-        return raw
-    except TimeoutError as exc:
-        error = _TransientWikiRead if problem_read else WikiOffline if host == WIKI else ConfigError
-        raise error(f"Public evidence timed out at {location}.") from exc
-    finally:
-        conn.close()
+        with build_opener(NoWikiRedirect()).open(request, timeout=15) as reply:
+            check(reply.status == 200, f"Public evidence unavailable from {location} (HTTP {reply.status}).")
+            raw = reply.read(MAX + 1)
+            check(0 < len(raw) <= MAX, "Empty or oversized public response.")
+            if b"warming up" in raw[:512].lower() and not raw.lstrip().startswith((b"{", b"[")):
+                raise WikiOffline("Wiki index warming up.")
+            return raw
+    except HTTPError as exc:
+        retry_after = exc.headers.get("Retry-After") if exc.headers is not None else None
+        status = exc.code
+        exc.close()
+        if status in (502, 503) and retry_after is None:
+            raise WikiOffline("Wiki index unavailable during rebuild.") from exc
+        message = f"Public evidence unavailable from {location} (HTTP {status})."
+        if problem_read and status in (404, 408, 500, 504) and retry_after is None:
+            raise _TransientWikiRead(message) from exc
+        raise ConfigError(message) from exc
+    except (OSError, HTTPException) as exc:
+        label = connection_issue(exc)
+        error = _TransientWikiRead if problem_read and label == "timed out" else WikiOffline
+        raise error(f"Public evidence from {location}: {label}.") from exc
 
 
 class PublicEvidence:
@@ -219,6 +241,10 @@ class PublicEvidence:
     def problem(self, problem):
         path = "/api/problems/" + quote(problem, safe="")
         value = self.json(DESK, path)
+        if (value.get("kind") == "step" and value.get("id") == problem
+                and not any(k in value for k in ("stepsTotal", "steps", "steps_next"))):
+            # The official step endpoint describes the exact leaf, not a paged subtree.
+            return value
         total, steps = value["stepsTotal"], value["steps"]
         check(value["id"] == problem and type(total) is int and 0 <= total <= 10_000
               and isinstance(steps, list), "Incomplete original problem response.")
