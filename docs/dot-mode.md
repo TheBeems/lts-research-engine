@@ -53,3 +53,5 @@ standard Engine session cannot start while a Dot trial remains open. To roll
 back, reconcile and close workers first, then stop using the `dot` commands.
 
 A trusted Dot can separately use the [private checkpoint connector](dot-vault-connector.md) after a round. This does not enable remote access inside the Dot trial.
+
+The Dot may use [its existing GitHub connector](dot-github-connector.md) for preparation.

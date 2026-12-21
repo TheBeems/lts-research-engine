@@ -1,0 +1,71 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from lts_research.config import ConfigError
+from lts_research.dot_github import API, approved, client, Mailbox
+from lts_research.github_backoff import RateLimited
+from lts_research.problem_inventory import scoped_pairs
+from lts_research.verification import UPSTREAM
+from test_public_github import permissions
+
+
+class DotGithubTests(unittest.TestCase):
+    def test_exact_paths_include_batches_and_require_all_files(self):
+        pin, head = "a"*40, "b"*40
+        path = "proofs/sample.R1.H1.lean"
+        root = Path(self.enterContext(TemporaryDirectory()))
+        (root/"workspace").mkdir()
+        routes = []
+
+        def read(url):
+            self.assertTrue(approved(url), url)
+            routes.append(url)
+            if "/search/issues?" in url:
+                return json.dumps(dict(total_count=1, incomplete_results=False,
+                                       items=[dict(number=1, pull_request=dict(url=f"{API}repos/{UPSTREAM}/pulls/1"))]))
+            if url.endswith("/pulls/1"):
+                return json.dumps(dict(number=1, merged=False, state="open", changed_files=2,
+                                       base=dict(sha=pin, ref="main", repo=dict(full_name=UPSTREAM)),
+                                       head=dict(sha=head)))
+            if "/pulls/1/files?" in url:
+                return json.dumps(files)
+            return json.dumps(dict(object=dict(sha=pin)))
+
+        files = [dict(filename="notes.md", status="added"),
+                 dict(filename=path, status="renamed", previous_filename="proofs/old.lean")]
+        with patch.object(Mailbox, "__init__", return_value=None), patch.object(Mailbox, "read", side_effect=read):
+            repo = client(root, permissions(), root)
+            self.assertEqual(repo.revision(), pin)
+            result = scoped_pairs(repo, path)
+            self.assertEqual(result[0][1][1], files[1])
+            self.assertEqual(sum(u.endswith("/pulls/1") for u in routes), 2)
+            (root/"workspace/public-pr-v1.sqlite").unlink()
+            files.pop()
+            repo = client(root, permissions(), root)
+            with self.assertRaisesRegex(ConfigError, "Missing PR file page"):
+                scoped_pairs(repo, path)
+
+    def test_no_private_credentials_redirection_or_write_routes(self):
+        for url in (API+"user", API+"repos/TheBeems/lts-research-vault/git/refs/heads/main",
+                    API+f"repos/{UPSTREAM}/issues", API+"graphql",
+                    "https://evil.invalid/"+UPSTREAM,
+                    "https://raw.githubusercontent.com/"+UPSTREAM+"/"+("1"*40)+"/%2e%2e/file",
+                    API+f"repos/{UPSTREAM}/pulls/1?token=bad"):
+            self.assertFalse(approved(url), url)
+
+    def test_missing_response_and_rate_limit_fail_closed(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        with self.assertRaisesRegex(ConfigError, "Missing or oversized"):
+            Mailbox(root, timeout=0).read(API+f"repos/{UPSTREAM}/pulls/1")
+        self.assertEqual(list(root.iterdir()), [])
+        def respond(_):
+            request = next(root.glob("*.request"))
+            request.with_suffix(".reply").write_text(
+                json.dumps(dict(id=request.stem, status="rate-limited", retryUntil=700)))
+        with patch("lts_research.dot_github.sleep", side_effect=respond):
+            with self.assertRaises(RateLimited) as exc:
+                Mailbox(root).read(API+f"repos/{UPSTREAM}/pulls/1")
+            self.assertEqual(exc.exception.until, 700)

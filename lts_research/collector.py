@@ -442,6 +442,9 @@ def commands(groups):
     choice = cmd.add_mutually_exclusive_group()
     choice.add_argument("--target", help="exact upstream ID or target path")
     choice.add_argument("--from-queue", action="store_true", help="recheck the short live-discovered list first")
+    cmd.add_argument("--github-connector", help="private workspace mailbox for the Dot GitHub connector")
+    cmd.add_argument("--connector-check-prs", action="store_true",
+                     help="verify matching PR identities and all changed paths only; do not stage")
     cmd.add_argument("--subject", choices=("math", "physics", "biology"))
     cmd.add_argument("--origin", choices=("original", "wiki-frontier", "wiki-reuse"), default="original",
                      help="provenance of an assigned target")
@@ -456,6 +459,28 @@ def execute(args):
     root = project.project_root(args.project or Path.cwd())
     with Store(project.settings(root)) as db:
         run = db.bind({})
+    github = None
+    if getattr(args, "github_connector", None):
+        from .dot_github import client
+        check(args.subject in (None, "math") and args.origin == "original" and (args.target or args.from_queue),
+              "Select an original mathematics target or an existing shortlist.")
+        check(re.fullmatch(r"workspace/github-connector-[a-z0-9]{8,40}", args.github_connector),
+              "Select a new private connector mailbox inside the project workspace.")
+        github = client(root, run["permissions"], project.local(root, args.github_connector))
+    if getattr(args, "connector_check_prs", False):
+        from .problem_inventory import coverage, scoped_pairs
+        check(github is not None and args.target and not args.from_queue,
+              "Use an exact proof path and the active GitHub connector.")
+        path = "proofs/" + args.target + ".lean"
+        scope = coverage(path)
+        before = github.revision()
+        pairs = scoped_pairs(github, path)
+        after = github.revision()
+        return dict(status="inspected", revision=before, observedRevision=after, stableMain=before == after,
+                    advisoryOnly=True, coverage=scope, inspected=[dict(number=r["number"], state=r["state"],
+                    files=len(files), matches=any(path in (f["filename"], f.get("previous_filename")) for f in files))
+                    for r, files in pairs], evidenceStaged=False)
+    transport = {"github": github} if github is not None else {}
     if args.from_queue:
         from .work_queue import next_candidate
         check(args.origin == "original" and args.subject in (None, "math"), "Use the queue for mathematics only.")
@@ -464,5 +489,5 @@ def execute(args):
         choice = next_candidate(root, public)
         if choice["status"] != "candidate":
             return dict(status="blocked", reason="No available shortlisted candidate.", queue=choice)
-        return prepare(root, run, target=choice["candidate"]["id"], public=public)
-    return prepare(root, run, target=args.target, subject=subject_for(args.subject, args.target), origin=args.origin)
+        return prepare(root, run, target=choice["candidate"]["id"], public=public, **transport)
+    return prepare(root, run, target=args.target, subject=subject_for(args.subject, args.target), origin=args.origin, **transport)

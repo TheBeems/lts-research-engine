@@ -82,7 +82,8 @@ def _rows(client, numbers):
     for offset in range(0, len(numbers), DETAILS):
         group = numbers[offset:offset+DETAILS]
         client.authorize()
-        batch = changed_files(group, client.metadata, paths=False)
+        details = getattr(client, "scoped_details", changed_files)
+        batch = details(group, client.metadata, paths=False)
         check(len(batch) == len(group), "Missing problem PRs.")
         for n, row in zip(group, batch):
             check(row and row["number"] == n and positive(row["changedFiles"])

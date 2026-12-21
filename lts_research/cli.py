@@ -188,7 +188,7 @@ def main(argv=None):
             from .collector import execute
             result = execute(args)
             sys.stdout.buffer.write(canonical(result) + b"\n")
-            return 0 if result["status"] == "prepared" else 2
+            return 0 if result["status"] in ("prepared", "inspected") else 2
         if args.group == "init":
             require(args.project is None and args.config_dir is None, "Use a new directory.")
             print(json.dumps(project.initialize(args.directory, args.pilot)))
