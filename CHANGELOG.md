@@ -4,7 +4,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
-- Let a Dot coordinator use the installed GitHub connector for public mathematics preparation and exact scoped PR checks, without a second GitHub CLI login. The existing evidence gates still apply.
+- Let a Dot coordinator use the installed GitHub connector for public mathematics preparation and exact scoped PR checks, without a second GitHub CLI login. For large trees, optionally fetch the exact connector-pinned revision with Git before any large API request. The existing evidence gates still apply.
 
 - Add an optional commit-pinned [public LTS source cache and persistent GitHub cooldown](docs/source-cache.md). Immutable local reads spare the API; current source provenance, desk and PR evidence still require verification.
 

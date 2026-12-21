@@ -48,6 +48,31 @@ class DotGithubTests(unittest.TestCase):
             with self.assertRaisesRegex(ConfigError, "Missing PR file page"):
                 scoped_pairs(repo, path)
 
+    def test_source_uses_connector_header_contract_and_pinned_raw_url(self):
+        pin = "a"*40
+        root = Path(self.enterContext(TemporaryDirectory()))
+        (root/"workspace").mkdir()
+        with patch.object(Mailbox, "__init__", return_value=None), patch.object(Mailbox, "read", return_value="source") as read:
+            repo = client(root, permissions(), root)
+            self.assertEqual(repo.source(pin, "data/catalog.json"), "source")
+            read.assert_called_once_with(f"https://raw.githubusercontent.com/{UPSTREAM}/{pin}/data/catalog.json")
+
+    def test_opt_in_git_fetch_uses_only_the_live_connector_pin_once(self):
+        pin = "a"*40
+        root = Path(self.enterContext(TemporaryDirectory()))
+        (root/"workspace").mkdir()
+        with patch.object(Mailbox, "__init__", return_value=None), patch.object(
+                Mailbox, "read", return_value=json.dumps(dict(object=dict(sha=pin)))):
+            repo = client(root, permissions(), root, use_git_cache=True)
+            with patch.object(repo, "_tree", return_value={}), patch.object(
+                    repo.source_cache, "pinned", return_value=False), patch.object(repo.source_cache, "sync") as sync:
+                self.assertEqual(repo.revision(), pin)
+                repo.tree("b"*40)
+                sync.assert_not_called()
+                repo.tree(pin)
+                repo.tree(pin)
+                sync.assert_called_once_with(pin, exact=True, tree_only=True)
+
     def test_no_private_credentials_redirection_or_write_routes(self):
         for url in (API+"user", API+"repos/TheBeems/lts-research-vault/git/refs/heads/main",
                     API+f"repos/{UPSTREAM}/issues", API+"graphql",
@@ -69,3 +94,13 @@ class DotGithubTests(unittest.TestCase):
             with self.assertRaises(RateLimited) as exc:
                 Mailbox(root).read(API+f"repos/{UPSTREAM}/pulls/1")
             self.assertEqual(exc.exception.until, 700)
+
+    def test_explicit_extra_does_not_guess_a_catalogue_root(self):
+        from lts_research.collection_targets import exact_extra_catalogue, locate
+        root = "example-math"
+        target = f"extra/{root}/R1/H2"
+        known, extras, commit = exact_extra_catalogue(target, "a"*40, {f"statements/{root}.lean": "b"*40})
+        self.assertEqual(locate(target, known, extras), (root, root+".R1.H2"))
+        self.assertIsNone(commit)
+        with self.assertRaisesRegex(ConfigError, "Missing or ambiguous"):
+            exact_extra_catalogue(target, "a"*40, {"statements/sibling.lean": "b"*40})

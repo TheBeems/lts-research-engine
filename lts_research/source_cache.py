@@ -47,19 +47,21 @@ class SourceCache:
               "The project source cache is not a bare repository.")
         return True
 
-    def sync(self, expected):
+    def sync(self, expected, *, exact=False, tree_only=False):
         expected = sha(expected)
+        check(not tree_only or exact, "A tree-only fetch requires an exact revision.")
         if not self.present():
             check(self._run("init", "--bare", "--template=", str(self.path), directory=False).returncode == 0,
                   "Cannot initialize the project source cache.")
         check(self.present(), "Missing initialized source cache.")
         if self.ref() != expected:
+            filter_args = ("--filter=blob:none",) if tree_only else ()
             result = self._run("fetch", "--depth=1", "--no-tags", "--no-recurse-submodules",
-                               ORIGIN, "refs/heads/main", fetching=True)
+                               *filter_args, ORIGIN, expected if exact else "refs/heads/main", fetching=True)
             check(result.returncode == 0, "Could not synchronize public main. No alternate route tried.")
             fetched = self._run("rev-parse", "--verify", "FETCH_HEAD^{commit}")
             check(fetched.returncode == 0 and fetched.stdout.strip().decode("ascii") == expected,
-                  "Public main moved during sync. Do not use the fetched snapshot.")
+                  "Public main moved during sync or fetched revision differs. Do not use the snapshot.")
             check(self._run("update-ref", REF, expected).returncode == 0, "Cannot record pinned cache revision.")
         return dict(status="cached", revision=expected)
 
@@ -84,6 +86,9 @@ class SourceCache:
             if kind == "blob" and mode in ("100644", "100755"):
                 rows[path] = sha(blob)
         return rows
+
+    def has_blob(self, blob):
+        return self._run("cat-file", "-e", sha(blob)+"^{blob}").returncode == 0
 
     def source(self, blob):
         blob = sha(blob)

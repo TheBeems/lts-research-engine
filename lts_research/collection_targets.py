@@ -70,6 +70,17 @@ def catalogue(github, revision, blobs):
     return known, extras, sha(meta["upstreamCommit"])
 
 
+def exact_extra_catalogue(value, revision, blobs):
+    """Explicit extra assignments need their registered root, not the global catalogue."""
+    prefix, node = split_id(value)
+    check(prefix == "extra", "Select an explicit registered extra target.")
+    parts = path_parts(value)
+    root = exact(parts[1])
+    check(re.fullmatch(re.escape(root) + STEP, node)
+          and f"statements/{root}.lean" in blobs, "Missing or ambiguous registered extra target.")
+    return Catalogue(revision, []), {root}, None
+
+
 def locate(key, known, extras):
     requested, node = split_id(key)
     matches = set()

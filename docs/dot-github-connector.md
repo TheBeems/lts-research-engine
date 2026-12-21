@@ -28,6 +28,19 @@ uses the original GitHub CLI transport; no automatic fallback is installed.
    responses are not approvals. Delivery, official Lean verification and Vault
    writes are separate existing operations with their own checks.
 
+For large public trees, add `--git-source-cache` to preparation. The connector
+still reads live main and PR metadata, while Git fetches **that exact** revision
+from the official public remote into the reusable source cache using a tree-only
+transfer. Read individual pinned files via the connector when their contents
+are not already cached. This does not
+need a second login, check out files, follow redirects or use a cached revision
+as live truth. It runs before requesting a large tree, not as a fallback after
+a rate limit or refusal. If the exact object is not verified, preparation stops.
+The mode is opt-in and only accepts the fixed official remote. An explicit `extra/ROOT/Rn/Hn` target
+resolves its root from the complete pinned tree, without downloading the
+global catalogue. The Wiki cross-check, exact upstream declarations, related
+paths, desk and PR screening still apply.
+
 The mailbox has no background service or credential. Requests are serialized,
 nonce-bound and removed after their reply or timeout. The existing cooldown
 applies to the connector path as well. This route is read-only and limited to

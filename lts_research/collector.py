@@ -8,7 +8,7 @@ import re
 from time import time
 
 from . import scope, intake, managed, onboarding, project, screen, statements
-from .collection_targets import catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
+from .collection_targets import catalogue, exact_extra_catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
 from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
 from .ledger import digest
@@ -296,7 +296,10 @@ def _options(proof, statement):
 def _proof(capture, root, run, target, exclude, limit, mixed):
     public, github, revision, blobs = capture.public, capture.github, capture.revision, capture.blobs
     pool, started, guides, wiki = capture.pool, capture.started, capture.guides, capture.wiki
-    known, extras, fc_commit = catalogue(github, revision, blobs)
+    if target and target.startswith("extra/"):
+        known, extras, fc_commit = exact_extra_catalogue(target, revision, blobs)
+    else:
+        known, extras, fc_commit = catalogue(github, revision, blobs)
     # Every Quick Wins catalogue candidate outranks every atlas leaf. Avoid paging
     # the lower tier only when it cannot affect any of the available screening slots.
     leading = []
@@ -443,6 +446,8 @@ def commands(groups):
     choice.add_argument("--target", help="exact upstream ID or target path")
     choice.add_argument("--from-queue", action="store_true", help="recheck the short live-discovered list first")
     cmd.add_argument("--github-connector", help="private workspace mailbox for the Dot GitHub connector")
+    cmd.add_argument("--git-source-cache", action="store_true",
+                     help="fetch the connector-pinned public revision with Git, without checkout")
     cmd.add_argument("--connector-check-prs", action="store_true",
                      help="verify matching PR identities and all changed paths only; do not stage")
     cmd.add_argument("--subject", choices=("math", "physics", "biology"))
@@ -460,13 +465,17 @@ def execute(args):
     with Store(project.settings(root)) as db:
         run = db.bind({})
     github = None
+    use_git_cache = getattr(args, "git_source_cache", False)
+    check(not use_git_cache or (getattr(args, "github_connector", None)
+          and not getattr(args, "connector_check_prs", False)), "Choose connector preparation for the Git source cache.")
     if getattr(args, "github_connector", None):
         from .dot_github import client
         check(args.subject in (None, "math") and args.origin == "original" and (args.target or args.from_queue),
               "Select an original mathematics target or an existing shortlist.")
         check(re.fullmatch(r"workspace/github-connector-[a-z0-9]{8,40}", args.github_connector),
               "Select a new private connector mailbox inside the project workspace.")
-        github = client(root, run["permissions"], project.local(root, args.github_connector))
+        github = client(root, run["permissions"], project.local(root, args.github_connector),
+                        use_git_cache=use_git_cache)
     if getattr(args, "connector_check_prs", False):
         from .problem_inventory import coverage, scoped_pairs
         check(github is not None and args.target and not args.from_queue,

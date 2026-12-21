@@ -82,7 +82,7 @@ class Mailbox:
                 reply.unlink(missing_ok=True)
 
 
-def client(root, permissions, directory):
+def client(root, permissions, directory, *, use_git_cache=False):
     github = PublicGitHub.for_project(permissions, root)
     bridge = Mailbox(directory)
 
@@ -93,10 +93,13 @@ def client(root, permissions, directory):
     def meta(method, verb, route, *args, source=False):
         check(method == "--method" and verb == "GET", "Connector requires an explicit public GET.")
         if source:
+            check(route == "-H" and len(args) == 2 and args[0] == "Accept: application/vnd.github.raw+json",
+                  "Invalid connector source arguments.")
+            route = args[1]
             path = urlsplit(route)
             m = re.fullmatch(r"repos/([^/]+/[^/]+)/contents/(.+)", path.path)
             ref = dict(parse_qsl(path.query)).get("ref")
-            check(m and not args and ref, "Expected a pinned connector source URL.")
+            check(m and ref, "Expected a pinned connector source URL.")
             return bridge.read(RAW+f"{m[1]}/{sha(ref)}/{m[2]}")
         check(len(args) % 2 == 0, "Invalid connector parameters.")
         values = []
@@ -123,9 +126,29 @@ def client(root, permissions, directory):
     # The connector returns the UTF-8 file through GitHub's raw route.
     # Avoid the catalogue blob optimization, which uses an Accept header
     # the connector does not expose.
+    latest = None
+    live_revision = github.revision
+
+    def revision():
+        nonlocal latest
+        latest = live_revision()
+        return latest
+
+    cache_filled = False
+
     def tree(revision):
+        nonlocal cache_filled
         github.authorize()
-        return github._tree(sha(revision)).copy()
+        revision = sha(revision)
+        # Fetch only a live connector-pinned public revision and do so before
+        # asking the connector for any large Git tree. No fallback after refusal.
+        if use_git_cache and not cache_filled and revision == latest:
+            if not github.source_cache.pinned(revision):
+                github.remote(github.source_cache.sync, revision, exact=True, tree_only=True)
+            cache_filled = True
+        return github._tree(revision).copy()
+
+    github.revision = revision
 
     github.get, github._metadata, github.scoped_details, github.tree = get, meta, rest_rows, tree
     return github
