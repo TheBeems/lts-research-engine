@@ -7,6 +7,7 @@ import base64
 from pathlib import Path
 import re
 import stat
+from tempfile import TemporaryDirectory
 
 from .archive_remote import name, oid
 from .config import check, fields, parse
@@ -129,10 +130,21 @@ def restore(root, key, target, upstream, file):
     row, body = checked_packet(bounded(local(root, file), PACKET_LIMIT), binding(root), key)
     check((row["target"], row["upstream"]) == (target, upstream), "Wrong target or revision.")
     directory = spool(root, "restored", key)
-    directory.mkdir(mode=0o700, exist_ok=False)
-    new_file(local(directory, row["file"]), body)
-    new_file(local(directory, "resume.json"), canonical(row["notes"]) + b"\n")
-    return dict(restored=True, path=str(directory / row["file"]), sha256=row["sha256"], verifiedProof=False)
+    # Stage the entire restore so a failed file write cannot leave a
+    # half-restored checkpoint that blocks the next attempt.
+    if directory.exists():
+        raise FileExistsError(directory.name)
+    with TemporaryDirectory(dir=directory.parent) as tmp:
+        staged = Path(tmp) / "restore"
+        artifact = staged / "artifact"
+        artifact.mkdir(mode=0o700, parents=True)
+        new_file(local(artifact, row["file"]), body)
+        new_file(local(staged, "resume.json"), canonical(row["notes"]) + b"\n")
+        if directory.exists():
+            raise FileExistsError(directory.name)
+        staged.rename(directory)
+    return dict(restored=True, path=str(directory / "artifact" / row["file"]),
+                sha256=row["sha256"], verifiedProof=False)
 
 
 def main(argv=None):

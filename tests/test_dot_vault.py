@@ -38,6 +38,19 @@ class DotVaultTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             dot_vault.restore(self.root, key, "catalogue/example", REV, inbox)
 
+    def test_resume_json_artifact_does_not_collide_with_notes(self):
+        filename = self.root / "experiments/resume.json"
+        filename.write_bytes(b'{"data":1}\n')
+        packet = dot_vault.prepare(self.root, "catalogue/example", REV, REV, "experiments/resume.json", NOTES)
+        key = packet["sha256"]
+        inbox = f"vault/dot-connector/inbox/{key}.json"
+        (self.root / inbox).parent.mkdir()
+        (self.root / inbox).write_bytes(Path(packet["packet"]).read_bytes())
+        result = dot_vault.restore(self.root, key, "catalogue/example", REV, inbox)
+        artifact = Path(result["path"])
+        self.assertEqual(artifact.read_bytes(), filename.read_bytes())
+        self.assertEqual(dot_vault.parse((artifact.parent.parent / "resume.json").read_bytes()), NOTES)
+
     def test_file_scope_credentials_and_changed_binding_are_rejected(self):
         f = self.root / "proofs/x.lean"
         f.write_text("-- bearer pretend\n")
