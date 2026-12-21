@@ -69,19 +69,32 @@ class DiscoveryTests(unittest.TestCase):
                     self.discovery.read(role, op, "100")
             revision.assert_not_called()
             cli.assert_not_called()
-        for code in (403, 429):
-            with patch("lts_research.discovery.HTTPSConnection") as constructor:
-                conn = constructor.return_value
-                conn.getresponse.return_value.status = code
+        from urllib.error import HTTPError, URLError
+        for code in (302, 403, 429, 503):
+            with patch("lts_research.discovery.build_opener") as factory:
+                opener = factory.return_value
+                opener.open.side_effect = HTTPError("https://wiki.lefttosolve.com/api/info", code, "", {}, None)
                 with self.assertRaisesRegex(ConfigError, str(code)):
                     PublicWiki.request("/api/info")
-                self.assertEqual(conn.request.call_count, 1)
-                conn.request.side_effect = TimeoutError()
+                self.assertEqual(opener.open.call_count, 1)
+                request = opener.open.call_args.args[0]
+                self.assertEqual(request.full_url, "https://wiki.lefttosolve.com/api/info")
+                self.assertEqual(opener.open.call_args.kwargs["timeout"], 15)
+                self.assertIsNone(factory.call_args.args[0].redirect_request(
+                    None, None, 302, "", {}, "https://other.example/"))
+                opener.open.side_effect = URLError(TimeoutError())
                 with self.assertRaisesRegex(ConfigError, "timeout"):
                     PublicWiki.request("/api/info")
         with patch.object(self.fixture, "revision", side_effect=["old", "new"]):
             with self.assertRaisesRegex(ConfigError, "Index changed"):
                 self.discovery.read("scout", "lemma.search", "power", provider="wiki-http")
+
+    def test_cli_returns_success_after_a_wiki_result(self):
+        from lts_research.cli import main
+        with patch("lts_research.discovery_cli.execute", return_value={"pages": []}), \
+             patch("lts_research.cli.sys.stdout") as stdout:
+            self.assertEqual(main(["wiki", "lemma.search", "prime", "--role", "researcher"]), 0)
+            stdout.buffer.write.assert_called_once_with(b'{"pages":[]}\n')
 
     def test_mcp_scope_and_order(self):
         with patch.object(self.fixture, "read", return_value=canonical(

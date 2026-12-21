@@ -1,13 +1,14 @@
 """Read-only public discovery. Preserve response bodies before producing any projection."""
 from dataclasses import dataclass
-from http.client import HTTPSConnection
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .config import ConfigError, check, choice, parse
 from .ledger import canonical, digest
@@ -85,6 +86,12 @@ def page_check(data, offset, limit):
               and not any(mark in node for mark in ("...", "…")), "Shortened or mismatched ID.")
 
 
+class NoWikiRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # A Wiki query must never be forwarded to a different destination.
+        return None
+
+
 class PublicWiki:
     """Fixed origin, bounded responses, no redirects, credentials or automatic retries."""
     def __init__(self):
@@ -92,30 +99,36 @@ class PublicWiki:
 
     @staticmethod
     def request(path, data=None, *, attribution=None):
-        conn = HTTPSConnection("wiki.lefttosolve.com", timeout=15)
+        check(path.startswith("/") and not path.startswith("//")
+              and not any(c in path for c in "\r\n"), "Invalid Wiki path.")
+        headers = {"User-Agent": "lts-research-engine/0.1 (public read-only discovery)",
+                   "Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if attribution:
+            headers.update(attribution)
+        req = Request("https://wiki.lefttosolve.com" + path, data, headers)
+        # Honor the host's standard HTTPS proxy and TLS validation. Do not
+        # override resolver settings, proxy policy, or denied requests.
         try:
-            headers = {"User-Agent": "lts-research-engine/0.1 (public read-only discovery)",
-                       "Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
-            if attribution:
-                headers.update(attribution)
-            conn.request("GET" if data is None else "POST", path, data, headers)
-            reply = conn.getresponse()
-            if reply.status in (502, 503, 504):
+            with build_opener(NoWikiRedirect()).open(req, timeout=15) as reply:
+                check(reply.status in (200, 202, 204), f"Wiki HTTP {reply.status}. No retry.")
+                raw = reply.read(8_388_609)
+                check(len(raw) <= 8_388_608, "Response too large.")
+                if reply.headers.get("Content-Type", "").startswith("text/event-stream"):
+                    frames = [line[5:].strip() for line in raw.splitlines() if line.startswith(b"data:")]
+                    check(len(frames) == 1, "Unsupported MCP stream.")
+                    raw = frames[0]
+                return raw
+        except HTTPError as exc:
+            exc.close()
+            if exc.code in (502, 503, 504):
                 from .public_evidence import WikiOffline
-                raise WikiOffline(f"Wiki HTTP {reply.status}. No retry.")
-            check(reply.status in (200, 202, 204), f"Wiki HTTP {reply.status}. No retry.")
-            raw = reply.read(8_388_609)
-            check(len(raw) <= 8_388_608, "Response too large.")
-            if reply.getheader("Content-Type", "").startswith("text/event-stream"):
-                frames = [line[5:].strip() for line in raw.splitlines() if line.startswith(b"data:")]
-                check(len(frames) == 1, "Unsupported MCP stream.")
-                raw = frames[0]
-            return raw
-        except TimeoutError as exc:
+                raise WikiOffline(f"Wiki HTTP {exc.code}. No retry.") from exc
+            raise ConfigError(f"Wiki HTTP {exc.code}. No retry.") from exc
+        except (TimeoutError, URLError) as exc:
             from .public_evidence import WikiOffline
-            raise WikiOffline("Wiki timeout. No retry.") from exc
-        finally:
-            conn.close()
+            reason = getattr(exc, "reason", exc)
+            label = "timeout" if isinstance(reason, TimeoutError) else "connection unavailable"
+            raise WikiOffline(f"Wiki {label}. No retry.") from exc
 
     def rpc(self, method, params, notify=False):
         message = dict(jsonrpc="2.0", method=method, params=params)
