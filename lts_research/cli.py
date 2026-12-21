@@ -25,6 +25,8 @@ def parser():
     dot_mode.commands(groups)
     from . import work_queue
     work_queue.commands(groups)
+    from . import source_cache
+    source_cache.commands(groups)
     from . import collector
     collector.commands(groups)
     from . import native
@@ -175,8 +177,11 @@ def main(argv=None):
             from .dot_mode import execute
             print(json.dumps(execute(args), sort_keys=True))
             return 0
-        if args.group == "queue":
-            from .work_queue import execute
+        if args.group in ("queue", "source-cache"):
+            if args.group == "source-cache":
+                from .source_cache import execute
+            else:
+                from .work_queue import execute
             sys.stdout.buffer.write(canonical(execute(args)) + b"\n")
             return 0
         if args.group == "prepare":

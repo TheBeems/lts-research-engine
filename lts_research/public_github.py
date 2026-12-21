@@ -2,12 +2,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import re
-import subprocess
 from time import monotonic
 from urllib.parse import quote
 
 from .config import ConfigError, check, parse
 from .github_evidence import authorize_read, github
+from .github_backoff import Cooldown, gh
 from .inventory_cache import PAGE, cached_inventory, changed_files, identities
 from .screen import sha
 from .verification import UPSTREAM, positive
@@ -29,20 +29,16 @@ QUERY = """query($cursor:String, $paths:Boolean!) {
 
 
 def request(*args, source=False):
-    try:
-        raw = subprocess.check_output(["gh", "api", "--hostname", "github.com", *args],
-                                      stderr=subprocess.DEVNULL, timeout=30)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise ConfigError("GitHub read failed. Inventory remains incomplete.") from exc
+    raw = gh(args)
     check(len(raw) <= (8_388_608 if source else 64_000_000), "Oversize GitHub response.")
     return raw.decode("utf8") if source else parse(raw)
 
 
-def connection(cursor, paths):
+def connection(cursor, paths, *, send=request):
     args = ["graphql", "-f", "query=" + QUERY, "-F", "paths=" + str(paths).lower()]
     if cursor:
         args += ["-f", "cursor=" + cursor]
-    result = request(*args)
+    result = send(*args)
     check(not result.get("errors"), "Incomplete GraphQL evidence.")
     repo = result["data"]["repository"]
     check(repo["nameWithOwner"] == UPSTREAM, "Wrong repository.")
@@ -51,13 +47,33 @@ def connection(cursor, paths):
 
 class PublicGitHub:
     def __init__(self, permissions, *, get=github, page=connection, metadata=request,
-                 cache_path=None, batch=identities, details=changed_files):
-        self.permissions, self.get, self.page, self.metadata = permissions, get, page, metadata
+                 cache_path=None, batch=identities, details=changed_files, cooldown=None, source_cache=None):
+        self.permissions, self.get = permissions, get
+        self.cooldown, self.source_cache, self._metadata = cooldown, source_cache, metadata
+        self.page = (lambda cursor, paths: connection(cursor, paths, send=self.metadata)) if page is connection else page
         self.cache_path, self.batch = cache_path, batch
         self.details = details
         self.cache = {}
         self.catalogue_blobs = {}
         self.deadline = monotonic() + 300
+
+    @classmethod
+    def for_project(cls, permissions, root):
+        from . import project
+        from .source_cache import DIRECTORY, SourceCache
+
+        return cls(permissions, cache_path=project.local(root, "workspace/public-pr-v1.sqlite"),
+                   cooldown=Cooldown(project.local(root, "workspace/github-wait-v1.sqlite")),
+                   source_cache=SourceCache(project.local(root, DIRECTORY)))
+
+    def remote(self, operation, *args, **kwargs):
+        self.authorize()
+        if self.cooldown:
+            return self.cooldown.call(operation, *args, **kwargs)
+        return operation(*args, **kwargs)
+
+    def metadata(self, *args, **kwargs):
+        return self.remote(self._metadata, *args, **kwargs)
 
     def authorize(self):
         if monotonic() >= self.deadline:
@@ -67,7 +83,7 @@ class PublicGitHub:
 
     def read(self, path, repository=UPSTREAM):
         self.authorize()
-        return parse(self.get(path, repository=repository))
+        return parse(self.remote(self.get, path, repository=repository))
 
     def revision(self):
         return sha(self.read("git/ref/heads/main")["object"]["sha"])
@@ -108,6 +124,8 @@ class PublicGitHub:
 
     @lru_cache(maxsize=2)
     def _tree(self, revision):
+        if self.source_cache and self.source_cache.pinned(revision):
+            return self.source_cache.tree(revision)
         root = sha(self.read("git/commits/"+revision)["tree"]["sha"])
         def walk(tree, recursive):
             self.authorize()
@@ -131,6 +149,10 @@ class PublicGitHub:
 
     def source(self, revision, path):
         self.authorize()
+        if self.source_cache and self.source_cache.pinned(revision):
+            blob = self._tree(revision).get(path)
+            check(blob, "Source absent from the pinned cache.")
+            return self.source_cache.source(blob)
         if path == "data/catalog.json" and revision in self.catalogue_blobs:
             blob = self.catalogue_blobs[revision]
             return self.metadata("--method", "GET", "-H", "Accept: application/vnd.github.raw+json",

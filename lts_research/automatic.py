@@ -166,7 +166,7 @@ class Automatic:
 
     def verify_main(self, current):
         with preconditions():
-            scope.validate(PublicGitHub(self.run["permissions"]), self.fork.revision, current,
+            scope.validate(PublicGitHub.for_project(self.run["permissions"], self.root), self.fork.revision, current,
                            self.row["id"].split("/")[1], self.paths, self.row["definitions"])
 
     def finish(self):
@@ -222,7 +222,7 @@ class Automatic:
         access = self.run["permissions"]
         packet = self.evidence["screen"]
         key, rev = self.row["id"], packet["main"]
-        github = PublicGitHub(access, cache_path=local(self.root, "workspace/public-pr-v1.sqlite"))
+        github = PublicGitHub.for_project(access, self.root)
         path = screen.contribution_path(key)
         pulls = github.pulls(rev, path=path)
         packet["inventories"][key].update(pulls=pulls, total=len(pulls), coverage=screen.problem_coverage(path))

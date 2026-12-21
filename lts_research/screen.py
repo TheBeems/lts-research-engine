@@ -173,7 +173,7 @@ def execute(args):
         from .github_evidence import refresh_inventory
         if "scope" in evidence["coverage"]:
             from .public_github import PublicGitHub
-            rows = PublicGitHub(run["permissions"]).pulls(graph.revision, path=evidence["path"])
+            rows = PublicGitHub.for_project(run["permissions"], args.project.resolve()).pulls(graph.revision, path=evidence["path"])
             evidence.update(total=len(rows), pulls=rows)
         else:
             refresh_inventory(run["permissions"], evidence)
