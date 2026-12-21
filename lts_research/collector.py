@@ -363,7 +363,7 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                   and type(details[key]["liveAgents"]) is int and details[key]["liveAgents"] >= 0,
                   "Desk problem and proof path disagree.")
             if (details[key]["solution"] is not None or any(details[key].get(field) for field in
-                    ("pending", "solved", "flagged", "misstated", "editorialHold"))):
+                    ("pending", "solved", "flagged", "misstated", "editorialHold", "blocked", "claimed", "liveAgents"))):
                 desk["matches"].append({"source": "live problem state"})
             if root_board:
                 original = root_board.result()
@@ -439,7 +439,9 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
 
 def commands(groups):
     cmd = groups.add_parser("prepare", help="collect pinned public research evidence without starting a session")
-    cmd.add_argument("--target", help="exact upstream ID or target path")
+    choice = cmd.add_mutually_exclusive_group()
+    choice.add_argument("--target", help="exact upstream ID or target path")
+    choice.add_argument("--from-queue", action="store_true", help="recheck the short live-discovered list first")
     cmd.add_argument("--subject", choices=("math", "physics", "biology"))
     cmd.add_argument("--origin", choices=("original", "wiki-frontier", "wiki-reuse"), default="original",
                      help="provenance of an assigned target")
@@ -453,5 +455,14 @@ def execute(args):
     check(args.target or args.origin == "original", "Specify the exact Wiki assignment.")
     root = project.project_root(args.project or Path.cwd())
     with Store(project.settings(root)) as db:
-        return prepare(root, db.bind({}), target=args.target, subject=subject_for(args.subject, args.target),
-                       origin=args.origin)
+        run = db.bind({})
+    if args.from_queue:
+        from .work_queue import next_candidate
+        check(args.origin == "original" and args.subject in (None, "math"), "Use the queue for mathematics only.")
+        onboarding.require_closed(root)
+        public = PublicEvidence(run["permissions"])
+        choice = next_candidate(root, public)
+        if choice["status"] != "candidate":
+            return dict(status="blocked", reason="No available shortlisted candidate.", queue=choice)
+        return prepare(root, run, target=choice["candidate"]["id"], public=public)
+    return prepare(root, run, target=args.target, subject=subject_for(args.subject, args.target), origin=args.origin)
