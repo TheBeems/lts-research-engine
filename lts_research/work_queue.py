@@ -81,7 +81,8 @@ def save(root, rows):
                    "source TEXT NOT NULL, revision TEXT, observed_at INTEGER NOT NULL)")
         db.executemany("INSERT INTO queue VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
                        "difficulty=excluded.difficulty, source=excluded.source, revision=excluded.revision, "
-                       "observed_at=excluded.observed_at WHERE excluded.observed_at>=queue.observed_at", rows)
+                       "observed_at=excluded.observed_at WHERE excluded.observed_at>=queue.observed_at "
+                       "AND (queue.source!='exact' OR excluded.source='exact')", rows)
         db.execute("DELETE FROM queue WHERE id NOT IN (SELECT id FROM queue ORDER BY "
                    "source='exact' DESC, difficulty, observed_at DESC, id LIMIT ?)", (LIMIT,))
 

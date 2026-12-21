@@ -94,6 +94,21 @@ class WorkQueue(unittest.TestCase):
         q.drop(self.root, node)
         self.assertEqual([item["id"] for item in q.read(self.root)], ["b"])
 
+    def test_live_refresh_cannot_evict_a_manually_added_candidate(self):
+        node = "arxiv-2509.13432.R1.H2.R1.H2"
+        q.save(self.root, [(node, None, "exact", None, 1)])
+        first = Public([listing(f"easier{i:02}", i) for i in range(q.LIMIT-1)] +
+                       [listing(node, 99)])
+        q.save(self.root, q.candidates(first, "open", 0, 2))
+        q.save(self.root, q.candidates(Public([listing("another", 0)]), "open", 0, 3))
+        rows = q.read(self.root)
+        self.assertEqual(len(rows), q.LIMIT)
+        self.assertEqual(rows[0], dict(id=node, difficulty=None, source="exact",
+                                      revision=None, observed_at=1))
+        source = Public(**{node: live(node)})
+        self.assertEqual(q.next_candidate(self.root, source)["candidate"]["id"], node)
+        self.assertEqual(len(source.calls), 1)
+
     def test_desk_proxy_keeps_the_request_public_and_never_retries_http_errors(self):
         with patch("lts_research.public_evidence.build_opener") as build:
             open_request = build.return_value.open
