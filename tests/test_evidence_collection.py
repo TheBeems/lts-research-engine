@@ -428,3 +428,72 @@ class Collection(unittest.TestCase):
         source = PublicEvidence(self.run_data["permissions"], read, interval=0)
         self.assertEqual(source.problem("example")["steps"], [{"id": "stepA"}, {"id": "stepB"}])
         self.assertEqual(requests[1], "/api/problems/example?steps_offset=1")
+
+
+class ExactDeskLeaf(unittest.TestCase):
+    setUp = Collection.setUp
+    collect = Collection.collect
+    def test_exact_extra_leaf_binds_desk_and_git_without_wiki(self):
+        result = self.collect(self.desk(), self.pinned(), target=self.key, stage=False)
+        self.assertEqual(result["status"], "prepared")
+        binding = result["publicEvidence"]["declarationBinding"]
+        self.assertEqual((binding["path"], binding["declaration"], binding["node"]),
+                         (self.reduction, "OMA.R_sample_R1.H2", "sample.R1.H2"))
+        self.assertTrue(result["publicEvidence"]["wikiUnavailable"])
+        self.assertFalse(result["packet"]["inventories"][self.key]["coverage"]["exhaustive"])
+        self.assertIn("extra/sample/R1/H1", result["obligations"])
+        self.assertFalse(self.dest.exists())
+
+    def test_mismatch_never_stages(self):
+        for field, bad in [("parent", "other"), ("reduction", "sample.R2"),
+                           ("module", "Other"), ("proofFile", "proofs/other.lean"),
+                           ("statement", "False"), ("skeleton", self.skeleton.replace(".H2", ".H1"))]:
+            with self.subTest(field=field), self.assertRaisesRegex(ConfigError, "Live LTS"):
+                self.collect(self.desk(**{field: bad}), self.pinned(), target=self.key)
+            self.assertFalse(self.dest.exists())
+
+    def test_existing_proof_and_refuted_step_remain_blocked(self):
+        for github, public in [(self.pinned(proved=True), self.desk()),
+                               (self.pinned(), self.desk(refuted=True))]:
+            result = self.collect(public, github, target=self.key, stage=False)
+            self.assertEqual(result["status"], "blocked")
+
+    def test_corrupt_blob_and_ambiguous_scope_refuse(self):
+        for source, corrupted, reason in [
+                (self.source, True, "pinned Git blob"),
+                (self.source.replace("def H2", "end OMA.R_sample_R1\ndef H2"), False, "namespace"),
+                (self.source.replace("def H2", "def H1 : Prop := True\ndef H2"), False, "hypothesis boundary")]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ConfigError, reason):
+                self.collect(self.desk(), self.pinned(source=source, corrupt=corrupted), target=self.key)
+
+    key = "extra/sample/R1/H2"
+    reduction = "reductions/sample.R1.lean"
+    source = REDUCTION_SOURCE.replace("R_example_R1", "R_sample_R1")
+    skeleton = "import OMAReductions.R_sample_R1\n\ntheorem OMA.solution : OMA.R_sample_R1.H2 := by\n  sorry"
+
+    def pinned(self, source=None, proved=False, corrupt=False):
+        from hashlib import sha1
+        parent = GitHub()
+        files = {"statements/sample.lean":
+                 "namespace OMA.S_sample\ntheorem main : True := by trivial\nend OMA.S_sample\n",
+                 self.reduction: source or self.source}
+        if proved:
+            files["proofs/sample.R1.H2.lean"] = "theorem main : True := by trivial"
+        def oid(content):
+            raw = content.encode("utf8")
+            return sha1(b"blob "+str(len(raw)).encode()+b"\x00"+raw).hexdigest()
+        parent.tree = lambda rev: {k: "0"*40 if corrupt and k == self.reduction else oid(v)
+                                   for k, v in files.items()}
+        parent.source = lambda rev, path: files[path]
+        return parent
+
+    def desk(self, **override):
+        public = Sources()
+        public.revision = unittest.mock.Mock(side_effect=collector.WikiOffline("index unavailable"))
+        public.board = lambda node, rev: dict(revision=rev, complete=True, matches=[], notes=[])
+        step = dict(id="sample.R1.H2", proofFile="proofs/sample.R1.H2.lean", kind="step",
+                    parent="sample", reduction="sample.R1", module="OMAReductions.R_sample_R1",
+                    solution=None, liveAgents=0, solved=False, refuted=False, blocked=False,
+                    statement="True", skeleton=self.skeleton) | override
+        public.problem = lambda node: step
+        return public

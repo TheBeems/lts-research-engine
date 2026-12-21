@@ -1,5 +1,6 @@
 """Normalize rooted declarations and their exact pinned reduction files."""
 import re
+from hashlib import sha1
 
 from .catalogue import Catalogue
 from .config import check, parse
@@ -23,7 +24,7 @@ def pinned_statements(code):
     bodies = {}
     for header, following in zip(headers, headers[1:] + [main]):
         check(header.end() < following.start() and
-              not DECLARATION.search(code, header.end(), following.start()),
+              header[1] not in bodies and not DECLARATION.search(code, header.end(), following.start()),
               "Ambiguous pinned hypothesis boundary.")
         bodies[header[1]] = text(code[header.end():following.start()].strip())
     # Preserve binders. Only the registered proof and placeholder forms are supported.
@@ -131,21 +132,110 @@ def pinned_url(revision, path):
     return f"https://github.com/{UPSTREAM}/blob/{revision}/{path}"
 
 
-def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit, atlas_nodes):
+def _registry_namespace(path, node, code):
+    """Accept only the registered namespace convention, not arbitrary Lean syntax."""
+    kind = "R" if path.startswith("reductions/") else "S"
+    name = "OMA." + kind + "_" + re.sub(r"[^A-Za-z0-9_]", "_", node)
+    names = list(re.finditer(r"^namespace[ \t]+([^\n]+)", code, re.M))
+    ends = list(re.finditer(r"^end(?:[ \t]+([^\n]*))?[ \t]*$", code, re.M))
+    signatures = [*MAIN.finditer(code), *HYP.finditer(code)]
+    check(len(names) == len(ends) == 1 and names[0][1].strip() == name
+          and (ends[0][1] or "").strip() == name and signatures
+          and all(names[0].end() < m.start() < ends[0].start() for m in signatures),
+          "Unsupported or ambiguous namespace in the pinned registry.")
+    check(not re.search(r"^[ \t]+(?:namespace|end)[ \t]", code, re.M)
+          and not re.search(r"^[ \t]*(?:mutual|section|macro|elab|syntax)\b", code, re.M)
+          and not any("\n" in m[0] for m in re.finditer(r'"(?:\\.|[^"\\])*"|«[^»]*»', code, re.S)),
+          "Unsupported declaration scope in the pinned registry.")
+    return name
+
+
+def _layout(value):
+    # Keep the contents of Lean quoted tokens unchanged; ignore only formatting.
+    parts = re.split(r'("(?:\\.|[^"\\])*"|«[^»]*»)', text(value), flags=re.S)
+    return [part if i % 2 else re.sub(r"\s+", " ", part)
+            for i, part in enumerate(parts)]
+
+
+def checked_registry_blob(source, expected):
+    raw = text(source).encode("utf8")
+    blob = sha1(b"blob " + str(len(raw)).encode() + b"\x00" + raw).hexdigest()
+    check(blob == expected, "Source bytes disagree with the pinned Git blob.")
+    return source
+
+
+def verify_desk_declaration(problem, node, path, code):
+    """Cross-check registration, qualified declaration and source text."""
+    reduction, hyp = node.rsplit(".", 1)
+    parent = reduction.rsplit(".", 1)[0]
+    module = "OMAReductions.R_" + re.sub(r"[^A-Za-z0-9_]", "_", reduction)
+    check(re.fullmatch(r"H[1-4]", hyp) and path == f"reductions/{reduction}.lean"
+          and problem.get("kind") == "step" and problem.get("id") == node
+          and problem.get("parent") == parent and problem.get("reduction") == reduction
+          and problem.get("module") == module and problem.get("proofFile") == f"proofs/{node}.lean"
+          and all(type(problem.get(k)) is bool for k in ("solved", "refuted", "blocked")),
+          "Live LTS step does not match the pinned reduction identity.")
+    declaration = _registry_namespace(path, reduction, code) + "." + hyp
+    statements = pinned_statements(code)
+    check(hyp in statements, "Exact hypothesis missing from the pinned reduction.")
+    statement = statements[hyp]
+    source = uncomment(text(problem.get("skeleton")))
+    bindings = re.findall(r"(?m)^theorem OMA\.solution[ \t]*:[ \t]*(\S+)[ \t]*:=", source)
+    imports = re.findall(r"(?m)^import[ \t]+(\S+)[ \t]*$", source)
+    check(bindings == [declaration] and imports == [module]
+          and _layout(text(problem.get("statement")).strip()) == _layout(statement.strip()),
+          "Live LTS hypothesis text or skeleton disagrees with the pinned declaration.")
+    return declaration, statement
+
+
+def desk_bound_extra(github, revision, blobs, known, root, node, problem):
+    """Bind an exact public LTS step to one hypothesis and blob on pinned main."""
+    check(root not in known.index and node != root, "An exact extra step is required.")
+    reduction = node.rsplit(".", 1)[0]
+    path = "reductions/" + reduction + ".lean"
+    check(path in blobs, "Reduction missing from the pinned tree.")
+    sources = {}
+
+    def read(rev, p):
+        if p not in sources:
+            sources[p] = checked_registry_blob(github.source(rev, p), blobs[p])
+        return sources[p]
+
+    declaration, statement = verify_desk_declaration(problem, node, path, uncomment(read(revision, path)))
+    # Use the same complete pinned tree and proof-file status checks as Wiki-backed collection.
+    rows, contexts = tree_rows(github, revision, blobs, known, root, None, None, None, set(),
+                               read=read)
+    key = key_for(root, node, known)
+    check(key in rows and rows[key]["declaration"] == declaration and rows[key]["statement"] == statement,
+          "Exact hypothesis missing from the pinned reduction tree.")
+    return rows, contexts, dict(source="lts-desk-and-pinned-git", revision=revision, path=path,
+                               blob=blobs[path], declaration=declaration, node=node)
+
+
+def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit, atlas_nodes, *, read=None):
     expected = {path for path in blobs if re.fullmatch(
         r"(?:proofs|reductions|statements)/" + re.escape(root) + STEP + r"(?:\.R[1-9][0-9]*)?\.lean", path)}
-    files = {f["path"]: f for f in dossier["files"]
-             if f["dir"] in ("proofs", "reductions", "statements")}
-    check(expected.issubset(files) and all(f["path"] in expected and f["skipped"] == 0 for f in files.values()),
-          "Wiki and pinned upstream tree disagree or contain skipped files.")
+    registered = dossier is None
+    read = read or github.source
+    if registered:
+        check(sum(p.startswith("reductions/") for p in expected) <= 24,
+              "Exact desk fallback exceeds the bounded reduction tree.")
+    files = {}
     decls = {}
-    for decl in dossier["decls"]:
-        decls.setdefault(decl["file"], []).append(decl)
+    if not registered:
+        files = {f["path"]: f for f in dossier["files"]
+                 if f["dir"] in ("proofs", "reductions", "statements")}
+        check(expected.issubset(files) and all(f["path"] in expected and f["skipped"] == 0 for f in files.values()),
+              "Wiki and pinned upstream tree disagree or contain skipped files.")
+        for decl in dossier["decls"]:
+            decls.setdefault(decl["file"], []).append(decl)
 
-    def declaration(path, suffix):
+    def declaration(path, suffix, node, code):
+        if registered:
+            return _registry_namespace(path, node, code) + "." + suffix
         hits = [d for d in decls.get(path, []) if d["name"].rsplit(".", 1)[-1] == suffix]
         check(len(hits) == 1, "Missing or ambiguous declaration in pinned file.")
-        return hits[0]
+        return hits[0]["name"]
 
     rows, contexts = {}, {}
 
@@ -168,26 +258,27 @@ def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit
     else:
         path = f"statements/{root}.lean"
         check(path in expected, "Original statement absent from pinned main.")
-        source = github.source(revision, path)
-        decl = declaration(path, "main")
-        statement = pinned_statements(uncomment(source))["main"]
-        add(root, decl["name"], statement, source, pinned_url(revision, path), "open", dict(path=path))
+        source = read(revision, path)
+        code = uncomment(source)
+        decl = declaration(path, "main", root, code)
+        statement = pinned_statements(code)["main"]
+        add(root, decl, statement, source, pinned_url(revision, path), "open", dict(path=path))
 
     for path in sorted(p for p in expected if p.startswith("reductions/")):
         node = exact(path.removeprefix("reductions/").removesuffix(".lean"))
-        check(files[path]["node"] == node and re.fullmatch(re.escape(root) + STEP + r"\.R[1-9][0-9]*", node),
+        check((registered or files[path]["node"] == node) and re.fullmatch(re.escape(root) + STEP + r"\.R[1-9][0-9]*", node),
               "Malformed reduction path.")
-        source = github.source(revision, path)
+        source = read(revision, path)
         code = uncomment(source)
         hypotheses = HYP.findall(code)
         check(hypotheses == ["H"+str(i) for i in range(1, len(hypotheses)+1)] and 2 <= len(hypotheses) <= 4
               and re.search(r"^theorem\s+main\b", code, re.M), "Unexpected registered reduction shape.")
-        conclusion = declaration(path, "main")
+        conclusion = declaration(path, "main", node, code)
         statements = pinned_statements(code)
-        add(node, conclusion["name"], statements["main"], source, pinned_url(revision, path), "reduced")
+        add(node, conclusion, statements["main"], source, pinned_url(revision, path), "reduced")
         for hyp in hypotheses:
-            decl = declaration(path, hyp)
-            add(node+"."+hyp, decl["name"], statements[hyp], source, pinned_url(revision, path), "open")
+            decl = declaration(path, hyp, node, code)
+            add(node+"."+hyp, decl, statements[hyp], source, pinned_url(revision, path), "open")
 
     for key, row in rows.items():
         node = ".".join(key.split("/")[1:])
@@ -198,6 +289,8 @@ def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit
         if f"proofs/{node}.lean" in expected:
             row["status"] = "proved"
     root_row = rows[key_for(root, root, known)]
+    if frontier is None:
+        return rows, contexts
     if frontier["disproved"]:
         root_row["status"] = "refuted"
     elif frontier["settled"]:

@@ -241,6 +241,10 @@ class PublicEvidence:
     def problem(self, problem):
         path = "/api/problems/" + quote(problem, safe="")
         value = self.json(DESK, path)
+        if (value.get("kind") == "step" and value.get("id") == problem
+                and not any(k in value for k in ("stepsTotal", "steps", "steps_next"))):
+            # The official step endpoint describes the exact leaf, not a paged subtree.
+            return value
         total, steps = value["stepsTotal"], value["steps"]
         check(value["id"] == problem and type(total) is int and 0 <= total <= 10_000
               and isinstance(steps, list), "Incomplete original problem response.")

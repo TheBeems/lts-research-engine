@@ -46,3 +46,13 @@ nonce-bound and removed after their reply or timeout. The existing cooldown
 applies to the connector path as well. This route is read-only and limited to
 exact mathematics preparation. It does not turn a partial connector result
 into a publishable result.
+
+### Exact registered steps when the Wiki is unavailable
+
+For an explicit registered extra step, preparation can bind the official LTS
+step ID, parent, reduction, module, statement and proof skeleton to the exact
+qualified hypothesis in a reduction at the pinned upstream revision. It
+checks the source bytes against the Git tree and still validates the complete
+registered reduction tree, the current desk state, and PR overlap. This does
+not extrapolate to unassigned discovery or relax the requirements for
+submission or Lean verification. Ambiguity or mismatches stop preparation.

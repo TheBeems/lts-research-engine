@@ -8,7 +8,7 @@ import re
 from time import time
 
 from . import scope, intake, managed, onboarding, project, screen, statements
-from .collection_targets import catalogue, exact_extra_catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
+from .collection_targets import catalogue, desk_bound_extra, exact_extra_catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
 from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
 from .ledger import digest
@@ -326,7 +326,7 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         return dict(status="blocked", target=None, revision=revision, rejected=[], reason="No eligible proof candidates.")
     rows, assumptions, frontiers, details, records, rejected = {}, {}, {}, {}, {}, []
     selected = None
-    desk_only = set()
+    desk_only, desk_bindings = set(), {}
     order = [key_for(r, n, known) for r, n in ranked[:limit]]
     atlas_nodes = {item["node"] for item in atlas}
     for (root_id, node), key in zip(ranked[:limit], order):
@@ -346,27 +346,35 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                 except (WikiOffline, OSError):
                     # tree_rows still verifies the *complete* pinned tree. Only a
                     # simple catalogue root can be reconstructed without Wiki declarations.
-                    if root_id not in known.index or node != root_id:
-                        raise
                     desk_only.add(root_id)
-                    files = dict(files=[], decls=[])
-                    leaves = dict(settled=False, disproved=False, leaves=[])
-                additions, scopes = tree_rows(github, revision, blobs, known, root_id, files,
-                                              leaves, fc_commit, atlas_nodes)
+                    if target and target.startswith("extra/") and root_id not in known.index and node != root_id:
+                        details[key] = public.problem(node)
+                        additions, scopes, desk_bindings[key] = desk_bound_extra(
+                            github, revision, blobs, known, root_id, node, details[key])
+                        leaves = dict(leaves=[])  # No Wiki claims are inferred.
+                    elif root_id in known.index and node == root_id:
+                        files = dict(files=[], decls=[])
+                        leaves = dict(settled=False, disproved=False, leaves=[])
+                    else:
+                        raise
+                if key not in desk_bindings:
+                    additions, scopes = tree_rows(github, revision, blobs, known, root_id, files,
+                                                  leaves, fc_commit, atlas_nodes)
                 frontiers[root_id] = leaves
                 rows.update(additions)
                 assumptions.update(scopes)
             check(key in rows, "Exact declaration absent from pinned source.")
             board = pool.submit(public.board, node, revision)
-            problem = pool.submit(public.problem, node)
+            problem = pool.submit(public.problem, node) if key not in desk_bindings else None
             root_board = pool.submit(public.board, root_id, revision) if root_id != node else None
             desk = board.result()
-            details[key] = problem.result()
+            if problem is not None:
+                details[key] = problem.result()
             check(details[key]["id"] == node and details[key]["proofFile"] == screen.proof_path(key)
                   and type(details[key]["liveAgents"]) is int and details[key]["liveAgents"] >= 0,
                   "Desk problem and proof path disagree.")
             if (details[key]["solution"] is not None or any(details[key].get(field) for field in
-                    ("pending", "solved", "flagged", "misstated", "editorialHold", "blocked", "claimed", "liveAgents"))):
+                    ("pending", "solved", "refuted", "flagged", "misstated", "editorialHold", "blocked", "claimed", "liveAgents"))):
                 desk["matches"].append({"source": "live problem state"})
             if root_board:
                 original = root_board.result()
@@ -424,6 +432,8 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         rejected.append(dict(target=selected, reasons=[reason]))
         return dict(status="blocked", target=selected, revision=revision, rejected=rejected, reason=reason)
     context["problem"] = details[selected]
+    if selected in desk_bindings:
+        context["declarationBinding"] = desk_bindings[selected]
     packet["candidateOrder"] = list(records)
     packet["poolSize"] = len(ranked)
     prior = local_prior(root, run, graph, packet, selected)
