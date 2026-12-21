@@ -135,7 +135,8 @@ def roster(run, observations, observed, active, tokens, *, periodic=False):
     reviewer = workers.get("proof_reviewer")
     startup = reviewer["startup"]["effectiveTokens"] if reviewer else None
     review_min = startup + 500 if startup is not None else None
-    pool = tokens // 5 if tokens is not None else None
+    share = 1 if periodic else 5
+    pool = tokens // share if tokens is not None else None
     tracked = []
     if active:
         if not active.get("transportLost"):
@@ -150,8 +151,9 @@ def roster(run, observations, observed, active, tokens, *, periodic=False):
                          advertisedLimit=advertised_limit, effectiveLimit=policy_limit, verifiedLimit=None, isolatedLeadLimit=1,
                          sessionLimit=active["limit"] if active else None, trackedActiveRoles=tracked,
                          trackedActiveAgents=len(tracked), liveActiveAgents=None), dict(
-        policyEligible=bool(reviewer and reviewer["policyEligible"]), workTokens=500,
-        minimumReservation=review_min, minimumRoundTokens=review_min * 5 if review_min is not None else None,
+        policyEligible=bool(reviewer and reviewer["policyEligible"]), workTokens=None if periodic else 500,
+        minimumReservation=None if periodic else review_min,
+        minimumRoundTokens=review_min * share if review_min is not None else None,
         effectivePool=pool, fits=bool(reviewer and reviewer["policyEligible"] and
                                      (periodic if pool is None else pool >= review_min)))
 
@@ -182,6 +184,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
             "Confirm periodic Research only or Autonomous including new statements once after the trial.")
     workers, concurrency, review = roster(run, observations, observed, active, effective["tokens"], periodic=periodic)
     data["delegation"]["review500Fits"] = review["fits"]
+    data["delegation"]["sharedBudget"] = periodic
     archive_blocked = data["privateAutoPR"] and not archive_authorized
     if archive_blocked:
         add("archive-authority", "blocked", "This assignment lacks authority for the configured private PR.",
@@ -212,7 +215,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
         balance_check["action"] = ("Wait for the weekly reset and probe again." if remaining <= effective["reserve"]
                                    else "Wait for the exhausted window to reset and probe again.")
     if review["policyEligible"] and effective["tokens"] is not None and not review["fits"]:
-        add("review-budget", "warning", "Independent review example exceeds its protected token pool.",
+        add("review-budget", "warning", "Independent review estimate exceeds available tokens.",
             "Use a lead-only first test and report independent review as pending.")
     if catalogue == "absent":
         add("catalogue", "warning", "No local catalogue is installed.", "Use the authorized discovery route.")
@@ -310,8 +313,10 @@ def render(data):
     lines += [f"Concurrency  saved {c['savedLimit']}, effective policy {c['effectiveLimit']}, "
                     f"catalogue {value(c['advertisedLimit'])}, verified limit {value(c['verifiedLimit'])}, "
                     f"tracked active {c['trackedActiveAgents']}, live active {value(c['liveActiveAgents'])}",
-                    f"Independent review  {r['workTokens']} work tokens, minimum reservation {value(r['minimumReservation'])}, "
-                    f"pool {'uncapped' if uncapped else value(r['effectivePool'])}, fits {value(r['fits'])}",
+                    (f"Independent review  shared round budget, no individual cap, fits {value(r['fits'])}"
+                     if data["budgetControl"] == "periodic" else
+                     f"Independent review  {r['workTokens']} work tokens, minimum reservation {value(r['minimumReservation'])}, "
+                     f"pool {value(r['effectivePool'])}, fits {value(r['fits'])}"),
                     f"Host  configuration {h['configuration']}, catalogue {h['catalogue']}, "
                     f"weekly remaining {percentage}, runtime verification pending",
                     f"Vault {data['vault']['status']} ({data['vault']['access']}), local catalogue {data['localCatalogue']}",

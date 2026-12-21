@@ -22,6 +22,23 @@ def status(root):
         return data
 
 
+def recent_targets(root, now):
+    """Keep recent periodic discoveries out of new automatic windows, including recovered sessions."""
+    path = project.local(root, "vault/sessions.sqlite")
+    if not path.exists() or not path.stat().st_size:
+        return set()
+    targets = set()
+    with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True)) as db:
+        for (raw,) in db.execute("SELECT data FROM research_sessions ORDER BY rowid DESC"):
+            state = parse(raw)
+            if state.get("closed") and state.get("end", now) <= now - 86400:
+                break
+            if (state.get("periodic") and state.get("closed") and state.get("discovery")
+                    and state.get("target")):
+                targets.add(state["target"])
+    return targets
+
+
 def require_owner(root, request=None):
     current = status(root)
     if current and current["status"] != "closed":
@@ -64,6 +81,7 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
                   budget=tokens, remaining=tokens, completed=[], inFlight=False)
     owner = dict(request=request, deadline=record["deadline"], continuous=continuous)
     confirmation = project.local(root, ".lts/confirmation.json").read_bytes()
+    skipped = recent_targets(root, time()) if continuous else set()
     from .followup import background
     watch = continuous and route["delivery"] == "autonomous"
     with closing(sqlite3.connect(project.local(root, "vault/campaigns.sqlite"))) as db, background(
@@ -79,8 +97,6 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
         def save():
             with db:
                 db.execute("UPDATE campaigns SET data=? WHERE id=?", (canonical(record), request))
-
-        skipped = set()
 
         def observe(event):
             if continuous:

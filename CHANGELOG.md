@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Remove individual token and time budgets from periodic Codex rounds. Keep the shared limits, usage accounting and review requirement. Skip recent automatic targets for 24 hours, avoid late specialist starts and keep incomplete notes out of publication review.
+
 - Preserve Unicode progress on Windows and support explicit local retirement of expired, fully metered discovery. Ignore paired guide version metadata while retaining instruction checks.
 - Follow exact individual PRs during continuous Autonomous work, recognize narrowly scoped pathless rejections, and keep landing, verification, credit and points separate. Add an explicit read-only LTS receipt check.
 

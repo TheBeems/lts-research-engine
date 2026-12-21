@@ -91,6 +91,12 @@ This integration is tested with a synthetic host. There is no verified included-
 
 The built-in route requires GitHub CLI access to a writable fork and reviewed workflow triggers or disabled fork Actions. A metered independent review of the exact local bytes allows periodic Autonomous delivery while private archiving proceeds separately. Manual handoff and enforcing hosts retain the configured archive check. Use `delivery attempts` for Wiki, lease and PR recovery. Neither mode enables batch PRs, held Wiki delivery, local Lean or paid credits. See the [delivery decision](docs/decisions/0011-delivery.md) and [periodic update](docs/decisions/0016-timed-research.md).
 
+### Shared periodic limits
+
+The lead and specialists share the work deadline, weekly reserve and any optional gross token ceiling. No periodic agent has a separate token or time budget. The controller retains the last 10% of the round for closeout. It checks that at least 270 seconds of work time remain before starting an optional specialist and 120 before starting an independent reviewer. These are admission checks. A task can use the remaining work window. The separate enforcing-host interface retains its reservation contract.
+
+Continuous discovery skips targets selected by closed periodic discovery sessions during the preceding 24 hours, including reconciled interruptions. Assign an exact target to revisit it sooner. Incomplete screening notes remain in the private report. Automatic publication review requires a statically eligible proof or a complete statement candidate. Independent approval of the exact bytes remains mandatory for delivery. See the [round budget decision](docs/decisions/0018-shared-round.md).
+
 ## Several rounds
 
 An ordinary start means one round. To authorize several discovery rounds, specify the count, overall time and weekly reserve. For periodic Codex, an aggregate campaign cap is optional. The trusted controller calls `campaign.run` with these values and one unique request ID. Each round respects the stricter project limits, at most 60 minutes and the same account window. Previous targets are excluded. A submission, exhausted allowance or incomplete accounting stops the sequence.

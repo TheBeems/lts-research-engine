@@ -70,6 +70,9 @@ GUIDED = {
     ".agents/skills/lts-research/SKILL.md": "22bc0de8d616d1bb94b42f1fc833da2dfc494fdf5c730a5631af9b1ada6905d2",
     ".agents/skills/lts-install/SKILL.md": "ca57ed39c76e5db3dbcf93f6816b58d3f7c1254407afd3703cb6e4f1a64258e8",
 }
+BEFORE_SHARED_BUDGET = {
+    ".agents/skills/lts-research/SKILL.md": "2c9458bcb74b3ff307fab7836468474b6a10e759f5662f255357000a828d5818",
+}
 BEFORE_VERDICT_FOLLOWUP = {
     ".agents/skills/lts-certificate-design/SKILL.md": "98d4921dc063d29ae4edf9be8c15659ce0c1c88cb5874e5046385afdcde553dd",
     ".agents/skills/lts-countercheck/SKILL.md": "fa99af71c5c48cfb9623f7a651d5dacffb8228642bdf4a5d043972a65c8efb39",
@@ -236,7 +239,8 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and connected) or any(
             name in table and before == table[name] for table in (
-                OLD, PREVIOUS, BEFORE_VERDICT_FOLLOWUP, GUIDED, BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
+                OLD, PREVIOUS, BEFORE_SHARED_BUDGET, BEFORE_VERDICT_FOLLOWUP, GUIDED,
+                BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
                 BEFORE_MIXED_DISCOVERY, BEFORE_STATEMENTS, BEFORE_OPTIONAL_CAP,
                 BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,
                 BEFORE_11C, BEFORE_11A, BEFORE_11B))

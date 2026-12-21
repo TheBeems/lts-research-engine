@@ -73,6 +73,7 @@ class Continuity(unittest.TestCase):
         self.assertEqual(campaign.status(root)["interrupted"]["gross"], 7)
         self.assertIsNone(onboarding.last(root)["closing"])
         self.assertIn("archiveKey", onboarding.last(root))
+        self.assertEqual(campaign.recent_targets(root, time()), {"catalogue/example"})
         with self.assertRaises(ConfigError):
             campaign.recover_discovery(root, "r", "s", apply=True)
 
