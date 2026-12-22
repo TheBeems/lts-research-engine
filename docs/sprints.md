@@ -20,6 +20,7 @@
 | 11N | [Continuity and verdict follow-up](decisions/0017-verdict-followup.md) for periodic work | Synthetic interruption, PR artifacts and site receipts |
 | 11O | [Shared round controls](decisions/0018-shared-round.md), recent target exclusions and selective review | Synthetic periodic work, gross limits, restart and timing boundaries |
 | 11P | [Verified private round merges](decisions/0019-round-merges.md) with cache reconciliation | Synthetic conflicts, lost replies and explicit index recovery |
+| 11Q | [Agent-led discovery and private learning](decisions/0020-agent-discovery.md) | Simulated leads, source failures, timed campaigns and approval |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 

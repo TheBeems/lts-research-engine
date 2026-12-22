@@ -59,7 +59,9 @@ def commands(groups):
                                 help="restrict periodic discovery to new mathematics statements")
         cmd.add_argument("--text", action="store_true", help="readable checklist")
         cmd.add_argument("--tokens", type=int, help="lower this round's aggregate ceiling")
-        cmd.add_argument("--seconds", type=int, help="shorter deadline for this round")
+        cmd.add_argument("--seconds", type=int, help="round limit or total continuous duration")
+        cmd.add_argument("--continuous", action="store_true",
+                         help="keep selecting fresh problems under one shared periodic budget")
         cmd.add_argument("--reserve", type=float, help="raise this round's weekly floor")
         cmd.add_argument("--archive-authorized", action="store_true", help="authorize the configured private round PR and merge policy")
         if name == "ready":
@@ -67,8 +69,6 @@ def commands(groups):
             cmd.add_argument("--operation", choices=("research", "inspection"), default="research")
             cmd.add_argument("--require-ready", action="store_true", help="exit 2 unless the selected operation is verified")
         if name == "start":
-            cmd.add_argument("--continuous", action="store_true",
-                             help="keep selecting fresh problems under one shared periodic budget")
             host = cmd.add_mutually_exclusive_group()
             host.add_argument("--auto", action="store_true", help="check the engine-owned controller before dispatch")
             host.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
@@ -230,15 +230,20 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
     return result
 
 
-def effective_policy(saved, changes):
+def effective_policy(saved, changes, *, continuous=False):
+    requested = changes.get("seconds", saved["seconds"])
+    if continuous:
+        check(type(requested) is int and 0 < requested <= 2**31-1, "Invalid campaign duration.")
+        changes = changes | dict(seconds=min(requested, saved["seconds"]))
     limits = setup.validate(saved | changes)
     return saved | dict(tokens=setup.token_limit(saved["tokens"], limits["tokens"]),
-                        seconds=min(saved["seconds"], limits["seconds"]),
+                        seconds=(requested if continuous and saved["seconds"] == setup.DEFAULT["seconds"]
+                                 else min(saved["seconds"], limits["seconds"])),
                         reserve=max(saved["reserve"], limits["reserve"]))
 
 
-def apply_limits(data, changes):
-    p = data["policy"] = effective_policy(data["policy"], changes)
+def apply_limits(data, changes, *, continuous=False):
+    p = data["policy"] = effective_policy(data["policy"], changes, continuous=continuous)
     if p["tokens"] is not None:
         share = 1 if data["delegation"].get("sharedBudget") else 5
         data["delegation"]["review500Fits"] &= p["tokens"]//share >= data["delegation"]["startupFloor"]+500
@@ -329,7 +334,7 @@ def execute(args):
         if group == "ready":
             from .readiness import render
             data = describe(root, db, subject, args.target, readiness_options=dict(
-                effective=effective_policy(setup.policy(root), changes), assignment=changes,
+                effective=effective_policy(setup.policy(root), changes, continuous=args.continuous), assignment=changes,
                 probe=args.probe, archive_authorized=args.archive_authorized, operation=args.operation))
             if args.text:
                 print(render(data))
@@ -338,7 +343,7 @@ def execute(args):
             default_blocked = data["legacyBlocked"] if args.operation == "research" else data["status"] == "blocked"
             return 2 if default_blocked or (args.require_ready and data["status"] != "ready") else 0
         data = describe(root, db, subject, args.target, auto=args.auto)
-        apply_limits(data, changes)
+        apply_limits(data, changes, continuous=args.continuous)
         if args.continuous:
             from uuid import uuid4
             from . import campaign

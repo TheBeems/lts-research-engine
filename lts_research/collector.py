@@ -146,6 +146,8 @@ def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, 
                 return dict(status="blocked", target=None, reason=str(exc), rejected=rejected)
             refreshed = True
             continue
+        if result["status"] == "explore":
+            return result
         if result["status"] != "blocked":
             for item in result.get("options", {"selected": result}).values():
                 item["rejected"] = rejected + item["rejected"]
@@ -163,7 +165,7 @@ def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, 
 
 
 def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original",
-            exclude=(), mixed=False, discovery_seconds=FRESH):
+            exclude=(), mixed=False, discovery_seconds=FRESH, agent_first=False):
     """Build a pinned packet. For an open managed session pass stage=False."""
     check(subject in ("math", "physics", "biology"), "Unknown preparation subject.")
     root = project.project_root(Path(root))
@@ -181,6 +183,11 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     if origin != "original" or run["searchStrategy"] == "reuse-close" and target is None:
         return dict(status="held", target=target, origin=origin if origin != "original" else "wiki-reuse")
     require_snapshot(access, "scout")
+    if agent_first:
+        from .exploration import shortlist
+        check(not stage and target is None and run["searchStrategy"] in ("one-proof-away", "quick-wins"),
+              "Agent discovery needs unassigned automatic work.")
+        return shortlist(root, run, public, exclude, mixed, discovery_seconds)
     authorize_read(access)
     check(not mixed or (not stage and target is None and run["searchStrategy"] in ("one-proof-away", "quick-wins")),
           "Mixed discovery needs an unassigned periodic mathematics round.")

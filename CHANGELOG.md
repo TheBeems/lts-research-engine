@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Let the periodic lead choose a private test and specialists before full publication checks. Learn from elapsed time and independent review, keep unverified attempts in the private Vault and support one continuous deadline across multiple hours. Restore narrowly scoped Stack Exchange source reads.
+
 - Allow an older private round PR to report its original base during explicit index refresh. The live history still has to match a chain of verified round merges.
 
 - Opt in to verified squash merges for private round PRs. Checkpoint files, the archive index and the synchronized local copy must agree. Existing PR-only connections keep their policy.

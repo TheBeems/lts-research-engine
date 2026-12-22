@@ -34,8 +34,11 @@ def recent_targets(root, now):
             if state.get("closed") and state.get("end", now) <= now - 86400:
                 break
             if (state.get("periodic") and state.get("closed") and state.get("discovery")
-                    and state.get("target")):
-                targets.add(state["target"])
+                    and (state.get("target") or state.get("exploration"))):
+                if state.get("target"):
+                    targets.add(state["target"])
+                if state.get("exploration"):
+                    targets.add(state["exploration"]["key"])
     return targets
 
 
@@ -72,7 +75,8 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
     saved = onboarding.policy(root)
     if continuous:
         check(host is None and route["periodic"], "Continuous mode requires approved periodic control.")
-        seconds = min(seconds, saved["seconds"])
+        from .guided import effective_policy
+        seconds = effective_policy(saved, dict(seconds=seconds), continuous=True)["seconds"]
         tokens = onboarding.token_limit(saved["tokens"], tokens)
     check(tokens is not None or (host is None and route["periodic"]), "Hard host controls require a token ceiling.")
     onboarding.validate(saved | dict(tokens=tokens, reserve=reserve))
@@ -114,12 +118,13 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
         while continuous or len(record["completed"]) < rounds:
             cap = onboarding.token_limit(saved["tokens"], record["remaining"])
             seconds_left = min(saved["seconds"], int(record["deadline"]-time()))
-            if (cap is not None and cap < 10) or seconds_left < 2:
+            if (cap is not None and cap < 10) or seconds_left < (60 if continuous and record["completed"] else 2):
                 reason = "budget"
                 break
             check(saved == onboarding.policy(root)
                   and confirmation == project.local(root, ".lts/confirmation.json").read_bytes(),
                   "Settings changed between rounds.")
+            skipped_before = len(skipped)
             record.pop("delivery", None)
             record.update(inFlight=True, session=None)
             save()
@@ -139,7 +144,10 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
             from .sessions import report
             row = report(state)
             gross = None if row["tokens"] is None else row["tokens"] + row["cached"]
-            record["completed"].append(dict(session=row["session"], target=row["target"], gross=gross,
+            attempted = row.get("exploration", {}).get("key")
+            if attempted:
+                skipped.add(attempted)
+            record["completed"].append(dict(session=row["session"], target=row["target"] or attempted, gross=gross,
                                             delivery=record.get("delivery")))
             record.update(inFlight=False, remaining=None if gross is None or tokens is None else record["remaining"]-gross)
             save()
@@ -152,7 +160,8 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
                 record.update(status="resume-required", reason="unknown-or-excess-cost")
                 save()
                 return record
-            if (code or row["closing"] <= floor or not row["target"]
+            moved_on = continuous and len(skipped) > skipped_before
+            if (code or row["closing"] <= floor or not (row["target"] or attempted or moved_on)
                     or not continuous and record.get("delivery", {}).get("submitted")):
                 reason = "stop"
                 break
