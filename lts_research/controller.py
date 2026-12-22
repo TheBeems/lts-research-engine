@@ -306,9 +306,18 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
         def lead_turn(**payload):
             return ask(host, thread, lead, canonical(payload).decode(), limit, stop)
 
-        def close(last):
+        attempt = None
+        decision = dict(snapshot=None)
+
+        def close(last, lesson="pending"):
             host.deadline = monotonic() + state["deadline"] - time()
-            result = step("close", balance=guard(state["deadline"]), finalTurn=last, usage=None)
+            notes = {}
+            if attempt and not attempt.get("skipped"):
+                notes["lesson"] = lesson
+                if onboarding.last(root).get("archiveBinding"):
+                    from .exploration import summary
+                    notes["archive"] = summary(attempt, lesson)
+            result = step("close", balance=guard(state["deadline"]), finalTurn=last, usage=None, **notes)
             emit(result)
             return result
 
@@ -427,11 +436,33 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                 options = dict(mixed=True, discovery_seconds=(stop-time())/3)
             if continuous:
                 options.update(checkpoint=lambda: guard(stop), until=stop)
+            if periodic and data["target"] is None and run["searchStrategy"] in ("quick-wins", "one-proof-away"):
+                options.update(agent_first=True, discovery_seconds=max(1, stop-time()))
             evidence = collect(root, run, target=data["target"], stage=False, **options)
-            if continuous and time() >= stop:
+            if time() >= stop:
                 emit(dict(status="blocked", reason="Discovery window ended."))
                 close(None)
                 return 2
+            if evidence["status"] == "explore":
+                from .exploration import investigate, verify
+
+                def begin(choice):
+                    step("explore", choice=choice, balance=guard(stop))
+                    emit(dict(exploration=choice, verified=False))
+
+                last, attempt = investigate(root, run, evidence, lead_turn, specialist, begin, stop, sid)
+                if not attempt or attempt.get("skipped"):
+                    emit(dict(status="skipped", reason="Occupied target or invalid choice.",
+                              rejected=[dict(target=attempt["key"])] if attempt else []))
+                    close(last)
+                    return 0 if attempt else 2
+                prepared = verify(root, run, attempt, stop) if attempt["draft"] else None
+                if not prepared or stop-time() < REVIEW_SECONDS:
+                    outcome = "unverified" if attempt["draft"] else "incomplete"
+                    emit(dict(status=outcome, privateReport="reports/"+sid+"-exploration.json"))
+                    close(last, outcome)
+                    return 0
+                evidence = prepared
             guard(stop)
             compared = evidence["status"] == "choice"
             if compared:
@@ -454,7 +485,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             statement = statements.requested(key)
             check((mixed or statement == statements.requested(data["target"])) and (not statement or periodic),
                   "Unexpected statement route.")
-            assigned = key if statement and data["target"] in (None, statements.DISCOVER) else data["target"]
+            assigned = key if attempt or statement and data["target"] in (None, statements.DISCOVER) else data["target"]
             check(not assigned or managed.resolve(graph, assigned) == key, "Assignment changed.")
             if statement:
                 if not compared:
@@ -470,6 +501,10 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                     task="Screen only. Do not attempt a proof. Return JSON with dependency, "
                          "forecast_success (0 to 1) and forecast_minutes (positive whole minutes).")
             decision, report = managed.choose(root, run, assigned, packet)
+            if attempt and not decision:
+                emit(dict(status="unverified", privateReport="reports/"+sid+"-exploration.json"))
+                close(last, "unverified")
+                return 0
             check(decision and decision["target"] == key, "Screening result changed.")
             state = step("select", finalTurn=last, balance=guard(stop), **decision)
             brief = managed.brief(root, run, decision, report)
@@ -498,7 +533,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                     hold = str(exc)
                     emit(dict(delivery=dict(submitted=False, reason=hold)))
             context = _investigation_context(public)
-            if continuous:
+            if continuous and not attempt:
                 def excerpt(value):
                     raw = canonical(value)
                     return raw[:1600].decode("utf8", errors="ignore")
@@ -507,10 +542,12 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                     "Compare prior attempts, reusable lemmas and desk work. Identify missing credit and sources.",
                     dict(historyExcerpt=excerpt(context["previousAttempts"]), lemmaExcerpt=excerpt(context["lemmas"]),
                          deskExcerpt=excerpt(context["coordination"]), wikiUnavailable=context["wikiUnavailable"]))
-            dependency = investigate_dependency(decision, report["firstTest"]["unresolved"])
-            if continuous and not report["firstTest"]["unresolved"]:
+            dependency = None if attempt else investigate_dependency(decision, report["firstTest"]["unresolved"])
+            if attempt:
+                context["unverifiedDraft"] = attempt["finding"][:12000]
+            if continuous and not attempt and not report["firstTest"]["unresolved"]:
                 dependency = specialist("reducer", "Find a boundary case or the simplest nontrivial obligation.", {})
-            if continuous:
+            if continuous and not attempt:
                 context["formalizer"] = specialist("lean_formalizer",
                     "Check the exact Lean types, imports and feasibility. Suggest a construction without running Lean.",
                     dict(brief=context["problem"]))
@@ -566,7 +603,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                 except DeliveryHold as exc:
                     outcome = dict(submitted=False, reason=str(exc))
                 emit(dict(delivery=outcome))
-            close(last)
+            approved = checked.get("response") == "APPROVE "+candidate["sha256"]
+            close(last, "reviewed" if approved else "pending")
             return 0
         except ReserveReached as exc:
             # At a checkpoint the tool-free worker has exited. Preserve missing usage as unknown.

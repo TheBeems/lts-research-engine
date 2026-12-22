@@ -50,7 +50,7 @@ def pin_target(run, request):
     return dict(screen=result["evidence"], target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"])
 
 
-def opening(run, request, now, discover=False, *, periodic=False, private_trial=False):
+def opening(run, request, now, discover=False, *, periodic=False, private_trial=False, continuous=False):
     required = ("host", "seconds", "tokens", "leadTokens", "balance", "reserve", "limit", "authorized")
     fields(request, required if discover else required + ("snapshot", "target", "inventory"))
     check(request["authorized"] is True, "Research authorization required.")
@@ -73,7 +73,7 @@ def opening(run, request, now, discover=False, *, periodic=False, private_trial=
     check("lead" in eligible and host["model"] == lead["model"]
           and host["effort"] == lead["reasoningEffort"], "Effective lead settings unavailable or mismatched.")
     seconds, budget = positive(request["seconds"]), request["tokens"]
-    check(seconds <= 3600, "Round exceeds one hour.")
+    check(seconds <= 3600 or (continuous and periodic and discover), "Round exceeds one hour.")
     if private_trial:
         check(not periodic and seconds <= 900 and budget is None and request["balance"] is None,
               "Private trial must be time-bounded without a weekly measurement.")
@@ -111,11 +111,13 @@ def select_target(state, run, req):
 
 
 def work_deadline(state):
-    return state["deadline"] - (state["deadline"] - state["start"]) * .1
+    return state["deadline"] - min(360, (state["deadline"] - state["start"]) * .1)
 
 
 def reserve(state, run, req, now, ledger, root):
-    check(state["target"] is not None, "Select a target first.")
+    exploring = state["target"] is None and state.get("exploration")
+    check(state["target"] is not None or (exploring and req.get("role") in exploring["roles"]),
+          "Select a target first.")
     fields(req, ("session", "role", "question", "tokens", "seconds", "balance", "snapshot"),
            ("after", "blocker", "exceptional", "candidate", "reviewLayout"))
     role = text(req["role"])
@@ -167,8 +169,13 @@ def reserve(state, run, req, now, ledger, root):
         deadline = now+positive(req["seconds"])
         check(deadline <= state["start"]+(state["deadline"]-state["start"])*(.9 if review else .7),
               "Protect review and closeout time.")
-    graph, _ = read_snapshot(Path(text(req["snapshot"])), state["snapshot"])
-    row = graph.open(state["target"])
+    if exploring:
+        check(not review and req["snapshot"] is None, "Private hints cannot authorize review.")
+        row = dict(id=exploring["key"], revision=None, pin=None, statement="Unverified research hint",
+                   definitions=None, source="desk")
+    else:
+        graph, _ = read_snapshot(Path(text(req["snapshot"])), state["snapshot"])
+        row = graph.open(state["target"])
     key = uuid4().hex
     tasks[key] = dict(role=role, question=qid, status="reserved", reserved=reserved, after=after,
                       startupTokens=startup, workTokens=req["tokens"],
@@ -239,7 +246,11 @@ def update(state, run, action, req, now):
         return recover(state, req, now)
     tasks = state["tasks"]
     if action == "close":
-        fields(req, ("session", "usage", "balance"), ("finalTurn", "archive"))
+        fields(req, ("session", "usage", "balance"), ("finalTurn", "archive", "lesson"))
+        if "lesson" in req:
+            check(state.get("exploration") and req["lesson"] in ("incomplete", "unverified", "reviewed", "pending"),
+                  "Invalid research observation.")
+            state["lesson"] = req["lesson"]
         check(not any(t["status"] in ("running", "reserved") for t in tasks.values()), "Stop open threads.")
         if state.get("transportLost"):
             check(req["usage"] is None and req.get("finalTurn") == state["meter"]["turn"],
@@ -362,6 +373,8 @@ def report(state):
     return dict(coverage=coverage(state), periodic=state.get("periodic", False), heldByReason=holds,
                 leadTransportLost=bool(state.get("transportLost")),
                 leadTurn=state.get("meter", {}).get("turn"),
+                **({"exploration": state["exploration"], "lesson": state.get("lesson")}
+                   if state.get("exploration") else {}),
                 screen=state.get("screen"), discoveryTokens=discovery, coordinationTokens=coordination,
                 metered=sum(m["charged"] for m in meters), meteredCached=sum(m["cached"] for m in meters),
                 session=state["id"], target=state["target"], revision=state["revision"],
@@ -442,7 +455,7 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                         result["archiveReceipt"] = parse(row[0])
                 return result
             run = None
-            if action in ("start", "discover", "select", "reserve", "revise", "started") or req.get("status") == "ok":
+            if action in ("start", "discover", "explore", "select", "reserve", "revise", "started") or req.get("status") == "ok":
                 run = current(db, root, selection)
             dispatch = None
             if action in ("start", "discover"):
@@ -462,13 +475,21 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                     check(action == "discover" and campaign_request is None and receipt(root)
                           and not policy(root)["publicSubmission"] and not config(root),
                           "Private trial requires an isolated local research project.")
-                state = opening(run, req, now, action == "discover", periodic=periodic, private_trial=private_trial)
+                continuous = False
+                if campaign_request and periodic:
+                    from .campaign import status
+                    owner = status(root)
+                    continuous = owner["rounds"] is None
+                    check(now+req["seconds"] <= owner["deadline"]+1, "Campaign deadline exceeded.")
+                state = opening(run, req, now, action == "discover", periodic=periodic, private_trial=private_trial,
+                                continuous=continuous)
                 from .onboarding import POLICY, policy
                 if local(root, POLICY).exists():
                     limits = policy(root)
                     cap = limits["tokens"]
                     within_cap = (periodic or private_trial) if cap is None else state["tokens"] is not None and state["tokens"] <= cap
-                    check(within_cap and state["reserve"] >= limits["reserve"] and req["seconds"] <= limits["seconds"],
+                    longer = continuous and limits["seconds"] == 3600
+                    check(within_cap and state["reserve"] >= limits["reserve"] and (longer or req["seconds"] <= limits["seconds"]),
                           "Session exceeds the saved limits. Check configure and ready.")
                 from .shared import config
                 binding = config(root)
@@ -479,7 +500,7 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                 check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
                 check(not state.get("transportLost") or action in ("close", "reconcile"),
                       "Recovered lead cannot start further work.")
-                if action in ("select", "reserve", "revise", "started"):
+                if action in ("explore", "select", "reserve", "revise", "started"):
                     meter.guard(state)
                     check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")
                     allowance_ok = (req["balance"] is None if state.get("privateTrial")
@@ -494,6 +515,22 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                     dispatch = confirm(state, req)
                 elif action == "revise":
                     dispatch = reuse.revise(state, req, now, root)
+                elif action == "explore":
+                    from .exploration import plan
+                    from .work_queue import public_id
+                    from .statements import node, requested
+                    fields(req, ("session", "choice", "balance"))
+                    choice = req["choice"]
+                    key = choice["key"]
+                    if requested(key):
+                        node(key)
+                    else:
+                        public_id(key)
+                    check(state["periodic"] and state["discovery"] and not state["target"]
+                          and not state.get("exploration") and state.get("meter", {}).get("status") == "completed"
+                          and choice == plan(canonical(choice), [dict(key=key)], run["permissions"]["roles"]["lead"]["skills"]),
+                          "Only a measured periodic lead can start private exploration.")
+                    state["exploration"] = choice
                 elif action == "select":
                     select_target(state, run, req)
                 elif action == "reserve":

@@ -182,7 +182,8 @@ def redact(summary):
 def checkpoint(state, summary, tokens):
     def utc(t):
         return datetime.fromtimestamp(t, timezone.utc).isoformat()
-    row = dict(id=digest(state["id"].encode())[:24], target=state["target"] or "discovery",
+    target = state["target"] or state.get("exploration", {}).get("key", "discovery")
+    row = dict(id=digest(state["id"].encode())[:24], target=target,
                revision=state["revision"], mode=state["mode"], profile=state["strategy"],
                started=utc(state["start"]), ended=utc(state["end"]), tokens=tokens,
                verification="unconfirmed")

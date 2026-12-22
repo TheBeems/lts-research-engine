@@ -31,7 +31,10 @@ class WikiOffline(ConfigError):
 
 def public_request(host, path, attribution=None):
     # Same fixed-origin HTTPS transport on desktops and proxy-only cloud hosts.
-    check(host in (DESK, WIKI) and path.startswith("/") and not path.startswith("//")
+    question = host == "api.stackexchange.com" and re.fullmatch(
+        r"/2\.3/questions/[1-9][0-9]{0,9}(?:/comments)?\?site=(?:mathoverflow|math)&filter=withbody&pagesize=100",
+        path)
+    check((host in (DESK, WIKI) or question) and path.startswith("/") and not path.startswith("//")
           and not any(c in path for c in "\r\n"), "Invalid public evidence URL.")
     headers = {"User-Agent": "lts-research-engine (read-only preparation)"}
     if host == WIKI and attribution and not path.startswith("/api/retrieve"):
@@ -89,7 +92,7 @@ def get(host, path, *, attribution=None):
         retry_after = exc.headers.get("Retry-After") if exc.headers is not None else None
         status = exc.code
         exc.close()
-        if status in (502, 503) and retry_after is None:
+        if host == WIKI and status in (502, 503) and retry_after is None:
             raise WikiOffline("Wiki index unavailable during rebuild.") from exc
         message = f"Public evidence unavailable from {location} (HTTP {status})."
         if problem_read and status in (404, 408, 500, 504) and retry_after is None:
@@ -97,7 +100,7 @@ def get(host, path, *, attribution=None):
         raise ConfigError(message) from exc
     except (OSError, HTTPException) as exc:
         label = connection_issue(exc)
-        error = _TransientWikiRead if problem_read and label == "timed out" else WikiOffline
+        error = _TransientWikiRead if problem_read and label == "timed out" else WikiOffline if host == WIKI else ConfigError
         raise error(f"Public evidence from {location}: {label}.") from exc
 
 
