@@ -16,6 +16,10 @@ SUBJECTS = ("math", "physics", "biology")
 
 def commands(groups):
     from .preferences import MODES_SUBMISSION
+    from .config import LEARNING
+    monitor = groups.add_parser("observer", help="inspect local findings or change the active profile")
+    monitor.add_argument("action", choices=("status", "advice", "rollback", *LEARNING), nargs="?", default="status")
+    monitor.add_argument("--version", help="proposal ID to retire")
     groups.add_parser("settings", help="show current choices and examples").add_argument("--text", action="store_true")
     confirmation = groups.add_parser("confirm", help="record explicit post-trial preferences")
     confirmation.add_argument("--delivery", choices=MODES_SUBMISSION, required=True)
@@ -277,6 +281,10 @@ def execute(args):
         return 0
     root = project.project_root(args.project or Path.cwd())
     check(project.local(root,".lts/project.json").is_file(), "Open the private project or use install DIRECTORY.")
+    if group == "observer":
+        from .observer import command
+        emit(command(root, args.action, args.version))
+        return 0
     if group in ("settings", "confirm"):
         from . import preferences
         with Store(project.settings(root)) as db:

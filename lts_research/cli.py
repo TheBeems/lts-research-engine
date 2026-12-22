@@ -174,7 +174,7 @@ def main(argv=None):
     args = parser().parse_args(argv)
     try:
         from . import project
-        if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "campaign-status", "campaign-recover"):
+        if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "observer", "campaign-status", "campaign-recover"):
             from .guided import execute
             return execute(args)
         if args.group == "dot":

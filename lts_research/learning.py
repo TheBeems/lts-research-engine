@@ -9,7 +9,7 @@ from .verification import Outcomes, Scope, positive
 
 def enabled(run):
     p = run["permissions"]
-    return p["storage"] == "vault" and p["learning"] in ("observe", "advise")
+    return p["storage"] == "vault" and p["learning"] in ("observe", "evolve")
 
 
 def context(run):

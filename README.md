@@ -111,7 +111,17 @@ For an existing public site receipt only, use `lts-research --project . verifica
 
 ## Evaluate research
 
-Observe and Advise learn from elapsed time and independent approvals for each route and chosen lead skill. This private advice changes the next shortlist and appears in the lead prompt. Learning off disables this feedback. In Observe mode the agent uses `lts-research --project . learning progress` for the private session ledger. It reports gross, cached and net tokens, measured weekly drops and reviewer responses. An unknown final counter keeps aggregate usage unknown. A review response alone earns no credit.
+### Private observer
+
+The observer runs locally after periodic, unassigned Quick Wins and One Proof Away explorations. It uses visible work and metered usage. It adds no agent or model call. In your installed project use `lts-research --project . observer status` or ask the agent to show the observer journal.
+
+- **Observe** keeps one short line per completed attempt in `vault/observer/YYYY-MM-DD.md` (UTC). It leaves choices and instructions alone. Ask for advice with `lts-research --project . observer advice`. Three comparable, distinct problems with a recurring signal can support a suggestion. A suggestion changes nothing.
+- **Evolve** also tests one versioned change at a time per comparable group during research you start. It can refine a task, change the specialist handoff order, extend a selected guide or try a new Markdown skill in context. Inspect versions with `observer status` and retire one with `observer rollback --version ID`. Only an independent approval counts toward the experiment. Official credit remains separate.
+- **Off** stops reading and writing observer history and applying changes. It preserves earlier entries and normal research reports and archiving.
+
+Use `lts-research --project . observer observe`, `observer evolve` or `observer off` on a personal profile between campaigns. Review settings and reconfirm delivery after changes. Legacy Advise opens as Observe. Both enabled modes need writable Vault storage. The diary and local measurements stay on this computer. See [the experiment rules and limitations](docs/decisions/0021-private-observer.md).
+
+Use `lts-research --project . learning progress` for the session ledger. It reports gross, cached and net tokens, measured weekly drops and reviewer responses. An unknown final counter keeps aggregate usage unknown. A review response alone earns no credit.
 
 For dated, verified official receipts use `learning outcomes FILE` with the existing outcome format. Include every round, even when it produced no submission. Optional per-round counts are `duplicates`, `corrections` and `discardedTokens`. Missing coverage stays unknown. Compare accepted results, unique root closures and awarded points per percentage point and per 100,000 tokens. Use the existing matched comparison procedure for strategy changes. Reports never edit settings.
 

@@ -197,7 +197,7 @@ def execute(args):
             return search(root, cfg, args.target, args.query)
         return shared.history(root, cfg, args.target)
     if action == "observe":
-        check(p["learning"] in ("observe", "advise"), "Learning off.")
+        check(p["learning"] in ("observe", "evolve"), "Learning off.")
         return shared.insights(root, cfg)
     if action == "pending":
         check(p["storage"] == "vault", "Writable history required.")

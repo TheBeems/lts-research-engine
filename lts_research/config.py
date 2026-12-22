@@ -56,6 +56,7 @@ def parse(text):
 
 SKILL_INDEX = parse((Path(__file__).with_name("templates") / "skills.json").read_bytes())
 SKILLS = set(SKILL_INDEX["methods"])
+LEARNING = ("off", "observe", "evolve")
 
 
 def fields(obj, required, optional=()):
@@ -79,7 +80,7 @@ def validate_profile(p):
     fields(p, EMPTY, ("localLean", "performance"))
     check(type(p["network"]) is bool, "network must be boolean.")
     choice(p["storage"], ("none", "vault-read", "vault"), "storage")
-    choice(p["learning"], ("off", "observe", "advise"), "learning")
+    choice(p["learning"], LEARNING, "learning")
     check(p["learning"] == "off" or p["storage"] == "vault", "Learning requires writable Vault.")
     choice(p["output"], ("compact", "full", "adaptive", "native"), "output")
     selections(p["providers"], PROVIDERS, "provider")
@@ -127,6 +128,8 @@ def validated(kind, value):
     check(isinstance(name, str) and 0 < len(name.strip()) <= 80 and name.isprintable(),
           "Use a nonempty display name of at most 80 printable characters.")
     if kind == "profile":
+        if data.get("learning") == "advise":  # Legacy profiles remain passive.
+            data["learning"] = "observe"
         validate_profile(data)
     else:
         check(kind == "team", "Unknown configuration kind.")

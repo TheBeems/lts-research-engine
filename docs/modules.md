@@ -64,7 +64,7 @@ The editor shows plain names first and technical IDs under details. The CLI and 
 | `roles.*.operations` | Which configured operations a role may request. A profile does not spawn agents. |
 | `roles.*.skills` | Individual guidance selections for that role. An empty list allows research without a skill pack. |
 | `storage` | `none` keeps session state in memory, `vault-read` permits historical retrieval, `vault` also permits local append through the lead. The public catalogue is separate. |
-| `learning` | `off` skips method scoring, `observe` and `advise` use private review and duration feedback to order automatic research hints. `advise` can also display validated recommendations. Both active modes require writable private storage. |
+| `learning` | `off` disables observation and experimental instructions. `observe` keeps a local journal and gives advice on request. `evolve` adds [reversible instruction trials](decisions/0021-private-observer.md). Both enabled modes need writable private storage. |
 | `output` | `compact` for shortlists, `full` for complete available evidence, `adaptive` to choose by operation and expected expansions, `native` for provider-specific previews. |
 | `localLean` | `enabled` defaults to false. Select one backend and the roles eligible to request diagnostics. Static reference skills are independent. |
 | `performance` | Optional preferences for session caching, incremental public refresh, sharing identical reads, on-demand guides and usage reporting. Defaults are documented below. |
