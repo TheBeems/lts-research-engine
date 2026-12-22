@@ -34,14 +34,24 @@ def shortlist(root, run, public, exclude, mixed, seconds):
         try:
             rows = []
             size = 100 if quick else 40
+            total = None
             for offset in (0, size, size*2):
-                cached = cache.get((kind, offset))
+                # Large lists cluster by source. Spend the third read on a public
+                # topic rather than another adjacent page. Never query private text.
+                topic = None
+                if quick and offset == 2*size and type(total) is int and total > 3*size:
+                    topic = {"known": "gcd", "unformalized": "positive integer"}.get(kind)
+                cache_key = (kind, topic or offset)
+                cached = cache.get(cache_key)
                 if cached and 0 <= time()-cached[0] < 600:
                     page = cached[1]
                 else:
-                    page = public.json(DESK, "/api/problems", kind=kind, limit=size, offset=offset)
+                    query = dict(q=topic, offset=0) if topic else dict(offset=offset)
+                    page = public.json(DESK, "/api/problems", kind=kind, limit=size, **query)
                     check(isinstance(page["items"], list) and len(page["items"]) <= size, "Invalid desk hints.")
-                    cache[kind, offset] = time(), page
+                    cache[cache_key] = time(), page
+                if not offset:
+                    total = page.get("total")
                 for item in page["items"]:
                     if not isinstance(item, dict) or not eligible(item):
                         continue

@@ -49,6 +49,29 @@ class Triage(TestCase):
         self.assertEqual(quick_wins.score(rows[0], past)["vault"], 0)
         self.assertEqual(quick_wins.rank(rows, past)[0]["key"], rows[1]["key"])
 
+    def test_large_catalogue_reuses_third_read_for_specific_topic(self):
+        class Pages(test_exploration.Desk):
+            listing_cache = {}
+            def json(self, host, path, **params):
+                self.reads.append(params)
+                if params["kind"] == "open":
+                    return dict(items=[])
+                topic = params.get("q")
+                return dict(total=900, items=[
+                    dict(id="target" if topic else "broad"+str(i), kind="known", solved=False,
+                         liveAgents=0, claimed=False, pending=False,
+                         excerpt="A gcd identity on integers" if topic else "A finite product")
+                    for i in range(1 if topic else 100)])
+        public = Pages()
+        for _ in range(2):
+            rows = exploration.shortlist(self.root, self.run, public, set(), False, 600)["options"]
+            self.assertEqual(rows[0]["key"], "target")
+        self.assertEqual(len(public.reads), 4)
+        self.assertEqual(public.reads[2], dict(kind="known", limit=100, offset=0, q="gcd"))
+        broad = dict(key="example", kind="unformalized", statement="Equivalent finite products?")
+        concrete = dict(broad, statement="Is a product of two odd integers odd?")
+        self.assertLess(quick_wins.score(broad, None)["total"], quick_wins.score(concrete, None)["total"])
+
     def test_search_hits_require_specific_shared_terms_and_signature(self):
         query = dict(title="Natural numbers", statement="Parity of a finite product")
         hit = dict(status="proved", private=False, name="Parity.finiteProduct", signature="Nat → Nat")

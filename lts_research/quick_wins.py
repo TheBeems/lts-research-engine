@@ -22,6 +22,8 @@ EXTERNAL = re.compile(r"https?://|arxiv|literature|reference|citation|this paper
                       r"corollary \d|['’]s (?:lemma|theorem)|relationship between|newcommand", re.I)
 ELEMENTARY = re.compile(r"\b(?:parity|divides|divisible|divisibility|modulo|gcd|factorial|"
                         r"remainder|binomial|even integer|odd integer|finite sum)\b|[∣%]", re.I)
+CONCRETE = re.compile(r"\b(?:integers?|divisibility|divides|divisible|gcd|odd|even|digits?|"
+                      r"parity|vertices|edges?|subsets?|permutations?|prime numbers?)\b|[ℕ∣]", re.I)
 DIRECT = re.compile(r"\b(by definition|iff|equivalent|special case|corollary|lemma|counterexample|"
                     r"identity|closed form|divides|gcd|modulo|parity)\b|↔", re.I)
 
@@ -92,7 +94,11 @@ def score(row, past):
         steps = min(steps, 5)
     if step and depth > 3:
         lean = min(lean, 8)
-    if statement and not external and not complex_types and simple and "?" in terms:
+    # Generic words like "finite" or "product" also occur in advanced questions.
+    if statement and not (row.get("lemmaHint") or CONCRETE.search(terms)):
+        lean = min(lean, 6)
+        steps = min(steps, 5)
+    elif statement and not external and not complex_types and simple and "?" in terms:
         steps = min(20, steps+4)
     source = 15 if body and step else 10 if body and row.get("source") else 6 if body else 2
     if external:

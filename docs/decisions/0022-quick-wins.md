@@ -20,6 +20,8 @@ An explicit Wiki unknown-subject reply for the requested history lookup means mi
 
 Group passive advice by family and repeated signal, also matching the relevant skill for skill suggestions. Count distinct roots. Operational notices can use missing-source observations that are ineligible for trials. No advisory grouping can enroll a trial. Version the experimental scope to separate the changed instructions from older experiments. Keep at least 180 seconds to begin synthesis, and avoid starting another continuous attempt in the last five minutes or a shorter saved limit. Preserve the existing shared budget.
 
+On large known and unformalized lists, use the third page request for a fixed public arithmetic topic (gcd or positive integer). This deliberately favors elementary arithmetic while keeping two broad pages per category. Generic words like “finite” and “product” alone give little evidence of a directly formalizable statement.
+
 ## Alternatives
 
 A difficulty cutoff is cheap but hides useful subcases. A shorter fixed time limit per specialist penalizes promising routes. Relaxing the experiment comparisons to match passive advice could misattribute improvements to new instructions.
