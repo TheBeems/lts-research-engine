@@ -33,13 +33,14 @@ def shortlist(root, run, public, exclude, mixed, seconds):
         statement = kind == "unformalized"
         try:
             rows = []
-            for offset in (0, 40, 80):
+            size = 100 if quick else 40
+            for offset in (0, size, size*2):
                 cached = cache.get((kind, offset))
                 if cached and 0 <= time()-cached[0] < 600:
                     page = cached[1]
                 else:
-                    page = public.json(DESK, "/api/problems", kind=kind, limit=40, offset=offset)
-                    check(isinstance(page["items"], list) and len(page["items"]) <= 40, "Invalid desk hints.")
+                    page = public.json(DESK, "/api/problems", kind=kind, limit=size, offset=offset)
+                    check(isinstance(page["items"], list) and len(page["items"]) <= size, "Invalid desk hints.")
                     cache[kind, offset] = time(), page
                 for item in page["items"]:
                     if not isinstance(item, dict) or not eligible(item):
@@ -63,7 +64,7 @@ def shortlist(root, run, public, exclude, mixed, seconds):
                                      statement=str(item.get("statement") or item.get("excerpt") or "")[:600],
                                      source=str(item.get("source") or "")[:120], prize=bool(item.get("prize")),
                                      difficulty=difficulty if type(difficulty) is int else 999))
-                if (rows and not quick) or len(page["items"]) < 40:
+                if (rows and not quick) or len(page["items"]) < size:
                     break
         except UNAVAILABLE:
             missing.append(kind)
@@ -96,11 +97,9 @@ def shortlist(root, run, public, exclude, mixed, seconds):
                     else:
                         ideas = public.lemmas(query)
                         cache["lemma", query] = time(), ideas
-                    matches = [hit for hit in ideas["hits"] if isinstance(hit, dict)
-                               and hit.get("status") in ("proved", "solved")
-                               and hit.get("private") is False and hit.get("signature")]
-                    if matches:
-                        row.update(reusable=True, lemmaHint=str(matches[0]["signature"])[:300])
+                    match = next((hit for hit in ideas["hits"] if quick_wins.plausible(row, hit)), None)
+                    if match:
+                        row["lemmaHint"] = match["signature"][:300]
                 except UNAVAILABLE:
                     break
             choices = quick_wins.rank(choices, past)
@@ -151,7 +150,8 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
                 "unless a simple subcase suffices. Explain a concrete route and cheapest falsifier in JSON "
                 "fields route and test (10-400 characters each). If no short route exists, choose the best "
                 "key to discard and set skip=true. For uncertain Lean types return uncertainTypes=true "
-                "and select lean_formalizer first if available. "
+                "and select lean_formalizer first if available. Treat scores as hints only. "
+                "Reject routes needing deep external theorems. A related lemma must actually imply the goal. "
                 "Only add a specialist for a distinct gap."
                 if quick else
                 "Prefer the last open obligation in a reduction tree. Check the effect on root closure.")

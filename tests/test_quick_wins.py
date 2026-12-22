@@ -34,7 +34,7 @@ class Triage(TestCase):
                          excerpt="A finite integer parity identity" if offset else "Prove the conjecture.",
                          source="Catalogue", kind="known", liveAgents=0, solved=False, claimed=False,
                          pending=False, difficulty=20 if offset else 2)
-                    for i in range(40)])
+                    for i in range(params["limit"])])
         public = Pages()
         def load(exclude):
             return exploration.shortlist(self.root, self.run, public, exclude, False, 600)["options"]
@@ -48,6 +48,24 @@ class Triage(TestCase):
         past = Counter({rows[0]["key"]: 3})
         self.assertEqual(quick_wins.score(rows[0], past)["vault"], 0)
         self.assertEqual(quick_wins.rank(rows, past)[0]["key"], rows[1]["key"])
+
+    def test_search_hits_require_specific_shared_terms_and_signature(self):
+        query = dict(title="Natural numbers", statement="Parity of a finite product")
+        hit = dict(status="proved", private=False, name="Parity.finiteProduct", signature="Nat → Nat")
+        self.assertFalse(quick_wins.plausible(query, hit))
+        self.assertFalse(quick_wins.plausible(query, dict(hit, signature="Real.sqrt", name="foo")))
+        good = dict(hit, signature="Parity (finiteProduct s)")
+        self.assertTrue(quick_wins.plausible(query, good))
+        self.assertFalse(quick_wins.plausible(query, dict(good, private=True)))
+        self.assertFalse(quick_wins.plausible(query, dict(good, stale=True)))
+        heavy = dict(title="Zariski closure", statement="prime algebraic variety", key="test", kind="known")
+        self.assertLess(quick_wins.score(heavy, None)["lean"], 10)
+        query = dict(title="Zero density bound", statement="Guth-Maynard bound on Riemann zeta zeros")
+        self.assertFalse(quick_wins.plausible(query, dict(hit, signature="Continuous riemannZeta")))
+        simple_text = dict(key="unknown", statement="Does a composite integer divide its factorial?",
+                           kind="open", source="Catalogue", difficulty=7)
+        self.assertLess(quick_wins.score(simple_text, None)["total"],
+                        quick_wins.score(dict(simple_text, kind="unformalized"), None)["total"])
 
     def investigate(self, *, seconds=600, route=True, blocked=False):
         item = dict(key="alpha", kind="known", difficulty=12)
