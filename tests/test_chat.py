@@ -157,7 +157,10 @@ class Chat(TestCase):
         onboarding.install(root, {})
         access = dict(ACCESS, learning="evolve")
         skill = "lts-proof-progress"
-        roles = dict(lead=dict(effect="continue", skill=skill, value="neutral"), proof_reviewer=dict(effect="clean"))
+        pair = dict(model="gpt-6.2-sol", reasoningEffort="high")
+        runtime = dict(expected=pair, actual=pair, status="matched")
+        roles = dict(lead=dict(effect="continue", skill=skill, value="neutral", runtime=runtime),
+                     proof_reviewer=dict(effect="clean", runtime=runtime))
         obs = dict(roles=roles, signal="source-gap")
         def add(i, key, **extra):
             item = dict(TRY, target=f"sample{i}", observation=dict(obs, **extra))

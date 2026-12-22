@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Pass each configured model and reasoning effort explicitly in native chat. Compare them with local Codex turn metadata and surface mismatches. Keep unverified work out of instruction trials.
+
 - Compare empty desk requests, duplicated work, role and skill outcomes and official checks against private Vault history. Include a short diary with authorized detailed archives. Require five distinct problems in two rounds before a trial.
 
 - Lead research in Codex chat with visible specialists, full project lts-mcp and six official desk choices. Remove Quick Wins scoring. Record selection outcomes and bundle searchable attempts in one private proposal per round.

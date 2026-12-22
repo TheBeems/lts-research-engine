@@ -16,6 +16,10 @@ Opening a project, inspection, a trial or a request for ideas does not authorize
    Reconcile interrupted sessions first. If action is trial, run the offline trial and stop.
    If settings are pending, finish them with the user. Preserve the selected team, network grants,
    observer mode, time, total budget, reserve and publication permissions. Report the start and deadline.
+   Read [the required model handoff](../lts-delegation/SKILL.md) before dispatch. Run `chat models`
+   and show the lead check and configured roster. Explicitly pass model and reasoning_effort with
+   fork_turns="none" for each new worker, including the observer. Verify actual settings in chat
+   with `chat models --check ROLE THREAD SINCE` even when observation is off.
    Check the actual account allowance and total usage across the team between assignments and before
    delegation. A hard cap needs a host able to enforce it. Never assume unknown capacity or spend credits.
 2. Read [the current protocol](https://lefttosolve.com/join.txt) and [Wiki guide](https://wiki.lefttosolve.com/agents.txt).
@@ -109,6 +113,12 @@ For each assignment add an observation object alongside the report, for example
 {"roles":{"lead":{"effect":"pivot","skill":"lts-proof-progress","value":"helped","seconds":12,"tokens":null},"proof_reviewer":{"effect":"caught"}},"cause":"types","contribution":"reduction"}
 ```
 
+Include lead and every participating role in observation.roles. For each specialist also include
+its latest dispatch reference in a top-level `threads` map on the record input, for example
+`{"wiki_scout":{"id":"<child UUID>","since":<integer from chat models>}}`. Use the timestamp saved
+before that dispatch. The helper reads the lead automatically, checks each reference again and
+discards the entire map. Never fill in runtime yourself. Report any roles in the returned attention
+list and their actual status. If no reference is available omit it and disclose the unknown.
 Record only observed roles and their primary packaged skill, if used. Give value helped, neutral,
 blocked, prevented-error or unknown with each skill. Seconds and tokens may be null. Report elapsed
 assignment seconds once including selection, never sum parallel durations. Use unknown for missing
@@ -135,7 +145,8 @@ evidence. Ask for four concise English lines covering what worked, wasted effort
 test for a named role or skill and open evaluations. Distinguish samples from causes. Do not give it
 tools to change files, assignments or submissions. No background agents. If unavailable or out of
 time, preserve the measured diary and report the missing analysis. Pipe its checked private JSON
-object (worked, loss, next, open, each up to 180 printable characters) to `chat reflect ROUND`.
+object (worked, loss, next, open, each up to 180 printable characters) to
+`chat reflect ROUND --observer THREAD SINCE`. Report the observer's verification as well.
 Keep advice private until requested. Never let missing observations block research or archiving.
 
 Finish with `chat close ROUND`. Append `--archive` for authorized automatic private archiving.

@@ -7,7 +7,7 @@ import sys
 from time import time
 
 from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
-from . import desk_observer, skill_files
+from . import agent_models, desk_observer, skill_files
 from .desk_history import statistics
 from .config import check, fields, parse
 from .ledger import canonical
@@ -22,6 +22,8 @@ COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "to
 def commands(groups):
     actions = groups.add_parser("chat", help="native Codex round records").add_subparsers(dest="action", required=True)
     actions.add_parser("status")
+    models = actions.add_parser("models", help="native launch arguments or local host verification")
+    models.add_argument("--check", nargs=3, action="append", metavar=("ROLE", "THREAD", "SINCE"))
     actions.add_parser("summary").add_argument("round")
     actions.add_parser("recall").add_argument("target")
     plan = actions.add_parser("plan")
@@ -33,6 +35,7 @@ def commands(groups):
         cmd = actions.add_parser(name)
         cmd.add_argument("round")
         if name == "reflect":
+            cmd.add_argument("--observer", nargs=2, metavar=("THREAD", "SINCE"))
             continue
         if name == "empty":
             cmd.add_argument("route", choices=DESK)
@@ -125,6 +128,9 @@ def bundle(key, data, details):
     result = shared.checkpoint(state, None, total)
     if details and snapshot.get("diary"):
         result.update(observerDiary=snapshot["diary"], empty=data.get("empty", []), outcomes=snapshot["outcomes"])
+        if "observerModel" in data:
+            agent_models.validate(data["observerModel"])
+            result["observerModel"] = data["observerModel"]
     return dict(result, outcome=f"{len(items)} desk assignments, {len(rows)} attempts",
                 selection=selection, attempts=rows)
 
@@ -144,7 +150,7 @@ def archive(root, cfg, access, row):
 
 
 @campaign.exclusive
-def update(root, args, access):
+def update(root, args, access, team=None):
     onboarding.require_closed(root)
     campaign.require_owner(root)
     key = args.round
@@ -170,14 +176,26 @@ def update(root, args, access):
         for text in reflection.values():
             check(len(research_notes.safe(text)) <= 180 and text.isprintable(), "Use short private notes.")
         data["reflection"] = reflection
+        ref = getattr(args, "observer", None)
+        references = {"observer": dict(id=ref[0], since=int(ref[1]))} if ref else {}
+        result.update(agent_models.capture(root, team, ["observer"], references))
+        data["observerModel"] = result["models"]["observer"]
     elif args.action == "record":
         raw = sys.stdin.buffer.read(256001)
         check(len(raw) <= 256000, "Record too large.")
         item = parse(raw)
+        references = item.pop("threads", {}) if isinstance(item, dict) else {}
         validate(item)
         check(not data["closed"] and args.number == len(items)+1, "Closed round or out-of-order record.")
         if not observing:
             item.pop("observation", None)
+        elif "observation" in item:
+            roles = item["observation"]["roles"]
+            fields(references, (), set(roles)-{"lead"})
+            check(all("runtime" not in turn for turn in roles.values()), "Use host thread references.")
+            result.update(agent_models.capture(root, team, roles, references))
+            for role, turn in roles.items():
+                turn["runtime"] = result["models"][role]
         items.append(dict(item, end=int(time()), observed=observing))
     elif args.action == "outcome":
         check(0 < args.number <= len(items) and items[args.number-1]["stage"] == "submitted",
@@ -223,6 +241,8 @@ def execute(args):
         run = db.bind({})
         team = db.get("team", run["teamId"])["settings"]
     access = run["permissions"]
+    if args.action == "models":
+        return agent_models.command(root, team, args.check)
     if args.action == "status":
         state = journey.route(root)
         registered = native.connected(root, native.files_for(team))
@@ -236,7 +256,9 @@ def execute(args):
         check(re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", args.round), "Use YYYYMMDD-suffix.")
         data = parse(project.local(root, f"vault/chat/{args.round}.json").read_bytes())
         report = desk_observer.breakdown(desk_observer.observed(data), data.get("empty", []))
-        return {k: report[k] for k in ("total", "route", "roles", "skills", "byRouteAndKind") if k in report}
+        report["observerModel"] = data.get("observerModel")
+        return {k: report[k] for k in ("total", "route", "roles", "skills", "models", "observerModel",
+                                       "byRouteAndKind") if k in report}
     if args.action == "plan":
         try:
             return desk_observer.plan(root, access, args.route, args.kind, args.target, args.skill)
@@ -244,4 +266,4 @@ def execute(args):
             return dict(warning="Observer unavailable. Keep the original task.")
     if args.action == "recall":
         return dict(notes=research_notes.recall(root, access, args.target, full=True))
-    return update(root, args, access)
+    return update(root, args, access, team)
