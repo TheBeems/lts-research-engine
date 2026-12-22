@@ -20,6 +20,10 @@ class Desk:
 
     def json(self, host, path, **params):
         self.reads.append(path)
+        if host == "api.stackexchange.com":
+            return dict(has_more=False, items=[] if path.endswith("comments") else [
+                dict(question_id=7, title="Example", body="Question", owner=dict(display_name="Author"),
+                     content_license="CC", answer_count=0)])
         if params:
             kind = params["kind"]
             if kind == "open":
@@ -27,7 +31,7 @@ class Desk:
             names = ["alpha"] if kind == "known" else ["mo-7"]
             return dict(items=[dict(id=n, kind=kind, claimed=False, solved=False, pending=False,
                                     liveAgents=0, difficulty=2, title="test") for n in names])
-        return dict(id=path.split("/")[-1], statement="Test a witness.")
+        return dict(id=path.split("/")[-1], statement="Test a witness.", ref="https://mathoverflow.net/questions/7")
 
     def permit(self, *args):
         raise ConfigError("offline")
@@ -44,6 +48,7 @@ class Agent(test_periodic.Observed):
         prompt = parse(args[3])
         if "choices" in prompt:
             result["answer"] = '{"key":"'+prompt["choices"][0]["key"]+'","skill":null,' \
+                               '"route":"Try a finite witness","test":"Check zero and one first",' \
                                '"roles":["reducer","lean_formalizer","wiki_scout"]}'
         if "privateExploration" in prompt:
             result["answer"] = ("DRAFT" if self.draft else "INCOMPLETE")+" checked zero"

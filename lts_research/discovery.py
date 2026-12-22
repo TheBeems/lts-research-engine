@@ -92,6 +92,10 @@ class NoWikiRedirect(HTTPRedirectHandler):
         return None
 
 
+class UnknownSubject(ConfigError):
+    """The optional prior-work index has no entry for this exact subject."""
+
+
 class PublicWiki:
     """Fixed origin, bounded responses, no redirects, credentials or automatic retries."""
     def __init__(self):
@@ -138,6 +142,15 @@ class PublicWiki:
         if notify:
             return
         response = parse(raw)
+        if (method == "tools/call" and params["name"] == TOOLS["problem.failures"]
+                and response.get("id") == 1 and "error" not in response):
+            result = response.get("result") or {}
+            body = result.get("content")
+            subject = params["arguments"]["subject"]
+            if (result.get("isError") is True and isinstance(body, list) and len(body) == 1
+                    and isinstance(body[0], dict) and isinstance(body[0].get("text"), str)
+                    and body[0]["text"].startswith(f'Unknown subject: "{subject}" is not in the index:')):
+                raise UnknownSubject("Subject absent from the Wiki index.")
         check(response.get("id") == 1 and "result" in response and not response["result"].get("isError"),
               "Wiki MCP unavailable or denied.")
         return raw

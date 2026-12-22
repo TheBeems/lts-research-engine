@@ -66,6 +66,7 @@ class Observer:
         self.version = self.arm = self.scope = None
         self.turns, self.answers, self.skills = [], {}, {}
         self.review = self.finding = ""
+        self.blocker = None
         self.warning = None
 
     def turn(self, role, prompt, answer, seconds, gross):
@@ -99,7 +100,7 @@ class Observer:
         self.tasks = {role: fingerprint(QUESTIONS[role]) for role in selection["roles"]}
         self.tasks["lead"] = fingerprint(TASK)
         # Only compare similar tasks and budgets, with the same effective team and skill versions.
-        self.scope = fingerprint([1, self.family, row.get("kind"), row["difficulty"]//10, sorted(missing),
+        self.scope = fingerprint([2, self.family, row.get("kind"), row["difficulty"]//10, sorted(missing),
                                   self.run["searchStrategy"],
                                   self.run["researchMode"], self.run["teamDigest"], self.state["limit"],
                                   self.state["budget"], round((self.state["deadline"]-self.state["start"])/300),
@@ -135,14 +136,17 @@ class Observer:
             seconds = result["end"]-result["start"]
             gross = None if result["tokens"] is None else result["tokens"]+result["cached"]
             signals = evolution.diagnose(self.finding, self.answers, self.review, lesson, list(self.answers))
+            if self.blocker == "incomplete-statement" and "translation-gap" not in signals:
+                signals.append("translation-gap")
             usable = (not self.warning and bool(gross) and seconds > 0 and not result["overrun"]
-                      and "desk detail" not in self.missing and lesson != "unverified"
+                      and not {"desk detail", "synthesis window", "wiki"}.intersection(self.missing)
+                      and lesson != "unverified"
                       and set(self.answers) == set(self.selection["roles"]))
             row = dict(session=result["session"], problem=self.problem, family=self.family, scope=self.scope,
                        seconds=seconds, gross=gross, lesson=lesson, signals=signals, turns=self.turns,
                        key=self.selection["key"], difficulty=self.difficulty, end=result["end"],
                        skills=self.skills, skillVersions=self.versions, tasks=self.tasks,
-                       missing=self.missing, usable=usable,
+                       missing=self.missing, usable=usable, diagnosticVersion=2, blocker=self.blocker,
                        version=self.version["version"] if self.version else None, arm=self.arm)
             version = observer_store.record(self.root, row, self.mode)
             report = dict(mode=self.mode, signals=signals, usable=row["usable"], arm=self.arm)

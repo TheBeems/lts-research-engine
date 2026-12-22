@@ -69,7 +69,10 @@ def guide_digest(name, body):
 
 
 def guide_check(public):
-    check({k: guide_digest(k, v) for k, v in public["guides"].items()} == GUIDES,
+    expected = GUIDES
+    if public.get("wikiGuideOffline") and "wiki" not in public["guides"]:
+        expected = {"protocol": GUIDES["protocol"]}
+    check({k: guide_digest(k, v) for k, v in public["guides"].items()} == expected,
           "Review changed LTS or Wiki protocol before automatic delivery.")
 
 
@@ -131,7 +134,7 @@ class Automatic:
               and state["periodic"] and not state["closed"] and state["target"] == row["id"],
               "Only original individual assignments are supported.")
         with preconditions():
-            check(not public.get("wikiUnavailable"), "Wiki evidence incomplete. Keep this attempt private.")
+            check(not public.get("wikiConflict"), "Resolve contradictory Wiki evidence for this target.")
             context = public.get("coordination", {})
             check(not context.get("history") or context.get("priorWork"),
                   "Historical contribution unavailable. Review attribution before publishing.")
@@ -173,9 +176,12 @@ class Automatic:
         forecast = public.get("forecast", {})
         version = next((line.removeprefix("Prompt version: ") for line in public["guides"]["protocol"].splitlines()
                         if re.fullmatch(r"Prompt version: join\.txt [0-9.-]+", line)), "join.txt 2026-12-20.2")
-        individual.request(WIKI, "attempt", attempt=dict(self.attempt, plan_before=plan,
-                                                          prompt=version, **forecast))
-        self.save(stage="research", wiki="open")
+        if public.get("wikiGuideOffline"):
+            self.save(stage="research", wiki="offline")
+        else:
+            individual.request(WIKI, "attempt", attempt=dict(self.attempt, plan_before=plan,
+                                                              prompt=version, **forecast))
+            self.save(stage="research", wiki="open")
         if self.statement:
             return dict(owner=self.fork.owner, path=self.path, task="formalize")
         return dict(owner=self.fork.owner, skeleton=public["problem"]["skeleton"],
@@ -187,6 +193,8 @@ class Automatic:
                            self.row["id"].split("/")[1], self.paths, self.row["definitions"])
 
     def finish(self):
+        if self.summary.get("wiki") == "offline" and self.summary.get("stage") == "research":
+            self.save(stage="released")
         if self.summary.get("wiki") != "open" or self.summary["submitted"] is None:
             return  # Do not publish a guessed outcome after a lost response.
         report = dict(self.attempt, outcome="other", plan_after="No verified individual submission.")
@@ -292,7 +300,7 @@ class Automatic:
             check(fresh["status"] == "prepared" and fresh["target"] == key,
                   "Recheck the exact assignment before claiming.")
             public, packet = fresh["publicEvidence"], fresh["packet"]
-            check(not public.get("wikiUnavailable"), "Wiki evidence incomplete.")
+            check(not public.get("wikiConflict"), "Resolve contradictory Wiki evidence for this target.")
             guide_check(public)
             for field in ("notes", "rootNotes", "history", "priorWork"):
                 check(self.coordination.get(field, []) == public.get("coordination", {}).get(field, []),
@@ -360,7 +368,8 @@ class Automatic:
             self.save(desk="settled" if self.settled else "released",
                       stage="research" if self.summary["stage"] == "claim" else self.summary["stage"])
         self.finish()
-        result = dict(self.result, desk="released", wiki="closed", nextAction="Monitor official checks on the exact head.")
+        result = dict(self.result, desk="released", wiki=self.summary["wiki"],
+                      nextAction="Monitor official checks on the exact head.")
         if self.statement:
             result.update(kind="statement", humanReview="pending",
                           nextAction="Monitor official checks and human review. Wait for the exact file on main before proof work.")

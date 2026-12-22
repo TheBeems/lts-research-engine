@@ -193,6 +193,18 @@ class Delivery(unittest.TestCase):
                          body="Lease: 12345678\nAgent: codex\nModel: "+self.wiki[0]["model"]))
         self.assertNotIn(LEASE, str([self.posts, self.wiki, events, automatic.status(self.root)]))
 
+    def test_wiki_index_outage_keeps_independent_review_and_submission_checks(self):
+        prepare = self.prepare
+        def unavailable(*args, **kwargs):
+            data = prepare(*args, **kwargs)
+            data["publicEvidence"]["wikiUnavailable"] = True
+            return data
+        with patch.object(collector, "prepare", unavailable), patch.object(runtime, "prepare", unavailable):
+            events = self.cli("start", "--auto")
+        self.assertEqual(events[-2]["delivery"]["pr"], 7)
+        self.assertEqual(self.wiki[-1]["final_sha"], digest(RAW))
+        self.assertEqual(self.desk[-1][1]["reason"], "submitted")
+
     def test_project_approval_survives_readiness_and_one_round_override(self):
         self.cli("configure", "--no-token-limit")
         self.assertFalse(self.cli("next")[0]["projectApproved"])

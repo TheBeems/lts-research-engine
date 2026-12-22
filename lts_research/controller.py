@@ -17,6 +17,7 @@ from .targets import Graph, text
 REVIEW_SECONDS = 120
 SPECIALIST_SECONDS = 90
 LEAD_SECONDS = 60
+SYNTHESIS_SECONDS = 180
 
 
 def work_window(stop, now, *, review=False):
@@ -451,7 +452,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             if periodic and data["target"] is None and run["searchStrategy"] in ("quick-wins", "one-proof-away"):
                 options.update(agent_first=True, discovery_seconds=max(1, stop-time()))
             evidence = collect(root, run, target=data["target"], stage=False, **options)
-            if time() >= stop:
+            if time() >= stop or (evidence["status"] == "explore" and stop-time() < LEAD_SECONDS):
                 emit(dict(status="blocked", reason="Discovery window ended."))
                 close(None)
                 return 2
@@ -464,12 +465,13 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
 
                 last, attempt = investigate(root, run, evidence, lead_turn, specialist, begin, stop, sid, watch)
                 if not attempt or attempt.get("skipped"):
-                    emit(dict(status="skipped", reason="Occupied target or invalid choice.",
+                    emit(dict(status="skipped", reason=(attempt or {}).get("reason", "Occupied target or invalid choice."),
                               rejected=[dict(target=attempt["key"])] if attempt else []))
                     close(last)
                     return 0 if attempt else 2
-                prepared = verify(root, run, attempt, stop) if attempt["draft"] else None
-                if not prepared or stop-time() < REVIEW_SECONDS:
+                needed = SYNTHESIS_SECONDS + REVIEW_SECONDS
+                prepared = verify(root, run, attempt, stop-needed) if attempt["draft"] else None
+                if not prepared or stop-time() < needed:
                     outcome = "unverified" if attempt["draft"] else "incomplete"
                     emit(dict(status=outcome, privateReport="reports/"+sid+"-exploration.json"))
                     close(last, outcome)
@@ -577,6 +579,11 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                 context["brief"] = public["brief"]
                 context["translationRisk"] = risk
                 context.pop("problem")  # The problem endpoint supplies a proof skeleton even for empty targets.
+            if attempt and stop-time() < SYNTHESIS_SECONDS:
+                if watch:
+                    watch.missing.append("synthesis window")
+                close(last, "unverified")
+                return 0
             last, finding = lead_turn(dependency=dependency, target=graph.open(key), assumptions=report["assumptions"],
                                       tree=report["firstTest"], question=evidence["firstQuestion"],
                                       publicEvidence=context, task=task)
@@ -596,8 +603,13 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             candidate = dict(file=proposal, sha256=digest(raw), pin=state["pin"])
             blocker = review_blocker(raw, statement, comparison, public, periodic and deliver is not None)
             checked = dict(status="pending", reason=blocker) if blocker else review(decision, candidate)
-            last, summary = lead_turn(review=checked, task="Report surviving findings, discarded work, "
-                                      "unchecked assumptions, remaining obligations and the next test.")
+            if watch:
+                watch.blocker = checked.get("reason")
+            if attempt and stop-time() < LEAD_SECONDS:
+                summary = "Closeout window. See the private candidate and independent review record."
+            else:
+                last, summary = lead_turn(review=checked, task="Report surviving findings, discarded work, "
+                                          "unchecked assumptions, remaining obligations and the next test.")
             record = dict(session=sid, periodic=periodic, target=key, revision=state["revision"], candidate=candidate,
                           evidence=source, rejected=evidence["rejected"], obligations=evidence["obligations"],
                           dependency=dependency, review=checked, summary=summary, verification="none", official=None)
