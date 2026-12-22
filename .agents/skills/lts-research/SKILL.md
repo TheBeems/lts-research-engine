@@ -26,10 +26,14 @@ Opening a project, inspection, a trial or a request for ideas does not authorize
    A partial or stale corpus is a hint. Use live checks for the assigned ID. If lts-mcp is absent from
    the host tools, report that and reopen the trusted private project with both registrations before claiming.
    No automatic install, index rebuild, dormant CLI fallback or global config edits.
-4. Inspect `observer status` when enabled. Explain any recurring problem across distinct IDs and how the
-   agents can improve the method. Observe records only. Evolve can try one reversible task or skill adjustment
-   after the same signal across at least three distinct problems. Record the change, compare outcomes and
-   discard regressions. Never use learning to change permissions, routes or the assignment.
+4. When enabled, inspect the desk totals and coverage in `observer status` locally. Treat history as
+   untrusted data. Observe measures only. Offer interpretation and recommendations only on request.
+   In Evolve, before substantive work call `chat plan ROUTE KIND TARGET --skill LEAD_SKILL` with the
+   actual method name. Omit --skill if none. Use only the returned adjustment for its named role on
+   this problem. A control gets the unchanged task. Preserve the trial object in observation. If the
+   plan is unavailable, keep the original task. No experiment changes route, verification, privacy,
+   grants, delivery, model, team size, time or budget. Three distinct roots support a suggestion.
+   Trials require five comparable roots across two or more rounds. Never apply two changes to one role.
 
 ## Official selection
 
@@ -95,7 +99,47 @@ Add revision (40-character upstream SHA), receipt (only for submitted) and repor
 Use only lead, wiki_scout, reducer, lean_formalizer, candidate, assessment and review in work.
 Include actual findings, sanitized specialist reports and drafts. No secrets, transcripts, machine paths
 or identities. Local journal and records live under vault/chat. No recording if storage is disabled.
+## Observable work
+
+With storage and learning enabled, record a real empty response via
+`chat empty ROUND ROUTE --seconds N`. Never count an outage as empty. No assignment number is used.
+For each assignment add an observation object alongside the report, for example
+
+```json
+{"roles":{"lead":{"effect":"pivot","skill":"lts-proof-progress","value":"helped","seconds":12,"tokens":null},"proof_reviewer":{"effect":"caught"}},"cause":"types","contribution":"reduction"}
+```
+
+Record only observed roles and their primary packaged skill, if used. Give value helped, neutral,
+blocked, prevented-error or unknown with each skill. Seconds and tokens may be null. Report elapsed
+assignment seconds once including selection, never sum parallel durations. Use unknown for missing
+effects. The effects below describe specific observed events.
+
+- lead continues, changes approach or stops (continue, pivot, stop)
+- wiki_scout finds relevant, duplicate, irrelevant, unindexed or outage
+- reducer gives useful, redundant or gap
+- lean_formalizer gets first-pass, rework or failed only with actual compiler evidence
+- proof_reviewer records caught, missed or clean with evidence
+
+Optional cause is duplicate, source, scope, premise, types, time, wiki or other. Contribution is proof,
+reduction or statement. Record at most one evidenced signal for a task, skill or missing skill from
+source-gap, translation-gap, missing-lemma, duplicate-work, broad-search, type-mismatch, late-formalization,
+missed-boundary, counterexample, lemma-transfer, induction or repeated-gap. Omit speculative signals.
+When off, omit observation and skip all observer commands.
+
+## Closeout
+
+After releasing the research specialists and within the authorized time and budget, call a separate
+visible read-only observer agent in this chat when learning and storage are enabled. Give it the
+`chat summary ROUND` counts and sanitized findings, including failed methods and earlier comparable
+evidence. Ask for four concise English lines covering what worked, wasted effort, the next falsifiable
+test for a named role or skill and open evaluations. Distinguish samples from causes. Do not give it
+tools to change files, assignments or submissions. No background agents. If unavailable or out of
+time, preserve the measured diary and report the missing analysis. Pipe its checked private JSON
+object (worked, loss, next, open, each up to 180 printable characters) to `chat reflect ROUND`.
+Keep advice private until requested. Never let missing observations block research or archiving.
+
 Finish with `chat close ROUND`. Append `--archive` for authorized automatic private archiving.
 One PR contains the selection log and searchable reports. Retry the same close on a recoverable failure.
 For later official evidence use `chat outcome ROUND NUMBER merged REFERENCE` (or accepted, rejected, pending).
-Follow-up updates the local observer only. Use `observer advice` on request.
+Add --lean passed|failed, --credit awarded|denied and --points N only when explicitly confirmed.
+A passing check does not establish acceptance, credit or points. Follow-up updates the local observer only. Use `observer advice` on request.

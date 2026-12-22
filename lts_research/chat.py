@@ -1,5 +1,4 @@
 """Local bookkeeping for a Codex-led desk round. No desk client, model or scheduler."""
-from collections import Counter, defaultdict
 from contextlib import closing
 from pathlib import Path
 import re
@@ -8,6 +7,8 @@ import sys
 from time import time
 
 from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
+from . import desk_observer, skill_files
+from .desk_history import statistics
 from .config import check, fields, parse
 from .ledger import canonical
 from .store import Store
@@ -21,21 +22,43 @@ COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "to
 def commands(groups):
     actions = groups.add_parser("chat", help="native Codex round records").add_subparsers(dest="action", required=True)
     actions.add_parser("status")
+    actions.add_parser("summary").add_argument("round")
     actions.add_parser("recall").add_argument("target")
-    for name in ("record", "close", "outcome"):
+    plan = actions.add_parser("plan")
+    plan.add_argument("route", choices=DESK)
+    plan.add_argument("kind")
+    plan.add_argument("target")
+    plan.add_argument("--skill", choices=skill_files.NAMES)
+    for name in ("empty", "reflect", "record", "close", "outcome"):
         cmd = actions.add_parser(name)
         cmd.add_argument("round")
-        if name == "close":
+        if name == "reflect":
+            continue
+        if name == "empty":
+            cmd.add_argument("route", choices=DESK)
+            cmd.add_argument("--seconds", type=int, required=True)
+        elif name == "close":
             cmd.add_argument("--archive", action="store_true")
         else:
             cmd.add_argument("number", type=int)
             if name == "outcome":
                 cmd.add_argument("verdict", choices=OUTCOMES)
                 cmd.add_argument("evidence")
+                cmd.add_argument("--lean", choices=("passed", "failed"))
+                cmd.add_argument("--credit", choices=("awarded", "denied"))
+                cmd.add_argument("--points", type=int)
+
+
+def validate_wait(wait):
+    fields(wait, ("route", "seconds"))
+    check(wait["route"] in DESK and type(wait["seconds"]) is int and
+          0 <= wait["seconds"] <= 31536000, "Invalid empty request.")
 
 
 def validate(item):
-    fields(item, COLUMNS, ("report", "revision", "receipt"))
+    fields(item, COLUMNS, ("report", "revision", "receipt", "observation"))
+    if "observation" in item:
+        desk_observer.validate(item["observation"])
     for key in ("route", "kind", "target", "source", "topic", "stage", "reason"):
         value = research_notes.safe(item[key])
         check(len(value) <= 200 and value.isprintable(), "Use short printable fields.")
@@ -46,7 +69,7 @@ def validate(item):
     tokens = item["tokens"]
     check(tokens is None or type(tokens) is int and tokens >= 0, "Unknown usage must be null.")
     if item["stage"] == "skip":
-        check(set(item) == set(COLUMNS), "A skip only needs a reason.")
+        check(set(item)-{"observation"} == set(COLUMNS), "A skip only needs a reason.")
         return
     check(item["stage"] in (*research_notes.STAGES, "submitted"), "Unknown stage.")
     check(re.fullmatch("[0-9a-f]{40}", item["revision"]), "Pin the upstream revision.")
@@ -75,6 +98,10 @@ def bundle(key, data, details):
         entry = {k: item[k] for k in COLUMNS}
         if "receipt" in item:
             entry["receipt"] = item["receipt"]
+        if "snapshot" in data:
+            entry["observed"] = bool(data["snapshot"]["diary"]) and item["observed"]
+            if details and entry["observed"] and "observation" in item:
+                entry["observation"] = item["observation"]
         selection.append(entry)
         if item["stage"] == "skip":
             continue
@@ -90,9 +117,14 @@ def bundle(key, data, details):
         entry["record"] = row["id"]
         rows.append(row)
     total = sum(i["tokens"] for i in items) if all(i["tokens"] is not None for i in items) else None
-    state = dict(id="chat/"+key, start=min(i["end"]-i["seconds"] for i in items), end=items[-1]["end"],
+    snapshot = data.get("snapshot", {})
+    end = items[-1]["end"] if items else snapshot["end"]
+    start = min((i["end"]-i["seconds"] for i in items), default=end)
+    state = dict(id="chat/"+key, start=start, end=end,
                  mode="chat", strategy="desk", target="discovery", revision=None)
     result = shared.checkpoint(state, None, total)
+    if details and snapshot.get("diary"):
+        result.update(observerDiary=snapshot["diary"], empty=data.get("empty", []), outcomes=snapshot["outcomes"])
     return dict(result, outcome=f"{len(items)} desk assignments, {len(rows)} attempts",
                 selection=selection, attempts=rows)
 
@@ -111,53 +143,6 @@ def archive(root, cfg, access, row):
     return archive_cli.pending(root, cfg, source, key, merge=bool(cfg.get("autoMerge")))
 
 
-def statistics(root, permissions):
-    if permissions["learning"] == "off" or permissions["storage"] != "vault":
-        return {}
-    groups = defaultdict(lambda: defaultdict(list))
-    for file in project.local(root, "vault/chat").glob("*.json"):
-        data = parse(project.local(root, "vault/chat/"+file.name).read_bytes())
-        for i, row in enumerate(data["items"], 1):
-            if not row["observed"]:
-                continue
-            verdict = data["outcomes"].get(str(i), {}).get("verdict")
-            for dimension in ("route", "kind", "source", "topic", "lemma"):
-                value = row[dimension]
-                groups[dimension][str(value) if value is not None else "unknown"].append((row, verdict))
-
-    def stats(pairs):
-        rows = [r for r, _ in pairs]
-        reasons = defaultdict(set)
-        for r in rows:
-            if r["stage"] in ("skip", "incomplete", "interrupted"):
-                reasons[r["reason"]].add(r["target"])
-        skipped = [r for r in rows if r["stage"] == "skip"]
-        return dict(attempts=len(rows)-len(skipped), skippedSeconds=sum(r["seconds"] for r in skipped),
-                    skippedMeasuredTokens=sum(r["tokens"] or 0 for r in skipped),
-                    skippedUnknownUsage=sum(r["tokens"] is None for r in skipped),
-                    assignments=len(rows), distinct=len({r["target"] for r in rows}),
-                    stages=Counter(r["stage"] for r in rows), seconds=sum(r["seconds"] for r in rows),
-                    measuredTokens=sum(r["tokens"] or 0 for r in rows),
-                    unknownUsage=sum(r["tokens"] is None for r in rows),
-                    skipReasons=Counter(r["reason"] for r in rows if r["stage"] == "skip"),
-                    recurring={k: len(v) for k, v in reasons.items() if len(v) >= 3},
-                    outcomes=Counter(v or "pending" for r, v in pairs if r["stage"] == "submitted"))
-    return {k: {v: stats(pairs) for v, pairs in group.items()} for k, group in groups.items()}
-
-
-def diary(root, key, data):
-    lines = ["# Desk round " + key, ""]
-    for i, item in enumerate(data["items"], 1):
-        if item["observed"]:
-            status = data["outcomes"].get(str(i), {}).get("verdict", item["stage"])
-            usage = item["tokens"] if item["tokens"] is not None else "?"
-            lines.append(f"    {i}. {item['route']} {item['target']} {status} "
-                         f"{item['seconds']}s {usage} tokens | {item['reason']}")
-    if len(lines) > 2:
-        path = project.local(root, f"vault/chat/{key}.md")
-        path.write_text("\n".join(lines)+"\n", encoding="utf8")
-
-
 @campaign.exclusive
 def update(root, args, access):
     onboarding.require_closed(root)
@@ -172,27 +157,60 @@ def update(root, args, access):
     path.parent.mkdir(exist_ok=True, mode=0o700)
     data = parse(path.read_bytes()) if path.exists() else dict(items=[], outcomes={}, closed=False, binding=cfg)
     items = data["items"]
-    if args.action == "record":
+    result = dict(round=key)
+    if args.action == "empty":
+        check(observing and not data["closed"], "Observer disabled or round closed.")
+        wait = dict(route=args.route, seconds=args.seconds)
+        validate_wait(wait)
+        data.setdefault("empty", []).append(wait)
+    elif args.action == "reflect":
+        check(observing and not data["closed"], "Observer disabled or round closed.")
+        reflection = parse(sys.stdin.buffer.read(4096))
+        fields(reflection, ("worked", "loss", "next", "open"))
+        for text in reflection.values():
+            check(len(research_notes.safe(text)) <= 180 and text.isprintable(), "Use short private notes.")
+        data["reflection"] = reflection
+    elif args.action == "record":
         raw = sys.stdin.buffer.read(256001)
         check(len(raw) <= 256000, "Record too large.")
         item = parse(raw)
         validate(item)
         check(not data["closed"] and args.number == len(items)+1, "Closed round or out-of-order record.")
+        if not observing:
+            item.pop("observation", None)
         items.append(dict(item, end=int(time()), observed=observing))
     elif args.action == "outcome":
         check(0 < args.number <= len(items) and items[args.number-1]["stage"] == "submitted",
               "Expected a submitted attempt.")
         check(len(research_notes.safe(args.evidence)) <= 300, "Expected a short official reference.")
-        data["outcomes"][str(args.number)] = dict(verdict=args.verdict, evidence=args.evidence)
+        official = data["outcomes"].setdefault(str(args.number), {})
+        official.update(verdict=args.verdict, evidence=args.evidence)
+        if observing and items[args.number-1]["observed"]:
+            for field in ("lean", "credit", "points"):
+                value = getattr(args, field, None)
+                if value is not None:
+                    check(field != "points" or value >= 0, "Invalid points.")
+                    official[field] = value
     else:
-        check(items, "No desk assignments recorded.")
+        check(items or data.get("empty"), "No desk activity recorded.")
         if args.archive:
             check(cfg and cfg["autoPR"] and cfg == data["binding"], "Automatic private archive unavailable.")
+        if not data["closed"]:
+            outcomes = {n: v for n, v in data["outcomes"].items() if items[int(n)-1]["observed"]}
+            data["snapshot"] = dict(end=int(time()), outcomes=outcomes if observing else {},
+                                    diary=desk_observer.diary(key, data) if observing else "")
         data["closed"] = True
     journey.write(root, name, data)
     if observing:
-        diary(root, key, data)
-    result = dict(round=key, assignments=len(items), closed=data["closed"])
+        try:
+            if args.action == "record" and item.get("observation"):
+                result["measurement"] = desk_observer.record(root, access, key, args.number, item)
+            diary = desk_observer.diary(key, data)
+            if diary:
+                project.local(root, f"vault/chat/{key}.md").write_bytes(diary.encode())
+        except shared.SAFE:
+            result["warning"] = "Observer unavailable. Research record saved."
+    result.update(assignments=len(items), closed=data["closed"])
     if args.action == "close" and args.archive:
         row = bundle(key, data, bool(cfg.get("researchNotes")))
         result["archive"] = archive(root, cfg, access, row)
@@ -213,6 +231,17 @@ def execute(args):
                     limit=run["team"]["effectiveLimit"], storage=access["storage"], network=access["network"],
                     statementApproval=preferences.statement_approval(root, run, journey.receipt(root)),
                     desk={k: ["tools/oma.sh", "next", *v] for k, v in DESK.items()})
+    if args.action == "summary":
+        check(access["learning"] != "off" and access["storage"] == "vault", "Observer unavailable.")
+        check(re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", args.round), "Use YYYYMMDD-suffix.")
+        data = parse(project.local(root, f"vault/chat/{args.round}.json").read_bytes())
+        report = desk_observer.breakdown(desk_observer.observed(data), data.get("empty", []))
+        return {k: report[k] for k in ("total", "route", "roles", "skills", "byRouteAndKind") if k in report}
+    if args.action == "plan":
+        try:
+            return desk_observer.plan(root, access, args.route, args.kind, args.target, args.skill)
+        except shared.SAFE:
+            return dict(warning="Observer unavailable. Keep the original task.")
     if args.action == "recall":
         return dict(notes=research_notes.recall(root, access, args.target, full=True))
     return update(root, args, access)

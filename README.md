@@ -31,6 +31,8 @@ The official [LTS desk](https://lefttosolve.com/join.txt) assigns one problem pe
 
 ## Private observer
 
+Use `chat summary ROUND` for one private round. A visible observer interprets the evidence after the specialists finish. `observer advice` compares recorded roles and skills with the validated local Vault index. Use `archive sync` to refresh it. The [observer contract](docs/decisions/0025-desk-observer.md) defines evidence, unknowns, diary snapshots and trial thresholds.
+
 `observer status` and `observer advice` include desk counts by route, returned kind, topic, source and lemma availability, durations, measured tokens, unknown counts, failed selections and reported LTS outcomes. Investigate repeated reasons on distinct IDs. Compare equivalent workloads and separate pending outcomes from rejections. Observe leaves tasks unchanged. Off omits the learning diary and sample. Evolve allows the lead to test one small reversible improvement at a time.
 
 ## Several rounds

@@ -18,6 +18,9 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_DESK_OBSERVER = {
+    ".agents/skills/lts-research/SKILL.md": "2c2d56df0d2a08a7316072d6635684bdb72d394a1e281ab3e46474048e32deff",
+}
 BEFORE_CHAT = {
     "AGENTS.md": "c406618244781338210644d4cb7811bee3f95fff9bfca2319353c45f74fd53eb",
     ".agents/skills/lts-research/SKILL.md": "49a9c49873add61ef27d706e73cc1ed2ccd4b0bd5371cec7cb0aa46feea62954",
@@ -253,7 +256,8 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_CHAT, OLD, PREVIOUS, BEFORE_AGENT_DISCOVERY, BEFORE_SHARED_BUDGET, BEFORE_VERDICT_FOLLOWUP, GUIDED,
+                BEFORE_DESK_OBSERVER, BEFORE_CHAT, OLD, PREVIOUS, BEFORE_AGENT_DISCOVERY, BEFORE_SHARED_BUDGET,
+                BEFORE_VERDICT_FOLLOWUP, GUIDED,
                 BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
                 BEFORE_MIXED_DISCOVERY, BEFORE_STATEMENTS, BEFORE_OPTIONAL_CAP,
                 BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,

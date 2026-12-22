@@ -80,8 +80,11 @@ def record(root, row, mode):
             if row["version"] == version["version"]:
                 change(db, version, evolution.decision(version, rows))
             return version
-        version = evolution.propose(rows, {v["signal"] for v in versions})
+        version = evolution.propose(rows, {v["signal"] for v in versions}, trial=True)
         if version:
+            if any(v["status"] in ("proposed", "testing", "active") and
+                   v["proposal"]["role"] == version["proposal"]["role"] for v in load(db, "versions")):
+                return None
             db.execute("INSERT INTO versions VALUES(?,?,?)", (version["version"], scope, canonical(version)))
             return version
 
@@ -130,7 +133,7 @@ def recommendations(root):
                 skill = row["skills"].get(role) if kind in ("skill", "new-skill") else None
                 if kind in ("skill", "new-skill") and not skill:
                     continue
-                groups[family, signal, skill].setdefault(row["problem"], row)
+                groups[family, signal, skill, row.get("route"), row.get("kind")].setdefault(row["problem"], row)
     for (family, item), examples in issues.items():
         if len(examples) >= 3:
             proposals.append(dict(family=family, signal=item, evidence=list(examples.values()),
@@ -140,7 +143,7 @@ def recommendations(root):
         proposal = evolution.propose(rows, set())
         if proposal:
             proposals.append(proposal)
-    return dict(suggestions=proposals, minimumDistinctProblems=3, applied=False)
+    return dict(suggestions=proposals, minimumDistinctProblems=3, trialMinimum=5, trialRounds=2, applied=False)
 
 
 def journal(root, row):

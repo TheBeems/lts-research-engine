@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import chat, native, onboarding, project, research_notes, shared
+from lts_research import desk_observer, observer_store, chat, native, onboarding, project, research_notes, shared
 from lts_research.config import ConfigError
 from lts_research.cli import main
 from lts_research.ledger import canonical
@@ -83,6 +83,97 @@ class Chat(TestCase):
         self.call("record", 4, dict(SKIP, target="c"))
         self.assertEqual(chat.statistics(self.root, ACCESS)["topic"]["parity"]["recurring"],
                          {"missing source": 3})
+
+    def test_empty_route_and_optional_reflection(self):
+        self.call("empty", route="warmup", seconds=4)
+        summary = chat.statistics(self.root, ACCESS)["route"]["warmup"]
+        self.assertEqual((summary["requests"], summary["empty"], summary["assignments"]), (1, 1, 0))
+        self.assertIsNone(summary["passedPerHour"])
+        note = dict(worked="Check", loss="Empty queue", next="Test later", open="None")
+        with self.assertRaises(ConfigError):
+            self.call("reflect", item=dict(note, loss="token=secret"))
+        self.call("reflect", item=note)
+        source = Vault()
+        with patch.object(shared, "remote", return_value=source):
+            self.call("close", archive=True)
+        diary, = (self.root/"vault/chat").glob("*.md")
+        self.assertIn("Empty queue", diary.read_text("utf8"))
+        self.assertIn(diary.read_bytes(), source.blobs.values())
+        with self.assertRaises(ConfigError):
+            self.call("empty", route="warmup", seconds=5)
+
+    def test_archive_roundtrip_dedup_off_and_delayed_official_evidence(self):
+        source = Vault()
+        obs = dict(roles=dict(lead=dict(effect="pivot", skill="lts-proof-progress", value="prevented-error"),
+                              proof_reviewer=dict(effect="clean", seconds=10)), contribution="reduction")
+        with patch.object(shared, "remote", return_value=source), patch.object(desk_observer, "context", return_value="scope"):
+            self.call("record", 1, dict(SKIP, reason="Exact statement already in PR 1"))
+            self.call("record", 2, dict(TRY, observation=obs))
+            self.call("record", 3, dict(SKIP, observation=obs), dict(ACCESS, learning="off"))
+            self.call("outcome", 2, verdict="pending", evidence="official check", lean="passed")
+            self.call("close", archive=True)
+            before = chat.statistics(self.root, ACCESS)
+            self.assertEqual(before["coverage"]["overlap"], 1)
+            self.assertEqual(before["total"]["assignments"], 2)
+            self.assertEqual(before["total"]["duplicateSeconds"], 5)
+            self.assertIsNone(before["total"]["points"])
+            self.assertEqual(before["total"]["passedPerHour"], 360)
+            self.assertEqual(before["skills"][0]["outcomes"], {"prevented-error": 1})
+            self.assertIsNone(before["roles"][0]["tokens"])
+            self.call("outcome", 2, verdict="merged", evidence="official credit", points=2, credit="awarded")
+            self.call("close", archive=True)
+            self.assertEqual(source.proposals, 1)
+            self.assertEqual(chat.statistics(self.root, ACCESS)["total"]["points"], 2)
+        file, = (self.root/"vault/chat").glob("*.json")
+        file.rename(file.with_suffix(".backup"))
+        after = chat.statistics(self.root, ACCESS)
+        self.assertEqual(after["total"], before["total"])
+        self.assertEqual(after["coverage"]["reports"], 1)
+        self.assertEqual(after["coverage"]["importedRounds"], 1)
+        self.assertFalse(chat.statistics(self.root, dict(ACCESS, learning="off")))
+        with shared.cache(self.root, self.cfg, write=True) as db:
+            db.execute("UPDATE records SET sha='wrong'")
+        db.close()
+        bad = chat.statistics(self.root, ACCESS)
+        self.assertGreater(bad["coverage"]["invalid"], 0)
+        self.assertEqual(bad["total"]["assignments"], 0)
+
+    def test_trial_requires_distinct_roots_rounds_and_explicit_arms(self):
+        root = self.root/"example"
+        onboarding.install(root, {})
+        access = dict(ACCESS, learning="evolve")
+        skill = "lts-proof-progress"
+        roles = dict(lead=dict(effect="continue", skill=skill, value="neutral"), proof_reviewer=dict(effect="clean"))
+        obs = dict(roles=roles, signal="source-gap")
+        def add(i, key, **extra):
+            item = dict(TRY, target=f"sample{i}", observation=dict(obs, **extra))
+            return desk_observer.record(root, access, key, i, item)
+        def plan(i):
+            return desk_observer.plan(root, access, "level-warmup", "known", f"sample{i}", skill)
+        for i in range(5):
+            add(i, "first")
+        self.assertFalse(plan(5))
+        self.assertEqual(len(observer_store.recommendations(root)["suggestions"]), 1)
+        self.assertEqual(add(5, "second")["status"], "proposed")
+        self.assertFalse(plan("1.R1"))
+        self.assertFalse(desk_observer.plan(root, ACCESS, "level-warmup", "known", "sample6", skill))
+        self.assertFalse(desk_observer.plan(root, access, "next", "known", "sample6", skill))
+        with self.assertRaises(ConfigError):
+            add(6, "second")
+        self.assertIsNone(plan(6)["adjustment"])
+        add(6, "second", trial=plan(6)["trial"])
+        self.assertEqual(plan(7)["adjustment"]["role"], "lead")
+        for i in range(7, 14):
+            result = add(i, "second", trial=plan(i)["trial"])
+        self.assertEqual(result["status"], "rejected")
+
+    def test_exclude_unavailable_metrics_and_recover_from_observer_failure(self):
+        with self.assertRaises(ConfigError):
+            chat.validate(dict(TRY, observation=dict(roles={"lead": dict(effect="clean")})))
+        with patch.object(desk_observer, "record", side_effect=OSError):
+            item = dict(TRY, observation=dict(roles={}))
+            self.assertIn("warning", self.call("record", item=item))
+        self.assertEqual(chat.statistics(self.root, ACCESS)["total"]["assignments"], 1)
 
     def test_exact_migration_only_and_native_status(self):
         root = self.root/"project"

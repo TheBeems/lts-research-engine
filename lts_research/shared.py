@@ -212,6 +212,7 @@ def round_files(row):
     row = dict(row)
     note = row.pop("research", None)
     attempts = row.pop("attempts", [])
+    diary = row.pop("observerDiary", None)
     raw = canonical(row) + b"\n"
     report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
     extra = {}
@@ -219,6 +220,9 @@ def round_files(row):
         from .research_notes import files
         extra = files(row, note)
         report += b"\n[Research notes and next test](results.md)\n"
+    if diary:
+        extra[f"rounds/{key}/observer.md"] = diary.encode()
+        report += b"\n[Private diary](observer.md)\n"
     if "selection" in row:
         report += b"\n## Desk assignments\n"
         for index, item in enumerate(row["selection"], 1):

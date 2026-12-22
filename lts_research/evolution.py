@@ -1,5 +1,4 @@
 """Bounded research instructions. Only local, engine-authored components can enter a prompt."""
-from collections import Counter
 import re
 
 from .config import fingerprint
@@ -88,26 +87,31 @@ def instruction(signal, family):
     return dict(kind=kind, role=role, text=text)
 
 
-def propose(samples, retired):
-    counts = Counter()
+def propose(samples, retired, trial=False):
+    cohorts = {}
     for row in samples:
-        if row["usable"] and not row.get("version"):
-            for signal in row["signals"]:
-                kind, role, _ = RULES[signal]
-                if kind not in ("skill", "new-skill") or row["skills"].get(role):
-                    counts[signal] += 1
-    for signal, count in counts.most_common():
-        if count < 3 or signal in retired:
+        if not row["usable"] or row.get("version"):
             continue
-        # Prefer a specific diagnosis over a generic failure.
-        if signal == "repeated-gap" and any(n >= 3 and k not in retired and k != signal for k, n in counts.items()):
+        for signal in row["signals"]:
+            if signal in retired:
+                continue
+            kind, role, _ = RULES[signal]
+            skill = row["skills"].get(role)
+            if kind in ("skill", "new-skill") and not skill:
+                continue
+            cohorts.setdefault((signal, skill), {}).setdefault(row["problem"], row)
+    for (signal, skill), group in sorted(cohorts.items(), key=lambda pair: -len(pair[1])):
+        if len(group) < (5 if trial else 3):
             continue
-        evidence = [r["session"] for r in samples if r["usable"] and signal in r["signals"] and not r.get("version")]
-        family = samples[-1]["family"]
+        if trial and len({r.get("round", r["session"]) for r in group.values()}) < 2:
+            continue
+        evidence = [r["session"] for r in group.values()]
+        first = next(iter(group.values()))
+        family = first["family"]
         spec = instruction(signal, family)
-        version = fingerprint([1, samples[-1]["scope"], signal, spec, evidence])
-        return dict(version=version, scope=samples[-1]["scope"], signal=signal, evidence=evidence,
-                    proposal=spec, status="proposed",
+        version = fingerprint([2, first["scope"], signal, spec, evidence])
+        return dict(version=version, scope=first["scope"], signal=signal, evidence=evidence, skill=skill,
+                    proposal=spec, status="proposed", route=first.get("route"), kind=first.get("kind"),
                     history=["proposed"], family=family)
     return None
 
@@ -134,14 +138,18 @@ def decision(version, rows):
         recent = version["recent"]
         if len(deployed) >= 4 and (recent["reviewed"] < before["reviewed"]
                 or recent["reviewed"] == 0 or recent["perHour"] < .8*after["perHour"]
-                or recent["perMillion"] < .8*after["perMillion"]):
+                or (recent["perMillion"] is not None and after["perMillion"] is not None
+                    and recent["perMillion"] < .8*after["perMillion"])):
             return "rolled-back"
         return "active"
     if len(baseline) == len(candidate) == 4:
+        measured = before["perMillion"] is not None and after["perMillion"] is not None
         gains = (after["reviewed"] > before["reviewed"] or
-                 after["perHour"] >= 1.1*before["perHour"] or after["perMillion"] >= 1.1*before["perMillion"])
+                 after["perHour"] >= 1.1*before["perHour"] or
+                 (measured and after["perMillion"] >= 1.1*before["perMillion"]))
         if (gains and after["reviewed"] >= max(2, before["reviewed"])
-                and after["perHour"] >= before["perHour"] and after["perMillion"] >= before["perMillion"]):
+                and after["perHour"] >= before["perHour"]
+                and (not measured or after["perMillion"] >= before["perMillion"])):
             return "active"
         return "rejected"
     return "testing"

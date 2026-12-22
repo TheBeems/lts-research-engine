@@ -142,7 +142,8 @@ class Observer:
                       and not {"desk detail", "synthesis window", "wiki"}.intersection(self.missing)
                       and lesson != "unverified"
                       and set(self.answers) == set(self.selection["roles"]))
-            row = dict(session=result["session"], problem=self.problem, family=self.family, scope=self.scope,
+            row = dict(session=result["session"], round=self.state.get("campaign") or result["session"],
+                       problem=self.problem, family=self.family, scope=self.scope,
                        seconds=seconds, gross=gross, lesson=lesson, signals=signals, turns=self.turns,
                        key=self.selection["key"], difficulty=self.difficulty, end=result["end"],
                        skills=self.skills, skillVersions=self.versions, tasks=self.tasks,

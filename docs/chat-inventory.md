@@ -10,13 +10,12 @@ They describe the distribution. Run-specific calls and tokens must be measured s
 | Hawktalk lts-mcp 0.1.9 | 27 tools, previously 1 exposed | Assigned problem evidence, reuse and local coordination |
 | Hosted Wiki registration | 6 tools | Index, brief, dead ends, lemma search, declaration and unlocks |
 | Official LTS client | 6 permitted selection commands | One assignment per real lease |
-| Engine Python package | 126 files, 19,673 lines | Project settings, evidence, archive, analysis, compatibility, trials, simulations and benchmarks |
+| Engine Python package | 128 files, 20,022 lines | Project settings, evidence, archive, analysis, compatibility, trials, simulations and benchmarks |
 | Python under tools | 6 files, 759 lines | Developer checks, packaging, installation and onboarding |
-| Python under tests | 65 files, 10,215 lines | Local regressions, fake hosts, desk and GitHub fixtures |
+| Python under tests | 65 files, 10,306 lines | Local regressions, fake hosts, desk and GitHub fixtures |
 
 The package previously had 19,565 lines in 126 files. The native path removes the score module.
-The new chat module has 218 lines, plus changes to existing helpers. Total package size increased
-by 108 lines. This is a workflow simplification. Retiring the historical runtimes is separate work.
+Chat and private observer helpers bring the increase to 457 lines. This is a workflow simplification. Retiring the historical runtimes is separate work.
 
 ## Project MCP
 
@@ -40,11 +39,11 @@ registration is unchanged. Global services and Codex's built-in tools are outsid
 ## Python surface
 
 These are argparse leaf commands (one parser with no more subparsers). Options and positional actions
-are not counted separately. The CLI went from 39 groups and 123 leaves to 40 groups and 128 leaves.
+are not counted separately. The CLI went from 39 groups and 123 leaves to 40 groups and 132 leaves.
 
 | Purpose | Groups | Leaves |
 |---|---|---:|
-| Native bookkeeping | chat (status, recall, record, close, outcome) | 5 |
+| Native bookkeeping | chat (status, recall, record, close, outcome, empty, plan, summary, reflect) | 9 |
 | Setup, consent, recovery and older launchers | init, doctor, observer, settings, confirm, trial, campaign-status, campaign-recover, next, local-only, install, upgrade, configure, ready, start | 15 |
 | Team and configuration | profile, team, run, ui, setup, codex | 33 |
 | Local research and evidence | queue, source-cache, prepare, screen, catalogue, wiki, snapshot, target | 20 |

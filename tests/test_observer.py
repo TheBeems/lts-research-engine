@@ -57,7 +57,7 @@ class Experiments(unittest.TestCase):
         self.assertEqual(status["metrics"]["gross"], 300)
 
     def test_new_skill_is_scoped_and_rollback_is_persistent(self):
-        for _ in range(3):
+        for _ in range(5):
             watch = self.prepare()
             watch.finding = "induction private result"
             proposal = self.close(watch, "reviewed")
@@ -83,7 +83,7 @@ class Experiments(unittest.TestCase):
         self.assertIsNone(self.prepare().arm)
 
     def test_prospective_comparison_promotion_and_automatic_rollback(self):
-        for _ in range(3):
+        for _ in range(5):
             self.close(self.prepare())
         for expected in ["control", "candidate", "candidate", "control"]*2:
             watch = self.prepare()
@@ -106,7 +106,7 @@ class Experiments(unittest.TestCase):
         self.assertFalse(self.close(self.prepare(), gross=None)["usable"])
         self.assertFalse(self.close(self.prepare(), "unverified")["usable"])
         self.assertFalse(self.close(self.prepare(key="sample-1"))["usable"])
-        for _ in range(3):
+        for _ in range(5):
             self.close(self.prepare(), mismatch=True)
         self.assertEqual(self.prepare().arm, "control")
         for _ in range(8):
@@ -133,7 +133,7 @@ class Experiments(unittest.TestCase):
         with patch.object(store, "schedule", return_value=(v, "candidate")):
             self.assertEqual(self.prepare().order(self.selection["roles"]), ["lean_formalizer", "reducer"])
         self.selection["skill"] = None
-        for _ in range(3):
+        for _ in range(5):
             watch = self.prepare()
             watch.finding = "induction"
             self.close(watch, "reviewed")
