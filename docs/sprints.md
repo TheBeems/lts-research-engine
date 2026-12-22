@@ -22,6 +22,7 @@
 | 11P | [Verified private round merges](decisions/0019-round-merges.md) with cache reconciliation | Synthetic conflicts, lost replies and explicit index recovery |
 | 11Q | [Agent-led discovery and private learning](decisions/0020-agent-discovery.md) | Simulated leads, source failures, timed campaigns and approval |
 | 11R | [Private observer and opt-in instruction trials](decisions/0021-private-observer.md) | Synthetic journal, advice, adoption and rollback. Live gains unknown |
+| 11S | [Quick Wins feasibility, Wiki coverage and closeout](decisions/0022-quick-wins.md) | Synthetic desk, automatic delivery, observer grouping and deadline tests. Live yield unknown |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 

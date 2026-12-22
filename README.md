@@ -93,7 +93,7 @@ The built-in route requires GitHub CLI access to a writable fork and reviewed wo
 
 ### Shared periodic limits
 
-The lead and specialists share the work deadline, weekly reserve and any optional gross token ceiling. No periodic agent has a separate token or time budget. The controller retains the last 10% of the round for closeout. It checks that at least 270 seconds of work time remain before starting an optional specialist and 120 before starting an independent reviewer. These are admission checks. A task can use the remaining work window. The separate enforcing-host interface retains its reservation contract.
+The lead and specialists share the work deadline, weekly reserve and any optional gross token ceiling. No periodic agent has a separate token or time budget. The controller retains at least 10% of the round for closeout. In shorter periodic rounds it reserves up to 90 seconds, capped at 25% for that minimum. It checks for at least 270 seconds before optional specialist work, 300 during private exploration and 120 before independent review. These are admission checks. A task can use the remaining work window. The separate enforcing-host interface retains its reservation contract.
 
 Continuous discovery skips targets selected by closed periodic discovery sessions during the preceding 24 hours, including reconciled interruptions. Assign an exact target to revisit it sooner. Incomplete screening notes remain in the private report. Automatic publication review requires a statically eligible proof or a complete statement candidate. Independent approval of the exact bytes remains mandatory for delivery. See the [round budget decision](docs/decisions/0018-shared-round.md).
 
@@ -109,9 +109,17 @@ Continuous Autonomous research follows confirmed individual PRs in the backgroun
 
 For an existing public site receipt only, use `lts-research --project . verification site --submission ID --seq N --path PATH --sha256 DIGEST`. This explicit GET uses a conservative [receipt contract](docs/decisions/0017-verdict-followup.md). No site upload or signature is enabled.
 
+### Quick Wins selection
+
+Quick Wins compares up to three desk pages per route, considers open reduction steps and offers up to five distinct roots. The lead sees a public excerpt, a feasibility estimate and any short lemma hint. It must identify a specific approach and a cheap test before assigning specialists. New statements need their original source before specialist work. An unavailable Wiki entry triggers a public title search. Unavailable history remains unknown. Source conflicts, uncertain writes, duplicate checks, full translation review and independent approval still matter.
+
+Continuous runs reuse listing and lemma hints for up to ten minutes within a campaign. Every chosen question gets a fresh desk check. The controller leaves time for synthesis and can close early when another attempt is unlikely to fit. See [selection and timing rules](docs/decisions/0022-quick-wins.md).
+
 ## Evaluate research
 
 ### Private observer
+
+Advice groups recurring problems by family and diagnostic across different time windows. Operational issues such as missing Wiki coverage are reported separately from changes to agent tasks or skills. Three distinct problems are required. Legacy length and incomplete-result flags remain in history and no longer support a recommendation. Evolve still needs matching trial conditions.
 
 The observer runs locally after periodic, unassigned Quick Wins and One Proof Away explorations. It uses visible work and metered usage. It adds no agent or model call. In your installed project use `lts-research --project . observer status` or ask the agent to show the observer journal.
 

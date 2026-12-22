@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Rank Quick Wins by feasibility across a wider desk sample, check original questions earlier and reserve time for synthesis and archiving. Separate missing Wiki entries from outages and conflicts. Group observer advice across time windows while keeping experimental comparisons strict.
+
 - Keep a concise local observer journal for agent-led attempts. Ask for advice in Observe, opt into reversible task and skill experiments with Evolve or disable observation. Legacy Advise profiles open in Observe. Remove automatic ranking from Observe.
 
 - Let the periodic lead choose a private test and specialists before full publication checks. Learn from elapsed time and independent review, keep unverified attempts in the private Vault and support one continuous deadline across multiple hours. Restore narrowly scoped Stack Exchange source reads.

@@ -77,6 +77,8 @@ class _Capture:
                 continue
             if not wiki:
                 context["wikiUnavailable"] = True
+            if "wiki" not in self.guides and isinstance(self.public, PublicEvidence):
+                context["wikiGuideOffline"] = True
             context["observedMain"] = current
             desk = item["packet"]["desk"][key]
             inventory = item["packet"]["inventories"][key]
@@ -103,7 +105,7 @@ def local_prior(root, run, graph, packet, key):
     return history(args, run["permissions"]["storage"], current, None)
 
 
-def public_context(public, key, graph, revision, github, blobs, changed):
+def public_context(public, key, graph, revision, github, blobs, changed, *, title=None):
     node = ".".join(key.split("/")[1:])
     row = graph.rows[key]
     failures = {node: public.previous(node)}
@@ -111,7 +113,11 @@ def public_context(public, key, graph, revision, github, blobs, changed):
     if node != root:
         failures[root] = public.previous(root)
     name = row["declaration"].rsplit(".", 1)[-1]
-    ideas = public.lemmas(name if name not in ("main", "H1", "H2", "H3", "H4") else node)
+    query = name if name not in ("main", "H1", "H2", "H3", "H4") else node
+    if failures[node].get("coverage") == "not-indexed" and statements.requested(key):
+        # Use only public desk text. Keep the missing history explicit even if a lemma matches.
+        query = title or query
+    ideas = public.lemmas(query)
     check(isinstance(ideas["hits"], list) and type(ideas["hasMore"]) is bool, "Invalid reusable lemma results.")
     sources = []
     hits = [h for h in ideas["hits"] if h["status"] in ("proved", "solved") and h["private"] is False]
@@ -135,6 +141,7 @@ def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, 
     deadline = min(deadline, until)
     public = PublicEvidence(run["permissions"])
     public.stop_after(deadline-time())
+    public.listing_cache = options.pop("listing_cache", {})
     refreshed = False
     while time() < deadline:
         checkpoint()
@@ -269,7 +276,7 @@ def _statement(capture, names, target, limit=CAP, mixed=False):
                     reason="No eligible unformalized question with complete source evidence.")
     key, graph, packet, problem, brief = candidate
     try:
-        context = (public_context(public, key, graph, revision, github, blobs, capture.changed)
+        context = (public_context(public, key, graph, revision, github, blobs, capture.changed, title=problem["title"])
                    if capture.wiki else _without_wiki())
     except WikiOffline:
         context = _without_wiki()

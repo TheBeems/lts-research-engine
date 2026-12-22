@@ -6,7 +6,7 @@ from contextlib import closing, contextmanager
 import sqlite3
 
 from . import evolution
-from .config import check, parse
+from .config import check, fingerprint, parse
 from .ledger import canonical
 from .project import local
 
@@ -96,18 +96,48 @@ def rollback(root, version_id):
         return version
 
 
+OPERATIONS = {
+    "wiki": "Check subject coverage before dispatching the scout. Distinguish an unknown ID from an outage.",
+    "wiki index entry": "Search by public title and check the original source when the Wiki has no subject entry.",
+    "desk detail": "Refresh the listing and confirm the source before delegating.",
+    "synthesis window": "Reduce the number of handoffs to leave time for lead synthesis.",
+}
+
+
 def recommendations(root):
-    """On-demand analysis only. Never enroll these proposals in an experiment."""
-    groups = defaultdict(list)
+    """Group by failure mechanism for advice. Only Evolve uses matched experimental cohorts."""
+    groups = defaultdict(dict)
     retired = defaultdict(set)
+    issues = defaultdict(dict)
     proposals = []
     with database(root) as db:
-        for row in load(db, "samples"):
-            groups[row["scope"]].append(row)
         for version in load(db, "versions"):
             retired[version["scope"]].add(version["signal"])
-    for scope, rows in groups.items():
-        proposal = evolution.propose(rows, retired[scope])
+        for row in load(db, "samples"):
+            family = row["family"]
+            for item in row["missing"]:
+                if item in OPERATIONS:
+                    issues[family, item].setdefault(row["problem"], row["session"])
+            if not row["usable"] or row.get("version"):
+                continue
+            for signal in row["signals"]:
+                # Earlier versions mistook length for broad search and all incompletes for the same failure.
+                if row.get("diagnosticVersion", 1) < 2 and signal in ("broad-search", "repeated-gap"):
+                    continue
+                if signal in retired[row["scope"]]:
+                    continue
+                kind, role, _ = evolution.RULES[signal]
+                skill = row["skills"].get(role) if kind in ("skill", "new-skill") else None
+                if kind in ("skill", "new-skill") and not skill:
+                    continue
+                groups[family, signal, skill].setdefault(row["problem"], row)
+    for (family, item), examples in issues.items():
+        if len(examples) >= 3:
+            proposals.append(dict(family=family, signal=item, evidence=list(examples.values()),
+                                  proposal=dict(kind="diagnostic", text=OPERATIONS[item])))
+    for key, examples in groups.items():
+        rows = [dict(row, scope=fingerprint(["advice", key]), signals=[key[1]]) for row in examples.values()]
+        proposal = evolution.propose(rows, set())
         if proposal:
             proposals.append(proposal)
     return dict(suggestions=proposals, minimumDistinctProblems=3, applied=False)
@@ -134,7 +164,8 @@ def journal(root, row):
     tag = (row["arm"]+"@"+row["version"][:8]) if row["arm"] else "baseline"
     if not row["usable"]:
         tag += " (excluded)"
-    signal = ", ".join(row["signals"]) or "no signal"
+    signal = ", ".join(dict.fromkeys(row["signals"] + row["missing"] +
+                                   ([row["blocker"]] if row.get("blocker") else []))) or "no signal"
     line = (f"- {stamp:%H:%M} `{key}` d{row['difficulty']} · {' → '.join(steps)} · "
             f"{row['seconds']:.1f}s/{row['gross']} · {row['lesson']} · {signal} · {tag} · "
             f"`{row['session'][:8]}`\n")

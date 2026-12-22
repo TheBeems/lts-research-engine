@@ -107,7 +107,7 @@ def refresh(root, permissions, *, get=evidence.github, clock=time, active=lambda
         return previous.get(item["session"], {}).get("nextRead", 0)
 
     ready = [i for i in status(root) if i.get("submitted") is True and i["stage"] == "monitor"
-             and i.get("wiki") == "closed" and i.get("desk") in ("released", "settled")
+             and i.get("wiki") in ("closed", "offline") and i.get("desk") in ("released", "settled")
              and due(i) is not None and due(i) <= clock()]
     for item in sorted(ready, key=due)[:4]:
         if not active():

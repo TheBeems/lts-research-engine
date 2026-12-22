@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, build_opener
 
 from .config import ConfigError, check, parse
-from .discovery import NoWikiRedirect, PublicWiki, page_check
+from .discovery import NoWikiRedirect, PublicWiki, UnknownSubject, page_check
 from .screen import sha
 from .targets import text
 
@@ -300,7 +300,11 @@ class PublicEvidence:
         self.permit("wiki-mcp", "problem.failures", "researcher")
         pages, offset = [], 0
         while True:
-            raw = self.wiki.read("wiki-mcp", "problem.failures", problem, 20, offset, "next")
+            try:
+                raw = self.wiki.read("wiki-mcp", "problem.failures", problem, 20, offset, "next")
+            except UnknownSubject:
+                check(not pages, "Wiki subject disappeared during pagination.")
+                return dict(pages=[], coverage="not-indexed")
             result = parse(raw)["result"]
             content = result.get("structuredContent") or result.get("content")
             check(content, "Missing prior-attempt response.")

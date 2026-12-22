@@ -118,7 +118,10 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
         while continuous or len(record["completed"]) < rounds:
             cap = onboarding.token_limit(saved["tokens"], record["remaining"])
             seconds_left = min(saved["seconds"], int(record["deadline"]-time()))
-            if (cap is not None and cap < 10) or seconds_left < (60 if continuous and record["completed"] else 2):
+            if continuous and record["completed"] and seconds_left < min(saved["seconds"], 300):
+                reason = "closeout-window"
+                break
+            if (cap is not None and cap < 10) or seconds_left < 2:
                 reason = "budget"
                 break
             check(saved == onboarding.policy(root)

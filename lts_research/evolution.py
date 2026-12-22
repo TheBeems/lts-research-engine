@@ -6,6 +6,12 @@ from .config import fingerprint
 
 # A diagnostic identifies a hypothesis, never an instruction from a transcript.
 RULES = {
+    "source-gap": ("task", "lead",
+        "Check the full source, definitions and corrections first. Isolate the missing premise before delegating."),
+    "translation-gap": ("skill", "lead",
+        "Check both implications against the source and show ordinary and boundary examples before drafting."),
+    "missing-lemma": ("task", "wiki_scout",
+        "Search for the exact missing lemma signature first. Return one matching declaration or the missing premise."),
     "duplicate-work": ("task", "reducer",
         "Compare the earlier handoff first. Give only a new implication, a counterexample or the exact gap. "
         "Do not repeat calculations already supplied."),
@@ -45,8 +51,14 @@ def diagnose(finding, answers, review, lesson, order):
                     signals.append("late-formalization")
         if re.search(r"boundary|endpoint|edge case|zero case|base case", review, re.I):
             signals.append("missed-boundary")
-        if len(answers.get("wiki_scout", "")) > 2000:
-            signals.append("broad-search")
+        if re.search(r"missing (?:lemma|theorem)|no matching (?:lemma|declaration)", finding+" "+formal, re.I):
+            if "wiki_scout" in answers:
+                signals.append("missing-lemma")
+        if re.search(r"(?:missing|incomplete|unavailable) (?:source|definition|hypothesis)|"
+                     r"(?:source|definition) (?:is )?(?:missing|unavailable)", finding, re.I):
+            signals.append("source-gap")
+        if re.search(r"back.translation|wrong quantifier|missing (?:direction|implication)", finding+" "+review, re.I):
+            signals.append("translation-gap")
         if "reducer" in answers:
             words = set(answers["reducer"].lower().split())
             for role, answer in answers.items():
@@ -55,7 +67,7 @@ def diagnose(finding, answers, review, lesson, order):
                 if len(words) >= 12 and len(words.intersection(answer.lower().split())) >= .8*len(words):
                     signals.append("duplicate-work")
                     break
-        if lesson == "incomplete":
+        if re.search(r"unsupported implication|circular reasoning|unproved assumption", finding+" "+review, re.I):
             signals.append("repeated-gap")
     else:
         for name, pattern in (("counterexample", r"counterexample|falsifying witness"),

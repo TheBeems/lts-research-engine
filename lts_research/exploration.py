@@ -2,7 +2,7 @@
 from time import time
 from urllib.parse import quote
 
-from . import shared, statements
+from . import quick_wins, shared, statements
 from .collection_targets import split_id
 from .config import ConfigError, WORKERS, check, parse
 from .ledger import canonical
@@ -26,14 +26,21 @@ def shortlist(root, run, public, exclude, mixed, seconds):
             excluded.add(".".join(old.split("/")[1:]))
     public.limit(min(seconds, 60))
     options, missing = {}, []
+    quick = run["searchStrategy"] == "quick-wins"
+    cache = getattr(public, "listing_cache", {}) if quick else {}
     # Take a small, independent sample per route. Exact evidence is collected only for a draft.
     for kind in (["known", "open", "unformalized"] if mixed else ["known", "open"]):
         statement = kind == "unformalized"
         try:
             rows = []
             for offset in (0, 40, 80):
-                page = public.json(DESK, "/api/problems", kind=kind, limit=40, offset=offset)
-                check(isinstance(page["items"], list) and len(page["items"]) <= 40, "Invalid desk hints.")
+                cached = cache.get((kind, offset))
+                if cached and 0 <= time()-cached[0] < 600:
+                    page = cached[1]
+                else:
+                    page = public.json(DESK, "/api/problems", kind=kind, limit=40, offset=offset)
+                    check(isinstance(page["items"], list) and len(page["items"]) <= 40, "Invalid desk hints.")
+                    cache[kind, offset] = time(), page
                 for item in page["items"]:
                     if not isinstance(item, dict) or not eligible(item):
                         continue
@@ -52,16 +59,17 @@ def shortlist(root, run, public, exclude, mixed, seconds):
                     if key in excluded:
                         continue
                     difficulty = item.get("difficulty")
-                    rows.append(dict(key=key, kind=kind, title=str(item.get("title", ""))[:300],
-                                     statement=str(item.get("statement", ""))[:600],
+                    rows.append(dict(key=key, kind=item["kind"], title=str(item.get("title", ""))[:300],
+                                     statement=str(item.get("statement") or item.get("excerpt") or "")[:600],
+                                     source=str(item.get("source") or "")[:120], prize=bool(item.get("prize")),
                                      difficulty=difficulty if type(difficulty) is int else 999))
-                if rows or len(page["items"]) < 40:
+                if (rows and not quick) or len(page["items"]) < 40:
                     break
-            for row in sorted(rows, key=lambda r: r["difficulty"])[:5]:
-                options[row["key"]] = row
         except UNAVAILABLE:
             missing.append(kind)
-    if run["searchStrategy"] == "one-proof-away" or not options:
+        for row in (rows if quick else sorted(rows, key=lambda r: r["difficulty"])[:5]):
+            options[row["key"]] = row
+    if run["searchStrategy"] == "one-proof-away" or (quick and seconds >= 60) or not options:
         try:
             public.permit("wiki-http", "atlas.list", "scout")
             page = public.json(WIKI, "/api/unlocks", state="next", view="list", limit=20, offset=0)
@@ -71,10 +79,33 @@ def shortlist(root, run, public, exclude, mixed, seconds):
                     options[name] = dict(key=name, kind="step", difficulty=0,
                                          statement=str(item["nodeStatement"])[:600])
         except UNAVAILABLE:
-            missing.append("wiki")
+            if not quick or not options:
+                missing.append("wiki")
     if not options:
         return dict(status="blocked", reason="No usable research hints.", unavailable=missing, rejected=[])
-    choices = sorted(options.values(), key=lambda r: r["difficulty"])
+    if quick:
+        past = quick_wins.history(root, run["permissions"])
+        choices = quick_wins.rank(options.values(), past)
+        if seconds >= 60 and hasattr(public, "lemmas"):
+            for row in choices:
+                query = row.get("title") or row["key"].split("/")[-1]
+                try:
+                    cached = cache.get(("lemma", query))
+                    if cached and 0 <= time()-cached[0] < 600:
+                        ideas = cached[1]
+                    else:
+                        ideas = public.lemmas(query)
+                        cache["lemma", query] = time(), ideas
+                    matches = [hit for hit in ideas["hits"] if isinstance(hit, dict)
+                               and hit.get("status") in ("proved", "solved")
+                               and hit.get("private") is False and hit.get("signature")]
+                    if matches:
+                        row.update(reusable=True, lemmaHint=str(matches[0]["signature"])[:300])
+                except UNAVAILABLE:
+                    break
+            choices = quick_wins.rank(choices, past)
+    else:
+        choices = sorted(options.values(), key=lambda r: r["difficulty"])
     return dict(status="explore", options=choices[:15], unavailable=missing, public=public)
 
 
@@ -115,8 +146,14 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
     roles = run["permissions"]["roles"]
     skills = roles.get("lead", {}).get("skills", [])
     choices = hints["options"]
-    strategy = ("Prefer a concrete short route with few dependencies over a short title. Avoid famous hard conjectures."
-                if run["searchStrategy"] == "quick-wins" else
+    quick = run["searchStrategy"] == "quick-wins"
+    strategy = ("Compare the likely time to an independently reviewable result. Avoid famous open problems "
+                "unless a simple subcase suffices. Explain a concrete route and cheapest falsifier in JSON "
+                "fields route and test (10-400 characters each). If no short route exists, choose the best "
+                "key to discard and set skip=true. For uncertain Lean types return uncertainTypes=true "
+                "and select lean_formalizer first if available. "
+                "Only add a specialist for a distinct gap."
+                if quick else
                 "Prefer the last open obligation in a reduction tree. Check the effect on root closure.")
     available = {role: question for role, question in QUESTIONS.items()
                  if run["team"]["workers"].get(role, {}).get("status") == "eligible"}
@@ -125,16 +162,27 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
                         task="Choose one listed key. "+strategy+" "
                              "Select only useful roles "
                              "in your preferred order. Return JSON only with key, skill (allowed ID or null), "
-                             "roles (array of specialist names). The controller handles delegation.")
+                             "roles (array of specialist names) and requested route fields. "
+                             "The controller handles delegation.")
     selection = plan(answer, choices, skills)
     if selection is None or not set(selection["roles"]).issubset(available):
         return last, None
     key = selection["key"]
     row = next(r for r in choices if r["key"] == key)
+    if quick:
+        fields = parse(answer)
+        route = quick_wins.plan(fields)
+        if fields.get("skip") or not route:
+            return last, dict(key=key, skipped=True, reason="No bounded route and falsifier.")
     name = key.split("/")[-1]
     public = hints["public"]
     public.limit(min(45, stop-time()))
     evidence = dict(listing=row, missing=hints["unavailable"], verified=False)
+    if quick:
+        evidence["plan"] = route
+        if fields.get("uncertainTypes") is True and "lean_formalizer" in selection["roles"]:
+            selection["roles"].remove("lean_formalizer")
+            selection["roles"].insert(0, "lean_formalizer")
     try:
         detail = public.json(DESK, "/api/problems/"+quote(name, safe=""))
         check(detail["id"] == name, "Wrong problem.")
@@ -145,9 +193,25 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
             ("statement", "lean", "decl", "description", "title", "ref", "stepsTotal")}, 10000)
     except UNAVAILABLE:
         evidence["missing"].append("desk detail")
+    if quick and "desk detail" in evidence["missing"]:
+        return last, dict(key=key, skipped=True, reason="Desk detail unavailable.")
+    if quick and statements.requested(key):
+        from .statement_sources import original, same_reference
+        from .public_github import PublicGitHub
+        try:
+            check(same_reference(name, detail["ref"]), "Unmatched primary source.")
+            github = PublicGitHub.for_project(run["permissions"], root) if name.startswith("oeis-") else None
+            evidence["original"] = original(public, github, name)
+            check(len(canonical(evidence["original"])) <= 24000, "Source exceeds review window.")
+        except UNAVAILABLE:
+            return last, dict(key=key, skipped=True, reason="Original source unavailable or unsuitable.")
     if "wiki_scout" in selection["roles"]:
         try:
-            evidence["history"] = compact(public.previous(name), 1800)
+            history = public.previous(name)
+            evidence["history"] = compact(history, 1800)
+            if history.get("coverage") == "not-indexed":
+                evidence["missing"].append("wiki index entry")
+                evidence["alternatives"] = compact(public.lemmas(row.get("title") or name), 1200)
         except UNAVAILABLE:
             evidence["missing"].append("wiki")
     begin(selection)
@@ -159,7 +223,11 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
     prior = shared.brief(root, run["permissions"], key, refresh=False)
     if prior:
         context["privateHints"] = compact(prior, 1600)
+    from .controller import SYNTHESIS_SECONDS
+    synthesis = SYNTHESIS_SECONDS
     for role in (watch.order(selection["roles"]) if watch else selection["roles"]):
+        if stop-time() < synthesis+120:
+            break
         earlier = compact(context["specialists"], 1400)
         grants = roles.get(WORKERS[role], {}).get("skills", [])
         guide = markdown(METHODS[grants[0]]) if grants else None
@@ -167,16 +235,30 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
         if kind == "skill" and guide:
             guide += "\n\n"+extra
         question = QUESTIONS[role]+(" "+extra if kind in ("task", "order") else "")
+        if quick:
+            question += " Begin with BLOCKED only for a decisive refutation or missing prerequisite."
         result = delegate(role, question, dict(unverified=compact(evidence, 3600), previous=earlier, guide=guide))
         if result:
             context["specialists"][role] = result["result"]
+            if quick and result["result"].strip().startswith("BLOCKED"):
+                evidence["blockedBy"] = role
+                break
     kind, extra = watch.adjustment("lead") if watch else (None, "")
     if kind == "skill" and "guide" in context:
         context["guide"] += "\n\n"+extra
     if kind == "new-skill":
         context["method"] = extra
-    last, finding = lead(privateExploration=context,
-                         task=TASK+(" "+extra if kind == "task" else ""))
+    if evidence.get("blockedBy"):
+        finding = "INCOMPLETE Specialist identified a blocker. "+context["specialists"][evidence["blockedBy"]][:400]
+    elif stop-time() < synthesis:
+        finding = "INCOMPLETE Insufficient time for lead synthesis. Preserve the specialist reports."
+        evidence["missing"].append("synthesis window")
+        if watch:
+            watch.missing.append("synthesis window")
+    else:
+        last, finding = lead(privateExploration=context, seconds=int(stop-time()),
+                             task=TASK+" Keep this synthesis brief. Stop at the first unsupported step."
+                             + (" "+extra if kind == "task" else ""))
     if watch:
         watch.finding = finding
     report = dict(selection=selection, choices=choices, evidence=evidence,

@@ -111,7 +111,12 @@ def select_target(state, run, req):
 
 
 def work_deadline(state):
-    return state["deadline"] - (state["deadline"] - state["start"]) * .1
+    duration = state["deadline"] - state["start"]
+    reserve = duration * .1
+    if state.get("periodic"):
+        # Allow time for final metering and archive receipts even in the last short round.
+        reserve = max(reserve, min(90, duration * .25))
+    return state["deadline"] - reserve
 
 
 def reserve(state, run, req, now, ledger, root):

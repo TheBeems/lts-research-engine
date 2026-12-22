@@ -145,7 +145,8 @@ class StatementDelivery(unittest.TestCase):
                 key = {"statement": PATH[:-5], "proof": "example.R1.H1"}.get(choice, choice)
                 if len(keys) == 1:
                     key = keys[0]
-                result["answer"] = canonical(dict(key=key, roles=[], skill=None)).decode()
+                result["answer"] = canonical(dict(key=key, roles=[], skill=None, route="Use the doubling rule",
+                                                  test="Check zero and one")).decode()
             elif "privateExploration" in prompt:
                 result["answer"] = "DRAFT private test"
             elif result["id"] == "3":
@@ -154,6 +155,16 @@ class StatementDelivery(unittest.TestCase):
                 result["answer"] = self.answer
             return result
         self.lead.turn = turn
+
+    def test_unindexed_question_still_requires_source_and_independent_review(self):
+        self.db.bind({"searchStrategy": "quick-wins"}, action="select")
+        self.unassigned("statement")
+        self.sources.previous = lambda node: dict(coverage="not-indexed", pages=[])
+        events = self.cli("start", "--auto")
+        self.assertEqual(len(self.reviewer.prompts), 2)
+        self.assertEqual(events[-2]["delivery"]["humanReview"], "pending")
+        self.assertIn("Correction includes zero", self.lead.prompts[1])
+        self.assertIn("Twice", self.sources.queries)
 
     def test_auto_compares_then_submits_only_statement(self):
         self.unassigned("statement")

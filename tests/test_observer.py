@@ -27,6 +27,8 @@ class Experiments(unittest.TestCase):
         return watch
 
     def close(self, watch, lesson="incomplete", gross=100, seconds=60, mismatch=False):
+        if lesson == "incomplete" and not mismatch:
+            watch.finding = "INCOMPLETE unsupported implication"
         watch.turn("lead", "private input", "private response", 2, 20)
         for role in watch.order(self.selection["roles"]):
             answer = "type mismatch" if mismatch and role == "lean_formalizer" else "private result"
@@ -43,7 +45,9 @@ class Experiments(unittest.TestCase):
         self.assertIn("lean_formalizer@", text)
         self.assertNotIn("private", text)
         self.assertNotIn("proposed", text)
-        suggestion, = store.recommendations(self.root)["suggestions"]
+        suggestions = store.recommendations(self.root)["suggestions"]
+        self.assertEqual({s["signal"] for s in suggestions}, {"type-mismatch", "late-formalization"})
+        suggestion = next(s for s in suggestions if s["signal"] == "type-mismatch")
         self.assertEqual(suggestion["proposal"]["kind"], "skill")
         self.assertEqual(suggestion["evidence"], ["1", "2", "3"])
         status = store.status(self.root, "evolve")
