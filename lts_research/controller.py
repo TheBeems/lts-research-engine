@@ -233,6 +233,10 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                                     campaign_request=campaign["request"] if campaign is not None else None,
                                     periodic=periodic, private_trial=private_trial)
         sid = state["session"]
+        from . import observer
+        watch = None
+        if periodic and data["target"] is None and run["searchStrategy"] in ("quick-wins", "one-proof-away"):
+            watch = observer.start(root, run, state)
         stop = sessions.work_deadline(state)
         emit(dict(session=sid, mode="auto", periodic=periodic, assigned=data["target"], opening=opening))
 
@@ -278,6 +282,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                 # Use the task deadline for research instead of the short feasibility probe timeout.
                 client.turn_timeout = max(0, client.deadline - monotonic())
             client.on_event = observe
+            started = monotonic()
             # The stdio client compares against cumulative thread totals, not per-turn usage.
             answer = client.turn(who, worker["model"], worker["reasoningEffort"], payload,
                                  ceiling if periodic else remaining)
@@ -301,7 +306,11 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             sealed = True
             check(not step("meter", event=completed)["stop"], "Stop at the metered ceiling.")
             authorize(client, end)
-            return answer["id"], text(answer["answer"])
+            response = text(answer["answer"])
+            if watch:
+                watch.turn(owner["role"] if task else "lead", payload, response,
+                           monotonic()-started, counter["charged"]+counter["cached"]-spent)
+            return answer["id"], response
 
         def lead_turn(**payload):
             return ask(host, thread, lead, canonical(payload).decode(), limit, stop)
@@ -313,11 +322,14 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             host.deadline = monotonic() + state["deadline"] - time()
             notes = {}
             if attempt and not attempt.get("skipped"):
-                notes["lesson"] = lesson
+                if watch:
+                    notes["lesson"] = lesson
                 if onboarding.last(root).get("archiveBinding"):
                     from .exploration import summary
                     notes["archive"] = summary(attempt, lesson)
             result = step("close", balance=guard(state["deadline"]), finalTurn=last, usage=None, **notes)
+            if watch and attempt and not attempt.get("skipped"):
+                result.update(watch.finish(result, lesson))
             emit(result)
             return result
 
@@ -450,7 +462,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                     step("explore", choice=choice, balance=guard(stop))
                     emit(dict(exploration=choice, verified=False))
 
-                last, attempt = investigate(root, run, evidence, lead_turn, specialist, begin, stop, sid)
+                last, attempt = investigate(root, run, evidence, lead_turn, specialist, begin, stop, sid, watch)
                 if not attempt or attempt.get("skipped"):
                     emit(dict(status="skipped", reason="Occupied target or invalid choice.",
                               rejected=[dict(target=attempt["key"])] if attempt else []))

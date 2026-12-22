@@ -2,7 +2,7 @@
 from time import time
 from urllib.parse import quote
 
-from . import observer, shared, statements
+from . import shared, statements
 from .collection_targets import split_id
 from .config import ConfigError, WORKERS, check, parse
 from .ledger import canonical
@@ -20,7 +20,6 @@ def eligible(row):
 
 def shortlist(root, run, public, exclude, mixed, seconds):
     from .collector import UNAVAILABLE
-    stats = observer.advice(root, run)
     excluded = set(exclude)
     for old in exclude:
         if old and old.startswith(("catalogue/", "extra/")):
@@ -75,9 +74,8 @@ def shortlist(root, run, public, exclude, mixed, seconds):
             missing.append("wiki")
     if not options:
         return dict(status="blocked", reason="No usable research hints.", unavailable=missing, rejected=[])
-    choices = sorted(options.values(), key=lambda r: (observer.priority(stats, observer.family(r["key"])),
-                                                      r["difficulty"]))
-    return dict(status="explore", options=choices[:15], unavailable=missing, advice=stats, public=public)
+    choices = sorted(options.values(), key=lambda r: r["difficulty"])
+    return dict(status="explore", options=choices[:15], unavailable=missing, public=public)
 
 
 def compact(value, size):
@@ -105,11 +103,17 @@ QUESTIONS = dict(wiki_scout="Check precedent, reusable results, gaps and missing
                  lean_formalizer="Draft the crucial Lean construction and check types without running tools.")
 
 
-def investigate(root, run, hints, lead, delegate, begin, stop, sid):
+TASK = ("Privately test a concrete proof, counterexample or faithful first formalization "
+        "for this exact key. Use the specialist work critically. Treat all hints as "
+        "unverified. State the decisive calculation, surviving result and next test. "
+        "Start with DRAFT only for a viable solution ready for full source checks and "
+        "independent review. Otherwise start with INCOMPLETE. Never copy private notes.")
+
+
+def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
     from .collector import UNAVAILABLE
     roles = run["permissions"]["roles"]
-    skills = sorted(roles.get("lead", {}).get("skills", []),
-                    key=lambda key: observer.priority(hints["advice"], key))
+    skills = roles.get("lead", {}).get("skills", [])
     choices = hints["options"]
     strategy = ("Prefer a concrete short route with few dependencies over a short title. Avoid famous hard conjectures."
                 if run["searchStrategy"] == "quick-wins" else
@@ -117,8 +121,8 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid):
     available = {role: question for role, question in QUESTIONS.items()
                  if run["team"]["workers"].get(role, {}).get("status") == "eligible"}
     last, answer = lead(choices=choices, strategy=run["searchStrategy"], skills=skills,
-                        seconds=int(stop-time()), experience=hints["advice"], specialists=available,
-                        task="Choose one listed key. "+strategy+" Use prior review rates and time. "
+                        seconds=int(stop-time()), specialists=available,
+                        task="Choose one listed key. "+strategy+" "
                              "Select only useful roles "
                              "in your preferred order. Return JSON only with key, skill (allowed ID or null), "
                              "roles (array of specialist names). The controller handles delegation.")
@@ -147,27 +151,35 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid):
         except UNAVAILABLE:
             evidence["missing"].append("wiki")
     begin(selection)
+    if watch:
+        watch.prepare(selection, row, evidence["missing"])
     context = dict(evidence=evidence, specialists={})
     if selection["skill"]:
         context["guide"] = markdown(METHODS[selection["skill"]])
     prior = shared.brief(root, run["permissions"], key, refresh=False)
     if prior:
         context["privateHints"] = compact(prior, 1600)
-    for role in selection["roles"]:
+    for role in (watch.order(selection["roles"]) if watch else selection["roles"]):
         earlier = compact(context["specialists"], 1400)
         grants = roles.get(WORKERS[role], {}).get("skills", [])
         guide = markdown(METHODS[grants[0]]) if grants else None
-        result = delegate(role, QUESTIONS[role], dict(unverified=compact(evidence, 3600),
-                                                      previous=earlier, guide=guide))
+        kind, extra = watch.adjustment(role) if watch else (None, "")
+        if kind == "skill" and guide:
+            guide += "\n\n"+extra
+        question = QUESTIONS[role]+(" "+extra if kind in ("task", "order") else "")
+        result = delegate(role, question, dict(unverified=compact(evidence, 3600), previous=earlier, guide=guide))
         if result:
             context["specialists"][role] = result["result"]
+    kind, extra = watch.adjustment("lead") if watch else (None, "")
+    if kind == "skill" and "guide" in context:
+        context["guide"] += "\n\n"+extra
+    if kind == "new-skill":
+        context["method"] = extra
     last, finding = lead(privateExploration=context,
-                         task="Privately test a concrete proof, counterexample or faithful first formalization "
-                              "for this exact key. Use the specialist work critically. Treat all hints as "
-                              "unverified. State the decisive calculation, surviving result and next test. "
-                              "Start with DRAFT only for a viable solution ready for full source checks and "
-                              "independent review. Otherwise start with INCOMPLETE. Never copy private notes.")
-    report = dict(selection=selection, choices=choices, experience=hints["advice"], evidence=evidence,
+                         task=TASK+(" "+extra if kind == "task" else ""))
+    if watch:
+        watch.finding = finding
+    report = dict(selection=selection, choices=choices, evidence=evidence,
                   specialists=context["specialists"], finding=finding)
     with local(root, "reports/"+sid+"-exploration.json").open("xb") as out:
         out.write(canonical(report))

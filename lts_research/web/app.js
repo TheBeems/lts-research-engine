@@ -71,9 +71,9 @@ function profileBody() {
   }
   if(tab==='prefs') {
     html=`<div class="fields">${select('storage',['none','vault-read','vault'],p.storage)}
-      ${select('learning',p.storage==='vault'?['off','observe','advise']:['off'],p.learning)}
+      ${select('learning',p.storage==='vault'?['off','observe','evolve']:['off'],p.learning)}
       ${select('output',['compact','adaptive','full','native'],p.output)}</div>
-      <p class="hint">Observation requires writable history. Choosing read-only or disabled history stops learning.</p>
+      <p class="hint">Off stops observation. Observe keeps a private daily journal and gives advice on request. Evolve also tests changes on future tasks and rolls back regressions. Learning requires writable history.</p>
       <div class="section">Performance</div>`+Object.entries(p.performance).map(([id,on])=>row(label(id),'',toggle('performance',id,on))).join('');
   }
   if(tab==='lean') {

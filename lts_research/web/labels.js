@@ -11,7 +11,7 @@ export const labels = {
   'lemma.search': 'Search lemmas', 'lemma.read': 'Read declarations',
   'verification.read': 'Check official evidence', 'preview.frontier': 'Preview the frontier',
   'preview.search': 'Preview search', 'vault-read': 'Read only', vault: 'Read and append',
-  none: 'Disabled', advise: 'Advice requested (observe only)', cache: 'Cache local results',
+  none: 'Disabled', observe: 'Observe', evolve: 'Evolve', cache: 'Cache local results',
   incrementalSync: 'Incremental index updates', shareReads: 'Share identical reads',
   onDemandSkills: 'Load guidance on demand', usageReport: 'Usage reports',
   'lean-lsp-mcp': 'Lean LSP MCP', 'lean-tools-mcp': 'Lean Tools MCP (unavailable)',

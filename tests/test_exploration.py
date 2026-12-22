@@ -84,7 +84,11 @@ class Directed(unittest.TestCase):
         self.assertTrue(all(r["tokens"] for r in closed))
         self.assertEqual(events[-1]["reason"], "no-eligible-target")
         self.assertEqual(campaign.recent_targets(self.root, time()), {"alpha", "statements/mo-7"})
-        self.assertEqual(parse(self.calls[4].prompts[0])["experience"]["proof"]["trials"], 1)
+        self.assertNotIn("experience", parse(self.calls[4].prompts[0]))
+        status = self.cli("observer", "status")[0]
+        self.assertEqual(status["metrics"]["attempts"], 2)
+        self.assertEqual(status["roles"]["lead"]["turns"], 4)
+        self.assertEqual(status["byMethod"]["proof"]["trials"], 1)
         self.assertIn("wiki", parse(self.calls[0].prompts[1])["privateExploration"]["evidence"]["missing"])
         self.assertEqual(len(list((self.root/"reports").glob("*-exploration.json"))), 2)
         self.verify.assert_not_called()
@@ -107,14 +111,14 @@ class Directed(unittest.TestCase):
         self.assertEqual(len(self.calls), 5)
         self.assertNotIn("checked zero", self.calls[-1].prompts[0])
 
-    def test_learning_changes_order_and_can_be_disabled(self):
+    def test_observation_does_not_change_order_and_can_be_disabled(self):
         run = self.db.bind({})
         stats = observer.learn([dict(closed=True, start=0, end=60, strategy=run["searchStrategy"],
                                      exploration=dict(version=1, key="alpha"), lesson="incomplete")],
                                run["searchStrategy"])
         with patch.object(observer, "advice", return_value=stats):
             hints = exploration.shortlist(self.root, run, Desk(), set(), True, 600)
-        self.assertEqual(hints["options"][0]["key"], "statements/mo-7")
+        self.assertEqual(hints["options"][0]["key"], "alpha")
         run["permissions"]["learning"] = "off"
         with patch("sqlite3.connect", side_effect=AssertionError):
             self.assertEqual(observer.advice(self.root, run), {})
