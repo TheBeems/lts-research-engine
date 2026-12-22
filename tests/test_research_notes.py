@@ -125,6 +125,37 @@ class ResearchNotes(TestCase):
         with self.assertRaises(ConfigError):
             notes.collect(self.root, self.sid, row, "pending")
 
+    def test_review_status_without_observer_requires_the_checked_digest(self):
+        self.state.pop("lesson")
+        body = b"example candidate"
+        name = "reports/"+self.sid+".lean"
+        (self.root/name).write_bytes(body)
+        sha = digest(body)
+        review = dict(status="response-recorded", candidateDigest=sha, response="APPROVE "+sha)
+        final = dict(target=self.state["target"], session=self.sid, summary=TEXT,
+                     candidate=dict(file=name, sha256=sha), review=review)
+        path = self.root/"reports"/(self.sid+".json")
+        path.write_bytes(canonical(final))
+        self.assertEqual(self.queue()["research"]["stage"], "reviewed")
+        review["candidateDigest"] = "b"*64
+        path.write_bytes(canonical(final))
+        note = notes.collect(self.root, self.sid, shared.checkpoint(self.state, ROW, 100), None)
+        self.assertEqual(note["stage"], "pending")
+
+    def test_rebuild_uses_latest_completion_even_if_older_record_was_inserted_last(self):
+        src = Source()
+        for i, target in enumerate(["alpha", "beta", "gamma", "alpha"]):
+            row = shared.checkpoint(dict(self.state, id=str(i)*32, end=80-i, target=target), ROW, 50)
+            note = notes.build(row, dict(lead=TEXT), notes.synopsis(TEXT, "test"),
+                               "reviewed" if i == 0 else "incomplete", "fixture")
+            for path, data in shared.round_files(dict(row, research=note)).items():
+                src.add(HISTORY, path, data)
+        shared.sync(self.root, CFG, src)
+        hit, = notes.recall(self.root, P, "alpha")
+        self.assertEqual(hit["stage"], "reviewed")
+        method, = notes.methods(self.root, P)
+        self.assertEqual(method["reviewed"], 1)
+
     def test_historical_supplements_sync_and_observer_minimum(self):
         src = Source()
         for i in range(3):

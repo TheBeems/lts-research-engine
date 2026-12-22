@@ -1,5 +1,6 @@
 """Private research artifacts. Never export prompts, raw evidence, session state or usage logs."""
 from contextlib import closing
+from datetime import datetime
 import re
 
 from . import shared
@@ -124,6 +125,11 @@ def collect(root, sid, row, stage, *, summary=None, topic=None, tasks=()):
         review = final.get("review") or {}
         if review.get("reason"):
             work["review"] = review["reason"]
+        if not stage:
+            sha = final["candidate"]["sha256"]
+            approved = (review.get("status") == "response-recorded"
+                        and review.get("candidateDigest") == sha and review.get("response") == "APPROVE "+sha)
+            stage = "reviewed" if approved else "pending"
     for task in tasks:
         role, sha = task.get("role"), task.get("resultDigest")
         if role not in ROLES or task.get("status") != "ok" or not sha or not re.fullmatch("[0-9a-f]{64}", sha):
@@ -141,7 +147,7 @@ def collect(root, sid, row, stage, *, summary=None, topic=None, tasks=()):
                 "Gap: No final synthesis.\nNext test: Recheck the specialist arguments against the exact target.")
     if text.startswith("Closeout window.") and work.get("lead"):
         text = work["lead"]
-    return build(row, work, summary or synopsis(text, method), stage, topic or target)
+    return build(row, work, summary or synopsis(text, method), stage or "unverified", topic or target)
 
 
 def files(row, note):
@@ -175,14 +181,26 @@ def sync(db, source, tree):
     db.executemany("DELETE FROM research WHERE path=?", [(p,) for p in known.keys()-active])
 
 
+def completed(raw):
+    try:
+        stamp = datetime.fromisoformat(parse(raw)["ended"])
+        if stamp.tzinfo is not None:
+            return stamp.timestamp()
+    except (ValueError, KeyError, TypeError, OSError, OverflowError):
+        pass
+    return float("-inf")
+
+
 def entries(root, cfg):
     """Read only attachments still bound to the current cached record."""
     with closing(shared.cache(root, cfg)) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone():
             return
+        # Git tree traversal and cache insertion are unrelated to round chronology.
+        db.create_function("completed", 1, completed)
         for path, sha, raw, record, original in db.execute(
                 "SELECT path,n.sha,n.data,r.sha,r.data FROM research n JOIN records r USING(path) "
-                "ORDER BY r.rowid DESC"):
+                "ORDER BY completed(r.data) DESC, path DESC"):
             check(blob_id(raw) == sha and blob_id(original) == record, "Corrupt research cache.")
             yield path, validate(parse(raw), parse(original)["target"], record)
 

@@ -53,7 +53,7 @@ def queue(db, cfg, state, summary, tokens, *, root=None):
     if root and cfg.get("researchNotes") and row["target"] != "discovery":
         from .research_notes import collect
         try:
-            note = collect(root, state["id"], row, state.get("lesson") or "unverified",
+            note = collect(root, state["id"], row, state.get("lesson"),
                            tasks=state.get("tasks", {}).values())
             if note:
                 row["research"] = note
