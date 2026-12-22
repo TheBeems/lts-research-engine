@@ -3,14 +3,14 @@ from collections import Counter
 from contextlib import closing
 import re
 
-from . import desk_observer, project, research_notes, shared
+from . import agent_models, desk_observer, project, research_notes, shared
 from .config import check, fields, parse
 from .ledger import digest
 
 INVALID = (*shared.SAFE, AttributeError, OverflowError)
 
 
-def archive(root, cfg, coverage, seen, pairs, waits):
+def archive(root, cfg, coverage, seen, pairs, waits, observers):
     from .chat import DESK, COLUMNS, validate_wait
     profiles, contributions, stages, methods, roles = (Counter() for _ in range(5))
     with closing(shared.cache(root, cfg)) as db:
@@ -45,6 +45,9 @@ def archive(root, cfg, coverage, seen, pairs, waits):
                         empty = obj.get("empty", [])
                         for wait in empty:
                             validate_wait(wait)
+                        if "observerModel" in obj:
+                            agent_models.validate(obj["observerModel"])
+                            observers[desk_observer.model_label(obj["observerModel"])] += 1
                         pairs.extend(batch)
                         waits.extend(empty)
                         coverage["importedRounds"] += 1
@@ -70,6 +73,7 @@ def statistics(root, permissions):
     if permissions["learning"] == "off" or permissions["storage"] != "vault":
         return {}
     coverage, seen, pairs, waits = Counter(), set(), [], []
+    observers = Counter()
     for file in sorted(project.local(root, "vault/chat").glob("*.json")):
         if not re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", file.stem):
             continue
@@ -78,15 +82,18 @@ def statistics(root, permissions):
             data = parse(project.local(root, "vault/chat/"+file.name).read_bytes())
             pairs.extend(desk_observer.observed(data))
             waits.extend(data.get("empty", []))
+            if "observerModel" in data:
+                agent_models.validate(data["observerModel"])
+                observers[desk_observer.model_label(data["observerModel"])] += 1
         except INVALID:
             coverage["invalid"] += 1
     history = {}
     try:
         cfg = shared.config(root)
         if cfg and project.local(root, f"vault/shared-{cfg['id']}.sqlite").exists():
-            history = archive(root, cfg, coverage, seen, pairs, waits)
+            history = archive(root, cfg, coverage, seen, pairs, waits, observers)
     except INVALID:
         coverage["partial"] += 1
     if not coverage and not pairs and not waits:
         return {}
-    return dict(desk_observer.breakdown(pairs, waits), coverage=coverage, history=history)
+    return dict(desk_observer.breakdown(pairs, waits), coverage=coverage, history=history, observerModels=observers)

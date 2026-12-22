@@ -2,7 +2,7 @@
 import re
 from collections import Counter, defaultdict
 
-from . import evolution, observer_store, project, shared, skill_files
+from . import agent_models, evolution, observer_store, project, shared, skill_files
 from .config import check, fields, fingerprint
 from .ledger import digest
 from .store import Store
@@ -30,7 +30,9 @@ def validate(obs):
         check(re.fullmatch("[0-9a-f]{64}", obs["trial"]["version"]) and
               obs["trial"]["arm"] in ("control", "candidate", "active"), "Invalid trial.")
     for role, turn in obs["roles"].items():
-        fields(turn, ("effect",), ("seconds", "tokens", "skill", "value"))
+        fields(turn, ("effect",), ("seconds", "tokens", "skill", "value", "runtime"))
+        if "runtime" in turn:
+            agent_models.validate(turn["runtime"])
         check(turn["effect"] in (*EFFECTS[role], "unknown"), "Unknown role outcome.")
         for key in ("seconds", "tokens"):
             value = turn.get(key)
@@ -69,6 +71,8 @@ def record(root, access, key, number, item):
     if not obs or item["stage"] == "skip":
         return {}
     roles = obs["roles"]
+    if not roles or any(turn.get("runtime", {}).get("status") != "matched" for turn in roles.values()):
+        return dict(usable=False, reason="Unverified or mismatched model settings.")
     skills = {role: turn.get("skill") for role, turn in roles.items()}
     route, kind = item["route"], item["kind"]
     scope = context(root, route, kind, skills.get("lead"))
@@ -169,6 +173,14 @@ def diary(key, data):
              f"- {sum(s['outcomes'].values())} submitted, {s['lean']['passed']} passed Lean, "
              f"{s['outcomes']['pending']} pending, {s['unknownPoints']} without reported points",
              f"- {s['unknownUsage']} assignments without measured usage"]
+    counts = Counter()
+    for row, _ in pairs:
+        for role, turn in row.get("observation", {}).get("roles", {}).items():
+            counts[role, model_label(turn.get("runtime", {}))] += 1
+    if "observerModel" in data:
+        counts["observer", model_label(data["observerModel"])] += 1
+    for (role, label), n in sorted(counts.items()):
+        lines.append(f"- {role} · {label} ×{n}")
     for k, v in data.get("reflection", {}).items():
         lines.append(f"\n    {k} | {v}")
     return "\n".join(lines)+"\n"
@@ -178,9 +190,20 @@ def observed(data):
     return [(row, data["outcomes"].get(str(i), {})) for i, row in enumerate(data["items"], 1) if row["observed"]]
 
 
+def model_label(runtime):
+    def label(spec):
+        return (spec["model"]+"/"+spec["reasoningEffort"]) if spec.get("model") else "unknown"
+    actual = label(runtime.get("actual", {}))
+    state = runtime.get("status", "unverified")
+    if state == "matched":
+        return actual
+    return f"{actual} ({state}, expected {label(runtime.get('expected', {}))})"
+
+
 def breakdown(pairs, waits):
     groups = defaultdict(lambda: defaultdict(list))
     roles, skills, empty = defaultdict(list), defaultdict(list), defaultdict(list)
+    models = defaultdict(list)
     for wait in waits:
         empty[wait["route"]].append(wait)
         groups["route"][wait["route"]]
@@ -190,6 +213,11 @@ def breakdown(pairs, waits):
             groups[dimension][str(value) if value is not None else "unknown"].append((row, verdict))
         for role, turn in row.get("observation", {}).get("roles", {}).items():
             roles[role, row["kind"]].append(turn)
+            runtime = turn.get("runtime", {})
+            actual = runtime.get("actual", {})
+            expected = runtime.get("expected", {})
+            models[role, row["kind"], actual.get("model"), actual.get("reasoningEffort"),
+                   expected.get("model"), expected.get("reasoningEffort"), runtime.get("status", "unverified")].append(turn)
             if "skill" in turn:
                 skills[turn["skill"], row["kind"]].append(turn)
     result = {k: {v: stats(p, empty[v] if k == "route" else ()) for v, p in group.items()}
@@ -197,6 +225,11 @@ def breakdown(pairs, waits):
     for label, field, values in (("roles", "effect", roles), ("skills", "value", skills)):
         result[label] = [dict(name=name, kind=kind, count=len(turns), outcomes=Counter(t[field] for t in turns),
                               **totals(turns)) for (name, kind), turns in sorted(values.items())]
+    result["models"] = [
+        dict(role=role, kind=kind, model=model, reasoningEffort=effort, expectedModel=target,
+             expectedEffort=level, status=status, count=len(turns),
+             outcomes=Counter(t["effect"] for t in turns), **totals(turns))
+        for (role, kind, model, effort, target, level, status), turns in models.items()]
     result["total"] = stats(pairs, waits)
     result["structuredAssignments"] = sum("observation" in r for r, _ in pairs)
     result["byRouteAndKind"] = []

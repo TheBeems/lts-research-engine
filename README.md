@@ -6,6 +6,10 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). Start 
 
 Open the private project in a fresh trusted Codex chat. Say **Start LTS research for one hour with five agents, level warmup, Observe and my private Vault**. The [lead skill](.agents/skills/lts-research/SKILL.md) coordinates native subagents and reports decisions here. A run needs the active chat.
 
+Use `chat models` in the private project to preview explicit launch settings. The lead reports
+the [observed model and reasoning effort](docs/decisions/0026-agent-models.md) for each worker.
+Missing host evidence stays unverified. Use `chat summary ROUND` for comparisons after an observed round.
+
 ## New computer
 
 Copy this message into an agent that can install software and work with files on your computer. You can start with an empty folder. The agent handles the download and setup.
