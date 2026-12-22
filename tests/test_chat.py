@@ -102,6 +102,20 @@ class Chat(TestCase):
         with self.assertRaises(ConfigError):
             self.call("empty", route="warmup", seconds=5)
 
+    def test_diary_only_retry_requires_current_detail_permission(self):
+        src = Vault()
+        self.call("empty", route="step", seconds=3)
+        with patch.object(shared, "remote", return_value=src), patch.object(
+                shared, "submit_round", side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.call("close", archive=True)
+        entry, = chat.archive_cli.pending(self.root, self.cfg)
+        (self.root/".lts/shared.json").write_bytes(canonical(AUTO))
+        for cfg in (AUTO, self.cfg):
+            with self.assertRaisesRegex(ConfigError, "Research notes disabled"):
+                chat.archive_cli.pending(self.root, cfg, src, entry["key"])
+        self.assertEqual(src.proposals, 0)
+
     def test_archive_roundtrip_dedup_off_and_delayed_official_evidence(self):
         source = Vault()
         obs = dict(roles=dict(lead=dict(effect="pivot", skill="lts-proof-progress", value="prevented-error"),

@@ -10,12 +10,12 @@ They describe the distribution. Run-specific calls and tokens must be measured s
 | Hawktalk lts-mcp 0.1.9 | 27 tools, previously 1 exposed | Assigned problem evidence, reuse and local coordination |
 | Hosted Wiki registration | 6 tools | Index, brief, dead ends, lemma search, declaration and unlocks |
 | Official LTS client | 6 permitted selection commands | One assignment per real lease |
-| Engine Python package | 128 files, 20,022 lines | Project settings, evidence, archive, analysis, compatibility, trials, simulations and benchmarks |
+| Engine Python package | 128 files, 20,023 lines | Project settings, evidence, archive, analysis, compatibility, trials, simulations and benchmarks |
 | Python under tools | 6 files, 759 lines | Developer checks, packaging, installation and onboarding |
-| Python under tests | 65 files, 10,306 lines | Local regressions, fake hosts, desk and GitHub fixtures |
+| Python under tests | 65 files, 10,320 lines | Local regressions, fake hosts, desk and GitHub fixtures |
 
 The package previously had 19,565 lines in 126 files. The native path removes the score module.
-Chat and private observer helpers bring the increase to 457 lines. This is a workflow simplification. Retiring the historical runtimes is separate work.
+Chat and private observer helpers bring the increase to 458 lines. This is a workflow simplification. Retiring the historical runtimes is separate work.
 
 ## Project MCP
 

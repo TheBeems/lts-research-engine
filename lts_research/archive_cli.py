@@ -82,7 +82,8 @@ def pending(root, cfg, source=None, key=None, *, merge=False, refresh=False):
         check(row is not None, "No checkpoint for this repository.")
         checkpoint = parse(row[0])
         check(key == checkpoint["id"], "Wrong queued round.")
-        if "research" in checkpoint or any("research" in r for r in checkpoint.get("attempts", [])):
+        if ("observerDiary" in checkpoint or "research" in checkpoint
+                or any("research" in r for r in checkpoint.get("attempts", []))):
             check(cfg.get("researchNotes") and shared.config(root) == cfg, "Research notes disabled.")
 
         def save(receipt):
