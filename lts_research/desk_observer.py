@@ -1,0 +1,208 @@
+"""Optional measurements from the visible team. Only local observations enter trials."""
+import re
+from collections import Counter, defaultdict
+
+from . import evolution, observer_store, project, shared, skill_files
+from .config import check, fields, fingerprint
+from .ledger import digest
+from .store import Store
+
+EFFECTS = {
+    "lead": ("continue", "pivot", "stop"),
+    "wiki_scout": ("relevant", "duplicate", "irrelevant", "unindexed", "outage"),
+    "reducer": ("useful", "redundant", "gap"),
+    "lean_formalizer": ("first-pass", "rework", "failed"),
+    "proof_reviewer": ("caught", "missed", "clean"),
+}
+CAUSES = ("duplicate", "source", "scope", "premise", "types", "time", "wiki", "other")
+CONTRIBUTIONS = ("proof", "reduction", "statement")
+VALUES = ("helped", "neutral", "blocked", "prevented-error", "unknown")
+
+
+def validate(obs):
+    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial"))
+    fields(obs["roles"], (), EFFECTS)
+    for key, choices in (("signal", evolution.RULES), ("cause", CAUSES), ("contribution", CONTRIBUTIONS)):
+        if key in obs:
+            check(obs[key] in choices, "Unknown diagnostic.")
+    if "trial" in obs:
+        fields(obs["trial"], ("version", "arm"))
+        check(re.fullmatch("[0-9a-f]{64}", obs["trial"]["version"]) and
+              obs["trial"]["arm"] in ("control", "candidate", "active"), "Invalid trial.")
+    for role, turn in obs["roles"].items():
+        fields(turn, ("effect",), ("seconds", "tokens", "skill", "value"))
+        check(turn["effect"] in (*EFFECTS[role], "unknown"), "Unknown role outcome.")
+        for key in ("seconds", "tokens"):
+            value = turn.get(key)
+            check(value is None or type(value) is int and value >= 0, "Invalid role measurement.")
+        if "skill" in turn or "value" in turn:
+            check(turn.get("skill") in skill_files.NAMES and turn.get("value") in VALUES, "Invalid skill result.")
+
+
+def context(root, route, kind, skill):
+    with Store(project.settings(root), readonly=True) as db:
+        run = db.bind({})
+    access = {k: v for k, v in run["permissions"].items() if k != "learning"}
+    skills = {k: digest(v) for k, v in skill_files.installed().items()}
+    return fingerprint(["desk-v1", route, kind, skill, run["teamDigest"], access, skills])
+
+
+def plan(root, access, route, kind, target, skill):
+    if access["learning"] != "evolve" or access["storage"] != "vault":
+        return {}
+    scope = context(root, route, kind, skill)
+    version, arm = observer_store.schedule(root, scope, shared.problem(target))
+    return instructions(version, arm)
+
+
+def instructions(version, arm):
+    if not version:
+        return {}
+    proposal = evolution.instruction(version["signal"], "desk")
+    check(proposal == version["proposal"], "Modified proposal.")
+    return dict(trial=dict(version=version["version"], arm=arm),
+                adjustment=None if arm == "control" else proposal)
+
+
+def record(root, access, key, number, item):
+    obs = item.get("observation")
+    if not obs or item["stage"] == "skip":
+        return {}
+    roles = obs["roles"]
+    skills = {role: turn.get("skill") for role, turn in roles.items()}
+    route, kind = item["route"], item["kind"]
+    scope = context(root, route, kind, skills.get("lead"))
+    version, arm = (observer_store.schedule(root, scope, shared.problem(item["target"]))
+                    if access["learning"] == "evolve" else (None, None))
+    planned = instructions(version, arm)
+    trial = obs.get("trial", {})
+    check(trial == planned.get("trial", {}), "Unmatched trial.")
+    signals = [obs["signal"]] if "signal" in obs else []
+    wiki = roles.get("wiki_scout", {}).get("effect")
+    missing = {"outage": ["wiki"], "unindexed": ["wiki index entry"]}.get(wiki, [])
+    reviewed = item["stage"] in ("reviewed", "submitted") and roles.get("proof_reviewer", {}).get("effect") == "clean"
+    usable = (item["seconds"] > 0 and "lead" in roles and wiki != "outage"
+              and item["stage"] in ("reviewed", "submitted", "incomplete")
+              and (reviewed or item["stage"] == "incomplete"))
+    for signal in signals:
+        check(evolution.RULES[signal][1] in roles, "Missing affected role.")
+    if trial:
+        role = evolution.RULES[version["signal"]][1]
+        usable = usable and role in roles and skills[role] == version.get("skill")
+    row = dict(session=f"chat/{key}/{number}", round=key, problem=shared.problem(item["target"]),
+               family="desk", route=route, kind=kind, scope=scope, seconds=item["seconds"], gross=item["tokens"],
+               lesson="reviewed" if reviewed else "incomplete", turns=[], skills=skills, signals=signals,
+               missing=missing, usable=usable, diagnosticVersion=2, version=trial.get("version"), arm=trial.get("arm"))
+    version = observer_store.record(root, row, access["learning"])
+    return dict(usable=row["usable"], status=version["status"] if version else None)
+
+
+def cause(item):
+    if item.get("observation", {}).get("cause"):
+        return item["observation"]["cause"]
+    reason = item["reason"]
+    if item["stage"] == "skip" and re.search(r"^Exact .*\b(?:open|already)\b.*\bPRs? \d+", reason, re.I):
+        return "duplicate"
+    return reason
+
+
+def outcome(item, evidence):
+    # Compatibility with the first native round format. Never equate compilation with credit.
+    lean = evidence.get("lean")
+    if not lean and evidence.get("evidence", "").startswith("Upstream verdict ok=true,"):
+        lean = "passed"
+    contribution = item.get("observation", {}).get("contribution")
+    if not contribution and item["reason"].startswith("Reduction submitted for official checking"):
+        contribution = "reduction"
+    return dict(evidence, lean=lean or "unknown", contribution=contribution or "unknown")
+
+
+def totals(rows):
+    result = {}
+    for k in ("seconds", "tokens"):
+        measured = [r[k] for r in rows if r.get(k) is not None]
+        result[k] = sum(measured) if measured else None
+        result[k+"Unknown"] = len(rows)-len(measured)
+    return result
+
+
+def stats(pairs, waits=()):
+    rows = [r for r, _ in pairs]
+    reasons = defaultdict(set)
+    for r in rows:
+        if r["stage"] in ("skip", "incomplete", "interrupted"):
+            reasons[cause(r)].add(shared.problem(r["target"]))
+    skipped = [r for r in rows if r["stage"] == "skip"]
+    duplicates = [r for r in skipped if cause(r) == "duplicate"]
+    submitted = [outcome(r, v) for r, v in pairs if r["stage"] == "submitted"]
+    lean = Counter(v["lean"] for v in submitted)
+    seconds = sum(r["seconds"] for r in [*rows, *waits])
+    usage, lost = totals(rows), totals(skipped)
+    points = [v["points"] for v in submitted if v.get("points") is not None]
+    checked = lean["passed"] + lean["failed"]
+    return dict(checkedPerHour=3600*checked/seconds if seconds and checked else None,
+                requests=len(rows)+len(waits), empty=len(waits), waitSeconds=sum(w["seconds"] for w in waits),
+                attempts=len(rows)-len(skipped), skippedSeconds=lost["seconds"] or 0,
+                skippedMeasuredTokens=lost["tokens"], skippedUnknownUsage=lost["tokensUnknown"],
+                duplicates=len(duplicates), duplicateSeconds=sum(r["seconds"] for r in duplicates),
+                assignments=len(rows), distinct=len({shared.problem(r["target"]) for r in rows}),
+                stages=Counter(r["stage"] for r in rows), seconds=seconds,
+                measuredTokens=usage["tokens"], unknownUsage=usage["tokensUnknown"],
+                skipReasons=Counter(cause(r) for r in skipped),
+                recurring={k: len(v) for k, v in reasons.items() if len(v) >= 3},
+                outcomes=Counter(v.get("verdict", "pending") for v in submitted), lean=lean,
+                passedPerHour=3600*lean["passed"]/seconds if seconds and lean["passed"]+lean["failed"] else None,
+                contributions=Counter(v["contribution"] for v in submitted),
+                credit=Counter(v.get("credit", "unknown") for v in submitted),
+                points=sum(points) if points else None, unknownPoints=len(submitted)-len(points))
+
+
+def diary(key, data):
+    pairs = observed(data)
+    waits = data.get("empty", [])
+    if not pairs and not waits:
+        return ""
+    s = stats(pairs, waits)
+    lines = [f"# Desk round {key}", "",
+             f"- {len(pairs)} assignments, {len(waits)} empty, {s['attempts']} attempts in {s['seconds']}s",
+             f"- {s['duplicates']} duplicates ({s['duplicateSeconds']}s), {s['skippedSeconds']}s skipped in total",
+             f"- {sum(s['outcomes'].values())} submitted, {s['lean']['passed']} passed Lean, "
+             f"{s['outcomes']['pending']} pending, {s['unknownPoints']} without reported points",
+             f"- {s['unknownUsage']} assignments without measured usage"]
+    for k, v in data.get("reflection", {}).items():
+        lines.append(f"\n    {k} | {v}")
+    return "\n".join(lines)+"\n"
+
+
+def observed(data):
+    return [(row, data["outcomes"].get(str(i), {})) for i, row in enumerate(data["items"], 1) if row["observed"]]
+
+
+def breakdown(pairs, waits):
+    groups = defaultdict(lambda: defaultdict(list))
+    roles, skills, empty = defaultdict(list), defaultdict(list), defaultdict(list)
+    for wait in waits:
+        empty[wait["route"]].append(wait)
+        groups["route"][wait["route"]]
+    for row, verdict in pairs:
+        for dimension in ("route", "kind", "source", "topic", "lemma"):
+            value = row[dimension]
+            groups[dimension][str(value) if value is not None else "unknown"].append((row, verdict))
+        for role, turn in row.get("observation", {}).get("roles", {}).items():
+            roles[role, row["kind"]].append(turn)
+            if "skill" in turn:
+                skills[turn["skill"], row["kind"]].append(turn)
+    result = {k: {v: stats(p, empty[v] if k == "route" else ()) for v, p in group.items()}
+              for k, group in groups.items()}
+    for label, field, values in (("roles", "effect", roles), ("skills", "value", skills)):
+        result[label] = [dict(name=name, kind=kind, count=len(turns), outcomes=Counter(t[field] for t in turns),
+                              **totals(turns)) for (name, kind), turns in sorted(values.items())]
+    result["total"] = stats(pairs, waits)
+    result["structuredAssignments"] = sum("observation" in r for r, _ in pairs)
+    result["byRouteAndKind"] = []
+    combinations = defaultdict(list)
+    for row, verdict in pairs:
+        combinations[row["route"], row["kind"]].append((row, verdict))
+    for (route, kind), group in sorted(combinations.items()):
+        result["byRouteAndKind"].append(dict(route=route, kind=kind, **stats(group)))
+    return result

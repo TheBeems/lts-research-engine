@@ -18,6 +18,16 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_DESK_OBSERVER = {
+    ".agents/skills/lts-research/SKILL.md": "2c2d56df0d2a08a7316072d6635684bdb72d394a1e281ab3e46474048e32deff",
+}
+BEFORE_CHAT = {
+    "AGENTS.md": "c406618244781338210644d4cb7811bee3f95fff9bfca2319353c45f74fd53eb",
+    ".agents/skills/lts-research/SKILL.md": "49a9c49873add61ef27d706e73cc1ed2ccd4b0bd5371cec7cb0aa46feea62954",
+    ".agents/skills/lts-delegation/SKILL.md": "04694df057269320e9f4f23a88a7788a9670b87cb0883624ae0e7f6f18f785fa",
+    ".agents/skills/lts-submit/SKILL.md": "2e4c16af24e3e3639436bc5507d0bb600127115d1ec38de8a28d74c8b97df740",
+    ".agents/skills/lts-install/SKILL.md": "8cf5fc243901082b42be8eca88f8780a3dbd7a62da702eb2adbecdff0696f1dc",
+}
 BEFORE_AGENT_DISCOVERY = {
     "AGENTS.md": "ea5b6625f2715edcf484b917b4e1ae27eaa24378f5174722d9da20361802ebe1",
     ".agents/skills/lts-research/SKILL.md": "5fbcbe04da30270a56f06ae7199a7275fe3e7b5a9ec0c1636439777165e9dd8b",
@@ -229,8 +239,11 @@ def migration_plan(source, changes):
     old = hint.read_text("utf8").strip() if hint.is_file() else None
     files = {k: v.encode() for k, v in native.files_for(team["settings"]).items()}
     config = project.local(source, native.CONFIG)
-    connected = bool(old and config.is_file() and config.read_bytes() ==
-                     files[native.CONFIG] + native.server_config(old).encode())
+    previous = native.files_for(team["settings"], previous=True)[native.CONFIG].encode()
+    before_config = config.read_bytes() if config.is_file() else None
+    block = native.server_config(old)
+    restricted = block.replace('"full"]', '"solver"]\nenabled_tools = ["lts_find_problems"]')
+    connected = bool(old and before_config in (files[native.CONFIG] + block.encode(), previous + restricted.encode()))
     if connected:
         check(native.compatible(run["permissions"]), "Incompatible MCP grants.")
         files[native.CONFIG] += native.server_config().encode()
@@ -241,9 +254,10 @@ def migration_plan(source, changes):
         path = project.local(source, name)
         before = digest(path.read_bytes()) if path.is_file() else None
         after = digest(content)
-        recognized = before == after or (name == native.CONFIG and connected) or any(
+        recognized = before == after or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                OLD, PREVIOUS, BEFORE_AGENT_DISCOVERY, BEFORE_SHARED_BUDGET, BEFORE_VERDICT_FOLLOWUP, GUIDED,
+                BEFORE_DESK_OBSERVER, BEFORE_CHAT, OLD, PREVIOUS, BEFORE_AGENT_DISCOVERY, BEFORE_SHARED_BUDGET,
+                BEFORE_VERDICT_FOLLOWUP, GUIDED,
                 BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
                 BEFORE_MIXED_DISCOVERY, BEFORE_STATEMENTS, BEFORE_OPTIONAL_CAP,
                 BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,

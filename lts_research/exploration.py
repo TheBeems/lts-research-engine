@@ -2,7 +2,7 @@
 from time import time
 from urllib.parse import quote
 
-from . import quick_wins, shared, statements
+from . import shared, statements
 from .collection_targets import split_id
 from .config import ConfigError, WORKERS, check, parse
 from .ledger import canonical
@@ -26,32 +26,14 @@ def shortlist(root, run, public, exclude, mixed, seconds):
             excluded.add(".".join(old.split("/")[1:]))
     public.limit(min(seconds, 60))
     options, missing = {}, []
-    quick = run["searchStrategy"] == "quick-wins"
-    cache = getattr(public, "listing_cache", {}) if quick else {}
-    # Take a small, independent sample per route. Exact evidence is collected only for a draft.
+    # Compatibility for offline trials and disconnected controllers. No Quick Wins ranking.
     for kind in (["known", "open", "unformalized"] if mixed else ["known", "open"]):
         statement = kind == "unformalized"
         try:
             rows = []
-            size = 100 if quick else 40
-            total = None
-            for offset in (0, size, size*2):
-                # Large lists cluster by source. Spend the third read on a public
-                # topic rather than another adjacent page. Never query private text.
-                topic = None
-                if quick and offset == 2*size and type(total) is int and total > 3*size:
-                    topic = {"known": "gcd", "unformalized": "positive integer"}.get(kind)
-                cache_key = (kind, topic or offset)
-                cached = cache.get(cache_key)
-                if cached and 0 <= time()-cached[0] < 600:
-                    page = cached[1]
-                else:
-                    query = dict(q=topic, offset=0) if topic else dict(offset=offset)
-                    page = public.json(DESK, "/api/problems", kind=kind, limit=size, **query)
-                    check(isinstance(page["items"], list) and len(page["items"]) <= size, "Invalid desk hints.")
-                    cache[cache_key] = time(), page
-                if not offset:
-                    total = page.get("total")
+            for offset in (0, 40, 80):
+                page = public.json(DESK, "/api/problems", kind=kind, limit=40, offset=offset)
+                check(isinstance(page["items"], list) and len(page["items"]) <= 40, "Invalid desk hints.")
                 for item in page["items"]:
                     if not isinstance(item, dict) or not eligible(item):
                         continue
@@ -74,13 +56,13 @@ def shortlist(root, run, public, exclude, mixed, seconds):
                                      statement=str(item.get("statement") or item.get("excerpt") or "")[:600],
                                      source=str(item.get("source") or "")[:120], prize=bool(item.get("prize")),
                                      difficulty=difficulty if type(difficulty) is int else 999))
-                if (rows and not quick) or len(page["items"]) < size:
+                if rows or len(page["items"]) < 40:
                     break
         except UNAVAILABLE:
             missing.append(kind)
-        for row in (rows if quick else sorted(rows, key=lambda r: r["difficulty"])[:5]):
+        for row in rows[:5]:
             options[row["key"]] = row
-    if run["searchStrategy"] == "one-proof-away" or (quick and seconds >= 60) or not options:
+    if run["searchStrategy"] == "one-proof-away" or not options:
         try:
             public.permit("wiki-http", "atlas.list", "scout")
             page = public.json(WIKI, "/api/unlocks", state="next", view="list", limit=20, offset=0)
@@ -90,32 +72,10 @@ def shortlist(root, run, public, exclude, mixed, seconds):
                     options[name] = dict(key=name, kind="step", difficulty=0,
                                          statement=str(item["nodeStatement"])[:600])
         except UNAVAILABLE:
-            if not quick or not options:
-                missing.append("wiki")
+            missing.append("wiki")
     if not options:
         return dict(status="blocked", reason="No usable research hints.", unavailable=missing, rejected=[])
-    if quick:
-        past = quick_wins.history(root, run["permissions"])
-        choices = quick_wins.rank(options.values(), past)
-        if seconds >= 60 and hasattr(public, "lemmas"):
-            for row in choices:
-                query = row.get("title") or row["key"].split("/")[-1]
-                try:
-                    cached = cache.get(("lemma", query))
-                    if cached and 0 <= time()-cached[0] < 600:
-                        ideas = cached[1]
-                    else:
-                        ideas = public.lemmas(query)
-                        cache["lemma", query] = time(), ideas
-                    match = next((hit for hit in ideas["hits"] if quick_wins.plausible(row, hit)), None)
-                    if match:
-                        row["lemmaHint"] = match["signature"][:300]
-                except UNAVAILABLE:
-                    break
-            choices = quick_wins.rank(choices, past)
-    else:
-        choices = sorted(options.values(), key=lambda r: r["difficulty"])
-    return dict(status="explore", options=choices[:15], unavailable=missing, public=public)
+    return dict(status="explore", options=list(options.values())[:15], unavailable=missing, public=public)
 
 
 def compact(value, size):
@@ -150,6 +110,16 @@ TASK = ("Privately test a concrete proof, counterexample or faithful first forma
         "independent review. Otherwise start with INCOMPLETE. Never copy private notes.")
 
 
+def bounded_route(answer):
+    """Require a concrete bounded route before spending any specialist turns."""
+    route, test = (answer.get(key) for key in ("route", "test"))
+    if not all(isinstance(v, str) and 10 <= len(v.strip()) <= 400 for v in (route, test)):
+        return None
+    if route.strip().casefold() == test.strip().casefold():
+        return None
+    return dict(route=route.strip(), test=test.strip())
+
+
 def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
     from .collector import UNAVAILABLE
     roles = run["permissions"]["roles"]
@@ -181,7 +151,7 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
     row = next(r for r in choices if r["key"] == key)
     if quick:
         fields = parse(answer)
-        route = quick_wins.plan(fields)
+        route = bounded_route(fields)
         if fields.get("skip") or not route:
             return last, dict(key=key, skipped=True, reason="No bounded route and falsifier.")
     name = key.split("/")[-1]

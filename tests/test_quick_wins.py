@@ -1,5 +1,4 @@
 """Synthetic desk, proposal and deadline tests. No research or external writes."""
-from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
@@ -7,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from lts_research import (automatic, config, discovery, evolution, exploration, observer_store,
-                          public_evidence, quick_wins, sessions)
+                          public_evidence, sessions)
 from lts_research.ledger import canonical
 from tests import test_exploration
 
@@ -20,75 +19,6 @@ class Triage(TestCase):
         permissions = config.resolve_profile(config.TEMPLATES["profile"]["deep-research"])
         self.run = dict(searchStrategy="quick-wins", permissions=permissions, team=dict(workers={
             name: dict(status="eligible") for name in exploration.QUESTIONS}))
-
-    def test_credible_route_beats_famous_low_difficulty_and_cache_is_private(self):
-        class Pages(test_exploration.Desk):
-            listing_cache = {}
-            def json(self, host, path, **params):
-                self.reads.append(params)
-                if params["kind"] == "open":
-                    return dict(items=[])
-                offset = params["offset"]
-                return dict(items=[
-                    dict(id="alpha"+str(offset+i), title="Famous conjecture" if offset == 0 else "Example",
-                         excerpt="A finite integer parity identity" if offset else "Prove the conjecture.",
-                         source="Catalogue", kind="known", liveAgents=0, solved=False, claimed=False,
-                         pending=False, difficulty=20 if offset else 2)
-                    for i in range(params["limit"])])
-        public = Pages()
-        def load(exclude):
-            return exploration.shortlist(self.root, self.run, public, exclude, False, 600)["options"]
-        rows = load(set())
-        self.assertEqual(len(rows), 5)
-        self.assertTrue(all("parity" in r["statement"] for r in rows))
-        self.assertEqual(rows[0]["feasibility"]["lean"], 25)
-        self.assertEqual(len(public.reads), 4)
-        self.assertNotEqual(load({rows[0]["key"]})[0]["key"], rows[0]["key"])
-        self.assertEqual(len(public.reads), 4)
-        past = Counter({rows[0]["key"]: 3})
-        self.assertEqual(quick_wins.score(rows[0], past)["vault"], 0)
-        self.assertEqual(quick_wins.rank(rows, past)[0]["key"], rows[1]["key"])
-
-    def test_large_catalogue_reuses_third_read_for_specific_topic(self):
-        class Pages(test_exploration.Desk):
-            listing_cache = {}
-            def json(self, host, path, **params):
-                self.reads.append(params)
-                if params["kind"] == "open":
-                    return dict(items=[])
-                topic = params.get("q")
-                return dict(total=900, items=[
-                    dict(id="target" if topic else "broad"+str(i), kind="known", solved=False,
-                         liveAgents=0, claimed=False, pending=False,
-                         excerpt="A gcd identity on integers" if topic else "A finite product")
-                    for i in range(1 if topic else 100)])
-        public = Pages()
-        for _ in range(2):
-            rows = exploration.shortlist(self.root, self.run, public, set(), False, 600)["options"]
-            self.assertEqual(rows[0]["key"], "target")
-        self.assertEqual(len(public.reads), 4)
-        self.assertEqual(public.reads[2], dict(kind="known", limit=100, offset=0, q="gcd"))
-        broad = dict(key="example", kind="unformalized", statement="Equivalent finite products?")
-        concrete = dict(broad, statement="Is a product of two odd integers odd?")
-        self.assertLess(quick_wins.score(broad, None)["total"], quick_wins.score(concrete, None)["total"])
-
-    def test_search_hits_require_specific_shared_terms_and_signature(self):
-        query = dict(title="Natural numbers", statement="Parity of a finite product")
-        hit = dict(status="proved", private=False, name="Parity.finiteProduct", signature="Nat → Nat")
-        self.assertFalse(quick_wins.plausible(query, hit))
-        self.assertFalse(quick_wins.plausible(query, dict(hit, signature="Real.sqrt", name="foo")))
-        good = dict(hit, signature="Parity (finiteProduct s)")
-        self.assertTrue(quick_wins.plausible(query, good))
-        self.assertFalse(quick_wins.plausible(query, dict(good, private=True)))
-        self.assertFalse(quick_wins.plausible(query, dict(good, stale=True)))
-        heavy = dict(title="Zariski closure", statement="prime algebraic variety", key="test", kind="known")
-        self.assertLess(quick_wins.score(heavy, None)["lean"], 10)
-        query = dict(title="Zero density bound", statement="Guth-Maynard bound on Riemann zeta zeros")
-        self.assertFalse(quick_wins.plausible(query, dict(hit, signature="Continuous riemannZeta")))
-        simple_text = dict(key="unknown", statement="Does a composite integer divide its factorial?",
-                           kind="open", source="Catalogue", difficulty=7)
-        self.assertLess(quick_wins.score(simple_text, None)["total"],
-                        quick_wins.score(dict(simple_text, kind="unformalized"), None)["total"])
 
     def investigate(self, *, seconds=600, route=True, blocked=False):
         item = dict(key="alpha", kind="known", difficulty=12)

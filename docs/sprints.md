@@ -24,6 +24,8 @@
 | 11R | [Private observer and opt-in instruction trials](decisions/0021-private-observer.md) | Synthetic journal, advice, adoption and rollback. Live gains unknown |
 | 11S | [Quick Wins feasibility, Wiki coverage and closeout](decisions/0022-quick-wins.md) | Synthetic desk, automatic delivery, observer grouping and deadline tests. Live yield unknown |
 | 11T | [Reusable private research reports](decisions/0023-research-notes.md) | Synthetic round trip, recovery, scoped recall and method counts. Scientific impact unknown |
+| 11U | [Native chat and official desk](decisions/0024-native-chat.md) | Visible roles, official allocation and private closeout |
+| 11V | [Desk observer](decisions/0025-desk-observer.md) | Validated history, role and skill outcomes, diary and matched trials. Live impact unknown |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 

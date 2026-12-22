@@ -142,7 +142,8 @@ class Observer:
                       and not {"desk detail", "synthesis window", "wiki"}.intersection(self.missing)
                       and lesson != "unverified"
                       and set(self.answers) == set(self.selection["roles"]))
-            row = dict(session=result["session"], problem=self.problem, family=self.family, scope=self.scope,
+            row = dict(session=result["session"], round=self.state.get("campaign") or result["session"],
+                       problem=self.problem, family=self.family, scope=self.scope,
                        seconds=seconds, gross=gross, lesson=lesson, signals=signals, turns=self.turns,
                        key=self.selection["key"], difficulty=self.difficulty, end=result["end"],
                        skills=self.skills, skillVersions=self.versions, tasks=self.tasks,
@@ -174,10 +175,14 @@ def command(root, action, version=None):
             check(run["permissions"]["learning"] != "off", "Observer off.")
             from .research_notes import methods
             result = observer_store.recommendations(root)
+            from .chat import statistics
+            result["desk"] = statistics(root, run["permissions"])
             result["archiveMethods"] = methods(root, run["permissions"])
             return result
         result = observer_store.status(root, run["permissions"]["learning"])
         if result["enabled"]:
+            from .chat import statistics
+            result["desk"] = statistics(root, run["permissions"])
             result["byMethod"] = advice(root, run)
         return result
 

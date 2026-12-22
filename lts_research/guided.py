@@ -350,6 +350,11 @@ def execute(args):
                 emit(data)
             default_blocked = data["legacyBlocked"] if args.operation == "research" else data["status"] == "blocked"
             return 2 if default_blocked or (args.require_ready and data["status"] != "ready") else 0
+        if args.auto:
+            from .mcp_config import MARKER
+            config = project.local(root, ".codex/config.toml")
+            check(not config.exists() or MARKER not in config.read_text("utf8"),
+                  "Use the lts-research skill in this Codex chat. The desk assigns work.")
         data = describe(root, db, subject, args.target, auto=args.auto)
         apply_limits(data, changes, continuous=args.continuous)
         if args.continuous:

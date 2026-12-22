@@ -211,9 +211,18 @@ def identity(key):
     return key.removesuffix(".lean")
 
 
+COMMON = set("what which when with from have this then there that suppose given prove problem show "
+             "proof solution theorem lemma natural integer number real known result equal main example "
+             "some every where such holds only positive negative prime type math statement true false".split())
+
+
+def keywords(value):
+    words = re.findall("[a-z]{4,}", re.sub("([a-z])([A-Z])", r"\1 \2", value).lower())
+    return {word.removesuffix("s") for word in words} - COMMON
+
+
 def recall(root, permissions, key, description="", *, full=False):
     """One exact and one related lead at most. No network calls or inherited instructions."""
-    from .quick_wins import keywords
     if permissions.get("storage") not in ("vault", "vault-read"):
         return []
     try:

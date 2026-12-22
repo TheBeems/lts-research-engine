@@ -340,8 +340,7 @@ class Guided(unittest.TestCase):
             self.assertFalse(self.cli(*args, "--preview")["conflicts"])
         servers = tomllib.loads(path.read_text("utf8"))["mcp_servers"]
         self.assertEqual(servers["lts-mcp"], dict(command=sys.executable,
-                                                 args=["-I","-B","-m","lts_mcp.server","--role","solver"],
-                                                 enabled_tools=["lts_find_problems"]))
+                                                 args=["-I","-B","-m","lts_mcp.server","--role","full"]))
         self.assertEqual(servers["wiki-mcp"]["url"], "https://wiki.lefttosolve.com/mcp")
         from lts_research.discovery import TOOLS
         self.assertEqual(set(servers["wiki-mcp"]["enabled_tools"]), {"index_info", *TOOLS.values()})
