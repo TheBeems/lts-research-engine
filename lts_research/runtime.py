@@ -43,7 +43,7 @@ def _dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=
         check(not data["privateAutoPR"] or archive_authorized is True, "Private archive authority required.")
         original = onboarding.policy(root)
         check(original == data["policy"], "Policy changed before dispatch.")
-        policy = guided.apply_limits(data, limits, continuous=bool(campaign and campaign.get("continuous")))
+        policy = guided.apply_limits(data, limits)
         if private_trial:
             check(policy["tokens"] is None and policy["seconds"] <= 900 and set(limits) == {"seconds"},
                   "Private trials use only a time limit and cannot override a saved cap.")

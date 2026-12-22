@@ -12,6 +12,6 @@ Observe and Advise recompute version 1 advice from the last 100 local session ro
 
 ## Time, migration and verification
 
-An explicitly requested continuous duration can exceed the default hour. A saved value below the hour remains binding. A campaign retains one deadline, account window, reserve and optional total token cap across attempts. The last few minutes allow closeout. Shorter trials and individual rounds keep their limits.
+An explicitly requested continuous duration can exceed the default hour. A saved value below the hour remains binding. A campaign retains one deadline, account window, reserve and optional total token cap across attempts. Each attempt ends within the saved round limit of at most one hour including closeout. The next attempt can start immediately with the remaining allowance. Shorter trials and individual rounds keep their limits.
 
 The ledger gains optional JSON fields. Use the previous environment with its original project for rollback after reconciling later activity. Test with synthetic desk and GitHub outages. The change fails if no private work occurs despite useful hints, feedback leaves equivalent candidates in their original order after a failed route, or incomplete evidence can reach publication. Synthetic outcomes cannot establish live improvement.

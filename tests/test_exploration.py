@@ -70,10 +70,14 @@ class Directed(unittest.TestCase):
         yield worker
 
     def test_three_hours_private_attempts_learn_and_move_on(self):
+        started = time()
         events = self.cli("start", "--auto", "--continuous", "--seconds", "10800")
         closed = [r for r in events if r.get("lesson")]
         self.assertEqual([r["exploration"]["key"] for r in closed], ["alpha", "statements/mo-7"])
-        self.assertGreater(closed[0]["deadline"] - closed[0]["start"], 10780)
+        self.assertAlmostEqual(events[-1]["deadline"] - started, 10800, delta=30)
+        for attempt in closed:
+            self.assertLessEqual(attempt["deadline"] - attempt["start"], 3600)
+            self.assertLess(attempt["deadline"], events[-1]["deadline"])
         self.assertEqual([r["lesson"] for r in closed], ["incomplete"]*2)
         self.assertEqual(len(closed[0]["tasks"]), 3)
         self.assertIsNone(closed[0]["pin"])
@@ -114,6 +118,27 @@ class Directed(unittest.TestCase):
         run["permissions"]["learning"] = "off"
         with patch("sqlite3.connect", side_effect=AssertionError):
             self.assertEqual(observer.advice(self.root, run), {})
+
+    def test_learning_rewards_reviewed_work_and_discounts_slow_routes(self):
+        def attempt(key, duration, outcome):
+            return dict(closed=True, strategy="quick-wins", start=0, end=duration,
+                        exploration=dict(version=1, key=key, skill="template/research-progress"),
+                        lesson=outcome)
+        stats = observer.learn([attempt("alpha", 60, "reviewed"),
+                                attempt("beta.R1.H1", 300, "reviewed"),
+                                attempt("statements/mo-22", 300, "unverified")], "quick-wins")
+        self.assertGreater(stats["proof"]["score"], stats["step"]["score"])
+        self.assertGreater(stats["step"]["score"], stats["mo"]["score"])
+        self.assertEqual(stats["template/research-progress"]["reviewed"], 2)
+
+    def test_unverified_record_preserves_problem_without_credentials(self):
+        from lts_research import shared
+        notes = exploration.summary(dict(skill=None, finding="INCOMPLETE bearer secret"), "incomplete")
+        row = shared.checkpoint(dict(id="a"*32, target=None, exploration=dict(key="alpha"),
+                                     revision=None, start=1, end=2, strategy="quick-wins", mode="focused"),
+                                notes, 42)
+        self.assertNotIn("secret", str(row))
+        self.assertEqual((row["target"], row["verification"]), ("alpha", "unconfirmed"))
 
     def test_allow_only_exact_public_question_reads(self):
         from lts_research.public_evidence import public_request

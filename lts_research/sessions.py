@@ -50,7 +50,7 @@ def pin_target(run, request):
     return dict(screen=result["evidence"], target=key, revision=graph.revision, snapshot=pin, pin=graph.rows[key]["pin"])
 
 
-def opening(run, request, now, discover=False, *, periodic=False, private_trial=False, continuous=False):
+def opening(run, request, now, discover=False, *, periodic=False, private_trial=False):
     required = ("host", "seconds", "tokens", "leadTokens", "balance", "reserve", "limit", "authorized")
     fields(request, required if discover else required + ("snapshot", "target", "inventory"))
     check(request["authorized"] is True, "Research authorization required.")
@@ -73,7 +73,7 @@ def opening(run, request, now, discover=False, *, periodic=False, private_trial=
     check("lead" in eligible and host["model"] == lead["model"]
           and host["effort"] == lead["reasoningEffort"], "Effective lead settings unavailable or mismatched.")
     seconds, budget = positive(request["seconds"]), request["tokens"]
-    check(seconds <= 3600 or (continuous and periodic and discover), "Round exceeds one hour.")
+    check(seconds <= 3600, "Round exceeds one hour.")
     if private_trial:
         check(not periodic and seconds <= 900 and budget is None and request["balance"] is None,
               "Private trial must be time-bounded without a weekly measurement.")
@@ -111,7 +111,7 @@ def select_target(state, run, req):
 
 
 def work_deadline(state):
-    return state["deadline"] - min(360, (state["deadline"] - state["start"]) * .1)
+    return state["deadline"] - (state["deadline"] - state["start"]) * .1
 
 
 def reserve(state, run, req, now, ledger, root):
@@ -475,21 +475,13 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                     check(action == "discover" and campaign_request is None and receipt(root)
                           and not policy(root)["publicSubmission"] and not config(root),
                           "Private trial requires an isolated local research project.")
-                continuous = False
-                if campaign_request and periodic:
-                    from .campaign import status
-                    owner = status(root)
-                    continuous = owner["rounds"] is None
-                    check(now+req["seconds"] <= owner["deadline"]+1, "Campaign deadline exceeded.")
-                state = opening(run, req, now, action == "discover", periodic=periodic, private_trial=private_trial,
-                                continuous=continuous)
+                state = opening(run, req, now, action == "discover", periodic=periodic, private_trial=private_trial)
                 from .onboarding import POLICY, policy
                 if local(root, POLICY).exists():
                     limits = policy(root)
                     cap = limits["tokens"]
                     within_cap = (periodic or private_trial) if cap is None else state["tokens"] is not None and state["tokens"] <= cap
-                    longer = continuous and limits["seconds"] == 3600
-                    check(within_cap and state["reserve"] >= limits["reserve"] and (longer or req["seconds"] <= limits["seconds"]),
+                    check(within_cap and state["reserve"] >= limits["reserve"] and req["seconds"] <= limits["seconds"],
                           "Session exceeds the saved limits. Check configure and ready.")
                 from .shared import config
                 binding = config(root)

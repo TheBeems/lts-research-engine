@@ -117,9 +117,7 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
         notify()
         while continuous or len(record["completed"]) < rounds:
             cap = onboarding.token_limit(saved["tokens"], record["remaining"])
-            seconds_left = int(record["deadline"]-time())
-            if not continuous:
-                seconds_left = min(saved["seconds"], seconds_left)
+            seconds_left = min(saved["seconds"], int(record["deadline"]-time()))
             if (cap is not None and cap < 10) or seconds_left < (60 if continuous and record["completed"] else 2):
                 reason = "budget"
                 break
