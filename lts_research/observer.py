@@ -100,7 +100,7 @@ class Observer:
         self.tasks = {role: fingerprint(QUESTIONS[role]) for role in selection["roles"]}
         self.tasks["lead"] = fingerprint(TASK)
         # Only compare similar tasks and budgets, with the same effective team and skill versions.
-        self.scope = fingerprint([2, self.family, row.get("kind"), row["difficulty"]//10, sorted(missing),
+        self.scope = fingerprint([3, self.family, row.get("kind"), row["difficulty"]//10, sorted(missing),
                                   self.run["searchStrategy"],
                                   self.run["researchMode"], self.run["teamDigest"], self.state["limit"],
                                   self.state["budget"], round((self.state["deadline"]-self.state["start"])/300),
@@ -172,7 +172,10 @@ def command(root, action, version=None):
             run = db.bind({})
         if action == "advice":
             check(run["permissions"]["learning"] != "off", "Observer off.")
-            return observer_store.recommendations(root)
+            from .research_notes import methods
+            result = observer_store.recommendations(root)
+            result["archiveMethods"] = methods(root, run["permissions"])
+            return result
         result = observer_store.status(root, run["permissions"]["learning"])
         if result["enabled"]:
             result["byMethod"] = advice(root, run)

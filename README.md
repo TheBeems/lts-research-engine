@@ -115,6 +115,12 @@ Quick Wins compares up to three desk pages per route, considers open reduction s
 
 Continuous runs reuse listing and lemma hints for up to ten minutes within a campaign. Every chosen question gets a fresh desk check. The controller leaves time for synthesis and can close early when another attempt is unlikely to fit. See [selection and timing rules](docs/decisions/0022-quick-wins.md).
 
+## Reuse private research
+
+In a closed project with a connected private Vault, use `archive research-notes on` to include screened lead findings, specialist responses, candidate text and final assessments in future private round PRs. This expands what leaves the machine. Keep it off for local-only work. Reconfirm settings after changing this option. Existing automatic PR and merge choices still apply. Use `archive research-notes off` to stop future detailed exports. Existing records stay in place.
+
+Run `archive sync` and then `archive lookup TARGET` for compact unverified leads. Add `--full` for private working text. The lead can compare an exact match with a related attempt. Check the original sources independently. In Observe or Evolve, `observer advice` also shows review stages by method and family after three distinct problems. See [scope and limitations](docs/decisions/0023-research-notes.md).
+
 ## Evaluate research
 
 ### Private observer
