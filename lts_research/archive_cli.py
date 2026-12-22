@@ -20,11 +20,15 @@ def commands(groups):
     link.add_argument("--auto-merge", action="store_true", help="verify and squash private round PRs at close")
     actions.add_parser("auto-merge", help="change future automatic round merges").add_argument(
         "policy", choices=("on", "off"))
+    actions.add_parser("research-notes", help="opt into detailed private reports").add_argument(
+        "policy", choices=("on", "off"))
     for action in ("disconnect", "sync", "observe", "pending"):
         actions.add_parser(action)
     lookup = actions.add_parser("lookup")
     lookup.add_argument("target")
-    lookup.add_argument("--query", help="one literal phrase in the optional note index")
+    options = lookup.add_mutually_exclusive_group()
+    options.add_argument("--query", help="one literal phrase in the optional note index")
+    options.add_argument("--full", action="store_true", help="include unverified private research text")
     actions.add_parser("index-notes").add_argument("target")
     follow = actions.add_parser("followups")
     follow.add_argument("snapshot", type=Path)
@@ -44,8 +48,17 @@ def commands(groups):
             cmd.add_argument("pr", type=int)
 
 
-def queue(db, cfg, state, summary, tokens):
+def queue(db, cfg, state, summary, tokens, *, root=None):
     row = shared.checkpoint(state, summary, tokens)
+    if root and cfg.get("researchNotes") and row["target"] != "discovery":
+        from .research_notes import collect
+        try:
+            note = collect(root, state["id"], row, state.get("lesson"),
+                           tasks=state.get("tasks", {}).values())
+            if note:
+                row["research"] = note
+        except (*shared.SAFE, AttributeError, RecursionError):
+            row["researchOmitted"] = True  # A malformed supplement must not lose the checkpoint.
     db.execute("CREATE TABLE IF NOT EXISTS archive_queue(id TEXT PRIMARY KEY, repo INTEGER, "
                "record BLOB, receipt BLOB)")
     db.execute("INSERT INTO archive_queue VALUES(?,?,?,NULL)", (row["id"], cfg["id"], canonical(row)))
@@ -69,6 +82,8 @@ def pending(root, cfg, source=None, key=None, *, merge=False, refresh=False):
         check(row is not None, "No checkpoint for this repository.")
         checkpoint = parse(row[0])
         check(key == checkpoint["id"], "Wrong queued round.")
+        if "research" in checkpoint:
+            check(cfg.get("researchNotes") and shared.config(root) == cfg, "Research notes disabled.")
 
         def save(receipt):
             with db:
@@ -174,6 +189,16 @@ def execute(args):
         return dict(result, **cfg)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
+    if action == "research-notes":
+        from . import journey, onboarding
+        onboarding.require_closed(root)
+        if args.policy == "on":
+            shared.remote(cfg, p)
+            cfg["researchNotes"] = True
+        else:
+            cfg.pop("researchNotes", None)
+        journey.write(root, ".lts/shared.json", cfg)
+        return cfg
     if action == "auto-merge":
         from . import journey, onboarding
         onboarding.require_closed(root)
@@ -195,7 +220,12 @@ def execute(args):
         if getattr(args, "query", None) is not None:
             from .notes import search
             return search(root, cfg, args.target, args.query)
-        return shared.history(root, cfg, args.target)
+        from .research_notes import recall
+        result = shared.history(root, cfg, args.target)
+        notes = recall(root, p, args.target, full=getattr(args, "full", False))
+        if notes:
+            result["research"] = notes
+        return result
     if action == "observe":
         check(p["learning"] in ("observe", "evolve"), "Learning off.")
         return shared.insights(root, cfg)

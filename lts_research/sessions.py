@@ -537,7 +537,7 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                     if action == "close" and state.get("archiveBinding"):
                         from .archive_cli import queue
                         state["archiveKey"] = queue(ledger, state["archiveBinding"], state,
-                                                    req.get("archive"), report(state)["tokens"])
+                                                    req.get("archive"), report(state)["tokens"], root=root)
                     elif action == "close":
                         check("archive" not in req, "No private archive bound at session start.")
                     if action == "finish":

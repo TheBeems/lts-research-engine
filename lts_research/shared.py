@@ -20,7 +20,8 @@ def config(root):
     if not path.exists():
         return None
     data = parse(path.read_bytes())
-    fields(data, ("repo", "id", "autoPR"), ("autoMerge",))
+    fields(data, ("repo", "id", "autoPR"), ("autoMerge", "researchNotes"))
+    check(type(data.get("researchNotes", False)) is bool, "Invalid research note permission.")
     name(data["repo"])
     check(type(data["id"]) is int and type(data["autoPR"]) is bool, "Invalid archive binding.")
     check(type(data.get("autoMerge", False)) is bool and (not data.get("autoMerge") or data["autoPR"]),
@@ -86,7 +87,8 @@ def sync(root, cfg, source):
         db.execute("CREATE TABLE IF NOT EXISTS targets(root TEXT, path TEXT, PRIMARY KEY(root,path))")
         old = dict(db.execute("SELECT branch,sha FROM refs"))
         for branch, head in heads.items():
-            if old.get(branch) == head:
+            initialized = db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone()
+            if old.get(branch) == head and (branch != HISTORY or initialized):
                 continue
             tree = source.tree(head)
             pattern = RECORD if branch == HISTORY else ENTRY
@@ -106,6 +108,9 @@ def sync(root, cfg, source):
                 for target in row["target"].split(","):
                     db.execute("INSERT OR IGNORE INTO targets VALUES(?,?)", (problem(target.strip()), path))
                 changed += 1
+            if branch == HISTORY:
+                from . import research_notes
+                research_notes.sync(db, source, tree)
             db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))
         count = db.execute("SELECT count(*) FROM records").fetchone()[0]
     return dict(heads=heads, fetched=changed, removed=removed, records=count)
@@ -204,9 +209,16 @@ def round_files(row):
     key = row["id"]
     check(re.fullmatch("[0-9a-f]{24}", key), "Invalid checkpoint.")
     path = f"rounds/{key}/record.json"
+    row = dict(row)
+    note = row.pop("research", None)
     raw = canonical(row) + b"\n"
     report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
-    return {path: raw, f"rounds/{key}/report.md": report}
+    extra = {}
+    if note:
+        from .research_notes import files
+        extra = files(row, note)
+        report += b"\n[Research notes and next test](results.md)\n"
+    return {path: raw, f"rounds/{key}/report.md": report, **extra}
 
 
 def index_line(row):

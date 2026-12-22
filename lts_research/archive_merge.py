@@ -94,6 +94,10 @@ def _sync(root, cfg, source, row, *, indexed=False):
     with closing(shared.cache(root, cfg)) as db:
         cached = db.execute("SELECT sha,data FROM records WHERE branch=? AND path=?", (HISTORY, path)).fetchone()
         check(cached == (blob_id(files[path]), files[path]), "Cached round differs from the checkpoint.")
+        if "research" in row:
+            note = files[f"rounds/{row['id']}/research.json"]
+            entry = db.execute("SELECT sha,data FROM research WHERE path=?", (path,)).fetchone()
+            check(entry == (blob_id(note), note), "Cached research differs from the attachment.")
         for target in row["target"].split(","):
             check(db.execute("SELECT 1 FROM targets WHERE root=? AND path=?",
                              (shared.problem(target.strip()), path)).fetchone(), "Missing archive lookup.")

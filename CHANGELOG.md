@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add opt-in private research reports, exact and related retrieval, partial specialist recovery and descriptive method counts in observer advice. Preserve compact checkpoints and existing delivery permissions.
+
 - Rank Quick Wins by feasibility across a wider desk sample, check original questions earlier and reserve time for synthesis and archiving. Separate missing Wiki entries from outages and conflicts. Group observer advice across time windows while keeping experimental comparisons strict.
 
 - Keep a concise local observer journal for agent-led attempts. Ask for advice in Observe, opt into reversible task and skill experiments with Evolve or disable observation. Legacy Advise profiles open in Observe. Remove automatic ranking from Observe.
