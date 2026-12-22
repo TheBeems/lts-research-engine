@@ -174,10 +174,14 @@ def command(root, action, version=None):
             check(run["permissions"]["learning"] != "off", "Observer off.")
             from .research_notes import methods
             result = observer_store.recommendations(root)
+            from .chat import statistics
+            result["desk"] = statistics(root, run["permissions"])
             result["archiveMethods"] = methods(root, run["permissions"])
             return result
         result = observer_store.status(root, run["permissions"]["learning"])
         if result["enabled"]:
+            from .chat import statistics
+            result["desk"] = statistics(root, run["permissions"])
             result["byMethod"] = advice(root, run)
         return result
 

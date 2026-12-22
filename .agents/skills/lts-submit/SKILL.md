@@ -11,7 +11,14 @@ Research only forbids public writes. Saved Autonomous approval applies across ro
 
 Check the live lease, heartbeat and STOP signals, exact upstream path, desk, open, closed and merged submissions and historical batches. Compare real file paths and heads. Resolve incomplete evidence and uncertain prior dispatches before any retry.
 
-Require independent review and attribution on the exact bytes. Periodic Autonomous records the reviewed file locally and handles private archiving separately. Other transports retain the configured archive gate. Require an active round and a separately metered reviewer approving the digest. Preserve the exact DONE note references used and recheck new notes. Reconcile every pending journal entry before considering another attempt. For original mathematics use a single individual upstream PR for one file with batch disabled. Check fork triggers first. Never run Lean locally or via fork Actions.
+For native Codex, require independent review and attribution on the exact bytes. Keep the reviewed
+digest and result in the private report. Recheck any edits. No local Lean, personal fork Actions or
+changes to official checks. The official oma.sh submit can run a local checker. Where that conflicts
+with policy, use the already authorized individual upstream GitHub PR path with official remote checks.
+Use only the reviewed file from clean upstream main, verify the fork's workflow policy, check for
+existing PRs and record the exact remote head and PR. No batch, unrelated edits, public Vault text or
+credential material. Follow the current attribution and registration protocol. If unavailable, keep
+the draft pending. Never infer success from an upload.
 
 Track official upstream evidence, desk registration, Wiki receipts, merge and credit separately. Release the lease promptly. No skill or enabled setting grants authority to publish.
 

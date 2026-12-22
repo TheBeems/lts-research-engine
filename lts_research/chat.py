@@ -1,0 +1,218 @@
+"""Local bookkeeping for a Codex-led desk round. No desk client, model or scheduler."""
+from collections import Counter, defaultdict
+from contextlib import closing
+from pathlib import Path
+import re
+import sqlite3
+import sys
+from time import time
+
+from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
+from .config import check, fields, parse
+from .ledger import canonical
+from .store import Store
+
+DESK = {"next": [], "level-warmup": ["--level", "warmup"],
+        **{k: ["--kind", k] for k in ("step", "formalize", "open", "warmup")}}
+OUTCOMES = ("pending", "accepted", "rejected", "merged")
+COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "tokens", "stage", "reason")
+
+
+def commands(groups):
+    actions = groups.add_parser("chat", help="native Codex round records").add_subparsers(dest="action", required=True)
+    actions.add_parser("status")
+    actions.add_parser("recall").add_argument("target")
+    for name in ("record", "close", "outcome"):
+        cmd = actions.add_parser(name)
+        cmd.add_argument("round")
+        if name == "close":
+            cmd.add_argument("--archive", action="store_true")
+        else:
+            cmd.add_argument("number", type=int)
+            if name == "outcome":
+                cmd.add_argument("verdict", choices=OUTCOMES)
+                cmd.add_argument("evidence")
+
+
+def validate(item):
+    fields(item, COLUMNS, ("report", "revision", "receipt"))
+    for key in ("route", "kind", "target", "source", "topic", "stage", "reason"):
+        value = research_notes.safe(item[key])
+        check(len(value) <= 200 and value.isprintable(), "Use short printable fields.")
+    check(item["route"] in DESK and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", item["target"]),
+          "Use a desk route and bare problem ID.")
+    check(item["lemma"] is None or type(item["lemma"]) is bool, "Invalid lemma signal.")
+    check(type(item["seconds"]) is int and 0 <= item["seconds"] <= 31536000, "Invalid duration.")
+    tokens = item["tokens"]
+    check(tokens is None or type(tokens) is int and tokens >= 0, "Unknown usage must be null.")
+    if item["stage"] == "skip":
+        check(set(item) == set(COLUMNS), "A skip only needs a reason.")
+        return
+    check(item["stage"] in (*research_notes.STAGES, "submitted"), "Unknown stage.")
+    check(re.fullmatch("[0-9a-f]{40}", item["revision"]), "Pin the upstream revision.")
+    if item["stage"] == "submitted":
+        check(len(research_notes.safe(item["receipt"])) <= 300, "Invalid receipt.")
+    else:
+        check("receipt" not in item, "Unexpected receipt.")
+    fields(item["report"], ("summary", "work"))
+    # Validate the sanitized attachment even for local-only rounds.
+    attachment({}, item)
+
+
+def attachment(row, item):
+    report = item["report"]
+    stage = "pending" if item["stage"] == "submitted" else item["stage"]
+    return research_notes.build(dict(row, target=row.get("target", item["target"])), report["work"],
+                                report["summary"], stage, item["topic"])
+
+
+def bundle(key, data, details):
+    """One private proposal, with a separate searchable record for every substantive attempt."""
+    rows, selection = [], []
+    items = data["items"]
+    for index, item in enumerate(items, 1):
+        validate({k: v for k, v in item.items() if k not in ("end", "observed")})
+        entry = {k: item[k] for k in COLUMNS}
+        if "receipt" in item:
+            entry["receipt"] = item["receipt"]
+        selection.append(entry)
+        if item["stage"] == "skip":
+            continue
+        target = ("statements/" if item["route"] == "formalize" else "") + item["target"]
+        state = dict(id=f"chat/{key}/{index}", start=item["end"]-item["seconds"], end=item["end"],
+                     mode="chat", strategy=item["route"], target=target, revision=item["revision"])
+        summary = item["report"]["summary"]
+        hints = dict(method=summary["approach"], outcome=summary["finding"], failure=summary["gap"],
+                     next=summary["next"], lemmas=[summary["lemmas"]])
+        row = shared.checkpoint(state, hints, item["tokens"])
+        if details:
+            row["research"] = attachment(row, item)
+        entry["record"] = row["id"]
+        rows.append(row)
+    total = sum(i["tokens"] for i in items) if all(i["tokens"] is not None for i in items) else None
+    state = dict(id="chat/"+key, start=min(i["end"]-i["seconds"] for i in items), end=items[-1]["end"],
+                 mode="chat", strategy="desk", target="discovery", revision=None)
+    result = shared.checkpoint(state, None, total)
+    return dict(result, outcome=f"{len(items)} desk assignments, {len(rows)} attempts",
+                selection=selection, attempts=rows)
+
+
+def archive(root, cfg, access, row):
+    source = shared.remote(cfg, access)
+    key = row["id"]
+    with closing(sqlite3.connect(project.local(root, "vault/sessions.sqlite"))) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS research_sessions(id TEXT PRIMARY KEY, data BLOB)")
+        db.execute("CREATE TABLE IF NOT EXISTS archive_queue(id TEXT PRIMARY KEY, repo INTEGER, "
+                   "record BLOB, receipt BLOB)")
+        raw = canonical(row)
+        db.execute("INSERT OR IGNORE INTO archive_queue VALUES(?,?,?,NULL)", (key, cfg["id"], raw))
+        check(db.execute("SELECT repo, record FROM archive_queue WHERE id=?", (key,)).fetchone()
+              == (cfg["id"], raw), "Conflicting private checkpoint.")
+    return archive_cli.pending(root, cfg, source, key, merge=bool(cfg.get("autoMerge")))
+
+
+def statistics(root, permissions):
+    if permissions["learning"] == "off" or permissions["storage"] != "vault":
+        return {}
+    groups = defaultdict(lambda: defaultdict(list))
+    for file in project.local(root, "vault/chat").glob("*.json"):
+        data = parse(project.local(root, "vault/chat/"+file.name).read_bytes())
+        for i, row in enumerate(data["items"], 1):
+            if not row["observed"]:
+                continue
+            verdict = data["outcomes"].get(str(i), {}).get("verdict")
+            for dimension in ("route", "kind", "source", "topic", "lemma"):
+                value = row[dimension]
+                groups[dimension][str(value) if value is not None else "unknown"].append((row, verdict))
+
+    def stats(pairs):
+        rows = [r for r, _ in pairs]
+        reasons = defaultdict(set)
+        for r in rows:
+            if r["stage"] in ("skip", "incomplete", "interrupted"):
+                reasons[r["reason"]].add(r["target"])
+        skipped = [r for r in rows if r["stage"] == "skip"]
+        return dict(attempts=len(rows)-len(skipped), skippedSeconds=sum(r["seconds"] for r in skipped),
+                    skippedMeasuredTokens=sum(r["tokens"] or 0 for r in skipped),
+                    skippedUnknownUsage=sum(r["tokens"] is None for r in skipped),
+                    assignments=len(rows), distinct=len({r["target"] for r in rows}),
+                    stages=Counter(r["stage"] for r in rows), seconds=sum(r["seconds"] for r in rows),
+                    measuredTokens=sum(r["tokens"] or 0 for r in rows),
+                    unknownUsage=sum(r["tokens"] is None for r in rows),
+                    skipReasons=Counter(r["reason"] for r in rows if r["stage"] == "skip"),
+                    recurring={k: len(v) for k, v in reasons.items() if len(v) >= 3},
+                    outcomes=Counter(v or "pending" for r, v in pairs if r["stage"] == "submitted"))
+    return {k: {v: stats(pairs) for v, pairs in group.items()} for k, group in groups.items()}
+
+
+def diary(root, key, data):
+    lines = ["# Desk round " + key, ""]
+    for i, item in enumerate(data["items"], 1):
+        if item["observed"]:
+            status = data["outcomes"].get(str(i), {}).get("verdict", item["stage"])
+            usage = item["tokens"] if item["tokens"] is not None else "?"
+            lines.append(f"    {i}. {item['route']} {item['target']} {status} "
+                         f"{item['seconds']}s {usage} tokens | {item['reason']}")
+    if len(lines) > 2:
+        path = project.local(root, f"vault/chat/{key}.md")
+        path.write_text("\n".join(lines)+"\n", encoding="utf8")
+
+
+@campaign.exclusive
+def update(root, args, access):
+    onboarding.require_closed(root)
+    campaign.require_owner(root)
+    key = args.round
+    check(re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", key), "Use YYYYMMDD-suffix.")
+    check(access["storage"] == "vault", "Private storage disabled.")
+    name = f"vault/chat/{key}.json"
+    path = project.local(root, name)
+    cfg = shared.config(root)
+    observing = access["learning"] != "off"
+    path.parent.mkdir(exist_ok=True, mode=0o700)
+    data = parse(path.read_bytes()) if path.exists() else dict(items=[], outcomes={}, closed=False, binding=cfg)
+    items = data["items"]
+    if args.action == "record":
+        raw = sys.stdin.buffer.read(256001)
+        check(len(raw) <= 256000, "Record too large.")
+        item = parse(raw)
+        validate(item)
+        check(not data["closed"] and args.number == len(items)+1, "Closed round or out-of-order record.")
+        items.append(dict(item, end=int(time()), observed=observing))
+    elif args.action == "outcome":
+        check(0 < args.number <= len(items) and items[args.number-1]["stage"] == "submitted",
+              "Expected a submitted attempt.")
+        check(len(research_notes.safe(args.evidence)) <= 300, "Expected a short official reference.")
+        data["outcomes"][str(args.number)] = dict(verdict=args.verdict, evidence=args.evidence)
+    else:
+        check(items, "No desk assignments recorded.")
+        if args.archive:
+            check(cfg and cfg["autoPR"] and cfg == data["binding"], "Automatic private archive unavailable.")
+        data["closed"] = True
+    journey.write(root, name, data)
+    if observing:
+        diary(root, key, data)
+    result = dict(round=key, assignments=len(items), closed=data["closed"])
+    if args.action == "close" and args.archive:
+        row = bundle(key, data, bool(cfg.get("researchNotes")))
+        result["archive"] = archive(root, cfg, access, row)
+    return result
+
+
+def execute(args):
+    root = project.project_root(args.project or Path.cwd())
+    with Store(project.settings(root), readonly=True) as db:
+        run = db.bind({})
+        team = db.get("team", run["teamId"])["settings"]
+    access = run["permissions"]
+    if args.action == "status":
+        state = journey.route(root)
+        registered = native.connected(root, native.files_for(team))
+        return dict(state, workflow="codex-chat", mcpRegistered=registered, learning=access["learning"],
+                    policy=onboarding.policy(root), team=team, access=access["providers"],
+                    limit=run["team"]["effectiveLimit"], storage=access["storage"], network=access["network"],
+                    statementApproval=preferences.statement_approval(root, run, journey.receipt(root)),
+                    desk={k: ["tools/oma.sh", "next", *v] for k, v in DESK.items()})
+    if args.action == "recall":
+        return dict(notes=research_notes.recall(root, access, args.target, full=True))
+    return update(root, args, access)

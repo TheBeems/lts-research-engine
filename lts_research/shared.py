@@ -211,6 +211,7 @@ def round_files(row):
     path = f"rounds/{key}/record.json"
     row = dict(row)
     note = row.pop("research", None)
+    attempts = row.pop("attempts", [])
     raw = canonical(row) + b"\n"
     report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
     extra = {}
@@ -218,6 +219,18 @@ def round_files(row):
         from .research_notes import files
         extra = files(row, note)
         report += b"\n[Research notes and next test](results.md)\n"
+    if "selection" in row:
+        report += b"\n## Desk assignments\n"
+        for index, item in enumerate(row["selection"], 1):
+            line = f"\n    {index}. {item['route']} {item['target']} {item['stage']} | {item['reason']}\n"
+            report += line.encode()
+            if "record" in item:
+                report += f"\n[Attempt {index}](../{item['record']}/report.md)\n".encode()
+    for child in attempts:
+        check("attempts" not in child and child["id"] != key, "Invalid nested checkpoint.")
+        files = round_files(child)
+        check(extra.keys().isdisjoint(files), "Duplicate attempt.")
+        extra.update(files)
     return {path: raw, f"rounds/{key}/report.md": report, **extra}
 
 
@@ -231,7 +244,8 @@ def index_line(row):
 def indexed_files(source, row, tree):
     key = row["id"]
     files = round_files(row)
-    check(not any(p.startswith(f"rounds/{key}/") for p in tree), "Existing archive directory.")
+    prefixes = tuple(f"rounds/{r['id']}/" for r in (row, *row.get("attempts", [])))
+    check(not any(p.startswith(prefixes) for p in tree), "Existing archive directory.")
     if "README.md" in tree:
         index = source.blob(tree["README.md"]).decode()
         marker = "|---|---|---|---|---|---|---:|"
