@@ -40,11 +40,11 @@ registration is unchanged. Global services and Codex's built-in tools are outsid
 ## Python surface
 
 These are argparse leaf commands (one parser with no more subparsers). Options and positional actions
-are not counted separately. The CLI went from 39 groups and 123 leaves to 40 groups and 133 leaves.
+are not counted separately. The CLI went from 39 groups and 123 leaves to 40 groups and 136 leaves.
 
 | Purpose | Groups | Leaves |
 |---|---|---:|
-| Native bookkeeping | chat (status, models, recall, record, close, outcome, empty, plan, summary, reflect) | 10 |
+| Native bookkeeping | chat (status, models, recall, route, screen, overlap, record, close, outcome, empty, plan, summary, reflect) | 13 |
 | Setup, consent, recovery and older launchers | init, doctor, observer, settings, confirm, trial, campaign-status, campaign-recover, next, local-only, install, upgrade, configure, ready, start | 15 |
 | Team and configuration | profile, team, run, ui, setup, codex | 33 |
 | Local research and evidence | queue, source-cache, prepare, screen, catalogue, wiki, snapshot, target | 20 |

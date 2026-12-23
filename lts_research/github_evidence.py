@@ -28,9 +28,9 @@ def unpack(raw, info, scope):
             check(z.read("pr.txt").strip() == str(scope.pr).encode(), "Artifact PR mismatch.")
             row = parse(z.read("verdict.json"))
             check(isinstance(row, dict), "Expected file verdict.")
-            # check-proof can reject before writing a path. Only a single-file
+            # check-proof can fail before writing a path. Only a single-file
             # PR verified by poll and an exact negative envelope can supply it.
-            if (row.get("verdict") == "rejected" and set(row) == {"verdict", "reason"}
+            if (row.get("verdict") in ("rejected", "fault") and set(row) == {"verdict", "reason"}
                     and isinstance(row["reason"], str) and row["reason"].strip()):
                 references = re.findall(r"(?:proofs|statements|reductions)/[A-Za-z0-9_.-]+\.lean", row["reason"])
                 if all(path == scope.path for path in references):

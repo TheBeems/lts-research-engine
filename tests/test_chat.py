@@ -60,6 +60,101 @@ class Chat(TestCase):
         self.assertEqual(stats["skipReasons"], {"missing source": 1})
         self.assertEqual(len(list((self.root/"vault/chat").glob("*.md"))), 1)
 
+    def test_batch_paths_and_observed_skips(self):
+        from lts_research.screen import overlap
+        from lts_research.verification import UPSTREAM
+        path = "proofs/a.lean"
+        files = [dict(filename=f"proofs/b{i}.lean", status="added") for i in range(201)]
+        pr = dict(number=3, state="open", base="main", head="a"*40, filesHead="a"*40,
+                  files=files, changed=202)
+        def scan(**changes):
+            return overlap(path, dict(repository=UPSTREAM, complete=True, pulls=[dict(pr, **changes)]))
+        self.assertEqual(scan()["kind"], "unknown")
+        files.append(dict(filename=path, status="modified"))
+        hit = scan()
+        self.assertEqual(hit, dict(kind="exact", pr=3, path=path, head="a"*40))
+        self.assertEqual(scan(filesHead="b"*40)["kind"], "unknown")
+        self.assertEqual(scan(changed=203)["kind"], "unknown")
+        self.assertEqual(scan(files=files+[files[-1]])["kind"], "unknown")
+        for changes in (dict(state="closed"), dict(state="merged"), dict(base="topic")):
+            self.assertEqual(scan(**changes)["kind"], "no-match")
+        files[-1]["status"] = "removed"
+        self.assertEqual(scan()["kind"], "no-match")
+        for other in ("statements/a.lean", "reductions/a.R2.lean", "proofs/a.R1.H1.lean"):
+            files[-1] = dict(filename=other, status="added")
+            self.assertEqual(scan()["kind"], "related")
+        obs = dict(roles={}, overlap=hit, cause="duplicate")
+        for invalid in (scan(), dict(hit, path="proofs/b.lean"), dict(hit, pr=0)):
+            with self.assertRaises(ConfigError):
+                self.call("record", item=dict(SKIP, observation=dict(obs, overlap=invalid)))
+        self.call("record", item=dict(SKIP, observation=obs))
+        self.call("record", 2, dict(SKIP, observation=dict(roles={}, overlap=scan())))
+        s = chat.statistics(self.root, ACCESS)["total"]
+        self.assertEqual(s["overlap"], {"related": 1, "exact": 1})
+        self.assertEqual(s["avoidedDuplicates"], 1)
+
+    def test_counterexample_private_roundtrip(self):
+        for label in ("", "OPENSSH ", "RSA "):
+            with self.assertRaises(ConfigError):
+                research_notes.safe("-----BEGIN "+label+"PRIVATE KEY-----")
+        steps = [f"sample.R{i}.H2" for i in (1, 2, 3)]
+        case = dict(steps=steps, confirmation="lts", evidence="Maintainer reply to issue 123")
+        report = dict(TRY["report"], work=dict(lead="Small witness", review="Independent reconstruction"),
+                      counterexample=case)
+        item = dict(TRY, target=steps[0], stage="reviewed", report=report)
+        del item["receipt"]
+        for bad in (dict(case, steps=[steps[0]]*2), dict(case, steps=[*steps, "other.R1.H1"]),
+                    dict(case, confirmation="candidate"), dict(case, evidence="token=private")):
+            with self.assertRaises(ConfigError):
+                self.call("record", item=dict(item, report=dict(report, counterexample=bad)))
+        for bad in (dict(item, stage="unverified"), dict(item, report=dict(report, work={"lead": "draft"}))):
+            with self.assertRaises(ConfigError):
+                self.call("record", item=bad)
+        source = Vault()
+        with patch.object(shared, "remote", return_value=source):
+            self.call("record", item=item)
+            self.call("close", archive=True)
+        local = chat.statistics(self.root, ACCESS)["total"]
+        self.assertEqual((local["counterexamples"], local["refutedSteps"], local["ltsConfirmedSteps"],
+                          local["ltsConfirmedFindings"]), (1, 3, 3, 1))
+        self.assertEqual(local["outcomes"], {})
+        self.assertIsNone(local["points"])
+        file, = (self.root/"vault/chat").glob("*.json")
+        file.rename(file.with_suffix(".backup"))
+        self.assertEqual(chat.statistics(self.root, ACCESS)["total"], local)
+        note, = research_notes.recall(self.root, ACCESS, steps[-1], full=True)
+        self.assertEqual((note["match"], note["counterexample"]), ("exact", case))
+        self.assertEqual(research_notes.recall(self.root, ACCESS, "sample")[0]["match"], "related")
+
+    def test_independent_counterexample_off_and_summary_only(self):
+        case = dict(steps=[], confirmation="independent", evidence="Independent finite reconstruction")
+        report = dict(TRY["report"], work=dict(lead="Witness", review="Check"), counterexample=case)
+        item = dict(TRY, stage="reviewed", report=report)
+        del item["receipt"]
+        chat.validate(item)
+        stats = desk_observer.stats([(item, {})])
+        self.assertEqual((stats["counterexamples"], stats["refutedSteps"], stats["ltsConfirmedFindings"]),
+                         (1, 0, 0))
+        self.call("record", item=item, access=dict(ACCESS, learning="off"))
+        self.call("close", access=dict(ACCESS, learning="off"), archive=False)
+        self.assertFalse(chat.statistics(self.root, ACCESS))
+        file, = (self.root/"vault/chat").glob("*.json")
+        data = chat.parse(file.read_bytes())
+        self.assertNotIn(case["evidence"].encode(), canonical(chat.bundle(file.stem, data, False)))
+
+    def test_missing_checks_do_not_count_as_lean_or_rejection(self):
+        self.call("record", item=TRY)
+        for status in chat.NO_VERDICT:
+            with self.assertRaises(ConfigError):
+                self.call("outcome", verdict=status, evidence="run 1", lean="failed")
+            self.call("outcome", verdict=status, evidence="run 1")
+            stats = chat.statistics(self.root, ACCESS)["total"]
+            self.assertEqual(stats["outcomes"], {status: 1})
+            self.assertEqual(stats["lean"], {"unknown": 1})
+        self.call("outcome", verdict="accepted", evidence="run 2", lean="passed")
+        with self.assertRaises(ConfigError):
+            self.call("outcome", verdict="awaiting-run", evidence="No list")
+
     def test_off_and_archive_permissions(self):
         off = dict(ACCESS, learning="off")
         self.call("record", 1, SKIP, off)

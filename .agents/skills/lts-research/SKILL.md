@@ -89,7 +89,8 @@ Before dispatch and again immediately before submission, pin fresh upstream main
 proof route otherwise. Inspect prior assignment numbers first for known duplicate paths and receipts.
 Send only the returned query via an authorized GitHub GraphQL read. Pipe its raw JSON response
 to the same command with `--verify`. Only clear passes this check. A duplicate stops work on that
-target. Record a duplicate skip with observation.cause duplicate when applicable. On unknown,
+target. A proved ancestor can retire a task without an exact competing PR. Record the ancestor
+as the reason, use cause=scope and omit observation.overlap in that case. On unknown,
 missing access or changed main, recheck every returned path directly at fresh main or stop.
 Also verify desk state, exact paths, open, closed and merged PRs and batches before dispatch
 and delivery. A prior hit is a hint only. Never skip unrelated work because the root matches.
@@ -99,6 +100,29 @@ For an existing assignment keep its ID and lease. Never replace it silently. Che
 and complete original sources, revision, corrections, assumptions, siblings and exact target.
 Follow the current lease protocol including beat every seven minutes, STOP and release on all exit paths.
 Respect privacy and the scope of permission for public notes. Never transmit private work to the Wiki.
+
+## Compare the intended file
+
+Before substantive work and again before submission, check the actual assignment including every suffix.
+Use the desk's matching PR link when present, MCP and a live upstream search including batch bodies
+and comments. A desk or MCP miss cannot clear a target. Include older batches and prolific authors
+without age or author cutoffs. Read all pages of changed files against stable heads and check totals.
+Follow the current official protocol. Treat incomplete coverage as unknown and resolve it for this ID.
+
+For the local comparison pipe the public shortlist to `chat overlap proofs/ID.lean`. Use
+`statements/ID.lean` for a statement or the precise `reductions/ID.RN.lean` for a reduction.
+Use lowercase GitHub REST states and changes. Example shape (replace both SHAs with full values)
+
+```json
+{"repository":"lefttosolve2/open-math-agents","complete":true,"pulls":[{"number":12,"state":"open","base":"main","head":"CURRENT_SHA","filesHead":"LISTED_SHA","changed":1,"files":[{"filename":"proofs/ID.lean","status":"added"}]}]}
+```
+
+Only an exact non-deleted path in an open PR to main competes. Check ownership before skipping.
+Keep own repairs on the same PR. Release a competing task per protocol. Different reductions,
+siblings and statements are related context. Check for equivalent work and resolved ancestors
+independently, then continue a distinct viable approach. No-match is limited to the inspected set.
+When observing, copy the compact result to observation.overlap. Use cause=duplicate only for an
+exact skip. Never infer it from a title, a related path or an unavailable check.
 
 ## Research loop
 
@@ -157,6 +181,17 @@ Use only lead, wiki_scout, reducer, lean_formalizer, search_engineer, strategist
 candidate, assessment and review in work.
 Include actual findings, sanitized specialist reports and drafts. No secrets, transcripts, machine paths
 or identities. Local journal and records live under vault/chat. No recording if storage is disabled.
+
+Preserve a reproduced counterexample as a standalone reviewed attempt even without a PR. Include
+the construction in work.lead, independent reproduction in work.review and the surviving parent
+question in summary.gap. Add report.counterexample, e.g.
+`{"steps":["sample.R1.H2","sample.R2.H2"],"confirmation":"independent","evidence":"Issue 12, independent check"}`.
+Include the assigned step and only hypotheses individually checked against the same witness.
+Use an empty steps list for a counterexample to the root statement itself.
+Use lts only for explicit LTS confirmation with a dated reference. A candidate alone is unverified.
+Check the current declaration on recall. Neither reproduction nor a maintainer confirmation
+establishes a Lean verdict, a solved parent or points.
+
 ## Observable work
 
 With storage and learning enabled, record a real empty response via
@@ -220,7 +255,9 @@ After releasing the research specialists and within the authorized time and budg
 visible read-only observer agent in this chat when learning and storage are enabled. Give it the
 `chat summary ROUND` counts and sanitized findings, including failed methods and earlier comparable
 evidence. Compare MCP signals across like routes and kinds, including avoided repeats, team outcomes,
-stall responses and skill value by role. Flag missing observations. Never sum overlapping categories.
+stall responses and skill value by role. Separate exact skips from legacy duplicate labels.
+Compare avoided work, refuted steps and LTS confirmations separately from awards. Flag missing
+observations. Never sum overlapping categories.
 Ask for four concise English lines covering what worked, wasted effort, the next falsifiable
 test for a named role or skill and open evaluations. Distinguish samples from causes. Do not give it
 tools to change files, assignments or submissions. No background agents. If unavailable or out of
@@ -232,5 +269,8 @@ Keep advice private until requested. Never let missing observations block resear
 Finish with `chat close ROUND`. Append `--archive` for authorized automatic private archiving.
 One PR contains the selection log and searchable reports. Retry the same close on a recoverable failure.
 For later official evidence use `chat outcome ROUND NUMBER merged REFERENCE` (or accepted, rejected, pending).
+For a missing matching run use awaiting-run, for a checker fault checker_fault and for an upstream
+startup failure infrastructure. Cite the PR, current head, file and run if present. Follow the
+[submission guide](../lts-submit/SKILL.md). Do not push to trigger a retry.
 Add --lean passed|failed, --credit awarded|denied and --points N only when explicitly confirmed.
 A passing check does not establish acceptance, credit or points. Follow-up updates the local observer only. Use `observer advice` on request.

@@ -155,6 +155,19 @@ class Verification(unittest.TestCase):
         self.assertEqual(followup.saved(self.root)[0]["lastVerdict"]["result"]["proof"], "rejected")
         self.assertEqual(automatic.status(self.root), [self.item])
 
+    def test_no_run_startup_failure_and_pathless_fault(self):
+        self.assertIn("No matching run", self.refresh(1)["nextAction"])
+        self.artifact(dict(verdict="fault", reason="checker produced no verdict"))
+        self.runs[0]["conclusion"] = "startup_failure"
+        self.assertEqual(self.refresh(16)["proof"], "infrastructure")
+        self.runs[0]["conclusion"] = "failure"
+        result = self.refresh(31)
+        self.assertEqual(result["proof"], "checker_fault")
+        self.assertIn("Do not push", result["nextAction"])
+        self.assertNotIn("lastVerdict", followup.saved(self.root)[0])
+        self.artifact(dict(verdict="fault", reason="proofs/other.lean"))
+        self.assertEqual(self.refresh(46)["proof"], "unconfirmed")
+
     def test_merge_without_checker(self):
         self.pr.update(merged=True, state="closed", merge_commit_sha="d"*40)
         result = self.refresh(1)

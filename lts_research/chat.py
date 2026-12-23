@@ -15,7 +15,8 @@ from .store import Store
 
 DESK = {"next": [], "level-warmup": ["--level", "warmup"],
         **{k: ["--kind", k] for k in ("step", "formalize", "open", "warmup")}}
-OUTCOMES = ("pending", "accepted", "rejected", "merged")
+NO_VERDICT = ("checker_fault", "infrastructure", "awaiting-run")
+OUTCOMES = ("pending", "accepted", "rejected", "merged", *NO_VERDICT)
 COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "tokens", "stage", "reason")
 
 
@@ -26,6 +27,7 @@ def commands(groups):
     models.add_argument("--check", nargs=3, action="append", metavar=("ROLE", "THREAD", "SINCE"))
     actions.add_parser("summary").add_argument("round")
     actions.add_parser("recall").add_argument("target")
+    actions.add_parser("overlap", help="compare exact paths in a public PR shortlist from stdin").add_argument("path")
     route = actions.add_parser("route", help="suggest one of the explicitly permitted desk routes")
     route.add_argument("round")
     route.add_argument("--allow", nargs="+", choices=DESK, required=True)
@@ -78,6 +80,7 @@ def validate(item):
         check(len(value) <= 200 and value.isprintable(), "Use short printable fields.")
     check(item["route"] in DESK and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", item["target"]),
           "Use a desk route and bare problem ID.")
+    desk_observer.validate_overlap(item)
     check(item["lemma"] is None or type(item["lemma"]) is bool, "Invalid lemma signal.")
     check(type(item["seconds"]) is int and 0 <= item["seconds"] <= 31536000, "Invalid duration.")
     tokens = item["tokens"]
@@ -92,7 +95,10 @@ def validate(item):
         check(len(research_notes.safe(item["receipt"])) <= 300, "Invalid receipt.")
     else:
         check("receipt" not in item, "Unexpected receipt.")
-    fields(item["report"], ("summary", "work"))
+    fields(item["report"], ("summary", "work"), ("counterexample",))
+    if "counterexample" in item["report"]:
+        check(item["report"]["counterexample"] is not None and item["route"] != "formalize",
+              "Expected a reviewed counterexample.")
     # Validate the sanitized attachment even for local-only rounds.
     attachment({}, item)
     if "observation" in item:
@@ -103,7 +109,7 @@ def attachment(row, item):
     report = item["report"]
     stage = "pending" if item["stage"] == "submitted" else item["stage"]
     return research_notes.build(dict(row, target=row.get("target", item["target"])), report["work"],
-                                report["summary"], stage, item["topic"])
+                                report["summary"], stage, item["topic"], counterexample=report.get("counterexample"))
 
 
 def bundle(key, data, details):
@@ -126,6 +132,8 @@ def bundle(key, data, details):
         state = dict(id=f"chat/{key}/{index}", start=item["end"]-item["seconds"], end=item["end"],
                      mode="chat", strategy=item["route"], target=target, revision=item["revision"])
         summary = item["report"]["summary"]
+        if details and "counterexample" in item["report"]:
+            entry["counterexample"] = item["report"]["counterexample"]
         hints = dict(method=summary["approach"], outcome=summary["finding"], failure=summary["gap"],
                      next=summary["next"], lemmas=[summary["lemmas"]])
         row = shared.checkpoint(state, hints, item["tokens"])
@@ -222,6 +230,12 @@ def update(root, args, access, team=None):
               "Expected a submitted attempt.")
         check(len(research_notes.safe(args.evidence)) <= 300, "Expected a short official reference.")
         official = data["outcomes"].setdefault(str(args.number), {})
+        if args.verdict in NO_VERDICT:
+            check(not any(getattr(args, k, None) is not None for k in ("lean", "credit", "points")),
+                  "A missing check or checker fault establishes no Lean result or award.")
+            check(official.get("verdict") not in ("merged", "accepted", "rejected"),
+                  "Keep the recorded verdict. Investigate conflicting evidence separately.")
+            official.pop("lean", None)
         official.update(verdict=args.verdict, evidence=args.evidence)
         if observing and items[args.number-1]["observed"]:
             for field in ("lean", "credit", "points"):
@@ -256,6 +270,11 @@ def update(root, args, access, team=None):
 
 
 def execute(args):
+    if args.action == "overlap":
+        from .screen import overlap
+        raw = sys.stdin.buffer.read(2000001)
+        check(len(raw) <= 2000000, "Split the PR shortlist.")
+        return overlap(args.path, parse(raw))
     root = project.project_root(args.project or Path.cwd())
     with Store(project.settings(root), readonly=True) as db:
         run = db.bind({})
