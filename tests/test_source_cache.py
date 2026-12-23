@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 
 from lts_research.config import ConfigError
-from lts_research.github_backoff import Cooldown, RateLimited, gh
+from lts_research.github_backoff import Cooldown, GitHubLoginRequired, RateLimited, gh
 from lts_research.public_github import PublicGitHub
 from lts_research.source_cache import SourceCache
 
@@ -31,6 +31,24 @@ class GitHubThrottle(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "unavailable") as ordinary:
             gh([], invoke=lambda *a, **k: response(403, "X-RateLimit-Remaining: 100"))
         self.assertNotIsInstance(ordinary.exception, RateLimited)
+
+    def test_missing_cli_login_is_actionable_without_echoing_provider_output(self):
+        fixtures = [
+            (b"", b"To get started with GitHub CLI, please run:  gh auth login"),
+            (b"HTTP/2.0 401 Unauthorized\r\n\r\n{}", b"provider diagnostics"),
+            (b"", b"gh: Bad credentials (HTTP 401)"),
+        ]
+        with TemporaryDirectory() as directory:
+            db = Path(directory)/"wait.sqlite"
+            cooldown = Cooldown(db)
+            for stdout, stderr in fixtures:
+                with self.subTest(stdout=stdout, stderr=stderr):
+                    result = SimpleNamespace(returncode=1, stdout=stdout, stderr=stderr)
+                    with self.assertRaisesRegex(GitHubLoginRequired, "gh auth login") as error:
+                        cooldown.call(gh, [], invoke=lambda *a, **k: result)
+                    self.assertNotIn("provider diagnostics", str(error.exception))
+            # Repaired credentials can be used immediately; no false throttle.
+            self.assertEqual(cooldown.call(lambda: "ok"), "ok")
 
     def test_cooldown_survives_clients_and_never_retries_before_server_time(self):
         now = [100]

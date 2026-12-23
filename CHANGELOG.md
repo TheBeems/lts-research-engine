@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Distinguish a missing GitHub CLI sign-in from a rate limit and explain how to reconnect.
+
 - Check coverage before pursuing a full proof and when resuming a case split. Review tensor designs for uniformity, shared choices and valid scaling.
 
 - Verify private contribution versions before dispatch. Search previous attempts, PRs, aliases, supplements and screening decisions locally. Reconcile later evidence in a dated Vault register. Preserve earlier receipts across corrections, refresh reviews on a new revision and recognize statement assignments through the next route. See [Vault continuity](docs/vault-continuity.md).

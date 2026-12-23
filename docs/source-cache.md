@@ -23,7 +23,12 @@ those paths for at least 15 minutes, longer for repeated refusals or a later
 `Retry-After` or rate-limit reset. This persists across process restarts and
 serializes starts in the same project. Reads from the already pinned local
 copy do not start new requests. Missing verification is not a green result.
-Ordinary permission and connection errors are reported separately. This
+A missing or invalid GitHub CLI login is reported separately from a
+rate limit. The ChatGPT GitHub connection does not sign in the CLI on the
+machine running the engine. Verify that machine with
+`gh auth status --hostname github.com`; use GitHub's normal sign-in if needed.
+The engine does not read out credentials or switch providers to bypass a refusal.
+This
 is not a cross-account/global limiter and does not control another tool,
 a different workspace, or standalone Actions-status polling.
 
