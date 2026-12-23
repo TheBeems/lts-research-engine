@@ -74,6 +74,8 @@ class Chat(TestCase):
         hit = scan()
         self.assertEqual(hit, dict(kind="exact", pr=3, path=path, head="a"*40))
         self.assertEqual(scan(filesHead="b"*40)["kind"], "unknown")
+        self.assertEqual(scan(changed=203)["kind"], "unknown")
+        self.assertEqual(scan(files=files+[files[-1]])["kind"], "unknown")
         for changes in (dict(state="closed"), dict(state="merged"), dict(base="topic")):
             self.assertEqual(scan(**changes)["kind"], "no-match")
         files[-1]["status"] = "removed"
@@ -92,6 +94,9 @@ class Chat(TestCase):
         self.assertEqual(s["avoidedDuplicates"], 1)
 
     def test_counterexample_private_roundtrip(self):
+        for label in ("", "OPENSSH ", "RSA "):
+            with self.assertRaises(ConfigError):
+                research_notes.safe("-----BEGIN "+label+"PRIVATE KEY-----")
         steps = [f"sample.R{i}.H2" for i in (1, 2, 3)]
         case = dict(steps=steps, confirmation="lts", evidence="Maintainer reply to issue 123")
         report = dict(TRY["report"], work=dict(lead="Small witness", review="Independent reconstruction"),

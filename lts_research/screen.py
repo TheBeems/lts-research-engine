@@ -27,6 +27,7 @@ def overlap(path, inventory):
             complete = False
             continue
         seen = set()
+        matched = False
         for file in files:
             name = text(file["filename"])
             if name in seen or file["status"] not in ("added", "modified", "renamed", "copied", "changed", "removed"):
@@ -36,10 +37,13 @@ def overlap(path, inventory):
             if file["status"] == "removed":
                 continue
             if name == path:
-                return dict(kind="exact", path=path, pr=row["number"], head=row["head"])
+                matched = True
             if valid_path(name) and problem(name) == problem(path):
                 related = True
-        complete = complete and positive(row["changed"]) and len(seen) == row["changed"]
+        if not positive(row["changed"]) or len(seen) != row["changed"] or len(files) != row["changed"]:
+            complete = False
+        elif matched:
+            return dict(kind="exact", path=path, pr=row["number"], head=row["head"])
     return dict(kind=("related" if related else "no-match") if complete else "unknown", path=path)
 
 

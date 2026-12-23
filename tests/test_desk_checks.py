@@ -1,0 +1,94 @@
+"""Offline checks against synthetic desk history and GitHub-shaped objects."""
+from collections import Counter
+import re
+from unittest import TestCase
+from unittest.mock import patch
+
+from lts_research import chat, desk_checks as desk, desk_observer as observer
+from lts_research.config import ConfigError
+from lts_research.ledger import canonical, digest
+from tests.test_chat import ACCESS, SKIP, TRY
+
+
+class DeskChecks(TestCase):
+    def test_new_work_fields_still_reject_sensitive_content(self):
+        for label in ("RSA ", ""):
+            work = dict(strategist="-----BEGIN " + label + "PRIVATE KEY-----")
+            with self.assertRaises(ConfigError):
+                chat.validate(dict(TRY, report=dict(TRY["report"], work=work)))
+
+    def test_deep_ancestor_null_and_partial_results(self):
+        target = "Example" + ".R12.H3"*17
+        rev = "a"*40
+
+        def screen(reply=None, node=target):
+            return desk.screen({}, "step", node, rev, reply)
+
+        plan = screen()
+        keys = re.findall(r"(p[0-9a-f]+):object", plan["query"])
+        self.assertEqual(len(set(keys)), 18)
+        self.assertEqual(plan["paths"][-1], "proofs/Example.lean")
+        repo = dict.fromkeys(keys)
+        repo.update(nameWithOwner=desk.UPSTREAM, ref=dict(target=dict(oid=rev)))
+        response = dict(data=dict(repository=repo))
+        self.assertEqual(screen(canonical(response))["status"], "clear")
+        repo[keys[2]] = dict(__typename="Blob", oid="c"*40)
+        result = screen(canonical(response))
+        self.assertEqual(result["status"], "duplicate")
+        self.assertEqual(result["hits"], [plan["paths"][2]])
+        self.assertEqual(screen(canonical(response), "Other")["status"], "unknown")
+        self.assertEqual(screen(canonical(dict(response, errors=[{}])))["status"], "unknown")
+        repo["ref"]["target"]["oid"] = "b"*40
+        self.assertEqual(screen(canonical(response))["status"], "unknown")
+        repo["ref"]["target"]["oid"] = rev
+        del repo[keys[-1]]
+        self.assertEqual(screen(canonical(response))["status"], "unknown")
+        self.assertEqual(screen(b"{")["status"], "unknown")
+        with self.assertRaises(ConfigError):
+            screen(node="../wrong")
+
+    def test_prior_hints_do_not_clear_another_route(self):
+        data = dict(items=[TRY, dict(SKIP, target="b", observation=dict(cause="duplicate"))])
+        self.assertEqual(desk.screen(data, "step", "b", "d"*40)["prior"], [1, 2])
+        statement = desk.screen(data, "formalize", "b", "d"*40)
+        self.assertEqual(statement["paths"], ["statements/b.lean"])
+        self.assertFalse(statement["prior"])
+
+    def test_mix_counts_empties_and_never_expands_permission(self):
+        data = dict(empty=[])
+        allowed = list(chat.DESK)
+        for n in range(30):
+            suggestion = desk.recommend(data, allowed)
+            self.assertEqual(suggestion["requests"], n)
+            data["empty"].append(dict(route=suggestion["route"]))
+        self.assertEqual(Counter(i["route"] for i in data["empty"]),
+                         {"open": 15, "step": 9, "formalize": 3, "next": 1, "warmup": 1, "level-warmup": 1})
+        data = dict(items=[dict(SKIP, route="open", observation=dict(cause="duplicate"))]*2)
+        self.assertTrue(desk.recommend(data, ["open", "step"])["diverted"])
+        self.assertEqual(desk.recommend(data, ["open"])["route"], "open")
+
+    def test_fresh_approval_and_extra_roles(self):
+        work = dict(review="Fresh approval", candidate="example\n", search_engineer="bounded",
+                    strategist="alternative", ci_reader="diagnostics")
+        roles = dict(lead=dict(effect="stop"), proof_reviewer=dict(effect="caught"),
+                     search_engineer=dict(effect="witness"), strategist=dict(effect="pivot"),
+                     ci_reader=dict(effect="diagnostics"))
+        obs = dict(roles=roles)
+        item = dict(TRY, report=dict(TRY["report"], work=work), observation=obs)
+        chat.validate(item)
+        self.assertEqual(len(observer.breakdown([(item, {})], [])["roles"]), 5)
+        for turn in roles.values():
+            turn["runtime"] = dict(status="matched")
+        with patch.object(observer, "context"), patch.object(observer.observer_store, "record", return_value=None):
+            self.assertFalse(observer.record(None, ACCESS, "key", 1, item)["usable"])
+            obs["reviewedSha256"] = digest(work["candidate"].encode())
+            self.assertTrue(observer.record(None, ACCESS, "key", 1, item)["usable"])
+            roles["ci_reader"]["runtime"]["status"] = "unverified"
+            self.assertFalse(observer.record(None, ACCESS, "key", 1, item)["usable"])
+        for turn in roles.values():
+            del turn["runtime"]
+        chat.validate(item)
+        self.assertEqual(observer.stats([(item, {})])["correctedReviews"], 1)
+        work["candidate"] = "example"
+        with self.assertRaises(ConfigError):
+            chat.validate(item)

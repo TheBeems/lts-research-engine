@@ -19,8 +19,12 @@ DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmissio
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
 BEFORE_DESK_EVIDENCE = {
-    ".agents/skills/lts-research/SKILL.md": "dffab7d59a00dba02f989145048cfba7563065e9b2e46c757eb094f5ce9e6591",
+    ".agents/skills/lts-research/SKILL.md": "620c32b61a7a902aa79c8c9b2dac65919f569857716c03c1d203f15605fea098",
+    ".agents/skills/lts-submit/SKILL.md": "88f7b22c71c4996f1a067279e33ae21e443a5368bf904a4377792e0500b9f3f9",
+}
+BEFORE_DESK_CHECKS = {
     ".agents/skills/lts-submit/SKILL.md": "2128e70f4c4989a94e3150a0a58ba3d5e71f24eb28255c402359ef0318dafb31",
+    ".agents/skills/lts-research/SKILL.md": "dffab7d59a00dba02f989145048cfba7563065e9b2e46c757eb094f5ce9e6591",
 }
 BEFORE_MCP_CORE = {
     ".agents/skills/lts-research/SKILL.md": "3d0ba9fb131c9f7ac8969b4d12c4e76ee33e29548474a16cdcb4ab615d61311f",
@@ -270,7 +274,7 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_DESK_EVIDENCE, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
+                BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_AGENT_DISCOVERY,
                 BEFORE_SHARED_BUDGET,

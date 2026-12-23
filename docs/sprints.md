@@ -28,6 +28,7 @@
 | 11V | [Desk observer](decisions/0025-desk-observer.md) | Validated history, role and skill outcomes, diary and matched trials. Live impact unknown |
 | 11W | [Native agent model verification](decisions/0026-agent-models.md) | Explicit handoffs, role-bound checks, mismatch reporting and per-model observation |
 | 11X | [Native MCP core](decisions/0027-mcp-core.md) | On-demand tools and skills, bounded refresh, shared lessons, private outcome counts |
+| 11Y | [Native desk checks](decisions/0028-desk-checks.md) | Pinned ancestry, authorized mixes, corrected review, specialist and usage evidence |
 | 11Z | [Desk evidence](decisions/0029-desk-evidence.md) | Exact batch paths, missing checks and confirmed counterexamples in private history |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.

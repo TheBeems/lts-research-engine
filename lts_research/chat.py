@@ -7,7 +7,7 @@ import sys
 from time import time
 
 from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
-from . import agent_models, desk_observer
+from . import agent_models, desk_checks, desk_observer
 from .desk_history import statistics
 from .config import check, fields, parse
 from .ledger import canonical
@@ -28,6 +28,15 @@ def commands(groups):
     actions.add_parser("summary").add_argument("round")
     actions.add_parser("recall").add_argument("target")
     actions.add_parser("overlap", help="compare exact paths in a public PR shortlist from stdin").add_argument("path")
+    route = actions.add_parser("route", help="suggest one of the explicitly permitted desk routes")
+    route.add_argument("round")
+    route.add_argument("--allow", nargs="+", choices=DESK, required=True)
+    screen = actions.add_parser("screen", help="prepare a pinned ancestor query or check its response on stdin")
+    screen.add_argument("round")
+    screen.add_argument("route", choices=DESK)
+    screen.add_argument("target")
+    screen.add_argument("--revision", required=True)
+    screen.add_argument("--verify", action="store_true")
     plan = actions.add_parser("plan")
     plan.add_argument("route", choices=DESK)
     plan.add_argument("kind")
@@ -46,6 +55,8 @@ def commands(groups):
             cmd.add_argument("--archive", action="store_true")
         else:
             cmd.add_argument("number", type=int)
+            if name == "record":
+                cmd.add_argument("--measure-from", type=int, metavar="MS")
             if name == "outcome":
                 cmd.add_argument("verdict", choices=OUTCOMES)
                 cmd.add_argument("evidence")
@@ -75,7 +86,8 @@ def validate(item):
     tokens = item["tokens"]
     check(tokens is None or type(tokens) is int and tokens >= 0, "Unknown usage must be null.")
     if item["stage"] == "skip":
-        check(set(item)-{"observation"} == set(COLUMNS), "A skip only needs a reason.")
+        check(set(item)-{"observation"} == set(COLUMNS) and "reviewedSha256" not in item.get("observation", {}),
+              "A skip only needs a reason.")
         return
     check(item["stage"] in (*research_notes.STAGES, "submitted"), "Unknown stage.")
     check(re.fullmatch("[0-9a-f]{40}", item["revision"]), "Pin the upstream revision.")
@@ -89,6 +101,8 @@ def validate(item):
               "Expected a reviewed counterexample.")
     # Validate the sanitized attachment even for local-only rounds.
     attachment({}, item)
+    if "observation" in item:
+        desk_observer.check_review(item)
 
 
 def attachment(row, item):
@@ -195,6 +209,10 @@ def update(root, args, access, team=None):
         references = item.pop("threads", {}) if isinstance(item, dict) else {}
         validate(item)
         check(not data["closed"] and args.number == len(items)+1, "Closed round or out-of-order record.")
+        start = getattr(args, "measure_from", None)
+        if start is not None:
+            check(observing and "lead" in item.get("observation", {}).get("roles", {}),
+                  "Measurement needs an observed lead.")
         if not observing:
             item.pop("observation", None)
         elif "observation" in item:
@@ -204,6 +222,8 @@ def update(root, args, access, team=None):
             result.update(agent_models.capture(root, team, roles, references))
             for role, turn in roles.items():
                 turn["runtime"] = result["models"][role]
+            if start is not None:
+                result["tokens"] = agent_models.measure(item, references, start)
         items.append(dict(item, end=int(time()), observed=observing))
     elif args.action == "outcome":
         check(0 < args.number <= len(items) and items[args.number-1]["stage"] == "submitted",
@@ -260,6 +280,13 @@ def execute(args):
         run = db.bind({})
         team = db.get("team", run["teamId"])["settings"]
     access = run["permissions"]
+    if args.action in ("screen", "route"):
+        data = desk_checks.history(root, access, args.round)
+        if args.action == "route":
+            return desk_checks.recommend(data, args.allow)
+        raw = sys.stdin.buffer.read(65537) if args.verify else None
+        return desk_checks.screen(data, args.route, args.target, args.revision,
+                                  b"" if raw and len(raw) > 65536 else raw)
     if args.action == "models":
         return agent_models.command(root, team, args.check)
     if args.action == "status":

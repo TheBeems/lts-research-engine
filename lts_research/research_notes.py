@@ -12,7 +12,7 @@ from .project import local
 ROLES = ("reducer", "lean_formalizer", "wiki_scout")
 LIMIT = 240000
 SENSITIVE = re.compile(
-    r"(?i)gh[pousr]_|github_pat_|sk-[a-z0-9_-]{16,}|bearer\s+|-----BEGIN .*PRIVATE KEY|"
+    r"(?i)gh[pousr]_|github_pat_|sk-[a-z0-9_-]{16,}|bearer\s+|-{5}BEGIN .*PRIVATE KEY|"
     r"(?:authorization|password|secret|api[_-]?key|token|lease)\s*[:=]|"
     r"[a-z]:[\\/](?!/|(?:forall|operatorname|mathbb)\b)|/(?:users|home|mnt|private|tmp)/|https?://[^/\s]+@|"
     r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -78,7 +78,8 @@ def validate(note, target, sha):
     fields(note["summary"], SUMMARY)
     for value in note["summary"].values():
         check(len(safe(value)) <= 300 and value.isprintable(), "Invalid summary.")
-    fields(note["work"], (), (*ROLES, "lead", "candidate", "assessment", "review"))
+    fields(note["work"], (), (*ROLES, "search_engineer", "strategist", "ci_reader",
+                              "lead", "candidate", "assessment", "review"))
     if "counterexample" in note:
         validate_counterexample(note["counterexample"], target, note["stage"])
         check("review" in note["work"], "Include the independent counterexample check.")

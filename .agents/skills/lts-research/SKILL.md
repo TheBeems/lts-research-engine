@@ -67,6 +67,11 @@ Only the lead takes a lease. Use one exact argument vector from the desk map in 
 Default to next. Interpret the retired Quick Wins shorthand as level-warmup and announce that choice.
 Keep requested routes fixed. An empty queue is not permission to switch. No local candidate search,
 score, reranking, unsupported filters or speculative parallel leases.
+Only for an explicitly mixed round, run `chat route ROUND --allow ROUTES...` before each new claim.
+Pass only authorized routes. The suggested weights are open 50%, step 30%, formalize 10% and
+the remaining routes together 10%, renormalized to the permitted groups. Two duplicate skips on
+one route prefer another allowed route. No suggestion grants permission. With observation enabled
+save a fresh `chat models` since value before each claim as the measurement start.
 
 | Route | In the dedicated official checkout |
 |---|---|
@@ -76,6 +81,19 @@ score, reranking, unsupported filters or speculative parallel leases.
 | step | tools/oma.sh next --kind step |
 | formalize | tools/oma.sh next --kind formalize |
 | open | tools/oma.sh next --kind open |
+
+### Ancestor check
+
+Before dispatch and again immediately before submission, pin fresh upstream main and run
+`chat screen ROUND ROUTE ID --revision SHA`. Use formalize for a statement and the actual
+proof route otherwise. Inspect prior assignment numbers first for known duplicate paths and receipts.
+Send only the returned query via an authorized GitHub GraphQL read. Pipe its raw JSON response
+to the same command with `--verify`. Only clear passes this check. A duplicate stops work on that
+target. A proved ancestor can retire a task without an exact competing PR. Record the ancestor
+as the reason, use cause=scope and omit observation.overlap in that case. On unknown,
+missing access or changed main, recheck every returned path directly at fresh main or stop.
+Also verify desk state, exact paths, open, closed and merged PRs and batches before dispatch
+and delivery. A prior hit is a hint only. Never skip unrelated work because the root matches.
 
 Every next is a real claim. Require permission for that public action. Without it stay read-only.
 For an existing assignment keep its ID and lease. Never replace it silently. Check the returned task
@@ -119,8 +137,8 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
   declarations with lts_wiki_search, lts_wiki_decl and lts_wiki_unlocks. Cross-check math_brief and
   math_dead_ends on the hosted Wiki. Report missing evidence and keep independent work moving.
 - Follow [delegation](../lts-delegation/SKILL.md). Start native specialists visibly, state the role and
-  question, report the returned evidence and explain the next decision. For a requested five-agent team,
-  use the four configured roles across the attempt. Keep review independent.
+  question, report the returned evidence and explain the next decision. Follow the project team
+  selection and concurrency rules. Keep review independent.
 - For independent sublemmas with local coordination permitted, the lead checks lts_team_status on the
   exact ID, reuses a compatible plan or calls lts_team_create_plan with fixed lemma headers. Skip
   planning on simple problems. Use lts_team_claim_lemma with a distinct round/role alias and carry
@@ -138,7 +156,7 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
   when compatible with the local execution policy. Use lts_ci_snapshot only for actual submitted work.
   Only current official evidence establishes a verdict. Never run local Lean or fork Actions.
 - Release or reconcile the lease before moving on. Record the outcome immediately as below. For a timed round
-  repeat the same route while authorized and time remains. Close even when interrupted. Report real attempts,
+  repeat the authorized route or mix while time remains. Close even when interrupted. Report real attempts,
   unknowns, usage, archive receipt, submission, verdict and credit separately.
 
 ## Private record
@@ -159,7 +177,8 @@ Add revision (40-character upstream SHA), receipt (only for submitted) and repor
 {"summary":{"approach":"parity","finding":"first case proved","gap":"odd case","next":"test n=3","lemmas":"unknown"},"work":{"lead":"Case split and evidence","reducer":"Remaining implication"}}
 ```
 
-Use only lead, wiki_scout, reducer, lean_formalizer, candidate, assessment and review in work.
+Use only lead, wiki_scout, reducer, lean_formalizer, search_engineer, strategist, ci_reader,
+candidate, assessment and review in work.
 Include actual findings, sanitized specialist reports and drafts. No secrets, transcripts, machine paths
 or identities. Local journal and records live under vault/chat. No recording if storage is disabled.
 
@@ -199,6 +218,20 @@ effects. The effects below describe specific observed events.
 - reducer gives useful, redundant or gap
 - lean_formalizer gets first-pass, rework or failed only with actual compiler evidence
 - proof_reviewer records caught, missed or clean with evidence
+- search_engineer reports witness, exhaustive, partial or gap
+- strategist reports pivot, useful or redundant
+- ci_reader reports duplicate, diagnostics, runner or rejected
+
+After a caught error retain caught. Only after fresh independent approval of the exact corrected
+bytes, save the final candidate and review in report.work and copy the reviewer's approved
+lowercase SHA-256 of the candidate UTF-8 bytes into observation.reviewedSha256. Any change
+requires fresh review. This attestation is separate from the official verdict.
+
+For observed attempts including skips, append `--measure-from MS` to chat record using the saved
+pre-claim timestamp. Set token fields to null and include all participants and latest references.
+Use one dedicated thread per role for the attempt, including follow-ups. For shared, missing or
+ambiguous coverage keep usage unknown. Counts cover logged cumulative deltas through the last
+reading per participant. They exclude later calls and do not establish the weekly account balance.
 
 Include observed signals in observation.mcp. Omit unmeasured fields. Never paste raw responses.
 

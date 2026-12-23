@@ -9,6 +9,8 @@ For a first statement require `statementApproval`, a complete original, a faithf
 
 Research only forbids public writes. Saved Autonomous approval applies across rounds for the same project configuration. Do not ask again per problem or PR. The periodic route supports original proofs and counterexamples for registered statements and a distinct first-statement route. A legacy enabled switch does not qualify. Only the trusted lead may act. Read the current protocol and project policy. Verify the origin and hold assigned Wiki work. Use the subject-specific contract for physics or biology.
 
+For native desk work repeat the [full ancestor check](../lts-research/SKILL.md#ancestor-check)
+on fresh upstream main immediately before delivery. Stop on any hit, changed source or unknown result.
 Check the live lease, heartbeat and STOP signals, exact upstream path, desk, open, closed and merged submissions and historical batches. Compare real file paths and heads. Resolve incomplete evidence and uncertain prior dispatches before any retry.
 Repeat the [exact file comparison](../lts-research/SKILL.md#compare-the-intended-file) for the
 final contribution. Include all returned batch files regardless of age or author volume.
