@@ -18,6 +18,16 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_TEMPLATE_COVERAGE = {
+    ".agents/skills/lts-mathematical-research/SKILL.md": "164355c3717aec6dcd7962db69b7660b6f9b454911c1403845d6750d2a18a3e9",
+    ".agents/skills/lts-research/SKILL.md": "c35bed8beb52928db56a7c8350748556c4938096bf37ba00846191631fd945d9",
+    ".agents/skills/lts-research-triage/SKILL.md": "260de095225fe2e5a3c1b4df605ff1d6b64927e69f13e76faf1bddc6ad6117be",
+    ".agents/skills/lts-proof-architecture/SKILL.md": "de1657678073f8386c0a06fc6ac2001dcda15c67bb47086bac0c55a9db36848a",
+    ".agents/skills/lts-proof-progress/SKILL.md": "b003ac560a4198ca206457156736f7f7c3073032937ce2296a493387321e5782",
+    ".agents/skills/lts-earlier-together-inside/SKILL.md": "b083d84a4961f018f4279cc9917e5bb1aff74e8a3189baa1af1da3fc7b2df7dd",
+    ".agents/skills/lts-lean-formalization/SKILL.md": "1365a90936e95afac4a40ca7d334f168883b7e73075944977857fa097ab8385c",
+    ".agents/skills/lts-arithmetic-tensor/SKILL.md": "acc42f27dada528da24a43c6407faaaeb543a8ea6fbbf36ca89fa11ccf8ee519",
+}
 BEFORE_VAULT_CONTINUITY = {
     ".agents/skills/lts-research/SKILL.md": "b922104acc0747cdf7adda42310c62d453801eeba8f84eaa54eb7a5f8df6550f",
     ".agents/skills/lts-submit/SKILL.md": "568bdfd4c82c126dc320741ace19f9555f8c655cd45508142cef7d4b1cb3f155",
@@ -282,6 +292,7 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
+                BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,
