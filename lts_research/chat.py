@@ -73,7 +73,6 @@ def validate(item):
     fields(item, COLUMNS, ("report", "revision", "receipt", "observation"))
     if "observation" in item:
         desk_observer.validate(item["observation"])
-        desk_observer.check_review(item)
     for key in ("route", "kind", "target", "source", "topic", "stage", "reason"):
         value = research_notes.safe(item[key])
         check(len(value) <= 200 and value.isprintable(), "Use short printable fields.")
@@ -84,7 +83,8 @@ def validate(item):
     tokens = item["tokens"]
     check(tokens is None or type(tokens) is int and tokens >= 0, "Unknown usage must be null.")
     if item["stage"] == "skip":
-        check(set(item)-{"observation"} == set(COLUMNS), "A skip only needs a reason.")
+        check(set(item)-{"observation"} == set(COLUMNS) and "reviewedSha256" not in item.get("observation", {}),
+              "A skip only needs a reason.")
         return
     check(item["stage"] in (*research_notes.STAGES, "submitted"), "Unknown stage.")
     check(re.fullmatch("[0-9a-f]{40}", item["revision"]), "Pin the upstream revision.")
@@ -95,6 +95,8 @@ def validate(item):
     fields(item["report"], ("summary", "work"))
     # Validate the sanitized attachment even for local-only rounds.
     attachment({}, item)
+    if "observation" in item:
+        desk_observer.check_review(item)
 
 
 def attachment(row, item):

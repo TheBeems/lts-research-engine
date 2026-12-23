@@ -69,7 +69,8 @@ def check_review(item):
     approval = item["observation"].get("reviewedSha256")
     if approval is not None:
         work = item.get("report", {}).get("work", {})
-        check(item["stage"] in ("submitted", "reviewed") and work.get("review") and work.get("candidate")
+        check(isinstance(work, dict) and item["stage"] in ("submitted", "reviewed")
+              and work.get("review") and isinstance(work.get("candidate"), str) and work["candidate"]
               and digest(work["candidate"].encode("utf8")) == approval, "Final review does not match candidate.")
 
 

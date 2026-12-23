@@ -11,6 +11,12 @@ from tests.test_chat import ACCESS, SKIP, TRY
 
 
 class DeskChecks(TestCase):
+    def test_new_work_fields_still_reject_sensitive_content(self):
+        for label in ("RSA ", ""):
+            work = dict(strategist="-----BEGIN " + label + "PRIVATE KEY-----")
+            with self.assertRaises(ConfigError):
+                chat.validate(dict(TRY, report=dict(TRY["report"], work=work)))
+
     def test_deep_ancestor_null_and_partial_results(self):
         target = "Example" + ".R12.H3"*17
         rev = "a"*40
