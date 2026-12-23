@@ -191,6 +191,8 @@ def status(root, mode):
             data["turns"] += 1
             data["seconds"] += turn["seconds"]
             data["gross"] += turn["gross"]
+    from .desk_skills import comparisons
     return dict(mode=mode, enabled=True, metrics=evolution.metrics(rows), roles=roles,
+                skillTests=comparisons(rows) if mode == "evolve" else [],
                 signals=dict(Counter(signal for row in rows for signal in row["signals"])),
                 versions=versions, recent=rows[-5:])

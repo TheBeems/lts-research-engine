@@ -2,7 +2,7 @@
 import re
 from collections import Counter, defaultdict
 
-from . import agent_models, evolution, observer_store, project, shared, skill_files
+from . import agent_models, desk_skills, evolution, observer_store, project, shared, skill_files
 from .config import check, fields, fingerprint
 from .ledger import digest
 from .store import Store
@@ -20,10 +20,7 @@ EFFECTS = {
 }
 CAUSES = ("duplicate", "source", "scope", "premise", "types", "time", "wiki", "other")
 CONTRIBUTIONS = ("proof", "reduction", "statement")
-VALUES = ("helped", "neutral", "blocked", "prevented-error", "unknown")
-MCP_SKILLS = ("lefttosolve", "lts-lean-proof-hygiene", "lts-paper-and-pr-audit",
-              "lts-science-certified", "lts-verifier-comparator")
-METHODS = (*skill_files.NAMES, *MCP_SKILLS)
+METHODS = desk_skills.NAMES
 # Keep compact categorical evidence only. Never persist raw provider responses or local plan identifiers.
 MCP = {
     "index": ("fresh", "stale", "missing"),
@@ -63,7 +60,7 @@ def validate_overlap(item):
 
 
 def validate(obs):
-    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256", "overlap"))
+    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256", "overlap", "skillTest"))
     fields(obs["roles"], (), EFFECTS)
     if "reviewedSha256" in obs:
         check(obs["roles"].get("proof_reviewer", {}).get("effect") == "caught"
@@ -80,15 +77,16 @@ def validate(obs):
         check(re.fullmatch("[0-9a-f]{64}", obs["trial"]["version"]) and
               obs["trial"]["arm"] in ("control", "candidate", "active"), "Invalid trial.")
     for role, turn in obs["roles"].items():
-        fields(turn, ("effect",), ("seconds", "tokens", "skill", "value", "runtime"))
+        fields(turn, ("effect",), ("seconds", "tokens", "skill", "value", "runtime", "skills"))
         if "runtime" in turn:
             agent_models.validate(turn["runtime"])
         check(turn["effect"] in (*EFFECTS[role], "unknown"), "Unknown role outcome.")
         for key in ("seconds", "tokens"):
             value = turn.get(key)
             check(value is None or type(value) is int and value >= 0, "Invalid role measurement.")
-        if "skill" in turn or "value" in turn:
-            check(turn.get("skill") in METHODS and turn.get("value") in VALUES, "Invalid skill result.")
+        desk_skills.uses(turn)
+    if "skillTest" in obs:
+        desk_skills.validate_test(obs)
 
 
 def check_review(item):
@@ -109,11 +107,13 @@ def context(root, route, kind, skill):
     return fingerprint(["desk-v1", "lts-mcp-0.3.0", route, kind, skill, run["teamDigest"], access, skills])
 
 
-def plan(root, access, route, kind, target, skill):
+def plan(root, access, route, kind, target, skill, fit=()):
     if access["learning"] != "evolve" or access["storage"] != "vault":
         return {}
     scope = context(root, route, kind, skill)
     version, arm = observer_store.schedule(root, scope, shared.problem(target))
+    if not version and fit:
+        return desk_skills.propose(root, scope, shared.problem(target), skill, fit)
     return instructions(version, arm)
 
 
@@ -133,7 +133,8 @@ def record(root, access, key, number, item):
     roles = obs["roles"]
     if not roles or any(turn.get("runtime", {}).get("status") != "matched" for turn in roles.values()):
         return dict(usable=False, reason="Unverified or mismatched model settings.")
-    skills = {role: turn.get("skill") for role, turn in roles.items()}
+    uses = {role: desk_skills.uses(turn) for role, turn in roles.items()}
+    skills = {role: next(iter(methods), None) for role, methods in uses.items()}
     route, kind = item["route"], item["kind"]
     scope = context(root, route, kind, skills.get("lead"))
     version, arm = (observer_store.schedule(root, scope, shared.problem(item["target"]))
@@ -141,6 +142,12 @@ def record(root, access, key, number, item):
     planned = instructions(version, arm)
     trial = obs.get("trial", {})
     check(trial == planned.get("trial", {}), "Unmatched trial.")
+    test = obs.get("skillTest")
+    if test is not None:
+        desk_skills.validate_test(obs)
+        check(access["learning"] == "evolve" and not version, "Skill test unavailable.")
+        expected = desk_skills.propose(root, scope, shared.problem(item["target"]), skills["lead"], [test["extra"]])
+        check(test == expected.get("skillTest"), "Unmatched skill comparison.")
     signals = [obs["signal"]] if "signal" in obs else []
     wiki = roles.get("wiki_scout", {}).get("effect")
     missing = {"outage": ["wiki"], "unindexed": ["wiki index entry"]}.get(wiki, [])
@@ -160,6 +167,10 @@ def record(root, access, key, number, item):
                family="desk", route=route, kind=kind, scope=scope, seconds=item["seconds"], gross=item["tokens"],
                lesson="reviewed" if reviewed else "incomplete", turns=[], skills=skills, signals=signals,
                missing=missing, usable=usable, diagnosticVersion=2, version=trial.get("version"), arm=trial.get("arm"))
+    row["skillUses"] = uses
+    if test:
+        # Keep both arms out of instruction proposal and activation evidence.
+        row.update(skillTest=test, version=test["version"], arm=test["arm"])
     version = observer_store.record(root, row, access["learning"])
     return dict(usable=row["usable"], status=version["status"] if version else None)
 
@@ -253,9 +264,13 @@ def diary(key, data):
              f"{s['outcomes']['pending']} pending, {s['unknownPoints']} without reported points",
              f"- {s['unknownUsage']} assignments without measured usage"]
     counts = Counter()
+    methods = Counter()
     for row, _ in pairs:
         for role, turn in row.get("observation", {}).get("roles", {}).items():
+            methods.update(desk_skills.uses(turn).keys())
             counts[role, model_label(turn.get("runtime", {}))] += 1
+    if methods:
+        lines.append("- Recorded skill uses: " + ", ".join(f"{k} x{v}" for k, v in sorted(methods.items())))
     if "observerModel" in data:
         counts["observer", model_label(data["observerModel"])] += 1
     for (role, label), n in sorted(counts.items()):
@@ -308,8 +323,11 @@ def breakdown(pairs, waits):
             expected = runtime.get("expected", {})
             models[role, row["kind"], actual.get("model"), actual.get("reasoningEffort"),
                    expected.get("model"), expected.get("reasoningEffort"), runtime.get("status", "unverified")].append(turn)
-            if "skill" in turn:
-                skills[turn["skill"], row["kind"]].append(turn)
+            used = desk_skills.uses(turn)
+            for name, value in used.items():
+                # A multi-skill turn has one total cost, with no known split.
+                cost = turn if len(used) == 1 else {}
+                skills[name, row["kind"]].append(dict(cost, value=value))
     result = {k: {v: stats(p, empty[v] if k == "route" else ()) for v, p in group.items()}
               for k, group in groups.items()}
     for label, field, values in (("roles", "effect", roles), ("skills", "value", skills)):
@@ -326,6 +344,7 @@ def breakdown(pairs, waits):
              distinct=len({shared.problem(r["target"]) for r in rows}),
              stages=Counter(r["stage"] for r in rows), **totals(rows))
         for (route, kind, name, value), rows in sorted(signals.items())]
+    result["skillCombinations"] = desk_skills.combinations(pairs, outcome)
     result["structuredAssignments"] = sum("observation" in r for r, _ in pairs)
     result["byRouteAndKind"] = []
     combinations = defaultdict(list)

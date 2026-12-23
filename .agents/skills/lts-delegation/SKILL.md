@@ -44,7 +44,10 @@ Keep UUIDs local and transient. Never send them to another agent, a report or a 
 3. Start lts_proof_reviewer in a fresh context without prior chat or the author's reasoning. First obtain
    independent requirements from the original problem. Then send the pinned candidate for review.
    Require exact scope and digest. Changed bytes require a new review.
-4. Provide each agent only authorized public evidence, deadline, stop rules, skill and desired output.
+4. Provide each agent only authorized public evidence, deadline, stop rules, selected skills and desired output.
+   Choose relevant methods from `chat skills` and explain their fit. Request a compact list of methods
+   actually applied, primary first, with one observed outcome per skill across all follow-ups.
+   Omit unused suggestions. Keep time and usage at role level.
    No specialist delegates, takes a lease, submits, changes policy, accesses credentials or writes the Vault.
    Collect findings in chat. Reuse existing workers when useful. Stop remaining work on STOP or cancellation.
    The lead records actual participation, progress, decision, uncertainty and outcome.

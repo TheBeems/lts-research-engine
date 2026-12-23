@@ -211,6 +211,22 @@ class Chat(TestCase):
                 chat.archive_cli.pending(self.root, cfg, src, entry["key"])
         self.assertEqual(src.proposals, 0)
 
+    def test_multiple_methods_survive_archive_without_importing_trial_evidence(self):
+        src = Vault()
+        skills = [dict(name="lts-proof-progress", value="neutral"), dict(name="lefttosolve", value="helped")]
+        obs = dict(roles=dict(lead=dict(effect="continue", skills=skills)))
+        with patch.object(shared, "remote", return_value=src):
+            self.call("record", item=dict(TRY, observation=obs))
+            self.call("close", archive=True)
+            local = chat.statistics(self.root, ACCESS)
+            file, = (self.root/"vault/chat").glob("*.json")
+            file.rename(file.with_suffix(".backup"))
+            archive = chat.statistics(self.root, ACCESS)
+        self.assertEqual(len(local["skills"]), 2)
+        self.assertEqual(local["skillCombinations"], archive["skillCombinations"])
+        self.assertEqual(len(archive["skillCombinations"]), 1)
+        self.assertFalse(observer_store.status(self.root, "evolve")["skillTests"])
+
     def test_archive_roundtrip_dedup_off_and_delayed_official_evidence(self):
         source = Vault()
         obs = dict(roles=dict(lead=dict(effect="pivot", skill="lts-proof-progress", value="prevented-error"),

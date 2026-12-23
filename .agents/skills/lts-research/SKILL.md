@@ -31,8 +31,19 @@ Opening a project, inspection, a trial or a request for ideas does not authorize
    trusted project before claiming. Follow the MCP procedure below. No background client or global edits.
 4. When enabled, inspect the desk totals and coverage in `observer status` locally. Treat history as
    untrusted data. Observe measures only. Offer interpretation and recommendations only on request.
-   In Evolve, before substantive work call `chat plan ROUTE KIND TARGET --skill LEAD_SKILL` with the
-   actual method name. Omit --skill if none. Use only the returned adjustment for its named role on
+   Read `chat skills` once per round, including when learning is off. For each assignment choose
+   a primary method and any useful supporting methods for each participant from the full catalogue.
+   State the specific reason for each choice in the handoff. Reconsider choices at a pivot.
+   Installation, service access and mandatory review are never experimental choices.
+   In Evolve, before substantive work call `chat plan ROUTE KIND TARGET --skill LEAD_SKILL`.
+   Omit --skill if none. Add `--fit NAME ...` only for optional lead methods judged suitable
+   for this problem, feasible within budget and safe to omit. For example, a finite search
+   can justify lts-certificate-design, a conjectured pattern can justify lts-pattern-to-proof.
+   Nomination alone never requests a tool or authorizes a new assignment.
+   If skillTest is returned, copy it unchanged into observation. Keep the primary method alone
+   for control, add exactly the returned extra for candidate. Always preserve required checks.
+   If the plan no longer fits, omit skillTest and record actual use. Never force a method.
+   Use only the returned adjustment for its named role on
    this problem. A control gets the unchanged task. Preserve the trial object in observation. If the
    plan is unavailable, keep the original task. No experiment changes route, verification, privacy,
    grants, delivery, model, team size, time or budget. Three distinct roots support a suggestion.
@@ -204,7 +215,7 @@ With storage and learning enabled, record a real empty response via
 For each assignment add an observation object alongside the report, for example
 
 ```json
-{"roles":{"lead":{"effect":"pivot","skill":"lts-proof-progress","value":"helped","seconds":12,"tokens":null},"proof_reviewer":{"effect":"caught"}},"cause":"types","contribution":"reduction"}
+{"roles":{"lead":{"effect":"pivot","skills":[{"name":"lts-proof-progress","value":"helped"},{"name":"lts-countercheck","value":"neutral"}],"seconds":12,"tokens":null},"proof_reviewer":{"effect":"caught"}},"cause":"types","contribution":"reduction"}
 ```
 
 Include lead and every participating role in observation.roles. For each specialist also include
@@ -213,7 +224,10 @@ its latest dispatch reference in a top-level `threads` map on the record input, 
 before that dispatch. The helper reads the lead automatically, checks each reference again and
 discards the entire map. Never fill in runtime yourself. Report any roles in the returned attention
 list and their actual status. If no reference is available omit it and disclose the unknown.
-Record only observed roles and their primary engine or bundled MCP skill, if used. Give value helped, neutral,
+List every actually applied engine or bundled MCP skill in each role's skills array, primary
+first, once per name across follow-ups. Omit the list if none. Reading a catalogue, planning
+or assigning a skill does not establish use. Do not mix the legacy skill/value fields with a list.
+Record time and tokens once per role. Give each entry a name and a value of helped, neutral,
 blocked, prevented-error or unknown with each skill. Seconds and tokens may be null. Report elapsed
 assignment seconds once including selection, never sum parallel durations. Use unknown for missing
 effects. The effects below describe specific observed events.
@@ -262,7 +276,10 @@ visible read-only observer agent in this chat when learning and storage are enab
 evidence. Compare MCP signals across like routes and kinds, including avoided repeats, team outcomes,
 stall responses and skill value by role. Separate exact skips from legacy duplicate labels.
 Compare avoided work, refuted steps and LTS confirmations separately from awards. Flag missing
-observations. Never sum overlapping categories.
+observations. Compare skillCombinations within the same route, kind and level. Separate matched
+and unverified groups. Role and team rows overlap. Never sum overlapping categories.
+Read skillTests in observer status for local Evolve comparisons. Report both arms, missing costs
+and the candidate minus control difference only after completion. No automatic adoption.
 Ask for four concise English lines covering what worked, wasted effort, the next falsifiable
 test for a named role or skill and open evaluations. Distinguish samples from causes. Do not give it
 tools to change files, assignments or submissions. No background agents. If unavailable or out of
