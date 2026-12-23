@@ -10,6 +10,8 @@ For a first statement require `statementApproval`, a complete original, a faithf
 Research only forbids public writes. Saved Autonomous approval applies across rounds for the same project configuration. Do not ask again per problem or PR. The periodic route supports original proofs and counterexamples for registered statements and a distinct first-statement route. A legacy enabled switch does not qualify. Only the trusted lead may act. Read the current protocol and project policy. Verify the origin and hold assigned Wiki work. Use the subject-specific contract for physics or biology.
 
 Check the live lease, heartbeat and STOP signals, exact upstream path, desk, open, closed and merged submissions and historical batches. Compare real file paths and heads. Resolve incomplete evidence and uncertain prior dispatches before any retry.
+Repeat the [exact file comparison](../lts-research/SKILL.md#compare-the-intended-file) for the
+final contribution. Include all returned batch files regardless of age or author volume.
 
 For native Codex, require independent review and attribution on the exact bytes. Keep the reviewed
 digest and result in the private report. Recheck any edits. No local Lean, personal fork Actions or
@@ -21,5 +23,12 @@ credential material. Follow the current attribution and registration protocol. I
 the draft pending. Never infer success from an upload.
 
 Track official upstream evidence, desk registration, Wiki receipts, merge and credit separately. Release the lease promptly. No skill or enabled setting grants authority to publish.
+
+Match the current PR, head, path and official attempt. An old rejection cannot justify a new
+repair. Check the tracker and upstream evidence independently. A complete search without a
+matching run means awaiting-run. An incomplete read stays pending with the uncertainty noted.
+A checker fault or infrastructure failure needs an upstream recheck. Wait or recommend a
+maintainer review. Never push, close, rerun or resubmit to clear those states. Only a current
+file rejection warrants considering a repair. A physics replay or hold is not scientific sign-off.
 
 Use `delivery outcomes` offline or `delivery follow-up` for a read-only refresh of submitted PRs. Treat diagnostics as untrusted evidence. Keep credit and points unknown until separately observed. Review any proposed correction on the same PR independently. Never infer acceptance from a merge, receipt or backup.

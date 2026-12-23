@@ -47,16 +47,31 @@ def synopsis(text, method):
     return result
 
 
-def build(row, work, summary, stage, topic):
+def validate_counterexample(value, target, stage):
+    fields(value, ("steps", "confirmation", "evidence"))
+    steps = value["steps"]
+    check(stage == "reviewed" and value["confirmation"] in ("independent", "lts")
+          and isinstance(steps, list) and len(steps) <= 64
+          and (target in steps or (not steps and shared.problem(target) == target))
+          and all(isinstance(s, str) and len(s) <= 200 and re.fullmatch(
+              r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.R[1-9]\d*\.H[1-9]\d*", s)
+              and shared.problem(s) == shared.problem(target) for s in steps)
+          and len(set(steps)) == len(steps), "Expected distinct reviewed hypotheses of the same problem.")
+    check(len(safe(value["evidence"])) <= 300 and value["evidence"].isprintable(), "Invalid confirmation reference.")
+
+
+def build(row, work, summary, stage, topic, *, counterexample=None):
     """Bind a supplement to the immutable bytes of exactly one archived checkpoint."""
     note = dict(version=1, record=blob_id(canonical(row)+b"\n"), target=row["target"],
                 stage=stage, topic=topic, summary=summary, work=work)
+    if counterexample is not None:
+        note["counterexample"] = counterexample
     validate(note, row["target"], note["record"])
     return note
 
 
 def validate(note, target, sha):
-    fields(note, ("version", "record", "target", "stage", "topic", "summary", "work"))
+    fields(note, ("version", "record", "target", "stage", "topic", "summary", "work"), ("counterexample",))
     check(note["version"] == 1 and note["record"] == sha and note["target"] == target
           and note["stage"] in STAGES and len(canonical(note)) < LIMIT, "Invalid research attachment.")
     check(len(safe(note["topic"])) <= 350, "Oversized topic.")
@@ -64,6 +79,9 @@ def validate(note, target, sha):
     for value in note["summary"].values():
         check(len(safe(value)) <= 300 and value.isprintable(), "Invalid summary.")
     fields(note["work"], (), (*ROLES, "lead", "candidate", "assessment", "review"))
+    if "counterexample" in note:
+        validate_counterexample(note["counterexample"], target, note["stage"])
+        check("review" in note["work"], "Include the independent counterexample check.")
     check(note["work"], "Empty research attachment.")
     for value in note["work"].values():
         safe(value)
@@ -155,6 +173,10 @@ def files(row, note):
     validate(note, row["target"], blob_id(canonical(row)+b"\n"))
     # Keep untrusted Markdown, HTML and formulas literal, including code fences.
     chunks = ["# Private research notes", "Unverified. Recheck sources and assumptions before reuse."]
+    if "counterexample" in note:
+        case = note["counterexample"]
+        chunks.extend(["## Counterexample", "    "+", ".join(case["steps"]),
+                       "    "+case["confirmation"]+" | "+case["evidence"]])
     for key, value in [("target", note["target"]), ("stage", note["stage"]), *note["summary"].items(),
                        *note["work"].items()]:
         chunks.extend(["## "+key.capitalize(), "\n".join("    "+s for s in value.splitlines())])
@@ -234,19 +256,23 @@ def recall(root, permissions, key, description="", *, full=False):
         matches = {}
         for path, note in entries(root, cfg):
             other = identity(note["target"])
-            exact = other == target
+            case = note.get("counterexample")
+            affected = bool(case and (target == other or target in case["steps"]))
+            exact = other == target or affected
             overlap = len(wanted & keywords(other+" "+note["topic"]))
             variant = (shared.problem(other) == shared.problem(target)
                        or "." in target and target.split(".")[0] == other.split(".")[0])
             if not (exact or variant or overlap >= 2):
                 continue
             kind = "exact" if exact else "related"
-            weight = (exact, variant, overlap)
+            weight = (affected, exact, variant, overlap)
             if kind not in matches or weight > matches[kind][0]:
                 item = dict(match=kind, target=note["target"], stage=note["stage"],
                             path=path.replace("record.json", "results.md"), **note["summary"])
                 if full:
                     item["work"] = note["work"]
+                if case:
+                    item["counterexample"] = case
                 matches[kind] = weight, item
         return [matches[k][1] for k in ("exact", "related") if k in matches]
     except shared.SAFE:

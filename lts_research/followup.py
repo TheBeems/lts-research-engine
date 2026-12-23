@@ -67,6 +67,10 @@ def next_action(result):
         return "Confirm credit and points separately. Review any conflicting verdict."
     if result["merge"] == "closed":
         return "Review closure. Do not resend."
+    if result.get("checker") == "awaiting-run":
+        return "No matching run visible for this head. Check the official queue. Do not push or resubmit."
+    if verdict in ("checker_fault", "infrastructure"):
+        return "Upstream check failed without a verdict. Await a recheck or ask a maintainer. Do not push or resubmit."
     if verdict == "rejected":
         if result["diagnostic"].lower().startswith("already proved:"):
             return "Check the earlier proof and replacement rules before further work."

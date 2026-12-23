@@ -29,7 +29,7 @@ def archive(root, cfg, coverage, seen, pairs, waits, observers):
                     else:
                         batch = []
                         for i, entry in enumerate(obj["selection"], 1):
-                            fields(entry, COLUMNS, ("record", "receipt", "observation", "observed"))
+                            fields(entry, COLUMNS, ("record", "receipt", "observation", "observed", "counterexample"))
                             check(entry["route"] in DESK and type(entry["seconds"]) is int
                                   and 0 <= entry["seconds"] <= 31536000 and
                                   (entry["tokens"] is None or type(entry["tokens"]) is int and entry["tokens"] >= 0)
@@ -37,6 +37,10 @@ def archive(root, cfg, coverage, seen, pairs, waits, observers):
                                           ("tokens", "seconds", "lemma")), "Invalid assignment.")
                             if "observation" in entry:
                                 desk_observer.validate(entry["observation"])
+                                desk_observer.validate_overlap(entry)
+                            if "counterexample" in entry:
+                                research_notes.validate_counterexample(entry["counterexample"], entry["target"],
+                                                                      entry["stage"])
                             result = obj.get("outcomes", {}).get(str(i), {})
                             check(isinstance(result, dict) and all(isinstance(v, str) if k != "points"
                                   else type(v) is int and v >= 0 for k, v in result.items()), "Invalid result.")

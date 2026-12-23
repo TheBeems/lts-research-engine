@@ -6,6 +6,7 @@ from . import agent_models, evolution, observer_store, project, shared, skill_fi
 from .config import check, fields, fingerprint
 from .ledger import digest
 from .store import Store
+from .verification import positive
 
 EFFECTS = {
     "lead": ("continue", "pivot", "stop"),
@@ -32,8 +33,30 @@ MCP = {
 }
 
 
+def validate_overlap(item):
+    obs = item.get("observation", {})
+    if "overlap" not in obs:
+        return
+    hit = obs["overlap"]
+    fields(hit, ("kind", "path"), ("pr", "head"))
+    target = item["target"]
+    path = hit["path"]
+    statement = (item["route"] == "formalize" or item["kind"] in ("formalize", "unformalized")
+                 or obs.get("contribution") == "statement")
+    check(path == ("statements/" if statement else "proofs/")+target+".lean"
+          or (not statement and obs.get("contribution") == "reduction"
+              and re.fullmatch("reductions/"+re.escape(target)+r"\.R[1-9][0-9]*\.lean", path)),
+          "Overlap must concern the assigned contribution.")
+    if hit["kind"] == "exact":
+        check(positive(hit.get("pr")) and re.fullmatch("[0-9a-f]{40}", hit.get("head", "")),
+              "Pin the competing PR.")
+    else:
+        check(hit["kind"] in ("related", "unknown", "no-match") and len(hit) == 2
+              and obs.get("cause") != "duplicate", "Only an exact match can explain a duplicate.")
+
+
 def validate(obs):
-    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp"))
+    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "overlap"))
     fields(obs["roles"], (), EFFECTS)
     signals = obs.get("mcp", {})
     fields(signals, (), MCP)
@@ -119,8 +142,11 @@ def record(root, access, key, number, item):
 
 
 def cause(item):
-    if item.get("observation", {}).get("cause"):
-        return item["observation"]["cause"]
+    obs = item.get("observation", {})
+    if "cause" in obs:
+        return obs["cause"]
+    if "overlap" in obs:
+        return obs["overlap"]["kind"]
     reason = item["reason"]
     if item["stage"] == "skip" and re.search(r"^Exact .*\b(?:open|already)\b.*\bPRs? \d+", reason, re.I):
         return "duplicate"
@@ -130,7 +156,8 @@ def cause(item):
 def outcome(item, evidence):
     # Compatibility with the first native round format. Never equate compilation with credit.
     lean = evidence.get("lean")
-    if not lean and evidence.get("evidence", "").startswith("Upstream verdict ok=true,"):
+    if not lean and evidence.get("verdict") in ("pending", "accepted", "merged", None) and evidence.get(
+            "evidence", "").startswith("Upstream verdict ok=true,"):
         lean = "passed"
     contribution = item.get("observation", {}).get("contribution")
     if not contribution and item["reason"].startswith("Reduction submitted for official checking"):
@@ -155,6 +182,11 @@ def stats(pairs, waits=()):
             reasons[cause(r)].add(shared.problem(r["target"]))
     skipped = [r for r in rows if r["stage"] == "skip"]
     duplicates = [r for r in skipped if cause(r) == "duplicate"]
+    overlaps = Counter(r["observation"]["overlap"]["kind"] for r in rows if "overlap" in r.get("observation", {}))
+    avoided = [r for r in duplicates if r.get("observation", {}).get("overlap", {}).get("kind") == "exact"]
+    cases = [r.get("report", r)["counterexample"] for r in rows if "counterexample" in r.get("report", r)]
+    refuted = {step for case in cases for step in case["steps"]}
+    confirmed = {step for case in cases if case["confirmation"] == "lts" for step in case["steps"]}
     submitted = [outcome(r, v) for r, v in pairs if r["stage"] == "submitted"]
     lean = Counter(v["lean"] for v in submitted)
     seconds = sum(r["seconds"] for r in [*rows, *waits])
@@ -166,6 +198,9 @@ def stats(pairs, waits=()):
                 attempts=len(rows)-len(skipped), skippedSeconds=lost["seconds"] or 0,
                 skippedMeasuredTokens=lost["tokens"], skippedUnknownUsage=lost["tokensUnknown"],
                 duplicates=len(duplicates), duplicateSeconds=sum(r["seconds"] for r in duplicates),
+                overlap=overlaps, avoidedDuplicates=len(avoided), counterexamples=len(cases),
+                refutedSteps=len(refuted), ltsConfirmedSteps=len(confirmed),
+                ltsConfirmedFindings=sum(c["confirmation"] == "lts" for c in cases),
                 assignments=len(rows), distinct=len({shared.problem(r["target"]) for r in rows}),
                 stages=Counter(r["stage"] for r in rows), seconds=seconds,
                 measuredTokens=usage["tokens"], unknownUsage=usage["tokensUnknown"],
@@ -186,7 +221,10 @@ def diary(key, data):
     s = stats(pairs, waits)
     lines = [f"# Desk round {key}", "",
              f"- {len(pairs)} assignments, {len(waits)} empty, {s['attempts']} attempts in {s['seconds']}s",
-             f"- {s['duplicates']} duplicates ({s['duplicateSeconds']}s), {s['skippedSeconds']}s skipped in total",
+             f"- {s['duplicates']} reported duplicates ({s['duplicateSeconds']}s), "
+             f"{s['avoidedDuplicates']} exact skips, {s['skippedSeconds']}s skipped in total",
+             f"- {s['counterexamples']} counterexamples, {s['refutedSteps']} distinct steps refuted, "
+             f"{s['ltsConfirmedFindings']} findings confirmed by LTS ({s['ltsConfirmedSteps']} steps)",
              f"- {sum(s['outcomes'].values())} submitted, {s['lean']['passed']} passed Lean, "
              f"{s['outcomes']['pending']} pending, {s['unknownPoints']} without reported points",
              f"- {s['unknownUsage']} assignments without measured usage"]
