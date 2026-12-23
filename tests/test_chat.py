@@ -332,6 +332,26 @@ class Chat(TestCase):
         self.assertEqual(chat.statistics(self.root, ACCESS)["mcp"], data["mcp"])
         self.assertEqual(desk_observer.breakdown([(SKIP, {})], [])["mcp"], [])
 
+    def test_skill_upgrade_requires_exact_content_at_the_right_path(self):
+        source = self.root/"before"
+        onboarding.install(source, {})
+        name = ".agents/skills/lts-proof-progress/SKILL.md"
+        path = source/name
+        target = path.read_bytes()
+        old = b"previous guide\n"
+        path.write_bytes(old)
+        with patch.dict(onboarding.BEFORE_TEMPLATE_COVERAGE, {name: onboarding.digest(old)}):
+            dest = self.root/"after"
+            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertEqual((dest/name).read_bytes(), target)
+            self.assertEqual(path.read_bytes(), old)
+            path.write_bytes(old + b"custom note\n")
+            other = ".agents/skills/lts-research-triage/SKILL.md"
+            (source/other).write_bytes(old)
+            conflicts = onboarding.migration_plan(source, {})[1]
+            self.assertIn(name, conflicts)
+            self.assertIn(other, conflicts)
+
     def test_exact_full_migrates_to_core_and_preserves_customizations(self):
         root = self.root/"full"
         onboarding.install(root, {})

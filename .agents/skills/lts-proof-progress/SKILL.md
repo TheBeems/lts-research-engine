@@ -7,6 +7,8 @@ description: Record the first break, evidence scope, surviving claim and next di
 
 For an archived round, inspect the saved action and the first pending dependency in the private history returned by `research prepare`. Recheck current declarations and upstream sibling status. A matching digest only identifies bytes. Verify the cited evidence and compare the actual statement before relying on a step.
 
+On resuming a case split, reconstruct the parent, the condition and its complement. Recheck each method, its evidence status and the combining step. Address any side that lost its argument first. Report exactly which obligation closed. Exclude unrelated family checks from progress.
+
 Before substantial lemma work, answer all five questions in the private attempt or the assigned handoff.
 
 1. Which exact theorem, including domains and quantifier order, needs the result?
