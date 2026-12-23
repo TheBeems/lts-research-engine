@@ -132,6 +132,7 @@ def combinations(pairs, outcome):
         tokens = sum(r["tokens"] for r in rows) if all(r["tokens"] is not None for r in rows) else None
         seconds = sum(r["seconds"] for r in rows)
         counts = Counter(v.get("verdict", "pending") for v in delivered)
+        final = set(counts) <= {"accepted", "merged", "rejected"}
         values = {role: {name: Counter(uses(r["observation"]["roles"][role])[name] for r in rows)
                          for name in names} for role, names in methods}
         result.append(dict(level=level, route=route, kind=kind, matched=matched, skills=dict(methods),
@@ -140,5 +141,5 @@ def combinations(pairs, outcome):
                            submitted=len(delivered), verdicts=counts, lean=Counter(v["lean"] for v in delivered),
                            seconds=seconds, tokens=tokens, unknownUsage=sum(r["tokens"] is None for r in rows),
                            submittedPerHour=3600*len(delivered)/seconds if seconds else None,
-                           acceptedPerMillion=1_000_000*accepted/tokens if tokens and not counts["pending"] else None))
+                           acceptedPerMillion=1_000_000*accepted/tokens if tokens and final else None))
     return result

@@ -30,6 +30,16 @@ class SkillEvidence(TestCase):
             with self.subTest(bad=bad), self.assertRaises(ConfigError):
                 methods.uses(bad)
 
+    def test_nonfinal_and_unknown_verdicts_withhold_group_rate(self):
+        item = dict(TRY, observation=dict(roles=dict(lead=turn(PRIMARY))))
+        for state in ("pending", *chat.NO_VERDICT, "unrecognized", None):
+            with self.subTest(state=state):
+                group, = methods.combinations([(item, {"verdict": "merged"}),
+                                               (item, {"verdict": state})], desk.outcome)
+                self.assertIsNone(group["acceptedPerMillion"])
+        group, = methods.combinations([(item, {"verdict": "rejected"})], desk.outcome)
+        self.assertEqual(group["acceptedPerMillion"], 0)
+
     def test_exact_sets_ignore_order_and_keep_costs_separate(self):
         def attempt(*names):
             obs = dict(roles=dict(lead=dict(turn(*names), tokens=17, seconds=4),
