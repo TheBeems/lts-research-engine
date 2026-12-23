@@ -17,11 +17,28 @@ EFFECTS = {
 CAUSES = ("duplicate", "source", "scope", "premise", "types", "time", "wiki", "other")
 CONTRIBUTIONS = ("proof", "reduction", "statement")
 VALUES = ("helped", "neutral", "blocked", "prevented-error", "unknown")
+MCP_SKILLS = ("lefttosolve", "lts-lean-proof-hygiene", "lts-paper-and-pr-audit",
+              "lts-science-certified", "lts-verifier-comparator")
+METHODS = (*skill_files.NAMES, *MCP_SKILLS)
+# Keep compact categorical evidence only. Never persist raw provider responses or local plan identifiers.
+MCP = {
+    "index": ("fresh", "stale", "missing"),
+    "reviews": ("current", "last_known", "unavailable"),
+    "history": ("warning", "none", "unavailable"),
+    "team": ("split", "reused", "unavailable"),
+    "reuse": ("avoided-repeat", "new-angle", "unavailable"),
+    "stall": ("continue", "watch", "refresh", "reassign", "unavailable"),
+    "logged": ("direct", "automatic", "unavailable"),
+}
 
 
 def validate(obs):
-    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial"))
+    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp"))
     fields(obs["roles"], (), EFFECTS)
+    signals = obs.get("mcp", {})
+    fields(signals, (), MCP)
+    for name, value in signals.items():
+        check(value in (*MCP[name], "unknown"), "Unknown MCP observation.")
     for key, choices in (("signal", evolution.RULES), ("cause", CAUSES), ("contribution", CONTRIBUTIONS)):
         if key in obs:
             check(obs[key] in choices, "Unknown diagnostic.")
@@ -38,7 +55,7 @@ def validate(obs):
             value = turn.get(key)
             check(value is None or type(value) is int and value >= 0, "Invalid role measurement.")
         if "skill" in turn or "value" in turn:
-            check(turn.get("skill") in skill_files.NAMES and turn.get("value") in VALUES, "Invalid skill result.")
+            check(turn.get("skill") in METHODS and turn.get("value") in VALUES, "Invalid skill result.")
 
 
 def context(root, route, kind, skill):
@@ -46,7 +63,7 @@ def context(root, route, kind, skill):
         run = db.bind({})
     access = {k: v for k, v in run["permissions"].items() if k != "learning"}
     skills = {k: digest(v) for k, v in skill_files.installed().items()}
-    return fingerprint(["desk-v1", route, kind, skill, run["teamDigest"], access, skills])
+    return fingerprint(["desk-v1", "lts-mcp-0.3.0", route, kind, skill, run["teamDigest"], access, skills])
 
 
 def plan(root, access, route, kind, target, skill):
@@ -181,6 +198,13 @@ def diary(key, data):
         counts["observer", model_label(data["observerModel"])] += 1
     for (role, label), n in sorted(counts.items()):
         lines.append(f"- {role} · {label} ×{n}")
+    signals = [r["observation"]["mcp"] for r, _ in pairs if r.get("observation", {}).get("mcp")]
+    if signals:
+        avoided = sum(s.get("reuse") == "avoided-repeat" for s in signals)
+        split = sum(s.get("team") in ("split", "reused") for s in signals)
+        logged = sum(s.get("logged") in ("direct", "automatic") for s in signals)
+        lines.append(f"- MCP · {len(signals)} observed, {avoided} repeats avoided, {split} team plans used, "
+                     f"{logged} attempts logged")
     for k, v in data.get("reflection", {}).items():
         lines.append(f"\n    {k} | {v}")
     return "\n".join(lines)+"\n"
@@ -204,6 +228,7 @@ def breakdown(pairs, waits):
     groups = defaultdict(lambda: defaultdict(list))
     roles, skills, empty = defaultdict(list), defaultdict(list), defaultdict(list)
     models = defaultdict(list)
+    signals = defaultdict(list)
     for wait in waits:
         empty[wait["route"]].append(wait)
         groups["route"][wait["route"]]
@@ -211,7 +236,10 @@ def breakdown(pairs, waits):
         for dimension in ("route", "kind", "source", "topic", "lemma"):
             value = row[dimension]
             groups[dimension][str(value) if value is not None else "unknown"].append((row, verdict))
-        for role, turn in row.get("observation", {}).get("roles", {}).items():
+        obs = row.get("observation", {})
+        for name, value in obs.get("mcp", {}).items():
+            signals[row["route"], row["kind"], name, value].append(row)
+        for role, turn in obs.get("roles", {}).items():
             roles[role, row["kind"]].append(turn)
             runtime = turn.get("runtime", {})
             actual = runtime.get("actual", {})
@@ -231,6 +259,11 @@ def breakdown(pairs, waits):
              outcomes=Counter(t["effect"] for t in turns), **totals(turns))
         for (role, kind, model, effort, target, level, status), turns in models.items()]
     result["total"] = stats(pairs, waits)
+    result["mcp"] = [
+        dict(route=route, kind=kind, signal=name, value=value, count=len(rows),
+             distinct=len({shared.problem(r["target"]) for r in rows}),
+             stages=Counter(r["stage"] for r in rows), **totals(rows))
+        for (route, kind, name, value), rows in sorted(signals.items())]
     result["structuredAssignments"] = sum("observation" in r for r, _ in pairs)
     result["byRouteAndKind"] = []
     combinations = defaultdict(list)

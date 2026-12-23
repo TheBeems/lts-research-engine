@@ -7,7 +7,7 @@ import sys
 from time import time
 
 from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
-from . import agent_models, desk_observer, skill_files
+from . import agent_models, desk_observer
 from .desk_history import statistics
 from .config import check, fields, parse
 from .ledger import canonical
@@ -30,7 +30,7 @@ def commands(groups):
     plan.add_argument("route", choices=DESK)
     plan.add_argument("kind")
     plan.add_argument("target")
-    plan.add_argument("--skill", choices=skill_files.NAMES)
+    plan.add_argument("--skill", choices=desk_observer.METHODS)
     for name in ("empty", "reflect", "record", "close", "outcome"):
         cmd = actions.add_parser(name)
         cmd.add_argument("round")
@@ -257,7 +257,7 @@ def execute(args):
         data = parse(project.local(root, f"vault/chat/{args.round}.json").read_bytes())
         report = desk_observer.breakdown(desk_observer.observed(data), data.get("empty", []))
         report["observerModel"] = data.get("observerModel")
-        return {k: report[k] for k in ("total", "route", "roles", "skills", "models", "observerModel",
+        return {k: report[k] for k in ("total", "route", "roles", "skills", "models", "observerModel", "mcp",
                                        "byRouteAndKind") if k in report}
     if args.action == "plan":
         try:

@@ -1,4 +1,4 @@
-"""S04 literal reference, read sharing and opt-in real local provider timing."""
+"""S04 literal reference, read sharing and local catalogue timing."""
 from contextlib import closing
 from pathlib import Path
 import sqlite3
@@ -180,36 +180,3 @@ def compare():
         notes["isolated"] = contention(native, run, False)
         notes["s03"] = target_reuse(tmp)
     return cases, notes
-
-
-def hawktalk():
-    """Optional experiment. Run in an isolated environment with the external lts-mcp package installed."""
-    from lts_mcp import __version__, db
-    from .hawktalk import Hawktalk
-    with TemporaryDirectory() as tmp:
-        path = Path(tmp) / "hawk.sqlite"
-        flat = corpus(4000)
-        with closing(db.connect(path)) as conn:
-            db.upsert_problems(conn, [dict(id=r["id"], title=r["text"], source=r["source"],
-                                           kind="open") for r in flat.rows], now=1)
-
-        def launch():
-            with Hawktalk(path):
-                pass
-
-        startup = samples(launch, 20)
-        with Hawktalk(path) as hawk:
-            shared = ("prime", "graph", "bounded", "sparse", "absent")
-            for query in shared:
-                for offset in (0, 5):
-                    a, b = hawk.search(query, offset, 5), flat.search(query, offset, 5)
-                    def keys(page):
-                        return (page["total"], page["more"],
-                                [(r["id"], r["source"], r["status"]) for r in page["rows"]])
-                    require(keys(a) == keys(b), "Provider mismatch on shared subset.")
-            warm = replay(lambda q: hawk.search(q, 0, 5))
-            return dict(version=__version__, startup=startup, warm=warm, shared=shared, pin=flat.pin)
-
-
-if __name__ == "__main__":
-    print(canonical(hawktalk()).decode())

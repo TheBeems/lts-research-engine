@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Start lts-mcp 0.3.0 with six core tools. Load skills and team tools on demand, check historical handbacks and failed attempts and summarize their outcomes privately. Replace the legacy Python Hawktalk adapter with native chat search. Remove `--hawk-python` and `--hawktalk` from the old command paths.
+
 - Pass each configured model and reasoning effort explicitly in native chat. Compare them with local Codex turn metadata and surface mismatches. Keep unverified work out of instruction trials.
 
 - Compare empty desk requests, duplicated work, role and skill outcomes and official checks against private Vault history. Include a short diary with authorized detailed archives. Require five distinct problems in two rounds before a trial.
