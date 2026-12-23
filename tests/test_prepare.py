@@ -147,11 +147,11 @@ class Preparation(unittest.TestCase):
         with self.assertRaises(ConfigError):
             prepare(self.args, self.run_data)
 
-    def test_denied_hawktalk_never_starts(self):
-        self.args.hawktalk = self.index
+    def test_local_query_without_catalogue_never_starts_a_provider(self):
+        self.args.catalogue = None
         self.args.source_role = "researcher"
         self.args.local_query = "demo"
-        with patch("lts_research.hawktalk.Hawktalk", side_effect=AssertionError):
+        with patch("subprocess.Popen", side_effect=AssertionError):
             with self.assertRaises(ConfigError):
                 prepare(self.args, self.quick)
 

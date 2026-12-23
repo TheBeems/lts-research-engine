@@ -154,7 +154,9 @@ For an optional aggregate ceiling, use `lts-research configure --tokens N` in th
 Record the verified interpreter and an isolated official open-math-agents checkout in INSTALLATION.md.
 Use the [research skill](.agents/skills/lts-research/SKILL.md) in a new trusted project chat. Check
 `chat status`, lts_status and index_info. Never test installation by taking an assignment.
-The local MCP registration uses the full profile. Networking, local indexing, teamwork state and
+Install lts-mcp 0.3.0 alongside the engine before activating a connected upgrade. The local MCP
+registration uses `--packs core`. Check the six tools and skill lookup after restarting Codex.
+See [migration and rollback](docs/decisions/0027-mcp-core.md). Networking, local indexing, teamwork state and
 submission permissions are separate. Existing projects must preview the configuration change.
 
 Reconcile old sessions before an upgrade. The native round ID and numbered entries are under

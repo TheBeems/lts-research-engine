@@ -192,6 +192,54 @@ class Chat(TestCase):
             self.assertIn("warning", self.call("record", item=item))
         self.assertEqual(chat.statistics(self.root, ACCESS)["total"]["assignments"], 1)
 
+    def test_native_mcp_evidence_is_bounded_grouped_and_roundtrips(self):
+        roles = dict(lead=dict(effect="pivot", skill="lefttosolve", value="helped"))
+        signals = dict(index="stale", reviews="last_known", history="warning", team="split",
+                       reuse="avoided-repeat", stall="watch", logged="automatic")
+        obs = dict(roles=roles, mcp=signals)
+        for bad in (dict(signals, raw="secret"), dict(signals, stall="verbatim notes")):
+            with self.assertRaises(ConfigError):
+                self.call("record", item=dict(TRY, observation=dict(obs, mcp=bad)))
+        with self.assertRaises(ConfigError):
+            chat.validate(dict(TRY, observation=dict(roles=dict(lead=dict(
+                effect="stop", skill="external-text", value="helped")))))
+        src = Vault()
+        with patch.object(shared, "remote", return_value=src):
+            self.call("record", 1, dict(TRY, observation=obs, tokens=None))
+            self.call("record", 2, dict(TRY, target="b.R1", observation=obs, tokens=None))
+            self.call("record", 3, dict(SKIP, observation=obs), dict(ACCESS, learning="off"))
+            self.call("close", archive=True)
+        data = chat.statistics(self.root, ACCESS)
+        self.assertEqual(len(data["mcp"]), len(signals))
+        self.assertEqual(data["skills"][0]["name"], "lefttosolve")
+        for group in data["mcp"]:
+            self.assertEqual(group["value"], signals[group["signal"]])
+            self.assertEqual((group["count"], group["distinct"], group["tokens"]), (2, 1, None))
+        file, = (self.root/"vault/chat").glob("*.json")
+        self.assertIn("2 repeats avoided", file.with_suffix(".md").read_text("utf8"))
+        file.rename(file.with_suffix(".backup"))
+        self.assertEqual(chat.statistics(self.root, ACCESS)["mcp"], data["mcp"])
+        self.assertEqual(desk_observer.breakdown([(SKIP, {})], [])["mcp"], [])
+
+    def test_exact_full_migrates_to_core_and_preserves_customizations(self):
+        root = self.root/"full"
+        onboarding.install(root, {})
+        config = root/native.CONFIG
+        full = native.server_config().replace('"--packs", "core"', '"--role", "full"')
+        original = config.read_bytes()+full.encode()
+        config.write_bytes(original+b"# local edit\n")
+        self.assertIn(native.CONFIG, onboarding.migration_plan(root, {})[1])
+        config.write_bytes(original)
+        dest = self.root/"core"
+        self.assertTrue(onboarding.upgrade(root, dest, {}, True)["applied"])
+        self.assertEqual(config.read_bytes(), original)
+        self.assertIn('"--packs", "core"', (dest/native.CONFIG).read_text("utf8"))
+        self.assertTrue(chat.execute(Namespace(project=dest, action="status"))["mcpRegistered"])
+        skill = (dest/".agents/skills/lts-research/SKILL.md").read_text("utf8")
+        for tool in ("lts_tools", "search_skills", "get_skill", "lts_load_pack", "lts_sync",
+                     "lts_refresh_live", "lts_negative_space", "lts_stall_record", "lts_team_claim_lemma"):
+            self.assertIn(tool, skill)
+
     def test_exact_migration_only_and_native_status(self):
         root = self.root/"project"
         onboarding.install(root, {})
@@ -199,7 +247,7 @@ class Chat(TestCase):
             team = db.get("team", db.bind({})["teamId"])["settings"]
         config = root/native.CONFIG
         old = native.files_for(team, previous=True)[native.CONFIG] + native.server_config().replace(
-            '"full"]', '"solver"]\nenabled_tools = ["lts_find_problems"]')
+            '"--packs", "core"]', '"--role", "solver"]\nenabled_tools = ["lts_find_problems"]')
         config.write_bytes((old+"# user edit\n").encode())
         self.assertIn(native.CONFIG, onboarding.migration_plan(root, {})[1])
         config.write_bytes(old.encode())

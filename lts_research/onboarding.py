@@ -18,6 +18,10 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_MCP_CORE = {
+    ".agents/skills/lts-research/SKILL.md": "3d0ba9fb131c9f7ac8969b4d12c4e76ee33e29548474a16cdcb4ab615d61311f",
+    ".agents/skills/lts-install/SKILL.md": "53851f193b3eb3f304ab8f4da122cefe3a23cf23bf40a55c0bdfaaa8b5ff3fbb",
+}
 BEFORE_AGENT_MODELS = {
     ".agents/skills/lts-research/SKILL.md": "c0b5947f99cf801083300dd3ee849cdca5dfbd534b6da905e3b7bbc47c155eb3",
     ".agents/skills/lts-delegation/SKILL.md": "1536a4abb34ba2058b38bc30dfb05efc816ace85d488da505da2df93878972e5",
@@ -246,8 +250,10 @@ def migration_plan(source, changes):
     previous = native.files_for(team["settings"], previous=True)[native.CONFIG].encode()
     before_config = config.read_bytes() if config.is_file() else None
     block = native.server_config(old)
-    restricted = block.replace('"full"]', '"solver"]\nenabled_tools = ["lts_find_problems"]')
-    connected = bool(old and before_config in (files[native.CONFIG] + block.encode(), previous + restricted.encode()))
+    full = block.replace('"--packs", "core"', '"--role", "full"')
+    restricted = full.replace('"full"]', '"solver"]\nenabled_tools = ["lts_find_problems"]')
+    connected = bool(old and before_config in (files[native.CONFIG] + block.encode(),
+                                               files[native.CONFIG] + full.encode(), previous + restricted.encode()))
     if connected:
         check(native.compatible(run["permissions"]), "Incompatible MCP grants.")
         files[native.CONFIG] += native.server_config().encode()
@@ -260,7 +266,8 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER, BEFORE_CHAT, OLD, PREVIOUS, BEFORE_AGENT_DISCOVERY,
+                BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER, BEFORE_CHAT, OLD, PREVIOUS,
+                BEFORE_AGENT_DISCOVERY,
                 BEFORE_SHARED_BUDGET,
                 BEFORE_VERDICT_FOLLOWUP, GUIDED,
                 BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,

@@ -27,6 +27,7 @@
 | 11U | [Native chat and official desk](decisions/0024-native-chat.md) | Visible roles, official allocation and private closeout |
 | 11V | [Desk observer](decisions/0025-desk-observer.md) | Validated history, role and skill outcomes, diary and matched trials. Live impact unknown |
 | 11W | [Native agent model verification](decisions/0026-agent-models.md) | Explicit handoffs, role-bound checks, mismatch reporting and per-model observation |
+| 11X | [Native MCP core](decisions/0027-mcp-core.md) | On-demand tools and skills, bounded refresh, shared lessons, private outcome counts |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 

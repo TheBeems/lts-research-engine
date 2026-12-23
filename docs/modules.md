@@ -102,7 +102,7 @@ Each integration declares a stable ID, version, supported operations, source dom
 |---|---|---|
 | `snapshot` | `problem.search`, `atlas.list` | Local, explicitly imported revision. Only answer from sections actually present. |
 | `sqlite` | `problem.search` | Engine-owned local FTS5 catalogue, independently selectable from Hawktalktech. |
-| `hawktalk` | `problem.search` via `lts_find_problems` | Local metadata search in a prepared index. Keep sync separate. Block background refresh, update checks, team actions and desk operations in this adapter. |
+| `hawktalk` | `problem.search` via `lts_find_problems` | Native Codex MCP only. The stored grant controls registration. Other operations still require their own authority. For offline CLI searches explicitly select sqlite or snapshot. |
 | `wiki-mcp` | `problem.brief`, `problem.failures`, `lemma.search`, `lemma.read`, `atlas.target` | Call `math_brief`, `math_dead_ends`, `search_lemmas` or `find_by_type`, `get_declaration` and scoped `get_unlocks` respectively. Only public IDs and approved public query terms. |
 | `wiki-http` | `atlas.list`, `lemma.search`, `lemma.read` | Paged public reads of `/api/unlocks`, `/api/search` and `/api/decl/<id>`. Verify index identity at both ends of a paged read. |
 | `lts-cli` | `preview.frontier`, `preview.search` | Optional shell display. Fixed command and typed arguments, no pass-through flags. Do not expose its setup, checks, claims, submission commands or atlas state to the decision engine. |

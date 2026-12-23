@@ -31,9 +31,11 @@ If the repository is already open, say **Install LTS Research**. The agent follo
 
 The official [LTS desk](https://lefttosolve.com/join.txt) assigns one problem per lease. Choose next (default), level warmup, kind warmup, kind step, kind formalize or kind open. The old Quick Wins phrase maps to level warmup. Only a live authorized lead may issue next. The private project command `lts-research --project . chat status` displays the six routes without executing one.
 
-[Hawktalk lts-mcp](https://github.com/hawktalktech/lts-mcp) provides the full research toolset in the project. Check lts_status before taking work. Use it for the assigned problem, prior art, Wiki, teamwork and preflight. Use the official isolated checkout for leases. Only independently reviewed, authorized work can go to LTS. Keep research-only results private. See [the workflow](.agents/skills/lts-research/SKILL.md) and [migration notes](docs/decisions/0024-native-chat.md).
+[Hawktalk lts-mcp 0.3.0](https://github.com/hawktalktech/lts-mcp/releases/tag/v0.3.0) starts with six core tools. The lead checks freshness and live evidence, loads relevant skills and tools on demand, consults prior attempts and coordinates independent sublemmas. The official isolated client handles assignments. Keep private work local. Only independently reviewed and authorized results can go to LTS. See [the workflow](.agents/skills/lts-research/SKILL.md) and [migration notes](docs/decisions/0027-mcp-core.md).
 
 ## Private observer
+
+`chat summary ROUND` and `observer advice` group reported MCP signals by official route and returned problem kind. The observer compares skill outcomes, avoided repeats, team work and stall recommendations. Missing fields remain unmeasured.
 
 Use `chat summary ROUND` for one private round. A visible observer interprets the evidence after the specialists finish. `observer advice` compares recorded roles and skills with the validated local Vault index. Use `archive sync` to refresh it. The [observer contract](docs/decisions/0025-desk-observer.md) defines evidence, unknowns, diary snapshots and trial thresholds.
 
@@ -55,7 +57,7 @@ Run `archive sync` and then `archive lookup TARGET` for compact unverified leads
 
 - [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents).
 - [18 native Markdown skills](.agents/skills) cover installation, research, independent review, delegation and delivery. Invoke one by name, for example `$lts-lemma-transfer`.
-- [Install the two external MCP connections](.agents/skills/lts-install/SKILL.md#connect-the-official-servers). The [project registration](lts_research/templates/codex/mcp.toml) uses Hawktalktech's full local server and the hosted LTS Wiki.
+- [Install the two external MCP connections](.agents/skills/lts-install/SKILL.md#connect-the-official-servers). The [project registration](lts_research/templates/codex/mcp.toml) uses Hawktalktech's core pack and the hosted LTS Wiki.
 
 
 [Parent workspace template](docs/parent-workspace.md) · [Advanced setup, demos and historical references](docs/advanced.md)

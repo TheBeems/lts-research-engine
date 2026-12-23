@@ -7,24 +7,25 @@ They describe the distribution. Run-specific calls and tokens must be measured s
 |---|---:|---|
 | Codex | 1 lead and 4 named specialists | Chat, source checks, reduction, Lean drafting and independent review |
 | Installed project skills | 18 | On-demand instructions for research, methods, setup, delegation, review and delivery |
-| Hawktalk lts-mcp 0.1.9 | 27 tools, previously 1 exposed | Assigned problem evidence, reuse and local coordination |
+| Hawktalk lts-mcp 0.3.0 | 6 initial tools, 29 in full | Assigned problem evidence, reuse and local coordination |
 | Hosted Wiki registration | 6 tools | Index, brief, dead ends, lemma search, declaration and unlocks |
 | Official LTS client | 6 permitted selection commands | One assignment per real lease |
-| Engine Python package | 129 files, 20,242 lines | Project settings, evidence, archive, analysis, compatibility, trials, simulations and benchmarks |
+| Engine Python package | 128 files, 20,125 lines | Project settings, evidence, archive, analysis, compatibility, trials, simulations and benchmarks |
 | Python under tools | 6 files, 759 lines | Developer checks, packaging, installation and onboarding |
-| Python under tests | 66 files, 10,472 lines | Local regressions, fake hosts, desk and GitHub fixtures |
+| Python under tests | 66 files, 10,529 lines | Local regressions, fake hosts, desk and GitHub fixtures |
 
 The package previously had 19,565 lines in 126 files. The native path removes the score module.
-Chat and private observer helpers bring the increase to 677 lines. This is a workflow simplification. Retiring the historical runtimes is separate work.
+Chat and private observer helpers bring the increase to 560 lines. This is a workflow simplification. Retiring the historical runtimes is separate work.
 
 ## Project MCP
 
-The [project template](../lts_research/templates/codex/mcp.toml) exposes the full pinned server.
-The earlier solver role listed 14 tools, of which the Codex allowlist exposed only lts_find_problems.
-The old isolated catalogue adapter remains search-only. It never ran the native desk workflow.
+The [project template](../lts_research/templates/codex/mcp.toml) starts with status, find_problems, problem_state,
+triage_batch, tools and load_pack (prefix lts_). The 0.3.0 registry supplies five bundled skills
+on demand. The separate Python Hawktalk adapter has been removed. See [the migration](decisions/0027-mcp-core.md).
 
 | Function | Hawktalk tool names with lts_ prefix omitted |
 |---|---|
+| Discovery and loading | tools, load_pack |
 | Status and maintenance | status, sync, refresh_live, prior_art_refresh |
 | Lookups and screening | find_problems, problem_state, check_competing_prs, triage_batch, science_problems, prior_art_check |
 | Wiki | wiki_search, wiki_decl, wiki_frontier, wiki_unlocks, wiki_dossier |
@@ -32,7 +33,7 @@ The old isolated catalogue adapter remains search-only. It never ran the native 
 | Failure analysis | stall_record, stall_status, negative_space |
 | Preflight and follow-up | submit_preflight, review_next, ci_snapshot |
 
-The lead uses the assigned ID. Index updates, science lookups, candidate ranking and review queues are
+The lead uses the assigned ID. Broad index rebuilds, science lookups, candidate ranking and review queues are
 outside routine selection. No MCP tool here replaces official next, beat or release. The hosted Wiki
 registration is unchanged. Global services and Codex's built-in tools are outside these counts.
 

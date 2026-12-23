@@ -1,7 +1,6 @@
 """Prepare one private research decision. External reads receive only explicit public queries."""
 from pathlib import Path
 import re
-import sys
 
 from .catalogue import SQLite
 from .config import check, parse
@@ -21,8 +20,6 @@ def options(cmd):
     cmd.add_argument("--role", default="researcher", choices=("researcher", "scout", "formalizer", "lead"))
     cmd.add_argument("--catalogue", type=Path, help="also cross-check this SQLite record")
     cmd.add_argument("--local-query", help="explicit local terms for up to three related targets")
-    cmd.add_argument("--hawktalk", type=Path, help="prepared local lts-mcp database for related targets")
-    cmd.add_argument("--hawk-python", type=Path, help="trusted Python with lts-mcp 0.1.9 or legacy 0.1.4")
     cmd.add_argument("--attempt", help="inspect a specific local checkpoint")
     cmd.add_argument("--similar", help="private phrase for the optional Vault index")
     cmd.add_argument("--case", type=Path, help="propose a test using a local experiment JSON")
@@ -112,12 +109,8 @@ def prepare(args, run, transport=None):
     require_snapshot(access, reader)
     if args.catalogue is not None:
         authorize(run, reader, "sqlite")
-    check(not args.hawk_python or args.hawktalk, "Select a Hawktalktech database.")
-    if args.hawktalk:
-        authorize(run, reader, "hawktalk")
-        check(args.local_query and not args.catalogue, "Choose one local query provider.")
     if args.local_query is not None:
-        check((args.catalogue or args.hawktalk) and text(args.local_query), "Select a local query provider.")
+        check(args.catalogue and text(args.local_query), "Select a local catalogue or use lts_find_problems in chat.")
     if args.skill != "auto":
         select(access, args.role, args.skill)
     check(bool(args.provider) == (args.public_lemma is not None) and (args.provider or not args.revision),
@@ -167,11 +160,6 @@ def prepare(args, run, transport=None):
             result["catalogue"] = source.pin
             if args.local_query:
                 result["related"] = search.call("search", dict(query=args.local_query, size=3))
-        if args.hawktalk:
-            from .hawktalk import Hawktalk
-            with Hawktalk(args.hawktalk, args.hawk_python or sys.executable) as source:
-                service = Search(source, run, reader, "local", reads)
-                result["related"] = service.call("search", dict(query=args.local_query, size=3))
         if args.provider:
             evidence = Discovery(run, reads, transport).read(args.role, "lemma.search", args.public_lemma,
                                                              provider=args.provider, limit=3, revision=args.revision)
