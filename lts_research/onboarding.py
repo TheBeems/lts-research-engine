@@ -30,6 +30,10 @@ BEFORE_DESK_CHECKS = {
     ".agents/skills/lts-submit/SKILL.md": "2128e70f4c4989a94e3150a0a58ba3d5e71f24eb28255c402359ef0318dafb31",
     ".agents/skills/lts-research/SKILL.md": "dffab7d59a00dba02f989145048cfba7563065e9b2e46c757eb094f5ce9e6591",
 }
+BEFORE_SKILL_SELECTION = {
+    ".agents/skills/lts-research/SKILL.md": "4bd76ce9604823cc7f90f9b7ef4cd58b5f90ee0d8ac0c38ef24df4a74a59232a",
+    ".agents/skills/lts-delegation/SKILL.md": "4924827e49ca70247283fbd74ce428140308cda234b8d922a77b486a7d055051",
+}
 BEFORE_MCP_CORE = {
     ".agents/skills/lts-research/SKILL.md": "3d0ba9fb131c9f7ac8969b4d12c4e76ee33e29548474a16cdcb4ab615d61311f",
     ".agents/skills/lts-install/SKILL.md": "53851f193b3eb3f304ab8f4da122cefe3a23cf23bf40a55c0bdfaaa8b5ff3fbb",
@@ -280,7 +284,7 @@ def migration_plan(source, changes):
             name in table and before == table[name] for table in (
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,
-                BEFORE_AGENT_DISCOVERY,
+                BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,
                 BEFORE_SHARED_BUDGET,
                 BEFORE_VERDICT_FOLLOWUP, GUIDED,
                 BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,

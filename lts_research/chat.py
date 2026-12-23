@@ -7,7 +7,7 @@ import sys
 from time import time
 
 from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
-from . import agent_models, desk_checks, desk_observer
+from . import agent_models, desk_checks, desk_observer, desk_skills
 from .desk_history import statistics
 from .config import check, fields, parse
 from .ledger import canonical
@@ -39,11 +39,14 @@ def commands(groups):
     screen.add_argument("target")
     screen.add_argument("--revision", required=True)
     screen.add_argument("--verify", action="store_true")
+    actions.add_parser("skills", help="list local and bundled MCP skill choices without loading services")
     plan = actions.add_parser("plan")
     plan.add_argument("route", choices=DESK)
     plan.add_argument("kind")
     plan.add_argument("target")
     plan.add_argument("--skill", choices=desk_observer.METHODS)
+    plan.add_argument("--fit", nargs="+", choices=desk_skills.OPTIONAL,
+                      help="optional methods judged suitable by the lead for this specific problem")
     for name in ("empty", "reflect", "record", "close", "outcome"):
         cmd = actions.add_parser(name)
         cmd.add_argument("round")
@@ -306,6 +309,8 @@ def execute(args):
                     dossier=find(root, access, args.target))
     if args.action == "models":
         return agent_models.command(root, team, args.check)
+    if args.action == "skills":
+        return dict(skills=desk_skills.catalogue())
     if args.action == "status":
         state = journey.route(root)
         registered = native.connected(root, native.files_for(team))
@@ -321,10 +326,11 @@ def execute(args):
         report = desk_observer.breakdown(desk_observer.observed(data), data.get("empty", []))
         report["observerModel"] = data.get("observerModel")
         return {k: report[k] for k in ("total", "route", "roles", "skills", "models", "observerModel", "mcp",
-                                       "byRouteAndKind") if k in report}
+                                       "byRouteAndKind", "skillCombinations") if k in report}
     if args.action == "plan":
         try:
-            return desk_observer.plan(root, access, args.route, args.kind, args.target, args.skill)
+            return desk_observer.plan(root, access, args.route, args.kind, args.target, args.skill,
+                                      getattr(args, "fit", None))
         except shared.SAFE:
             return dict(warning="Observer unavailable. Keep the original task.")
     if args.action == "recall":

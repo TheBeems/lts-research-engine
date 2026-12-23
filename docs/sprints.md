@@ -32,6 +32,7 @@ The [Vault continuity follow-up](vault-continuity.md) joins the private archive,
 | 11X | [Native MCP core](decisions/0027-mcp-core.md) | On-demand tools and skills, bounded refresh, shared lessons, private outcome counts |
 | 11Y | [Native desk checks](decisions/0028-desk-checks.md) | Pinned ancestry, authorized mixes, corrected review, specialist and usage evidence |
 | 11Z | [Desk evidence](decisions/0029-desk-evidence.md) | Exact batch paths, missing checks and confirmed counterexamples in private history |
+| 11AA | [Skill selection and evidence](decisions/0030-skill-selection.md) | Multi-method records, descriptive combinations and bounded optional tests |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 
