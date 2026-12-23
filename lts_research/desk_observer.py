@@ -36,6 +36,11 @@ MCP = {
 }
 
 
+def is_statement(item):
+    return (item["route"] == "formalize" or item.get("kind") in ("formalize", "unformalized")
+            or item.get("observation", {}).get("contribution") == "statement")
+
+
 def validate_overlap(item):
     obs = item.get("observation", {})
     if "overlap" not in obs:
@@ -44,8 +49,7 @@ def validate_overlap(item):
     fields(hit, ("kind", "path"), ("pr", "head"))
     target = item["target"]
     path = hit["path"]
-    statement = (item["route"] == "formalize" or item["kind"] in ("formalize", "unformalized")
-                 or obs.get("contribution") == "statement")
+    statement = is_statement(item)
     check(path == ("statements/" if statement else "proofs/")+target+".lean"
           or (not statement and obs.get("contribution") == "reduction"
               and re.fullmatch("reductions/"+re.escape(target)+r"\.R[1-9][0-9]*\.lean", path)),

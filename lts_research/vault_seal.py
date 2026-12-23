@@ -48,16 +48,19 @@ def seal(root, access, path, body, metadata):
               and blob_id(source.blob(tree[code])) == tree[code]
               and digest(source.blob(tree[code])) == prev["sha256"], "Reconcile historical artifact.")
         if prev["sha256"] == meta["sha256"]:
-            prev.pop("supersedes", None)
-            check(prev == meta, "Review revision changed.")
-            return dict(verify(source, path, body, meta["revision"]), merge=base, unchanged=True)
+            if "supersedes" in prev:
+                meta["supersedes"] = prev["supersedes"]
+            if prev == meta:
+                return dict(verify(source, path, body, meta["revision"]), merge=base, unchanged=True)
+            check(dict(prev, revision=meta["revision"]) == meta, "Unexpected review metadata.")
+        else:
+            meta["supersedes"] = prev["sha256"]
         if prev["status"] == "historical":
             from .vault_events import github
             earlier = prev["submission"]
             live = github(earlier["pr"])
             check(live["github"] == "open" and live["path"] == path and live["head"] == earlier["head"]
                   and live["blob"] == tree[code], "Reconcile the earlier PR before a correction.")
-        meta["supersedes"] = prev["sha256"]
     files = {code: body, record: canonical(meta)+b"\n"}
     for index in ("contributions/README.md", "solutions/README.md"):
         raw = source.blob(tree[index])
@@ -86,6 +89,7 @@ def verify(source, path, body, revision):
 def require_record(root, cfg, access, item):
     """The native postflight also checks the public PR and the archived candidate."""
     from .vault_events import github
+    from .desk_observer import is_statement
     from .verification import UPSTREAM
     m = re.search(r"https://github\.com/"+re.escape(UPSTREAM)+r"/pull/([1-9]\d*)\b", item["receipt"])
     check(m and access["network"] and access["providers"].get("github-evidence") == "eligible",
@@ -95,7 +99,7 @@ def require_record(root, cfg, access, item):
     check(raw and digest(raw) in work.get("review", "").lower(), "Include independent review of the exact bytes.")
     pr = github(int(m[1]))
     target = re.escape(item["target"])
-    expected = ("statements/"+target if item["route"] == "formalize" else
+    expected = ("statements/"+target if is_statement(item) else
                 f"(?:proofs/{target}|reductions/{target}\\.R[1-9][0-9]*)")
     check(re.fullmatch(expected+r"\.lean", pr["path"]) and pr["blob"] == blob_id(raw)
           and pr["head"] in item["receipt"], "Wrong public target, head or bytes.")

@@ -134,8 +134,12 @@ def capture(root, cfg, source, numbers=None, read=github, listing=None):
             meta = records.get("evidence/"+path[:-5]+"/archive.json")
             if not meta or tree.get(code) != live["blob"]:
                 old = previous.get(pr)
-                check(not meta and old and old["head"] == live["head"] and old["path"] == path and old.get("blob") == live["blob"],
+                check(old and old["head"] == live["head"] and old["path"] == path
+                      and old.get("blob") == live["blob"],
                       f"PR {pr} requires a fresh exact private review and file.")
+                if meta:
+                    check(code in tree and digest(source.blob(tree[code])) == parse(meta)["sha256"],
+                          "Private file hash differs.")
                 checksum = old["sha256"]
             else:
                 checksum = parse(meta)["sha256"]

@@ -92,6 +92,51 @@ class Continuity(TestCase):
             with self.assertRaises(ConfigError):
                 vault_seal.verify(self.src, self.path, raw, rev)
 
+    def test_reapprove_same_bytes_on_new_revision_then_retry(self):
+        from unittest.mock import patch
+        prior = vault_seal.approved(self.path, self.raw, self.meta)
+        prior["supersedes"] = "b"*64
+        record = "evidence/proofs/oeis-a123456/archive.json"
+        self.src.add(MAIN, "contributions/"+self.path, self.raw)
+        self.src.add(MAIN, record, canonical(prior))
+        for index in ("contributions/README.md", "solutions/README.md"):
+            self.src.add(MAIN, index, b"index")
+
+        def publish(source, branch, base, files, title):
+            for path, data in files.items():
+                source.add(branch, path, data)
+            return dict(pr=3, merge=base)
+
+        fresh = dict(self.meta, revision="6"*40)
+        with patch.object(shared, "remote", return_value=self.src), patch.object(
+                vault_seal, "publish", side_effect=publish) as send:
+            self.assertTrue(vault_seal.seal(self.root, P, self.path, self.raw, fresh)["archiveVerified"])
+            self.assertTrue(vault_seal.seal(self.root, P, self.path, self.raw, fresh)["unchanged"])
+            send.assert_called_once()
+        saved = parse(self.src.blob(self.src.tree(self.src.head(MAIN))[record]))
+        self.assertEqual(saved, dict(prior, revision="6"*40))
+        with self.assertRaises(ConfigError):
+            vault_seal.verify(self.src, self.path, self.raw, self.meta["revision"])
+
+    def test_next_statement_receipt_checks_kind_or_observation(self):
+        from unittest.mock import patch
+        path = "statements/oeis-a123456.lean"
+        raw = b"theorem main : Prop := by sorry\n"
+        meta = vault_seal.approved(path, raw, dict(self.meta, path=path, sha256=digest(raw)))
+        self.src.add(MAIN, "contributions/"+path, raw)
+        self.src.add(MAIN, "evidence/statements/oeis-a123456/archive.json", canonical(meta))
+        item = dict(receipt="https://github.com/lefttosolve2/open-math-agents/pull/87 head "+"8"*40,
+                    target="oeis-a123456", route="next", revision="5"*40,
+                    report=dict(work=dict(candidate=raw.decode(), review="Approved "+digest(raw))))
+        live = dict(head="8"*40, blob=blob_id(raw), path=path)
+        with patch.object(shared, "remote", return_value=self.src), patch.object(vault_events, "github", return_value=live):
+            for extra in (dict(kind="formalize"), dict(kind="unformalized"),
+                          dict(observation={"contribution": "statement"})):
+                receipt = vault_seal.require_record(self.root, self.cfg, P, dict(item, **extra))
+                self.assertTrue(receipt["archiveVerified"])
+            with self.assertRaises(ConfigError):
+                vault_seal.require_record(self.root, self.cfg, P, dict(item, kind="proof"))
+
     def test_only_one_first_statement_placeholder(self):
         path = "statements/a-new-statement.lean"
         for body in (b"theorem main : Prop := by sorry\n", b"theorem main : True := by sorry\nsorry"):
@@ -154,5 +199,18 @@ class Continuity(TestCase):
         read = lambda pr: {k: self.event[k] for k in ("pr", "path", "head", "merge", "github", "blob")}
         update = vault_events.capture(self.root, self.cfg, self.src, [321], read)
         self.assertEqual(parse(next(iter(update.values())))["observed"]["credit"], "awarded")
+        newer = self.raw + b" -- correction"
+        self.src.add(MAIN, "contributions/"+self.path, newer)
+        with closing(shared.cache(self.root, self.cfg, write=True)) as db, db:
+            data = canonical(dict(self.meta, sha256=digest(newer), status="reviewed"))
+            db.execute("UPDATE records SET data=?,sha=? WHERE path=?",
+                       (data, blob_id(data), "evidence/proofs/oeis-a123456/archive.json"))
+        historical = vault_events.capture(self.root, self.cfg, self.src, [321], read)
+        restored = parse(next(iter(historical.values())))
+        self.assertEqual(restored["sha256"], digest(self.raw))
+        self.assertEqual(restored["observed"]["credit"], "awarded")
+        for change in (dict(head="e"*40), dict(path="proofs/other.lean")):
+            with self.assertRaises(ConfigError):
+                vault_events.capture(self.root, self.cfg, self.src, [321], lambda pr: dict(read(pr), **change))
         with self.assertRaises(ConfigError):
             vault_events.capture(self.root, self.cfg, self.src, [321], lambda pr: dict(read(pr), blob="f"*40))
