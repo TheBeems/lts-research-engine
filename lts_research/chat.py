@@ -1,0 +1,335 @@
+"""Local bookkeeping for a Codex-led desk round. No desk client, model or scheduler."""
+from contextlib import closing
+from pathlib import Path
+import re
+import sqlite3
+import sys
+from time import time
+
+from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
+from . import agent_models, desk_checks, desk_observer
+from .desk_history import statistics
+from .config import check, fields, parse
+from .ledger import canonical
+from .store import Store
+
+DESK = {"next": [], "level-warmup": ["--level", "warmup"],
+        **{k: ["--kind", k] for k in ("step", "formalize", "open", "warmup")}}
+NO_VERDICT = ("checker_fault", "infrastructure", "awaiting-run")
+OUTCOMES = ("pending", "accepted", "rejected", "merged", *NO_VERDICT)
+COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "tokens", "stage", "reason")
+
+
+def commands(groups):
+    actions = groups.add_parser("chat", help="native Codex round records").add_subparsers(dest="action", required=True)
+    actions.add_parser("status")
+    models = actions.add_parser("models", help="native launch arguments or local host verification")
+    models.add_argument("--check", nargs=3, action="append", metavar=("ROLE", "THREAD", "SINCE"))
+    actions.add_parser("summary").add_argument("round")
+    recall = actions.add_parser("recall")
+    recall.add_argument("target")
+    recall.add_argument("--full", action="store_true", help="include historical text, even superseded candidates")
+    actions.add_parser("overlap", help="compare exact paths in a public PR shortlist from stdin").add_argument("path")
+    route = actions.add_parser("route", help="suggest one of the explicitly permitted desk routes")
+    route.add_argument("round")
+    route.add_argument("--allow", nargs="+", choices=DESK, required=True)
+    screen = actions.add_parser("screen", help="prepare a pinned ancestor query or check its response on stdin")
+    screen.add_argument("round")
+    screen.add_argument("route", choices=DESK)
+    screen.add_argument("target")
+    screen.add_argument("--revision", required=True)
+    screen.add_argument("--verify", action="store_true")
+    plan = actions.add_parser("plan")
+    plan.add_argument("route", choices=DESK)
+    plan.add_argument("kind")
+    plan.add_argument("target")
+    plan.add_argument("--skill", choices=desk_observer.METHODS)
+    for name in ("empty", "reflect", "record", "close", "outcome"):
+        cmd = actions.add_parser(name)
+        cmd.add_argument("round")
+        if name == "reflect":
+            cmd.add_argument("--observer", nargs=2, metavar=("THREAD", "SINCE"))
+            continue
+        if name == "empty":
+            cmd.add_argument("route", choices=DESK)
+            cmd.add_argument("--seconds", type=int, required=True)
+        elif name == "close":
+            cmd.add_argument("--archive", action="store_true")
+        else:
+            cmd.add_argument("number", type=int)
+            if name == "record":
+                cmd.add_argument("--measure-from", type=int, metavar="MS")
+            if name == "outcome":
+                cmd.add_argument("verdict", choices=OUTCOMES)
+                cmd.add_argument("evidence")
+                cmd.add_argument("--lean", choices=("passed", "failed"))
+                cmd.add_argument("--credit", choices=("awarded", "denied"))
+                cmd.add_argument("--points", type=int)
+
+
+def validate_wait(wait):
+    fields(wait, ("route", "seconds"))
+    check(wait["route"] in DESK and type(wait["seconds"]) is int and
+          0 <= wait["seconds"] <= 31536000, "Invalid empty request.")
+
+
+def validate(item):
+    fields(item, COLUMNS, ("report", "revision", "receipt", "observation"))
+    if "observation" in item:
+        desk_observer.validate(item["observation"])
+    for key in ("route", "kind", "target", "source", "topic", "stage", "reason"):
+        value = research_notes.safe(item[key])
+        check(len(value) <= 200 and value.isprintable(), "Use short printable fields.")
+    check(item["route"] in DESK and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", item["target"]),
+          "Use a desk route and bare problem ID.")
+    desk_observer.validate_overlap(item)
+    check(item["lemma"] is None or type(item["lemma"]) is bool, "Invalid lemma signal.")
+    check(type(item["seconds"]) is int and 0 <= item["seconds"] <= 31536000, "Invalid duration.")
+    tokens = item["tokens"]
+    check(tokens is None or type(tokens) is int and tokens >= 0, "Unknown usage must be null.")
+    if item["stage"] == "skip":
+        check(set(item)-{"observation"} == set(COLUMNS) and "reviewedSha256" not in item.get("observation", {}),
+              "A skip only needs a reason.")
+        return
+    check(item["stage"] in (*research_notes.STAGES, "submitted"), "Unknown stage.")
+    check(re.fullmatch("[0-9a-f]{40}", item["revision"]), "Pin the upstream revision.")
+    if item["stage"] == "submitted":
+        check(len(research_notes.safe(item["receipt"])) <= 300, "Invalid receipt.")
+    else:
+        check("receipt" not in item, "Unexpected receipt.")
+    fields(item["report"], ("summary", "work"), ("counterexample",))
+    if "counterexample" in item["report"]:
+        check(item["report"]["counterexample"] is not None and item["route"] != "formalize",
+              "Expected a reviewed counterexample.")
+    # Validate the sanitized attachment even for local-only rounds.
+    attachment({}, item)
+    if "observation" in item:
+        desk_observer.check_review(item)
+
+
+def attachment(row, item):
+    report = item["report"]
+    stage = "pending" if item["stage"] == "submitted" else item["stage"]
+    return research_notes.build(dict(row, target=row.get("target", item["target"])), report["work"],
+                                report["summary"], stage, item["topic"], counterexample=report.get("counterexample"))
+
+
+def bundle(key, data, details):
+    """One private proposal, with a separate searchable record for every substantive attempt."""
+    rows, selection = [], []
+    items = data["items"]
+    for index, item in enumerate(items, 1):
+        validate({k: v for k, v in item.items() if k not in ("end", "observed")})
+        entry = {k: item[k] for k in COLUMNS}
+        if "receipt" in item:
+            entry["receipt"] = item["receipt"]
+        if "snapshot" in data:
+            entry["observed"] = bool(data["snapshot"]["diary"]) and item["observed"]
+            if details and entry["observed"] and "observation" in item:
+                entry["observation"] = item["observation"]
+        selection.append(entry)
+        if item["stage"] == "skip":
+            continue
+        target = ("statements/" if item["route"] == "formalize" else "") + item["target"]
+        state = dict(id=f"chat/{key}/{index}", start=item["end"]-item["seconds"], end=item["end"],
+                     mode="chat", strategy=item["route"], target=target, revision=item["revision"])
+        summary = item["report"]["summary"]
+        if details and "counterexample" in item["report"]:
+            entry["counterexample"] = item["report"]["counterexample"]
+        hints = dict(method=summary["approach"], outcome=summary["finding"], failure=summary["gap"],
+                     next=summary["next"], lemmas=[summary["lemmas"]])
+        row = shared.checkpoint(state, hints, item["tokens"])
+        if details:
+            row["research"] = attachment(row, item)
+        entry["record"] = row["id"]
+        rows.append(row)
+    total = sum(i["tokens"] for i in items) if all(i["tokens"] is not None for i in items) else None
+    snapshot = data.get("snapshot", {})
+    end = items[-1]["end"] if items else snapshot["end"]
+    start = min((i["end"]-i["seconds"] for i in items), default=end)
+    state = dict(id="chat/"+key, start=start, end=end,
+                 mode="chat", strategy="desk", target="discovery", revision=None)
+    result = shared.checkpoint(state, None, total)
+    if details and snapshot.get("diary"):
+        result.update(observerDiary=snapshot["diary"], empty=data.get("empty", []), outcomes=snapshot["outcomes"])
+        if "observerModel" in data:
+            agent_models.validate(data["observerModel"])
+            result["observerModel"] = data["observerModel"]
+    return dict(result, outcome=f"{len(items)} desk assignments, {len(rows)} attempts",
+                selection=selection, attempts=rows)
+
+
+def archive(root, cfg, access, row):
+    source = shared.remote(cfg, access)
+    key = row["id"]
+    with closing(sqlite3.connect(project.local(root, "vault/sessions.sqlite"))) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS research_sessions(id TEXT PRIMARY KEY, data BLOB)")
+        db.execute("CREATE TABLE IF NOT EXISTS archive_queue(id TEXT PRIMARY KEY, repo INTEGER, "
+                   "record BLOB, receipt BLOB)")
+        raw = canonical(row)
+        db.execute("INSERT OR IGNORE INTO archive_queue VALUES(?,?,?,NULL)", (key, cfg["id"], raw))
+        check(db.execute("SELECT repo, record FROM archive_queue WHERE id=?", (key,)).fetchone()
+              == (cfg["id"], raw), "Conflicting private checkpoint.")
+    return archive_cli.pending(root, cfg, source, key, merge=bool(cfg.get("autoMerge")))
+
+
+@campaign.exclusive
+def update(root, args, access, team=None):
+    onboarding.require_closed(root)
+    campaign.require_owner(root)
+    key = args.round
+    check(re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", key), "Use YYYYMMDD-suffix.")
+    check(access["storage"] == "vault", "Private storage disabled.")
+    name = f"vault/chat/{key}.json"
+    path = project.local(root, name)
+    cfg = shared.config(root)
+    observing = access["learning"] != "off"
+    path.parent.mkdir(exist_ok=True, mode=0o700)
+    data = parse(path.read_bytes()) if path.exists() else dict(items=[], outcomes={}, closed=False, binding=cfg)
+    items = data["items"]
+    result = dict(round=key)
+    if args.action == "empty":
+        check(observing and not data["closed"], "Observer disabled or round closed.")
+        wait = dict(route=args.route, seconds=args.seconds)
+        validate_wait(wait)
+        data.setdefault("empty", []).append(wait)
+    elif args.action == "reflect":
+        check(observing and not data["closed"], "Observer disabled or round closed.")
+        reflection = parse(sys.stdin.buffer.read(4096))
+        fields(reflection, ("worked", "loss", "next", "open"))
+        for text in reflection.values():
+            check(len(research_notes.safe(text)) <= 180 and text.isprintable(), "Use short private notes.")
+        data["reflection"] = reflection
+        ref = getattr(args, "observer", None)
+        references = {"observer": dict(id=ref[0], since=int(ref[1]))} if ref else {}
+        result.update(agent_models.capture(root, team, ["observer"], references))
+        data["observerModel"] = result["models"]["observer"]
+    elif args.action == "record":
+        raw = sys.stdin.buffer.read(256001)
+        check(len(raw) <= 256000, "Record too large.")
+        item = parse(raw)
+        references = item.pop("threads", {}) if isinstance(item, dict) else {}
+        validate(item)
+        if cfg and item["stage"] == "submitted" and getattr(args, "native", False):
+            from .vault_seal import require_record
+            require_record(root, cfg, access, item)
+        check(not data["closed"] and args.number == len(items)+1, "Closed round or out-of-order record.")
+        start = getattr(args, "measure_from", None)
+        if start is not None:
+            check(observing and "lead" in item.get("observation", {}).get("roles", {}),
+                  "Measurement needs an observed lead.")
+        if not observing:
+            item.pop("observation", None)
+        elif "observation" in item:
+            roles = item["observation"]["roles"]
+            fields(references, (), set(roles)-{"lead"})
+            check(all("runtime" not in turn for turn in roles.values()), "Use host thread references.")
+            result.update(agent_models.capture(root, team, roles, references))
+            for role, turn in roles.items():
+                turn["runtime"] = result["models"][role]
+            if start is not None:
+                result["tokens"] = agent_models.measure(item, references, start)
+        items.append(dict(item, end=int(time()), observed=observing))
+    elif args.action == "outcome":
+        check(0 < args.number <= len(items) and items[args.number-1]["stage"] == "submitted",
+              "Expected a submitted attempt.")
+        check(len(research_notes.safe(args.evidence)) <= 300, "Expected a short official reference.")
+        official = data["outcomes"].setdefault(str(args.number), {})
+        if args.verdict in NO_VERDICT:
+            check(not any(getattr(args, k, None) is not None for k in ("lean", "credit", "points")),
+                  "A missing check or checker fault establishes no Lean result or award.")
+            check(official.get("verdict") not in ("merged", "accepted", "rejected"),
+                  "Keep the recorded verdict. Investigate conflicting evidence separately.")
+            official.pop("lean", None)
+        official.update(verdict=args.verdict, evidence=args.evidence)
+        if observing and items[args.number-1]["observed"]:
+            for field in ("lean", "credit", "points"):
+                value = getattr(args, field, None)
+                if value is not None:
+                    check(field != "points" or value >= 0, "Invalid points.")
+                    official[field] = value
+    else:
+        check(items or data.get("empty"), "No desk activity recorded.")
+        if args.archive:
+            check(cfg and cfg["autoPR"] and cfg == data["binding"], "Automatic private archive unavailable.")
+        if not data["closed"]:
+            outcomes = {n: v for n, v in data["outcomes"].items() if items[int(n)-1]["observed"]}
+            data["snapshot"] = dict(end=int(time()), outcomes=outcomes if observing else {},
+                                    diary=desk_observer.diary(key, data) if observing else "")
+        data["closed"] = True
+    journey.write(root, name, data)
+    if observing:
+        try:
+            if args.action == "record" and item.get("observation"):
+                result["measurement"] = desk_observer.record(root, access, key, args.number, item)
+            diary = desk_observer.diary(key, data)
+            if diary:
+                project.local(root, f"vault/chat/{key}.md").write_bytes(diary.encode())
+        except shared.SAFE:
+            result["warning"] = "Observer unavailable. Research record saved."
+    result.update(assignments=len(items), closed=data["closed"])
+    if args.action == "close" and args.archive:
+        row = bundle(key, data, bool(cfg.get("researchNotes")))
+        result["archive"] = archive(root, cfg, access, row)
+    if (getattr(args, "native", False) and cfg and cfg.get("autoMerge") and cfg.get("researchNotes")
+            and data["closed"] and data["binding"] == cfg and
+            (args.action == "outcome" or args.action == "close" and args.archive)):
+        from . import vault_events
+        from .verification import UPSTREAM
+        selected = items if args.action == "close" else [items[args.number-1]]
+        numbers = [int(m[1]) for i in selected if (m := re.search(
+            r"https://github\.com/"+re.escape(UPSTREAM)+r"/pull/([1-9]\d*)\b", i.get("receipt", "")))]
+        if numbers:
+            result["followup"] = vault_events.reconcile(root, cfg, shared.remote(cfg, access), numbers)
+    return result
+
+
+def execute(args):
+    if args.action == "overlap":
+        from .screen import overlap
+        raw = sys.stdin.buffer.read(2000001)
+        check(len(raw) <= 2000000, "Split the PR shortlist.")
+        return overlap(args.path, parse(raw))
+    root = project.project_root(args.project or Path.cwd())
+    with Store(project.settings(root), readonly=True) as db:
+        run = db.bind({})
+        team = db.get("team", run["teamId"])["settings"]
+    access = run["permissions"]
+    if args.action in ("screen", "route"):
+        data = desk_checks.history(root, access, args.round)
+        if args.action == "route":
+            return desk_checks.recommend(data, args.allow)
+        raw = sys.stdin.buffer.read(65537) if args.verify else None
+        from .dossier import find
+        return dict(desk_checks.screen(data, args.route, args.target, args.revision,
+                                  b"" if raw and len(raw) > 65536 else raw),
+                    dossier=find(root, access, args.target))
+    if args.action == "models":
+        return agent_models.command(root, team, args.check)
+    if args.action == "status":
+        state = journey.route(root)
+        registered = native.connected(root, native.files_for(team))
+        return dict(state, workflow="codex-chat", mcpRegistered=registered, learning=access["learning"],
+                    policy=onboarding.policy(root), team=team, access=access["providers"],
+                    limit=run["team"]["effectiveLimit"], storage=access["storage"], network=access["network"],
+                    statementApproval=preferences.statement_approval(root, run, journey.receipt(root)),
+                    desk={k: ["tools/oma.sh", "next", *v] for k, v in DESK.items()})
+    if args.action == "summary":
+        check(access["learning"] != "off" and access["storage"] == "vault", "Observer unavailable.")
+        check(re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", args.round), "Use YYYYMMDD-suffix.")
+        data = parse(project.local(root, f"vault/chat/{args.round}.json").read_bytes())
+        report = desk_observer.breakdown(desk_observer.observed(data), data.get("empty", []))
+        report["observerModel"] = data.get("observerModel")
+        return {k: report[k] for k in ("total", "route", "roles", "skills", "models", "observerModel", "mcp",
+                                       "byRouteAndKind") if k in report}
+    if args.action == "plan":
+        try:
+            return desk_observer.plan(root, access, args.route, args.kind, args.target, args.skill)
+        except shared.SAFE:
+            return dict(warning="Observer unavailable. Keep the original task.")
+    if args.action == "recall":
+        from .dossier import find
+        return dict(dossier=find(root, access, args.target),
+                    notes=research_notes.recall(root, access, args.target, full=args.full))
+    args.native = True
+    return update(root, args, access, team)

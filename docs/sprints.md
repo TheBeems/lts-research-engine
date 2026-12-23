@@ -2,6 +2,8 @@
 
 ## Sprint 11 · Agent-led onboarding
 
+The [Vault continuity follow-up](vault-continuity.md) joins the private archive, recall and verified contribution work in 11P, 11T and 11Z.
+
 | Sprint | Delivered scope | Verification boundary |
 |---|---|---|
 | 11A | Project routing, installation Vault offer and receipt | Local |
@@ -17,6 +19,19 @@
 | 11K | [Automatic choice](decisions/0014-automatic-choice.md) between proof work and first statements | Synthetic sources, metered turns and submission receipts |
 | 11L | [Problem-specific PR screening](decisions/0015-problem-screening.md) for discovery and delivery | Synthetic GitHub, Wiki and desk evidence |
 | 11M | [Timed research](decisions/0016-timed-research.md) with problem-specific refresh, rolling selection and independent delivery | Synthetic five-role research, service failures and individual receipts |
+| 11N | [Continuity and verdict follow-up](decisions/0017-verdict-followup.md) for periodic work | Synthetic interruption, PR artifacts and site receipts |
+| 11O | [Shared round controls](decisions/0018-shared-round.md), recent target exclusions and selective review | Synthetic periodic work, gross limits, restart and timing boundaries |
+| 11P | [Verified private round merges](decisions/0019-round-merges.md) with cache reconciliation | Synthetic conflicts, lost replies and explicit index recovery |
+| 11Q | [Agent-led discovery and private learning](decisions/0020-agent-discovery.md) | Simulated leads, source failures, timed campaigns and approval |
+| 11R | [Private observer and opt-in instruction trials](decisions/0021-private-observer.md) | Synthetic journal, advice, adoption and rollback. Live gains unknown |
+| 11S | [Quick Wins feasibility, Wiki coverage and closeout](decisions/0022-quick-wins.md) | Synthetic desk, automatic delivery, observer grouping and deadline tests. Live yield unknown |
+| 11T | [Reusable private research reports](decisions/0023-research-notes.md) | Synthetic round trip, recovery, scoped recall and method counts. Scientific impact unknown |
+| 11U | [Native chat and official desk](decisions/0024-native-chat.md) | Visible roles, official allocation and private closeout |
+| 11V | [Desk observer](decisions/0025-desk-observer.md) | Validated history, role and skill outcomes, diary and matched trials. Live impact unknown |
+| 11W | [Native agent model verification](decisions/0026-agent-models.md) | Explicit handoffs, role-bound checks, mismatch reporting and per-model observation |
+| 11X | [Native MCP core](decisions/0027-mcp-core.md) | On-demand tools and skills, bounded refresh, shared lessons, private outcome counts |
+| 11Y | [Native desk checks](decisions/0028-desk-checks.md) | Pinned ancestry, authorized mixes, corrected review, specialist and usage evidence |
+| 11Z | [Desk evidence](decisions/0029-desk-evidence.md) | Exact batch paths, missing checks and confirmed counterexamples in private history |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
 

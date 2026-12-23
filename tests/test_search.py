@@ -132,6 +132,15 @@ class SearchTests(unittest.TestCase):
                              s.call(op, commands[i][1]["arguments"]))
         self.assertTrue(all("error" in r for r in replies[4:]))
 
+    def test_hawktalk_grant_points_to_native_search_without_subprocess(self):
+        from lts_research.cli import parser
+        from lts_research.search_cli import execute
+        args = parser().parse_args(["--config-dir", str(self.home), "catalogue", "search", "unused", "test",
+                                    "--profile", "deep-research", "--role", "scout", "--provider", "hawktalk"])
+        with patch("subprocess.Popen", side_effect=AssertionError), patch("socket.socket", side_effect=AssertionError):
+            with self.assertRaisesRegex(ConfigError, "lts_find_problems"):
+                execute(args)
+
     def test_disabled_provider_never_starts(self):
         from lts_research.cli import parser
         from lts_research.search_cli import execute

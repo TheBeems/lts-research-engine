@@ -1,0 +1,155 @@
+"""Read-only GitHub transport brokered by the active Dot coordinator."""
+from pathlib import Path
+from threading import Lock
+from time import monotonic, sleep
+import json
+import re
+from urllib.parse import parse_qsl, urlencode, urlsplit
+from uuid import uuid4
+
+from .config import ConfigError, check, fields, parse
+from .github_backoff import RateLimited
+from .inventory_cache import identity
+from .public_github import PublicGitHub
+from .screen import sha
+from .verification import UPSTREAM, positive
+
+API = "https://api.github.com/"
+RAW = "https://raw.githubusercontent.com/"
+REPOS = (UPSTREAM, "google-deepmind/formal-conjectures", "oeis/oeisdata")
+LIMIT = 64_000_000
+
+
+def approved(url):
+    """Only bounded public reads needed by preparation; never expand a response URL."""
+    p = urlsplit(url)
+    if p.scheme != "https" or p.fragment or "%" in p.netloc or "\\" in p.path:
+        return False
+    repos = "(?:" + "|".join(map(re.escape, REPOS)) + ")"
+    if p.netloc == "raw.githubusercontent.com":
+        return ".." not in p.path and not p.query and bool(re.fullmatch(
+            rf"/{repos}/[0-9a-f]{{40}}/[A-Za-z0-9_./-]+", p.path))
+    if p.netloc != "api.github.com":
+        return False
+    params = dict(parse_qsl(p.query, keep_blank_values=True))
+    if p.path == "/search/issues":
+        q = params.pop("q", "")
+        return (bool(re.fullmatch(r'repo:lefttosolve2/open-math-agents is:pr in:title,body,comments "[a-zA-Z0-9_.-]{1,200}"', q))
+                and set(params) <= {"per_page", "page", "sort", "order"})
+    # The exact API grammar rejects traversal; compare needs a literal SHA...SHA.
+    return bool(re.fullmatch(
+        rf"/repos/{re.escape(UPSTREAM)}/(?:git/(?:refs?/heads/main|(?:commits|trees|blobs)/[0-9a-f]{{40}})"
+        r"|compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40}|pulls/\d+(?:/(?:files|reviews|comments))?"
+        r"|issues/\d+/comments)", p.path)) and set(params) <= {"recursive", "per_page", "page"}
+
+
+class Mailbox:
+    """One request at a time; the coordinator handles only allowlisted public URLs."""
+
+    def __init__(self, directory, *, timeout=75):
+        self.directory = directory
+        self.timeout = timeout
+        self.lock = Lock()
+        check(directory.is_dir() and not directory.is_symlink()
+              and not any(directory.iterdir()), "Start with an empty private connector mailbox.")
+
+    def read(self, url):
+        check(approved(url), "Unsupported Dot GitHub connector route.")
+        with self.lock:
+            key = uuid4().hex
+            request = self.directory / (key + ".request")
+            reply = self.directory / (key + ".reply")
+            staged = request.with_suffix(".tmp")
+            staged.write_text(json.dumps(dict(id=key, url=url)), encoding="utf-8")
+            staged.replace(request)
+            try:
+                deadline = monotonic() + self.timeout
+                while not reply.exists() and monotonic() < deadline:
+                    sleep(.05)
+                check(reply.is_file() and not reply.is_symlink()
+                      and reply.stat().st_size <= LIMIT, "Missing or oversized GitHub connector reply.")
+                row = parse(reply.read_bytes())
+                fields(row, ("id", "status"), ("body", "retryUntil"))
+                check(row["id"] == key, "Wrong GitHub connector reply ID.")
+                if row["status"] == "rate-limited":
+                    until = row.get("retryUntil", 0)
+                    check(type(until) in (float, int) and 0 <= until < 4e9, "Invalid retry deadline.")
+                    raise RateLimited(until)
+                check(row["status"] == "ok" and isinstance(row.get("body"), str),
+                      "GitHub connector read unavailable. Evidence remains unconfirmed.")
+                return row["body"]
+            finally:
+                request.unlink(missing_ok=True)
+                reply.unlink(missing_ok=True)
+
+
+def client(root, permissions, directory, *, use_git_cache=False):
+    github = PublicGitHub.for_project(permissions, root)
+    bridge = Mailbox(directory)
+
+    def get(path, *, repository=UPSTREAM):
+        # API redirects are handled by the platform's fixed app endpoint.
+        return bridge.read(API+f"repos/{repository}/"+path.replace("git/ref/", "git/refs/"))
+
+    def meta(method, verb, route, *args, source=False):
+        check(method == "--method" and verb == "GET", "Connector requires an explicit public GET.")
+        if source:
+            check(route == "-H" and len(args) == 2 and args[0] == "Accept: application/vnd.github.raw+json",
+                  "Invalid connector source arguments.")
+            route = args[1]
+            path = urlsplit(route)
+            m = re.fullmatch(r"repos/([^/]+/[^/]+)/contents/(.+)", path.path)
+            ref = dict(parse_qsl(path.query)).get("ref")
+            check(m and ref, "Expected a pinned connector source URL.")
+            return bridge.read(RAW+f"{m[1]}/{sha(ref)}/{m[2]}")
+        check(len(args) % 2 == 0, "Invalid connector parameters.")
+        values = []
+        for flag, value in zip(args[::2], args[1::2]):
+            check(flag in ("-f", "-F") and "=" in value, "Invalid connector parameter.")
+            values.append(tuple(value.split("=", 1)))
+        return parse(bridge.read(API+route+("?" + urlencode(values) if values else "")))
+
+    def rest_rows(numbers, _request, *, paths=False):
+        rows = []
+        for n in numbers:
+            check(positive(n), "Invalid PR number.")
+            row = github.read(f"pulls/{n}")
+            base, head = row["base"], row["head"]
+            check(row["number"] == n and base["repo"]["full_name"] == UPSTREAM
+                  and row["state"] in ("open", "closed") and type(row["merged"]) is bool
+                  and (not row["merged"] or row["state"] == "closed")
+                  and positive(row["changed_files"]), "Incomplete or foreign REST PR.")
+            rows.append(dict(identity(dict(number=n, state="MERGED" if row["merged"] else row["state"].upper(),
+                                           baseRefName=base["ref"], baseRefOid=sha(base["sha"]),
+                                           headRefOid=sha(head["sha"]))), changedFiles=row["changed_files"]))
+        return rows
+
+    # The connector returns the UTF-8 file through GitHub's raw route.
+    # Avoid the catalogue blob optimization, which uses an Accept header
+    # the connector does not expose.
+    latest = None
+    live_revision = github.revision
+
+    def revision():
+        nonlocal latest
+        latest = live_revision()
+        return latest
+
+    cache_filled = False
+
+    def tree(revision):
+        nonlocal cache_filled
+        github.authorize()
+        revision = sha(revision)
+        # Fetch only a live connector-pinned public revision and do so before
+        # asking the connector for any large Git tree. No fallback after refusal.
+        if use_git_cache and not cache_filled and revision == latest:
+            if not github.source_cache.pinned(revision):
+                github.remote(github.source_cache.sync, revision, exact=True, tree_only=True)
+            cache_filled = True
+        return github._tree(revision).copy()
+
+    github.revision = revision
+
+    github.get, github._metadata, github.scoped_details, github.tree = get, meta, rest_rows, tree
+    return github

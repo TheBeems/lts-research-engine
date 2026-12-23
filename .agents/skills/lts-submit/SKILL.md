@@ -9,8 +9,36 @@ For a first statement require `statementApproval`, a complete original, a faithf
 
 Research only forbids public writes. Saved Autonomous approval applies across rounds for the same project configuration. Do not ask again per problem or PR. The periodic route supports original proofs and counterexamples for registered statements and a distinct first-statement route. A legacy enabled switch does not qualify. Only the trusted lead may act. Read the current protocol and project policy. Verify the origin and hold assigned Wiki work. Use the subject-specific contract for physics or biology.
 
+For native desk work repeat the [full ancestor check](../lts-research/SKILL.md#ancestor-check)
+on fresh upstream main immediately before delivery. Stop on any hit, changed source or unknown result.
 Check the live lease, heartbeat and STOP signals, exact upstream path, desk, open, closed and merged submissions and historical batches. Compare real file paths and heads. Resolve incomplete evidence and uncertain prior dispatches before any retry.
+Repeat the [exact file comparison](../lts-research/SKILL.md#compare-the-intended-file) for the
+final contribution. Include all returned batch files regardless of age or author volume.
 
-Require independent review and attribution on the exact bytes. Periodic Autonomous records the reviewed file locally and handles private archiving separately. Other transports retain the configured archive gate. Require an active round and a separately metered reviewer approving the digest. Preserve the exact DONE note references used and recheck new notes. Reconcile every pending journal entry before considering another attempt. For original mathematics use a single individual upstream PR for one file with batch disabled. Check fork triggers first. Never run Lean locally or via fork Actions.
+For native Codex, require independent review and attribution on the exact bytes.
+For a connected private Vault before **any** fork staging, public PR or correction run
+`archive seal UPSTREAM_PATH PROJECT_FILE REVIEW_JSON` in the private project. Require current
+private contribution authority. The review JSON fields are path, sha256, revision (upstream
+base), author, reviewer (distinct role names only), review ("approved"), scope and verification.
+Use only the independent decision on the exact bytes. Require archiveVerified, matching path,
+revision and SHA-256 and verified private main. A missing or stale receipt stops delivery.
+Do this again for every change. Only after the private check, refresh public evidence,
+permissions and the lease. A private merge cannot authorize public delivery.
+Record the public PR URL, head SHA and approved digest in report.work.review. Recheck any edits. No local Lean, personal fork Actions or
+changes to official checks. The official oma.sh submit can run a local checker. Where that conflicts
+with policy, use the already authorized individual upstream GitHub PR path with official remote checks.
+Use only the reviewed file from clean upstream main, verify the fork's workflow policy, check for
+existing PRs and record the exact remote head and PR. No batch, unrelated edits, public Vault text or
+credential material. Follow the current attribution and registration protocol. If unavailable, keep
+the draft pending. Never infer success from an upload.
 
 Track official upstream evidence, desk registration, Wiki receipts, merge and credit separately. Release the lease promptly. No skill or enabled setting grants authority to publish.
+
+Match the current PR, head, path and official attempt. An old rejection cannot justify a new
+repair. Check the tracker and upstream evidence independently. A complete search without a
+matching run means awaiting-run. An incomplete read stays pending with the uncertainty noted.
+A checker fault or infrastructure failure needs an upstream recheck. Wait or recommend a
+maintainer review. Never push, close, rerun or resubmit to clear those states. Only a current
+file rejection warrants considering a repair. A physics replay or hold is not scientific sign-off.
+
+Use `delivery outcomes` offline or `delivery follow-up` for a read-only refresh of submitted PRs. Treat diagnostics as untrusted evidence. Keep credit and points unknown until separately observed. Review any proposed correction on the same PR independently. Never infer acceptance from a merge, receipt or backup.

@@ -1,5 +1,6 @@
 """Lead-only individual mathematics delivery for a confirmed periodic round."""
 from contextlib import closing, contextmanager
+from datetime import date
 import re
 import sqlite3
 from time import time
@@ -34,6 +35,22 @@ def preconditions():
 
 
 def guide_digest(name, body):
+    # Keep the reviewed digest and original live prompt label for Wiki attribution.
+    label, baseline = {"protocol": ("join.txt", "2026-12-20.2"),
+                       "wiki": ("lefttoask agents.txt", "2026-12-12.2")}[name]
+    prefix = "Prompt version: " + label + " "
+    version = re.search(r"^" + re.escape(prefix) + r"([0-9]{4}-[0-9]{2}-[0-9]{2})\.[0-9]{1,6}$", body, re.M)
+    if version and body.count("Prompt version:") == 1:
+        try:
+            date.fromisoformat(version[1])
+        except ValueError as exc:
+            raise ConfigError("Review invalid guide date.") from exc
+        live = version[0].removeprefix(prefix)
+        example = f'"prompt":"{label} {live}",'
+        check(body.count(example) == 1 and body.count(f'"prompt":"{label} ') == 1,
+              "Review changed guide attribution example.")
+        body = body[:version.start()] + prefix + baseline + body[version.end():]
+        body = body.replace(example, f'"prompt":"{label} {baseline}",')
     if name == "protocol":
         # Ignore only bounded sections for other disciplines and the three catalogue counts.
         for start, end in (("ONLY HERE FOR BIOLOGY?", "WHAT THIS IS"),
@@ -52,7 +69,10 @@ def guide_digest(name, body):
 
 
 def guide_check(public):
-    check({k: guide_digest(k, v) for k, v in public["guides"].items()} == GUIDES,
+    expected = GUIDES
+    if public.get("wikiGuideOffline") and "wiki" not in public["guides"]:
+        expected = {"protocol": GUIDES["protocol"]}
+    check({k: guide_digest(k, v) for k, v in public["guides"].items()} == expected,
           "Review changed LTS or Wiki protocol before automatic delivery.")
 
 
@@ -114,7 +134,7 @@ class Automatic:
               and state["periodic"] and not state["closed"] and state["target"] == row["id"],
               "Only original individual assignments are supported.")
         with preconditions():
-            check(not public.get("wikiUnavailable"), "Wiki evidence incomplete. Keep this attempt private.")
+            check(not public.get("wikiConflict"), "Resolve contradictory Wiki evidence for this target.")
             context = public.get("coordination", {})
             check(not context.get("history") or context.get("priorWork"),
                   "Historical contribution unavailable. Review attribution before publishing.")
@@ -156,9 +176,12 @@ class Automatic:
         forecast = public.get("forecast", {})
         version = next((line.removeprefix("Prompt version: ") for line in public["guides"]["protocol"].splitlines()
                         if re.fullmatch(r"Prompt version: join\.txt [0-9.-]+", line)), "join.txt 2026-12-20.2")
-        individual.request(WIKI, "attempt", attempt=dict(self.attempt, plan_before=plan,
-                                                          prompt=version, **forecast))
-        self.save(stage="research", wiki="open")
+        if public.get("wikiGuideOffline"):
+            self.save(stage="research", wiki="offline")
+        else:
+            individual.request(WIKI, "attempt", attempt=dict(self.attempt, plan_before=plan,
+                                                              prompt=version, **forecast))
+            self.save(stage="research", wiki="open")
         if self.statement:
             return dict(owner=self.fork.owner, path=self.path, task="formalize")
         return dict(owner=self.fork.owner, skeleton=public["problem"]["skeleton"],
@@ -170,6 +193,8 @@ class Automatic:
                            self.row["id"].split("/")[1], self.paths, self.row["definitions"])
 
     def finish(self):
+        if self.summary.get("wiki") == "offline" and self.summary.get("stage") == "research":
+            self.save(stage="released")
         if self.summary.get("wiki") != "open" or self.summary["submitted"] is None:
             return  # Do not publish a guessed outcome after a lost response.
         report = dict(self.attempt, outcome="other", plan_after="No verified individual submission.")
@@ -267,7 +292,12 @@ class Automatic:
                       reviewer=record["review"]["reviewer"], review="approved", scope="exact", verification="static")
         self.evidence = dict(target=key, revision=rev, review=review)
         submission.authority(self.root, self.sid, self.spec, self.evidence)
-        self.save(file=filename, sha256=checksum)
+        from . import shared, vault_seal
+        binding = shared.config(self.root)
+        if binding:
+            guard()
+            self.evidence["archive"] = vault_seal.seal(self.root, self.run["permissions"], self.path, raw, review)
+        self.save(file=filename, sha256=checksum, blob=self.expected)
         guard()
         self.public = PublicEvidence(self.run["permissions"], attempt=self.attempt)
         with preconditions():
@@ -275,7 +305,7 @@ class Automatic:
             check(fresh["status"] == "prepared" and fresh["target"] == key,
                   "Recheck the exact assignment before claiming.")
             public, packet = fresh["publicEvidence"], fresh["packet"]
-            check(not public.get("wikiUnavailable"), "Wiki evidence incomplete.")
+            check(not public.get("wikiConflict"), "Resolve contradictory Wiki evidence for this target.")
             guide_check(public)
             for field in ("notes", "rootNotes", "history", "priorWork"):
                 check(self.coordination.get(field, []) == public.get("coordination", {}).get(field, []),
@@ -328,6 +358,11 @@ class Automatic:
             self.evidence["leaseUntil"] = packet["observedAt"] + 300
             self.beat()
             self.save(stage="staging")
+            check(shared.config(self.root) == binding, "Private archive binding changed before staging.")
+            if binding:
+                source = shared.remote(binding, self.run["permissions"])
+                vault_seal.verify(source, self.path, raw, rev)
+                self.beat()
             self.fork.stage(self.spec, raw, self.expected, self.beat)
             self.save(stage="preflight", head=self.spec["head"])
             with preconditions():
@@ -343,7 +378,8 @@ class Automatic:
             self.save(desk="settled" if self.settled else "released",
                       stage="research" if self.summary["stage"] == "claim" else self.summary["stage"])
         self.finish()
-        result = dict(self.result, desk="released", wiki="closed", nextAction="Monitor official checks on the exact head.")
+        result = dict(self.result, desk="released", wiki=self.summary["wiki"],
+                      nextAction="Monitor official checks on the exact head.")
         if self.statement:
             result.update(kind="statement", humanReview="pending",
                           nextAction="Monitor official checks and human review. Wait for the exact file on main before proof work.")

@@ -6,7 +6,7 @@ from time import time
 from uuid import uuid4
 
 from . import meter, reuse, review_context
-from .config import check, fields, parse
+from .config import ConfigError, check, fields, parse
 from .ledger import Usage, canonical, digest
 from .native import files_for, inspect
 from .project import local
@@ -80,6 +80,9 @@ def opening(run, request, now, discover=False, *, periodic=False, private_trial=
     if budget is None:
         check((periodic or private_trial) and request["leadTokens"] is None,
               "Only periodic rounds or private trials can omit the token ceiling.")
+    elif periodic:
+        positive(budget)
+        check(request["leadTokens"] is None, "Periodic work uses the shared round budget.")
     else:
         check(positive(request["leadTokens"]) <= positive(budget)*7//10, "Invalid lead budget.")
     if not private_trial:
@@ -93,7 +96,7 @@ def opening(run, request, now, discover=False, *, periodic=False, private_trial=
                 leadReasoning=host.get("counterBaseline", {"reasoningOutputTokens": 0}).get("reasoningOutputTokens"),
                 lead=text(host["thread"]), model=lead["model"], effort=lead["reasoningEffort"],
                 **target, **({"privateTrial": True} if private_trial else {}), discovery=discover, periodic=periodic,
-                start=now, deadline=now+seconds, tokens=budget, leadTokens=request["leadTokens"],
+                start=now, deadline=now+seconds, tokens=budget, leadTokens=request["leadTokens"], sharedBudget=periodic,
                 reserve=request["reserve"], opening=request["balance"], tasks={}, closed=False)
 
 
@@ -107,8 +110,19 @@ def select_target(state, run, req):
     state.update(**pin_target(run, req), discoveryTurn=req["finalTurn"], discoveryCost=cost(measured))
 
 
+def work_deadline(state):
+    duration = state["deadline"] - state["start"]
+    reserve = duration * .1
+    if state.get("periodic"):
+        # Allow time for final metering and archive receipts even in the last short round.
+        reserve = max(reserve, min(90, duration * .25))
+    return state["deadline"] - reserve
+
+
 def reserve(state, run, req, now, ledger, root):
-    check(state["target"] is not None, "Select a target first.")
+    exploring = state["target"] is None and state.get("exploration")
+    check(state["target"] is not None or (exploring and req.get("role") in exploring["roles"]),
+          "Select a target first.")
     fields(req, ("session", "role", "question", "tokens", "seconds", "balance", "snapshot"),
            ("after", "blocker", "exceptional", "candidate", "reviewLayout"))
     role = text(req["role"])
@@ -141,18 +155,32 @@ def reserve(state, run, req, now, ledger, root):
         check(not any(t.get("candidateDigest") == candidate_sha and t["status"] == "ok"
                       for t in tasks.values()), "Reuse the completed review of this digest.")
     startup = reuse.startup(ledger, role, worker)
-    reserved = positive(req["tokens"]) + startup
-    if state["tokens"] is not None:
+    shared = state.get("sharedBudget", False)
+    if shared:
+        check(req["tokens"] is None, "Periodic assignments share the round budget.")
+        reserved = None
+    else:
+        reserved = positive(req["tokens"]) + startup
+    if not shared and state["tokens"] is not None:
         pool = state["tokens"]*(2 if review else 7)//10
         used = 0 if review else state["leadTokens"]
         used += sum(t.get("cost") if t.get("cost") is not None else t["reserved"]
                     for t in tasks.values() if (t["role"] == "proof_reviewer") == review)
         check(used+reserved <= pool, "Protect review and closeout tokens.")
-    deadline = now+positive(req["seconds"])
-    check(deadline <= state["start"]+(state["deadline"]-state["start"])*(.9 if review else .7),
-          "Protect review and closeout time.")
-    graph, _ = read_snapshot(Path(text(req["snapshot"])), state["snapshot"])
-    row = graph.open(state["target"])
+    if shared:
+        deadline = work_deadline(state)
+        check(req["seconds"] is None and now < deadline, "Use the periodic work window.")
+    else:
+        deadline = now+positive(req["seconds"])
+        check(deadline <= state["start"]+(state["deadline"]-state["start"])*(.9 if review else .7),
+              "Protect review and closeout time.")
+    if exploring:
+        check(not review and req["snapshot"] is None, "Private hints cannot authorize review.")
+        row = dict(id=exploring["key"], revision=None, pin=None, statement="Unverified research hint",
+                   definitions=None, source="desk")
+    else:
+        graph, _ = read_snapshot(Path(text(req["snapshot"])), state["snapshot"])
+        row = graph.open(state["target"])
     key = uuid4().hex
     tasks[key] = dict(role=role, question=qid, status="reserved", reserved=reserved, after=after,
                       startupTokens=startup, workTokens=req["tokens"],
@@ -223,7 +251,11 @@ def update(state, run, action, req, now):
         return recover(state, req, now)
     tasks = state["tasks"]
     if action == "close":
-        fields(req, ("session", "usage", "balance"), ("finalTurn", "archive"))
+        fields(req, ("session", "usage", "balance"), ("finalTurn", "archive", "lesson"))
+        if "lesson" in req:
+            check(state.get("exploration") and req["lesson"] in ("incomplete", "unverified", "reviewed", "pending"),
+                  "Invalid research observation.")
+            state["lesson"] = req["lesson"]
         check(not any(t["status"] in ("running", "reserved") for t in tasks.values()), "Stop open threads.")
         if state.get("transportLost"):
             check(req["usage"] is None and req.get("finalTurn") == state["meter"]["turn"],
@@ -273,7 +305,8 @@ def update(state, run, action, req, now):
         original = task["usage"] or {}
         check(all(n is None or req["usage"][key] == n for key, n in original.items()),
               "Existing usage counters changed.")
-        task.update(cost=value, usage=req["usage"], overrun=value > task["reserved"])
+        task.update(cost=value, usage=req["usage"])
+        task["overrun"] = exceeded(state, task, value)
         if task["overrun"] and task["status"] == "ok":
             task["status"] = "quarantined"
         return
@@ -301,13 +334,20 @@ def update(state, run, action, req, now):
               and task.get("lastRevision") != task["meter"]["turn"],
               "Incomplete or interrupted host result.")
     charge = cost(req["usage"])
-    overrun = charge is not None and charge > task["reserved"]
+    task.update(cost=charge, usage=req["usage"])
+    overrun = exceeded(state, task, charge)
     if status == "ok":
         check(task["status"] == "running", "Missing host start confirmation.")
         task["resultDigest"] = digest(text(req.get("result")).encode())
         if now >= task["deadline"] or run is None or run["digest"] != state["digest"] or overrun or task.get("unapprovedRevision"):
             status = "quarantined"
-    task.update(status=status, finished=now, cost=charge, overrun=overrun, usage=req["usage"])
+    task.update(status=status, finished=now, overrun=overrun)
+
+
+def exceeded(state, task, charge):
+    if state.get("sharedBudget"):
+        return state["tokens"] is not None and meter.remaining(state) < 0
+    return charge is not None and charge > task["reserved"]
 
 
 def report(state):
@@ -323,10 +363,14 @@ def report(state):
     for task in tasks.values():
         if task.get("cost") is None:
             status = task["status"]
-            holds[status if status in ("reserved", "running") else "missingUsage"] += task["reserved"]
-    held = sum(holds.values()) if holds["lead"] is not None else None
-    exceeded = state["tokens"] is not None and (
-        known > state["tokens"] or (state.get("leadCost") or 0) > state["leadTokens"])
+            reason = status if status in ("reserved", "running") else "missingUsage"
+            holds[reason] = None if task["reserved"] is None else holds[reason] + task["reserved"]
+    held = sum(holds.values()) if None not in holds.values() else None
+    if state.get("sharedBudget"):
+        exceeded_limit = state["tokens"] is not None and meter.remaining(state) < 0
+    else:
+        exceeded_limit = state["tokens"] is not None and (
+            known > state["tokens"] or (state.get("leadCost") or 0) > state["leadTokens"])
     meters = [owner["meter"] for owner in [state, *tasks.values()] if "meter" in owner]
     lead = state.get("leadCost") if state["closed"] else state.get("meter", {}).get("charged")
     discovery = state.get("discoveryCost") if state["target"] else lead
@@ -334,6 +378,8 @@ def report(state):
     return dict(coverage=coverage(state), periodic=state.get("periodic", False), heldByReason=holds,
                 leadTransportLost=bool(state.get("transportLost")),
                 leadTurn=state.get("meter", {}).get("turn"),
+                **({"exploration": state["exploration"], "lesson": state.get("lesson")}
+                   if state.get("exploration") else {}),
                 screen=state.get("screen"), discoveryTokens=discovery, coordinationTokens=coordination,
                 metered=sum(m["charged"] for m in meters), meteredCached=sum(m["cached"] for m in meters),
                 session=state["id"], target=state["target"], revision=state["revision"],
@@ -346,8 +392,10 @@ def report(state):
                 limit=state["limit"], deadline=state["deadline"], closed=state["closed"],
                 eligible=state["eligible"], tasks=tasks, usageSource="codex-events-and-host" if meters else "host-reported",
                 known=known, cached=cached, tokens=known if None not in totals else None, held=held,
-                overrun=exceeded or any(m["overrun"] for m in meters) or any(t.get("overrun") for t in tasks.values()),
+                overrun=exceeded_limit or any(m["overrun"] for m in meters) or any(t.get("overrun") for t in tasks.values()),
                 independentReview="pending", official=None,
+                **({"archiveAutoMerge": True} if state.get("archiveKey") and
+                   state["archiveBinding"].get("autoMerge") else {}),
                 **({"archiveKey": state["archiveKey"], "archiveAutoPR": state["archiveBinding"]["autoPR"]}
                    if state.get("archiveKey") else {}))
 
@@ -367,12 +415,21 @@ def transition(db, root, action, req, clock=time, *, campaign_request=None, peri
                 result["shared"] = prior
         elif "archiveKey" in result:
             cfg = shared.config(root)
+            if result.get("archiveAutoMerge"):
+                check(cfg and cfg.get("autoMerge"), "Private archive merge permission changed.")
             if cfg and cfg["autoPR"] and result["archiveAutoPR"]:
                 from .archive_cli import pending
-                pending(root, cfg, shared.remote(cfg, permissions), result["archiveKey"])
-    except shared.SAFE:
+                merge = bool(cfg.get("autoMerge") and result.get("archiveAutoMerge"))
+                receipt = pending(root, cfg, shared.remote(cfg, permissions), result["archiveKey"], merge=merge)
+                if merge:
+                    result["archiveReceipt"] = receipt
+    except shared.SAFE as exc:
         if action != "close":
             result["shared"] = dict(status="unavailable")
+        elif result.get("archiveAutoMerge"):
+            reason = str(exc) if isinstance(exc, ConfigError) else "Private archive verification unavailable."
+            result["archiveAttention"] = dict(reason=reason, key=result["archiveKey"],
+                                              action="Inspect archive pending before archive flush KEY --merge.")
     return result
 
 
@@ -396,9 +453,14 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                 from .telemetry import session
                 return session(state) if state else {"session": None}
             if action == "status":
-                return report(state) if state else {"session": None}
+                result = report(state) if state else {"session": None}
+                if result.get("archiveAutoMerge"):
+                    row = ledger.execute("SELECT receipt FROM archive_queue WHERE id=?", (result["archiveKey"],)).fetchone()
+                    if row and row[0]:
+                        result["archiveReceipt"] = parse(row[0])
+                return result
             run = None
-            if action in ("start", "discover", "select", "reserve", "revise", "started") or req.get("status") == "ok":
+            if action in ("start", "discover", "explore", "select", "reserve", "revise", "started") or req.get("status") == "ok":
                 run = current(db, root, selection)
             dispatch = None
             if action in ("start", "discover"):
@@ -435,7 +497,7 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                 check(state and not state["closed"] and state["id"] == req.get("session"), "No matching session.")
                 check(not state.get("transportLost") or action in ("close", "reconcile"),
                       "Recovered lead cannot start further work.")
-                if action in ("select", "reserve", "revise", "started"):
+                if action in ("explore", "select", "reserve", "revise", "started"):
                     meter.guard(state)
                     check(run["digest"] == state["digest"], "Selection changed. Cancel open work.")
                     allowance_ok = (req["balance"] is None if state.get("privateTrial")
@@ -450,6 +512,22 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                     dispatch = confirm(state, req)
                 elif action == "revise":
                     dispatch = reuse.revise(state, req, now, root)
+                elif action == "explore":
+                    from .exploration import plan
+                    from .work_queue import public_id
+                    from .statements import node, requested
+                    fields(req, ("session", "choice", "balance"))
+                    choice = req["choice"]
+                    key = choice["key"]
+                    if requested(key):
+                        node(key)
+                    else:
+                        public_id(key)
+                    check(state["periodic"] and state["discovery"] and not state["target"]
+                          and not state.get("exploration") and state.get("meter", {}).get("status") == "completed"
+                          and choice == plan(canonical(choice), [dict(key=key)], run["permissions"]["roles"]["lead"]["skills"]),
+                          "Only a measured periodic lead can start private exploration.")
+                    state["exploration"] = choice
                 elif action == "select":
                     select_target(state, run, req)
                 elif action == "reserve":
@@ -459,7 +537,7 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                     if action == "close" and state.get("archiveBinding"):
                         from .archive_cli import queue
                         state["archiveKey"] = queue(ledger, state["archiveBinding"], state,
-                                                    req.get("archive"), report(state)["tokens"])
+                                                    req.get("archive"), report(state)["tokens"], root=root)
                     elif action == "close":
                         check("archive" not in req, "No private archive bound at session start.")
                     if action == "finish":

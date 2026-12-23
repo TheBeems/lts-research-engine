@@ -23,6 +23,8 @@ def commands(groups):
     prep.add_argument("evidence", type=Path)
     actions.add_parser("track").add_argument("spec", type=Path)
     actions.add_parser("status")
+    actions.add_parser("follow-up", help="refresh due official verdicts for submitted individual PRs")
+    actions.add_parser("outcomes", help="read saved verdicts offline")
     actions.add_parser("attempts", help="inspect periodic Wiki, lease and individual PR intents")
     resume = actions.add_parser("resume")
     resume.add_argument("key")
@@ -168,7 +170,7 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
         # Trusted periodic caller already checked the exact local review and session.
         revision = sha(evidence["screen"]["main"])
         verify_main(revision)
-    elif config(root):
+    if config(root):
         gate = evidence.get("archive", {})
         check(gate.get("archiveVerified") is True and gate.get("path") == path
               and gate.get("sha256") == spec["sha256"] and sha(gate.get("merge")),
@@ -179,6 +181,10 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
     check(evidence["screen"]["main"] == revision, "Refresh delivery evidence.")
     decision, _ = choose(root, run, evidence["target"], evidence["screen"])
     check(decision, "Target screening blocked delivery.")
+    if config(root):
+        from . import shared, vault_seal
+        source = shared.remote(config(root), run["permissions"])
+        vault_seal.verify(source, path, local(root, spec["file"]).read_bytes(), evidence["review"]["revision"])
     if not verify_main:
         from .problem_inventory import history_matches
         check(not history_matches(evidence["screen"]["inventories"][evidence["target"]]),
@@ -224,6 +230,11 @@ def execute(args):
         authorize_read(permissions)
         return parse(github(url, repository=repo))
     access = permissions()
+    if args.action in ("follow-up", "outcomes"):
+        from . import followup
+        if args.action == "follow-up":
+            followup.refresh(args.project, permissions)
+        return dict(outcomes=followup.saved(args.project))
     if args.action == "attempts":
         from .automatic import status
         return status(args.project)

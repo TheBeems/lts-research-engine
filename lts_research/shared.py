@@ -20,9 +20,12 @@ def config(root):
     if not path.exists():
         return None
     data = parse(path.read_bytes())
-    fields(data, ("repo", "id", "autoPR"))
+    fields(data, ("repo", "id", "autoPR"), ("autoMerge", "researchNotes"))
+    check(type(data.get("researchNotes", False)) is bool, "Invalid research note permission.")
     name(data["repo"])
     check(type(data["id"]) is int and type(data["autoPR"]) is bool, "Invalid archive binding.")
+    check(type(data.get("autoMerge", False)) is bool and (not data.get("autoMerge") or data["autoPR"]),
+          "Automatic merging requires automatic private PRs.")
     return data
 
 
@@ -82,9 +85,13 @@ def sync(root, cfg, source):
         db.execute("CREATE TABLE IF NOT EXISTS refs(branch TEXT PRIMARY KEY, sha TEXT)")
         db.execute("CREATE TABLE IF NOT EXISTS records(path TEXT PRIMARY KEY, sha TEXT, branch TEXT, data BLOB)")
         db.execute("CREATE TABLE IF NOT EXISTS targets(root TEXT, path TEXT, PRIMARY KEY(root,path))")
+        from . import dossier
         old = dict(db.execute("SELECT branch,sha FROM refs"))
+        indexed = (db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_schema'").fetchone()
+                   and db.execute("SELECT 1 FROM dossier_schema WHERE version=2").fetchone())
         for branch, head in heads.items():
-            if old.get(branch) == head:
+            initialized = db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone()
+            if old.get(branch) == head and (branch != HISTORY or initialized and indexed):
                 continue
             tree = source.tree(head)
             pattern = RECORD if branch == HISTORY else ENTRY
@@ -104,7 +111,13 @@ def sync(root, cfg, source):
                 for target in row["target"].split(","):
                     db.execute("INSERT OR IGNORE INTO targets VALUES(?,?)", (problem(target.strip()), path))
                 changed += 1
+            if branch == HISTORY:
+                from . import research_notes
+                research_notes.sync(db, source, tree)
+                dossier.sync_files(db, source, tree)
             db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))
+        if not indexed or heads != old:
+            dossier.build(db)
         count = db.execute("SELECT count(*) FROM records").fetchone()[0]
     return dict(heads=heads, fetched=changed, removed=removed, records=count)
 
@@ -180,7 +193,8 @@ def redact(summary):
 def checkpoint(state, summary, tokens):
     def utc(t):
         return datetime.fromtimestamp(t, timezone.utc).isoformat()
-    row = dict(id=digest(state["id"].encode())[:24], target=state["target"] or "discovery",
+    target = state["target"] or state.get("exploration", {}).get("key", "discovery")
+    row = dict(id=digest(state["id"].encode())[:24], target=target,
                revision=state["revision"], mode=state["mode"], profile=state["strategy"],
                started=utc(state["start"]), ended=utc(state["end"]), tokens=tokens,
                verification="unconfirmed")
@@ -197,24 +211,66 @@ def checkpoint(state, summary, tokens):
     return row
 
 
-def submit_round(source, row):
+def round_files(row):
     key = row["id"]
     check(re.fullmatch("[0-9a-f]{24}", key), "Invalid checkpoint.")
     path = f"rounds/{key}/record.json"
-    head = source.head(HISTORY)
-    tree = source.tree(head)
+    row = dict(row)
+    note = row.pop("research", None)
+    attempts = row.pop("attempts", [])
+    diary = row.pop("observerDiary", None)
     raw = canonical(row) + b"\n"
     report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
-    files = {path: raw, f"rounds/{key}/report.md": report}
-    if path in tree:
-        check(all(tree.get(k) == blob_id(data) for k, data in files.items()), "Conflicting round.")
-        return dict(status="archived", head=head)
+    extra = {}
+    if note:
+        from .research_notes import files
+        extra = files(row, note)
+        report += b"\n[Research notes and next test](results.md)\n"
+    if diary:
+        extra[f"rounds/{key}/observer.md"] = diary.encode()
+        report += b"\n[Private diary](observer.md)\n"
+    if "selection" in row:
+        report += b"\n## Desk assignments\n"
+        for index, item in enumerate(row["selection"], 1):
+            line = f"\n    {index}. {item['route']} {item['target']} {item['stage']} | {item['reason']}\n"
+            report += line.encode()
+            if "record" in item:
+                report += f"\n[Attempt {index}](../{item['record']}/report.md)\n".encode()
+    for child in attempts:
+        check("attempts" not in child and child["id"] != key, "Invalid nested checkpoint.")
+        files = round_files(child)
+        check(extra.keys().isdisjoint(files), "Duplicate attempt.")
+        extra.update(files)
+    return {path: raw, f"rounds/{key}/report.md": report, **extra}
+
+
+def index_line(row):
+    key = row["id"]
+    tokens = row["tokens"] if row["tokens"] is not None else "unknown"
+    return (f"| [{key}](rounds/{key}/) | {row['started'][:10]} | {row['target']} | "
+            f"[Report](rounds/{key}/report.md) | — | [Record](rounds/{key}/record.json) | {tokens} |")
+
+
+def indexed_files(source, row, tree):
+    key = row["id"]
+    files = round_files(row)
+    prefixes = tuple(f"rounds/{r['id']}/" for r in (row, *row.get("attempts", [])))
+    check(not any(p.startswith(prefixes) for p in tree), "Existing archive directory.")
     if "README.md" in tree:
         index = source.blob(tree["README.md"]).decode()
         marker = "|---|---|---|---|---|---|---:|"
-        check(index.count(marker) == 1, "Reconcile the round index.")
-        tokens = row["tokens"] if row["tokens"] is not None else "unknown"
-        link = f"| [{key}](rounds/{key}/) | {row['started'][:10]} | {row['target']} | "
-        link += f"[Report](rounds/{key}/report.md) | — | [Record]({path}) | {tokens} |"
-        files["README.md"] = index.replace(marker, marker + "\n" + link).encode()
+        check(index.count(marker) == 1 and f"rounds/{key}/" not in index, "Reconcile the round index.")
+        files["README.md"] = index.replace(marker, marker + "\n" + index_line(row)).encode()
+    return files
+
+
+def submit_round(source, row):
+    key = row["id"]
+    files = round_files(row)
+    head = source.head(HISTORY)
+    tree = source.tree(head)
+    if f"rounds/{key}/record.json" in tree:
+        check(all(tree.get(k) == blob_id(data) for k, data in files.items()), "Conflicting round.")
+        return dict(status="archived", head=head)
+    files = indexed_files(source, row, tree)
     return source.proposal(HISTORY, head, "round/" + key, "docs(round): record " + key, files)

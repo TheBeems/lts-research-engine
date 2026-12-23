@@ -1,0 +1,222 @@
+"""Native handoff and evidence. No agent invocation, transcript export or host mutations."""
+from datetime import datetime, timedelta
+import os
+from pathlib import Path
+import re
+import time
+import tomllib
+
+from . import native, project
+from .config import check, fields, parse
+
+UNKNOWN = dict(model=None, reasoningEffort=None)
+THREAD = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")
+UNAVAILABLE = (ValueError, TypeError, OSError, KeyError, AttributeError, OverflowError, RuntimeError)
+
+
+def roster(root, team):
+    """Fail visibly on a changed installation. Never replace a specialist with the project default."""
+    files = native.files_for(team)
+    native.inspect(root, files)
+    selected = {"lead": team["lead"]}
+    if team["maxActiveAgents"] > 1:
+        for role, spec in team["specialists"].items():
+            selected[role] = {k: spec[k] for k in UNKNOWN}
+        defaults = tomllib.loads(files[native.CONFIG])["agents"]
+        selected["observer"] = dict(model=defaults["default_subagent_model"],
+                                    reasoningEffort=defaults["default_subagent_reasoning_effort"])
+    return selected
+
+
+def dispatch(selected):
+    result = {}
+    for role, spec in selected.items():
+        if role == "lead":
+            continue
+        spawn = dict(task_name=role, model=spec["model"], reasoning_effort=spec["reasoningEffort"],
+                     fork_turns="none")
+        result[role] = dict(spawn=spawn, roleFile=None if role == "observer" else f".codex/agents/lts_{role}.toml")
+    return result
+
+
+def session(thread):
+    """Look up one exact UUIDv7 in its local creation day, allowing for a midnight rollover."""
+    check(THREAD.fullmatch(thread), "Invalid thread.")
+    home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex").absolute()
+    day = datetime.fromtimestamp(int(thread.replace("-", "")[:12], 16)/1000).date()
+    for date in (day, day+timedelta(days=1)):
+        folder = project.local(home, f"sessions/{date:%Y/%m/%d}")
+        matches = list(folder.glob(f"rollout-*-{thread}.jsonl"))
+        if matches:
+            check(len(matches) == 1, "Ambiguous session.")
+            return project.local(folder, matches[0].name)
+    raise ValueError("Session unavailable.")
+
+
+def backwards(stream):
+    """Scan complete lines in reverse with bounded memory, including across large tool outputs."""
+    end = stream.seek(0, 2)
+    check(end > 0, "Empty log.")
+    stream.seek(end-1)
+    check(stream.read(1) == b"\n", "Incomplete log.")
+    end -= 1
+    rest = b""
+    limit = 2 * 1024 * 1024
+    while end:
+        start = max(0, end-65536)
+        stream.seek(start)
+        block = stream.read(end-start)
+        check(len(block) == end-start, "Changed log.")
+        pieces = block.split(b"\n")
+        pieces[-1] = (pieces[-1] + rest)[:limit+1]
+        yield from reversed(pieces[1:])
+        rest = pieces[0]
+        end = start
+    yield rest
+
+
+def latest(stream):
+    for raw in backwards(stream):
+        if b'"turn_context"' in raw[:128] or b'"turn_context"' in raw[-128:]:
+            event = parse(raw)
+            if event["type"] == "turn_context":
+                return event
+    raise ValueError("No context.")
+
+
+def millis(event):
+    stamp = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
+    check(stamp.tzinfo, "Missing time zone.")
+    return round(stamp.timestamp()*1000)
+
+
+def delta(stream, header, start):
+    """Subtract cumulative counters once, even across worker follow-ups. Never infer missing usage."""
+    last = previous = None
+    for raw in backwards(stream):
+        if b'"token_count"' not in raw or b'"event_msg"' not in raw:
+            continue
+        event = parse(raw)
+        payload = event["payload"]
+        if event["type"] != "event_msg" or payload["type"] != "token_count":
+            continue
+        stamp = millis(event)
+        if payload["info"] is None:
+            # Initial rate-limit notifications are not counter readings.
+            continue
+        total = payload["info"]["total_token_usage"]["total_tokens"]
+        check(type(total) is int and total >= 0 and stamp <= time.time()*1000+1000,
+              "Invalid counter.")
+        if previous is not None:
+            check(total <= previous[1] and stamp <= previous[0], "Counter reset.")
+        if stamp <= start:
+            check(last is not None, "No new reading.")
+            return last - total
+        if last is None:
+            last = total
+        previous = stamp, total
+    check(last is not None and start <= millis(header) <= previous[0], "No baseline.")
+    return last
+
+
+def observed(role, thread, since, *, usage_from=None):
+    parent = os.environ.get("CODEX_THREAD_ID", "")
+    check(THREAD.fullmatch(parent) and type(since) is int and since >= 0, "Missing host binding.")
+    if role == "lead":
+        thread = parent
+    with session(thread).open("rb") as stream:
+        header = parse(stream.readline(512*1024))
+        meta = header["payload"]
+        check(header["type"] == "session_meta" and meta["id"] == thread, "Wrong thread.")
+        if role != "lead":
+            origin = meta["source"]["subagent"]["thread_spawn"]
+            check(thread != parent and origin["parent_thread_id"] == parent
+                  and origin["agent_path"] == "/root/"+role, "Wrong parent or role.")
+        if usage_from is not None:
+            return delta(stream, header, usage_from)
+        event = latest(stream)
+    check(since <= millis(event) <= time.time()*1000+1000, "Stale turn.")
+    payload = event["payload"]
+    return dict(model=payload["model"], reasoningEffort=payload["effort"])
+
+
+def measure(item, references, start):
+    roles = item["observation"]["roles"]
+    check(type(start) is int and 0 < start <= time.time()*1000 and "lead" in roles,
+          "Invalid measurement start.")
+    check(item["tokens"] is None and all(t.get("tokens") is None for t in roles.values()),
+          "Do not mix manual and host counters.")
+    for role, turn in roles.items():
+        try:
+            check(turn["runtime"]["status"] == "matched", "Unverified role.")
+            ref = references.get(role, {})
+            if role != "lead":
+                check(ref["since"] >= start, "Worker predates attempt.")
+            turn["tokens"] = observed(role, ref.get("id"), start, usage_from=start)
+        except UNAVAILABLE:
+            turn["tokens"] = None
+    values = [turn["tokens"] for turn in roles.values()]
+    item["tokens"] = None if None in values else sum(values)
+    return item["tokens"]
+
+
+def validate_pair(pair):
+    fields(pair, UNKNOWN)
+    if pair != UNKNOWN:
+        check(re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,63}", pair["model"])
+              and pair["reasoningEffort"] in ("none", "minimal", "low", "medium", "high", "xhigh", "max"),
+              "Unsupported model metadata.")
+
+
+def status(expected, actual):
+    if expected == UNKNOWN or actual == UNKNOWN:
+        return "unverified"
+    return "matched" if actual == expected else "mismatch"
+
+
+def validate(runtime):
+    fields(runtime, ("expected", "actual", "status"))
+    for pair in ("expected", "actual"):
+        validate_pair(runtime[pair])
+    check(runtime["status"] == status(runtime["expected"], runtime["actual"]), "Inconsistent runtime.")
+
+
+def verify(selected, role, reference=None):
+    expected = selected.get(role, UNKNOWN)
+    try:
+        check(role in selected, "Unconfigured role.")
+        if role == "lead":
+            actual = observed(role, None, 0)
+        else:
+            fields(reference, ("id", "since"))
+            check(reference["since"] > 0, "Missing handoff.")
+            actual = observed(role, reference["id"], reference["since"])
+        validate_pair(actual)
+    except UNAVAILABLE:
+        actual = UNKNOWN
+    return dict(expected=expected, actual=actual, status=status(expected, actual))
+
+
+def command(root, team, checks):
+    selected = roster(root, team)
+    if checks:
+        results = {}
+        for role, thread, since in checks:
+            check(role in selected and role != "lead" and role not in results, "Select one thread per worker.")
+            results[role] = verify(selected, role, dict(id=thread, since=int(since)))
+        return report(results)
+    return dict(since=time.time_ns()//1_000_000, lead=verify(selected, "lead"), agents=dispatch(selected))
+
+
+def report(results):
+    return dict(models=results, attention=[role for role, r in results.items() if r["status"] != "matched"])
+
+
+def capture(root, team, roles, references):
+    """Re-read host evidence on record. No caller-supplied verdicts or persistent thread IDs."""
+    try:
+        selected = roster(root, team) if team else {}
+    except UNAVAILABLE:
+        selected = {}
+    results = {role: verify(selected, role, references.get(role)) for role in roles}
+    return report(results)

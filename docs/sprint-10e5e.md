@@ -15,7 +15,7 @@ lts-research --project . archive observe
 lts-research --project . archive pending
 ```
 
-Connection pins the full repository name and numeric ID in .lts/shared.json. The optional switch `--auto-pr` on connect authorizes private round PRs at close. Without it, records stay queued locally until explicit flush. Never distribute a connected project or enable automatic uploads on an untrusted workspace. Disconnect before changing destination or write policy. A disabled project runs no archive commands against GitHub.
+Connection pins the full repository name and numeric ID in .lts/shared.json. The optional switch `--auto-pr` on connect enables private round PRs at close. Use `--auto-merge` to include verified squash merges. With neither switch records stay queued locally until explicit flush. Never distribute a connected project or enable automatic uploads on an untrusted workspace. Disconnect before changing destination. A disabled project runs no archive commands against GitHub.
 
 On session start, discovery and research prepare, fetch the two Git heads. A changed branch needs a complete Git tree. Only changed rounds/*/record.json and evidence/{proofs,reductions}/*/archive.json blobs are downloaded. Legacy rounds are supported. Standalone legacy files without a structured record are outside this index. The engine verifies Git blob hashes. Both branch updates commit in one transaction. A truncated tree, malformed record or interrupted download leaves the prior snapshot intact. Explicit sync reports failure. A research brief marks cached data stale on refresh failure or reports it unavailable. Selection reuses the discovery cache. Offline or read-only profiles cannot refresh. Disabling storage suppresses retrieval.
 
@@ -32,6 +32,16 @@ For a connected session supply an optional `archive` object on the normal close 
 A missing summary produces a metrics-only checkpoint. The local queue commits with session closure. Fields include a pseudonymous key, target, revision, dates, mode, strategy, measured net cost or null and unconfirmed verification. The local ledger retains all private details. Check `archive pending` for the receipt after every close. A null receipt requires reconciliation. Retry with `archive flush KEY`. This opens or recovers one private PR to research-vault containing the record, a report and an index entry. Review and squash it on GitHub. Flush again to confirm identical merged files. Reconcile conflicting branches or changed index entries manually. An unavailable remote never reopens a closed session. No background process monitors approvals.
 
 Observe lists method, outcome, obstacle and verification alongside strategy groups and measured token coverage. A group with missing costs has no total. This is descriptive evidence. No strategy, skill, policy, budget or permission is modified. Use the existing prospective study process before drawing causal conclusions.
+
+## Verified round merges
+
+In an idle project already using `--auto-pr`, run `lts-research --project . archive auto-merge on`. Check `next` and `ready --text` before an authorized run. The setting applies to future sessions. It never drains older queued checkpoints. Continue to supply `--archive-authorized` at launch. Use `archive auto-merge off` to return to PR-only mode.
+
+On a successful close, `archiveReceipt` has status `archived` and `verified: true`. This confirms private storage. Scientific review and public submission remain separate. On a conflict or an unconfirmed result the session stays closed. Inspect `archiveAttention`, `session status` and `archive pending`. After resolving the reported issue, retry just the authorized key with `archive flush KEY --merge`. A recorded proposal can be reconciled even after a lost merge response. A bare flush never requests a new merge.
+
+For a separately authorized backlog, process PRs oldest first. If the index has moved solely through previously verified round merges, use `archive flush KEY --merge --refresh-index`. This preserves the original topic and current history as parents, updates the topic without force and verifies the complete result again before squash. Other changes require manual review. See [decision 0019](decisions/0019-round-merges.md).
+
+During refresh the PR can report the original base while the archive ref has advanced. The engine verifies the live branch separately. After a topic update only the exact previous head triggers short read retries. A different head stops the operation.
 
 ## Reviewed contributions
 

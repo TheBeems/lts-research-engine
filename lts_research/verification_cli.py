@@ -9,6 +9,11 @@ from .verification import Outcomes, Scope, replay
 
 def commands(groups):
     actions = groups.add_parser("verification").add_subparsers(dest="action", required=True)
+    site = actions.add_parser("site", help="read an existing official live receipt, no upload")
+    site.add_argument("--submission", required=True)
+    site.add_argument("--seq", type=positive, required=True)
+    site.add_argument("--path", required=True)
+    site.add_argument("--sha256", required=True)
     for name in ("freeze", "check"):
         cmd = actions.add_parser(name)
         cmd.add_argument("snapshot", type=Path)
@@ -56,6 +61,9 @@ def execute(args):
         return certificate_command(args)
     with Store(args.config_dir or config_home()) as settings:
         run = settings.bind({k: vars(args)[k] for k in ("profileId", "teamId") if vars(args).get(k)})
+    if args.action == "site":
+        from .site_evidence import inspect
+        return inspect(run["permissions"], args.submission, args.seq, args.path, args.sha256)
     worker = run["team"]["workers"].get("ci_reader", {})
     roles = {}
     if args.brief and worker.get("status") == "eligible":

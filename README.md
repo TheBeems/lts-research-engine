@@ -4,9 +4,11 @@ A local research assistant for [Left to Solve](https://lefttosolve.com/). Start 
 
 ## Start a research session
 
-Open your private project and say **Start LTS research** or **Work on LTS <exact ID or path>**. On a [new computer](#new-computer), install the engine first.
+Open the private project in a fresh trusted Codex chat. Say **Start LTS research for one hour with five agents, level warmup, Observe and my private Vault**. The [lead skill](.agents/skills/lts-research/SKILL.md) coordinates native subagents and reports decisions here. A run needs the active chat.
 
-The [research skill](.agents/skills/lts-research/SKILL.md) checks readiness, screens for duplicate work and retrieves prior results. Tracked sessions need a host that can report usage for this session. Choose Autonomous once per project configuration to have the lead submit eligible results automatically.
+Use `chat models` in the private project to preview explicit launch settings. The lead reports
+the [observed model and reasoning effort](docs/decisions/0026-agent-models.md) for each worker.
+Missing host evidence stays unverified. Use `chat summary ROUND` for comparisons after an observed round.
 
 ## New computer
 
@@ -27,87 +29,35 @@ If the repository is already open, say **Install LTS Research**. The agent follo
 
 ## Choose the assignment
 
-| Request | Where to begin |
-|---|---|
-| Install or repair | Follow [guided install](INSTALL.md) and stop after verification. |
-| Start LTS research | Open the selected private project and run `lts-research next`. The first assignment is a trial. |
-| Work on LTS <exact ID or path> | Use the same private project. Pass the unchanged value to `--target` at readiness and startup. |
-| Develop the engine | Work in the checkout using [DEVELOPER.md](DEVELOPER.md). |
+The official [LTS desk](https://lefttosolve.com/join.txt) assigns one problem per lease. Choose next (default), level warmup, kind warmup, kind step, kind formalize or kind open. The old Quick Wins phrase maps to level warmup. Only a live authorized lead may issue next. The private project command `lts-research --project . chat status` displays the six routes without executing one.
 
-Installation offers an optional private GitHub Vault. A fresh guided installation selects Research only, Research Five, Focused and One Proof Away. Existing projects keep their selections. Follow the [research skill](.agents/skills/lts-research/SKILL.md) to choose the approved budget controls. Plain `start` is a separate isolated test. Local Lean and paid extra credits are disabled.
+[Hawktalk lts-mcp 0.3.0](https://github.com/hawktalktech/lts-mcp/releases/tag/v0.3.0) starts with six core tools. The lead checks freshness and live evidence, loads relevant skills and tools on demand, consults prior attempts and coordinates independent sublemmas. The official isolated client handles assignments. Keep private work local. Only independently reviewed and authorized results can go to LTS. See [the workflow](.agents/skills/lts-research/SKILL.md) and [migration notes](docs/decisions/0027-mcp-core.md).
 
-## First chat
+## Private observer
 
-The agent runs `lts-research trial` once. It checks local installation and exercises the controller on a synthetic mathematics fixture in temporary storage with a ten-minute deadline. No live model, claim, paid usage, archive PR or submission is possible in this exercise. The local receipt in `vault/first-trial.json` keeps the exact assignment for later. Live models, budget, protocols and provider connections remain unverified until separately checked. Repeat a failed trial before proceeding.
+`chat summary ROUND` and `observer advice` group reported MCP signals by official route and returned problem kind. The observer compares skill outcomes, avoided repeats, team work and stall recommendations. Missing fields remain unmeasured.
 
-## Choose settings in chat
+Use `chat summary ROUND` for one private round. A visible observer interprets the evidence after the specialists finish. `observer advice` compares recorded roles and skills with the validated local Vault index. Use `archive sync` to refresh it. The [observer contract](docs/decisions/0025-desk-observer.md) defines evidence, unknowns, diary snapshots and trial thresholds.
 
-Say “Use Quick mode and Quick Wins, leave 40% of my week and finish within 30 minutes.” The agent translates these choices, presents the effective settings and asks for missing approvals together. `lts-research settings --text` explains the options. JSON also includes worker details and selection IDs. Confirm the settings and choose **Research only** for private research or **Autonomous** for eligible individual original mathematics contributions. A legacy publication flag alone grants no authority. A change to the approved settings requires confirmation again. Ask to start in a subsequent message.
-
-## Periodic weekly checks
-
-After the trial, say “Use Autonomous, keep 30% of my week, check between turns and submit independently reviewed proofs, counterexamples and first statements automatically.” The agent records this once with `confirm --delivery autonomous --periodic`. On each subsequent **Start LTS research** request it runs `lts-research start --auto`. No separate approval is needed per problem or PR. Choose `confirm --delivery research-only --periodic` to keep work private.
-
-The weekly reserve and time limit are sufficient for a periodic round. Tokens are still measured. To add an aggregate cap use `configure --tokens N`. To remove an existing cap use `configure --no-token-limit`. Changing saved limits invalidates confirmation. For one round, pass stricter limits to `ready` and `start` instead. Hard host controls still require numeric ceilings.
-
-Codex reads the signed-in weekly allowance before starting a thread, around evidence collection, before and after each lead or specialist turn and at closeout. At or below the reserve no new work starts. A turn in progress or usage elsewhere can cross the floor. Token counters are observed after replies and during streaming. Missing or inconsistent data stops progress. A new account or weekly window requires a fresh decision. Paid credits remain disabled by policy and available paid credits block this route.
-
-Budget control is separate from the two submission modes. With **Research only** the periodic controller keeps work private. With **Autonomous** it can register Wiki attempts, acquire desk leases, publish a branch on your existing GitHub fork and open one PR for an independently reviewed original proof, counterexample or first statement. Older local-only Autonomous settings need a fresh confirmation. Confirm again without `--periodic` to require hard host controls.
-
-## Automatic choice of research
-
-Use `lts-research start --auto` without a target. In periodic Codex rounds and campaigns with One Proof Away or Quick Wins, the engine screens both existing problems and new statements. It uses the saved strategy to rank proof work and the unformalized catalogue to find a translation. Each shortlist screens up to five candidates at one pinned revision with a separate PR search for each path.
-
-For an explicitly requested time window use `lts-research start --auto --continuous --seconds 3600` in the approved private project. Add `--archive-authorized` only for authorized private archive PRs. The engine refills rejected shortlists, skips attempted targets and continues after confirmed delivery within one time and allowance budget. A saved shorter limit still applies. Fixed assignments stay separate. See [timed research](docs/decisions/0016-timed-research.md) for stop conditions.
-
-When both routes are available, the lead compares a proof or counterexample with a first statement in its first metered turn. It considers feasibility, closure, translation risk and remaining time and tokens. Closing an existing problem takes priority in a tie. The private report records the candidates and reason. Only the selected target proceeds to research, independent review and any authorized submission.
-
-If one pool is empty or its listing is incomplete, the other can still supply a screened candidate. A changed shared revision, no eligible candidate or an invalid choice prevents delivery. Check `ready --text` for automatic choice. Research only keeps both routes private. Autonomous projects with earlier proof-only approval continue proof work until the expanded scope is confirmed. Exact and pending assignments take precedence.
-
-## First mathematics statements
-
-Use `--statements` only to restrict discovery to new statements. For a specific statement, pass its exact LTS path.
-
-```sh
-lts-research ready --statements --text
-lts-research start --auto --statements
-```
-
-For a specific assignment replace `--statements` in both commands with `--target statements/<id>.lean`. The initial sources are open unanswered MathOverflow (`mo-N`) and Mathematics Stack Exchange (`mse-N`) questions with comments, and complete OEIS records (`oeis-aNNNNNN`). The agent reads the original, LTS brief, desk, Wiki history and upstream inventory. Unsupported sources, conflicting submissions, uncertain translations and incomplete source evidence stop delivery.
-
-The private report includes a restatement, back-translation, both implications and ordinary and boundary checks. A fresh reviewer derives requirements from the original before seeing the proposed file. Under **Research only** the draft stays private. With **Autonomous**, check `statementApproval` in settings. Earlier approvals never expand automatically. Confirm the expanded scope once with `confirm --delivery autonomous --periodic` before publishing first statements.
-
-The lead rechecks the source, requests the exact formalize lease and submits a single file. Only the body of `theorem main` may contain the required `sorry`. The [LTS protocol](https://lefttosolve.com/join.txt) requires human review of the translation. Track official compilation, human review and merge separately. Wait for the exact file on upstream main before proof work.
-
-## Managed execution
-
-A trusted host can embed `lts_research.runtime.dispatch(project_path, host, emit, target=...)` after confirmation. The host must enforce an included-only scope with hard aggregate limits, cancellation and final receipts for every bound thread. Each turn receives only the remaining gross thread allowance. The controller checks the same account, week and approved settings throughout. An interrupted or unmeasured session requires reconciliation.
-
-This integration is tested with a synthetic host. There is no verified included-only enforcement or final usage barrier on the stock Codex stdio adapter. Without explicit periodic approval, `start --auto` reports that limitation without switching to another host. Do not pass an untrusted plugin or substitute chat-generated observations. The separate `start --managed` transport remains available to trusted external controllers.
-
-## Submission scope
-
-**Research only** leaves results private. **Autonomous** requires confirmed settings and a trusted contribution transport. A separately metered reviewer must explicitly approve the exact file digest. The engine checks the current lease, desk, main, novelty, origin, private archive policy, single path and fork head. A durable intent precedes each individual PR request. If the response is lost, inspect `delivery status` and reconcile with `delivery resume KEY`. Do not repeat the write. A receipt is separate from official verification, acceptance and credit.
-
-The built-in route requires GitHub CLI access to a writable fork and reviewed workflow triggers or disabled fork Actions. A metered independent review of the exact local bytes allows periodic Autonomous delivery while private archiving proceeds separately. Manual handoff and enforcing hosts retain the configured archive check. Use `delivery attempts` for Wiki, lease and PR recovery. Neither mode enables batch PRs, held Wiki delivery, local Lean or paid credits. See the [delivery decision](docs/decisions/0011-delivery.md) and [periodic update](docs/decisions/0016-timed-research.md).
+`observer status` and `observer advice` include desk counts by route, returned kind, topic, source and lemma availability, durations, measured tokens, unknown counts, failed selections and reported LTS outcomes. Investigate repeated reasons on distinct IDs. Compare equivalent workloads and separate pending outcomes from rejections. Observe leaves tasks unchanged. Off omits the learning diary and sample. Evolve allows the lead to test one small reversible improvement at a time.
 
 ## Several rounds
 
-An ordinary start means one round. To authorize several discovery rounds, specify the count, overall time and weekly reserve. For periodic Codex, an aggregate campaign cap is optional. The trusted controller calls `campaign.run` with these values and one unique request ID. Each round respects the stricter project limits, at most 60 minutes and the same account window. Previous targets are excluded. A submission, exhausted allowance or incomplete accounting stops the sequence.
+Record each assignment with `chat record` and close once with `chat close`. When automatic private archiving is authorized, add `--archive`. Each round has one selection log and at most one private PR. Individual attempts remain searchable. Never pass live credentials, prompts or raw sessions to the archive.
 
-Use `lts-research campaign-status` after interruption. Reconcile sessions, leases and receipts before the host retires the interrupted request with `campaign.acknowledge`. The unconfirmed remainder stays unknown. An interrupted request never restarts automatically.
+## Reuse private research
 
-## Evaluate research
+In a closed project with a connected private Vault, use `archive research-notes on` to include screened lead findings, specialist responses, candidate text and final assessments in future private round PRs. This expands what leaves the machine. Keep it off for local-only work. Reconfirm settings after changing this option. Existing automatic PR and merge choices still apply. Use `archive research-notes off` to stop future detailed exports. Existing records stay in place.
 
-In Observe mode the agent uses `lts-research --project . learning progress` for the private session ledger. It reports gross, cached and net tokens, measured weekly drops and reviewer responses. An unknown final counter keeps aggregate usage unknown. A review response alone earns no credit.
-
-For dated, verified official receipts use `learning outcomes FILE` with the existing outcome format. Include every round, even when it produced no submission. Optional per-round counts are `duplicates`, `corrections` and `discardedTokens`. Missing coverage stays unknown. Compare accepted results, unique root closures and awarded points per percentage point and per 100,000 tokens. Use the existing matched comparison procedure for strategy changes. Reports never edit settings.
+Run `archive sync` and then `archive lookup TARGET` for compact unverified leads. Add `--full` for private working text. The lead can compare an exact match with a related attempt. Check the original sources independently. In Observe or Evolve, `observer advice` also shows review stages by method and family after three distinct problems. See [scope and limitations](docs/decisions/0023-research-notes.md).
 
 ## Installed research components
 
+[Tool and Python inventory](docs/chat-inventory.md)
+
 - [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents).
 - [18 native Markdown skills](.agents/skills) cover installation, research, independent review, delegation and delivery. Invoke one by name, for example `$lts-lemma-transfer`.
-- [Install the two external MCP connections](.agents/skills/lts-install/SKILL.md#connect-the-official-servers). The [project registration](lts_research/templates/codex/mcp.toml) uses Hawktalktech's installed solver and the hosted LTS Wiki.
+- [Install the two external MCP connections](.agents/skills/lts-install/SKILL.md#connect-the-official-servers). The [project registration](lts_research/templates/codex/mcp.toml) uses Hawktalktech's core pack and the hosted LTS Wiki.
 
 
 [Parent workspace template](docs/parent-workspace.md) · [Advanced setup, demos and historical references](docs/advanced.md)

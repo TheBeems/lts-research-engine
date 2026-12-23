@@ -78,7 +78,8 @@ def _dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=
         collect = partial(prepare, exclude=exclude) if exclude else prepare
         if campaign and campaign.get("continuous"):
             from .collector import refill
-            collect = partial(refill, prepare, exclude=exclude, deadline=campaign["deadline"])
+            collect = partial(refill, prepare, exclude=exclude, deadline=campaign["deadline"],
+                              listing_cache=campaign.setdefault("listing_cache", {}))
         if host is None:
             from .probe_host import connect
             check(route["periodic"], "Approve periodic checks before using the observed Codex route.")

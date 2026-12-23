@@ -1,17 +1,50 @@
 ---
 name: lts-delegation
-description: Use as the lead before starting, revising, cancelling or reconciling Codex specialists on an authorized LTS assignment.
+description: Delegate LTS work visibly through native Codex subagents in the current chat.
 ---
 
-# Codex-native handoffs
+# Research Five
 
-Use `lts-research --project . session ACTION REQUEST.json` from the private project root. Only the lead writes request files, settings, shared state and reports. Do not copy private traces into prompts. Never spawn on setup, for capability discovery or without explicit operator authorization. Operate only with paid extra credits disabled. If capabilities cannot be confirmed, pause delegation.
+The current conversation is the lead. Use the host's native spawn, message, wait and follow-up tools.
+Use the selected team and the installed role files. A task name alone never selects a worker model.
+Do not use a background process, app-server, simulated agent, private engine reservation or second lead.
+If the host lacks delegation, report the limitation before taking multi-agent work.
 
-1. Inspect the active host's model list, actual lead model and reasoning, isolation, effective tools, usage visibility, cancellation and open-thread limit. Use a smaller limit if necessary. No inherited access beyond the assignment. Never guess a model or a balance. Use `session discover` before the first lead turn. Stream the lead through reporting, drain discovery events and use `session select` with the exact snapshot and screened GitHub inventory. Inspect held, changed and incomplete evidence before research. For preselected work without discovery use `session start` instead. Read `session status` without a request file after interruptions.
-2. Work alone unless a bounded independent question could change the decision. Search approved sources and Vault first. Log alternatives and the expected value. Keep the aggregate budget, review and closeout reserves. Include lead costs. Use `session reserve` with the measured remaining allowance. If it refuses, resolve the specific reason. Do not bypass it.
-3. On success use the host's native spawn_agent tool once with the returned agent_type, fork_turns and message. Pick a unique task name. Use the named role’s configured model and effort. Never spawn a replacement for an uncertain dispatch. Confirm identity, isolation and actual settings via `session started`. On mismatch, immediately interrupt and confirm termination. No silent fallbacks. Open or idle threads count toward the cap. Only start another independent assignment after recording this start.
-4. Give one question, relevant sources, prediction, falsifier, evidence boundary, output format and stop condition. Specialists receive evidence only. They never delegate, call providers, execute code, run Lean or edit files. Reserve at least 12,500 startup tokens in addition to the work allowance for each new thread. The engine includes this hold automatically. Use session meter with a scoped host feed. Drain it and use session revise for a measured follow-up to the same worker, within its original reservation. Pass only the returned delta message to that thread. Never launch another thread to fulfill a revision. Derive reviewer requirements before supplying a proposal in a follow-up to that reviewer. Never fork author context. Keep the CI reader separate.
-5. The host enforces timeout and cancellation. Monitor budget and invalidated dependencies. Stop affected threads immediately. Wait for termination before `session finish`. Record input including cache, cached and output counters per assignment. For metered settlement, drain all events and include finalTurn. Keep unavailable usage null. Capture the full result privately. Uncertain cost holds the reservation and stops further dispatch. Use `session reconcile` once the missing counters arrive. Never promote a quarantined reply.
-6. Close with `session close` including total lead-only usage and the measured remaining balance. Include all worker costs, discarded work and remaining obligations in the report. Record evidence separately from independent review and official verification.
+## Required model handoff
 
-Inspect `lts-research --project . session --help` for the request contract. A local reservation cannot launch, interrupt or authenticate a host thread. Use the host tools directly for those actions.
+Before each launch or follow-up, run `lts-research chat models` in the trusted private project.
+Keep its numeric `since` for this dispatch. Report the lead's expected and observed settings. The
+current lead cannot change its own model. If role files differ from the selected team, report the
+conflict and reconcile the configuration before using that role. Never guess a replacement.
+
+For every new specialist or closeout observer, explicitly pass the entire corresponding
+`agents[role].spawn` object to the native spawn tool. Add only the message. This skill requires
+`task_name`, `fork_turns="none"`, `model` and `reasoning_effort` exactly as returned.
+Read the indicated roleFile and include its instructions in the fresh message. For the observer
+use the closeout instructions and the explicit project subagent defaults returned by this command.
+Announce role, requested model and effort in chat. Check host availability when exposed.
+If the host cannot honor the pair, name the affected role and limitation. Never silently inherit,
+substitute or downgrade. Continue independent authorized work while resolving that role.
+
+After the first turn starts and after each follow-up, use the exact child thread UUID returned by
+the host with `lts-research chat models --check ROLE THREAD SINCE`. Repeat --check for parallel
+workers. Report each observed model and effort in chat, alongside the requested pair on differences.
+A mismatch must be disclosed immediately. Stop sending that worker new work and request approval
+before accepting a different pair. For unverified results retry once after the turn finishes and
+report any missing evidence explicitly. A launch request or agent self-report is insufficient.
+Never use unknown or mismatched results as evidence of the configured model's performance.
+Keep UUIDs local and transient. Never send them to another agent, a report or a service.
+
+## Roles and review
+
+1. Announce the ID and each specialist's question in chat. Respect project eligibility and available
+   concurrency. With four total slots use waves. Keep independent tasks parallel.
+2. lts_wiki_scout checks prior attempts, declarations and source provenance. lts_reducer tests the key
+   implication or finds a counterexample. lts_lean_formalizer checks exact types and drafts Lean statically.
+3. Start lts_proof_reviewer in a fresh context without prior chat or the author's reasoning. First obtain
+   independent requirements from the original problem. Then send the pinned candidate for review.
+   Require exact scope and digest. Changed bytes require a new review.
+4. Provide each agent only authorized public evidence, deadline, stop rules, skill and desired output.
+   No specialist delegates, takes a lease, submits, changes policy, accesses credentials or writes the Vault.
+   Collect findings in chat. Reuse existing workers when useful. Stop remaining work on STOP or cancellation.
+   The lead records actual participation, progress, decision, uncertainty and outcome.

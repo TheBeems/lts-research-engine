@@ -44,8 +44,21 @@ class Sources(evidence.Sources):
         assert path == "/p/mo-123/agent.txt"
         return ("STATEMENT ONLY FORMALIZE: "+PATH+" "+statements.reference(NAME)).encode()
 
+    def permit(self, *args):
+        raise ConfigError("Offline atlas")
+
+    def limit(self, seconds):
+        pass
+
     def json(self, host, path, **params):
+        if path.startswith("/api/problems/"):
+            return self.problem(path.split("/")[-1])
         if path == "/api/problems":
+            if params["kind"] == "known":
+                return dict(items=[dict(id="example.R1.H1", kind="step", solved=False, claimed=False,
+                                        liveAgents=0, pending=False, difficulty=2)])
+            if params["kind"] == "open":
+                return dict(items=[])
             assert params["kind"] == "unformalized"
             return dict(total=1, items=[dict(self.problem(NAME), difficulty=1)])
         assert host == "api.stackexchange.com" and params["site"] == "mathoverflow"
@@ -126,19 +139,40 @@ class StatementDelivery(unittest.TestCase):
 
         def turn(*args):
             result = original(*args)
-            if result["id"] == "1" and "candidates" in parse(args[3]):
-                extra = parse(result["answer"]) if choice == "statement" else {}
-                result["answer"] = canonical(dict(choice=choice, reason="Private screening decision", **extra)).decode()
+            prompt = parse(args[3])
+            if "choices" in prompt:
+                keys = [item["key"] for item in prompt["choices"]]
+                key = {"statement": PATH[:-5], "proof": "example.R1.H1"}.get(choice, choice)
+                if len(keys) == 1:
+                    key = keys[0]
+                result["answer"] = canonical(dict(key=key, roles=[], skill=None, route="Use the doubling rule",
+                                                  test="Check zero and one")).decode()
+            elif "privateExploration" in prompt:
+                result["answer"] = "DRAFT private test"
+            elif result["id"] == "3":
+                result["answer"] = '{"risk":"Check zero","forecast_success":0.8,"forecast_minutes":10}'
+            elif result["id"] == "4":
+                result["answer"] = self.answer
             return result
         self.lead.turn = turn
+
+    def test_unindexed_question_still_requires_source_and_independent_review(self):
+        self.db.bind({"searchStrategy": "quick-wins"}, action="select")
+        self.unassigned("statement")
+        self.sources.previous = lambda node: dict(coverage="not-indexed", pages=[])
+        events = self.cli("start", "--auto")
+        self.assertEqual(len(self.reviewer.prompts), 2)
+        self.assertEqual(events[-2]["delivery"]["humanReview"], "pending")
+        self.assertIn("Correction includes zero", self.lead.prompts[1])
+        self.assertIn("Twice", self.sources.queries)
 
     def test_auto_compares_then_submits_only_statement(self):
         self.unassigned("statement")
         self.assertTrue(self.cli("ready")[0]["mixedDiscovery"])
         events = self.cli("start", "--auto")
-        self.assertEqual(len(self.lead.prompts), 3)
+        self.assertEqual(len(self.lead.prompts), 5)
         decision = events[-3]["selection"]
-        self.assertEqual(decision["candidates"], dict(proof=evidence.KEY, statement=PATH[:-5]))
+        self.assertCountEqual(decision["candidates"], ["example.R1.H1", PATH[:-5]])
         self.assertEqual(decision["kind"], "statement")
         self.assertEqual(events[-2]["delivery"]["pr"], 7)
         self.assertEqual([item["target"] for item in self.wiki], [NAME, NAME])
@@ -157,7 +191,7 @@ class StatementDelivery(unittest.TestCase):
     def test_invalid_choice_cannot_inject_assignment(self):
         self.unassigned("statements/mo-999.lean")
         events = self.cli("start", "--auto", expected=2)
-        self.assertEqual(events[-2]["status"], "blocked")
+        self.assertEqual(events[-2]["status"], "skipped")
         self.assertTrue(events[-1]["closed"])
         self.assertFalse(self.posts or self.desk or self.wiki or self.reviewer.started)
 
@@ -166,7 +200,14 @@ class StatementDelivery(unittest.TestCase):
         path = self.root/preferences.CONFIRMATION
         path.write_bytes(canonical(dict(binding=parse(path.read_bytes())["binding"])))
         self.assertFalse(self.cli("ready")[0]["mixedDiscovery"])
-        with patch.object(self.sources, "json", side_effect=AssertionError("Unexpected source read")), \
+        read = self.sources.json
+
+        def proofs_only(host, path, **params):
+            self.assertNotEqual(params.get("kind"), "unformalized")
+            self.assertNotIn(NAME, path)
+            return read(host, path, **params)
+
+        with patch.object(self.sources, "json", side_effect=proofs_only), \
                 patch.object(automatic.Automatic, "begin", side_effect=ConfigError("proof only")) as begin:
             with self.assertRaisesRegex(ConfigError, "proof only"):
                 runtime.dispatch(self.root, None, self.ignore)
@@ -176,7 +217,7 @@ class StatementDelivery(unittest.TestCase):
         self.unassigned("unused", "research-only")
         events = []
         runtime.dispatch(self.root, None, events.append, exclude={evidence.KEY})
-        self.assertEqual(events[-2]["selection"]["candidates"], {"statement": PATH[:-5]})
+        self.assertEqual(events[-2]["selection"]["candidates"], [PATH[:-5]])
         self.assertFalse(self.posts or self.desk or self.wiki)
 
     def test_uncertain_question_kept_private(self):

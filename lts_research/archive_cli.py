@@ -17,17 +17,41 @@ def commands(groups):
     link = actions.add_parser("connect")
     link.add_argument("repo", help="OWNER/lts-research-vault")
     link.add_argument("--auto-pr", action="store_true", help="allow private round PRs at close")
+    link.add_argument("--auto-merge", action="store_true", help="verify and squash private round PRs at close")
+    actions.add_parser("auto-merge", help="change future automatic round merges").add_argument(
+        "policy", choices=("on", "off"))
+    actions.add_parser("research-notes", help="opt into detailed private reports").add_argument(
+        "policy", choices=("on", "off"))
     for action in ("disconnect", "sync", "observe", "pending"):
         actions.add_parser(action)
     lookup = actions.add_parser("lookup")
     lookup.add_argument("target")
-    lookup.add_argument("--query", help="one literal phrase in the optional note index")
+    options = lookup.add_mutually_exclusive_group()
+    options.add_argument("--query", help="one literal phrase in the optional note index")
+    options.add_argument("--full", action="store_true", help="include unverified private research text")
     actions.add_parser("index-notes").add_argument("target")
+    search = actions.add_parser("find", help="offline IDs, PRs, phrases, history and skips")
+    search.add_argument("target")
+    search.add_argument("--all", action="store_true")
+    reconcile = actions.add_parser("reconcile", help="refresh explicitly selected private outcomes")
+    reconcile.add_argument("numbers", type=int, nargs="+")
+    reconcile.add_argument("--handle", help="also read official outcomes for this public handle")
+    actions.add_parser("catalog", help="publish verified private navigation")
+    supplement = actions.add_parser("supplement")
+    supplement.add_argument("record")
+    supplement.add_argument("files", nargs="+")
+    seal = actions.add_parser("seal", help="reviewed contribution to private main only")
+    seal.add_argument("path")
+    seal.add_argument("file")
+    seal.add_argument("evidence")
     follow = actions.add_parser("followups")
     follow.add_argument("snapshot", type=Path)
     follow.add_argument("evidence", type=Path)
     follow.add_argument("--owner", required=True)
-    actions.add_parser("flush").add_argument("key")
+    flush = actions.add_parser("flush")
+    flush.add_argument("key")
+    flush.add_argument("--merge", action="store_true", help="verify and squash this exact round under auto-merge")
+    flush.add_argument("--refresh-index", action="store_true", help="include earlier verified round merges")
     for action in ("stage", "gate"):
         cmd = actions.add_parser(action)
         cmd.add_argument("path", help="upstream path, e.g. reductions/example.R1.lean")
@@ -38,15 +62,25 @@ def commands(groups):
             cmd.add_argument("pr", type=int)
 
 
-def queue(db, cfg, state, summary, tokens):
+def queue(db, cfg, state, summary, tokens, *, root=None):
     row = shared.checkpoint(state, summary, tokens)
+    if root and cfg.get("researchNotes") and row["target"] != "discovery":
+        from .research_notes import collect
+        try:
+            note = collect(root, state["id"], row, state.get("lesson"),
+                           tasks=state.get("tasks", {}).values())
+            if note:
+                row["research"] = note
+        except (*shared.SAFE, AttributeError, RecursionError):
+            row["researchOmitted"] = True  # A malformed supplement must not lose the checkpoint.
     db.execute("CREATE TABLE IF NOT EXISTS archive_queue(id TEXT PRIMARY KEY, repo INTEGER, "
                "record BLOB, receipt BLOB)")
     db.execute("INSERT INTO archive_queue VALUES(?,?,?,NULL)", (row["id"], cfg["id"], canonical(row)))
     return row["id"]
 
 
-def pending(root, cfg, source=None, key=None):
+def pending(root, cfg, source=None, key=None, *, merge=False, refresh=False):
+    check(not refresh or merge, "Index refresh requires an explicit round merge.")
     path = local(root, "vault/sessions.sqlite")
     if not path.exists():
         check(key is None, "Missing checkpoint.")
@@ -58,13 +92,35 @@ def pending(root, cfg, source=None, key=None):
         if key is None:
             rows = db.execute("SELECT id,receipt FROM archive_queue WHERE repo=?", (cfg["id"],))
             return [dict(key=k, receipt=parse(r) if r else None) for k, r in rows]
-        row = db.execute("SELECT record FROM archive_queue WHERE id=? AND repo=?", (key, cfg["id"])).fetchone()
+        row = db.execute("SELECT record,receipt FROM archive_queue WHERE id=? AND repo=?", (key, cfg["id"])).fetchone()
         check(row is not None, "No checkpoint for this repository.")
         checkpoint = parse(row[0])
         check(key == checkpoint["id"], "Wrong queued round.")
-        receipt = shared.submit_round(source, checkpoint)
-        with db:
-            db.execute("UPDATE archive_queue SET receipt=? WHERE id=?", (canonical(receipt), key))
+        if ("observerDiary" in checkpoint or "research" in checkpoint
+                or any("research" in r for r in checkpoint.get("attempts", []))):
+            check(cfg.get("researchNotes") and shared.config(root) == cfg, "Research notes disabled.")
+
+        def save(receipt):
+            with db:
+                db.execute("UPDATE archive_queue SET receipt=? WHERE id=? AND repo=?",
+                           (canonical(receipt), key, cfg["id"]))
+
+        receipt = parse(row[1]) if row[1] else None
+        if merge:
+            check(cfg.get("autoMerge") is True and shared.config(root) == cfg,
+                  "Enable automatic private merges before using --merge.")
+        if not merge or not receipt:
+            if receipt and receipt.get("verified"):
+                return receipt
+            receipt = shared.submit_round(source, checkpoint)
+            save(receipt)
+        if merge:
+            from .archive_merge import finish
+            if refresh and receipt["status"] == "proposed":
+                from .archive_merge import refresh_index
+                receipt = refresh_index(db, root, cfg, source, checkpoint, receipt, save)
+            receipt = finish(root, cfg, source, checkpoint, receipt)
+            save(receipt)
         return receipt
 
 
@@ -108,6 +164,7 @@ def contribution(source, args):
     check(args.pr > 0 and tree.get(code) == blob_id(body) and record in tree, "Exact archive required.")
     meta = parse(source.blob(tree[record]))
     check(meta.pop("status") == "reviewed", "Historical or already submitted. Reconcile separately.")
+    meta.pop("supersedes", None)
     review(meta, path, body)
     pr = source.api(f"/pulls/{args.pr}")
     check(pr["merged"] is True and pr["base"]["ref"] == MAIN
@@ -140,35 +197,95 @@ def execute(args):
         shared.network(p)
         src = Remote(args.repo)
         cfg = dict(repo=src.repo, id=src.identity, autoPR=args.auto_pr)
+        if args.auto_merge:
+            cfg.update(autoPR=True, autoMerge=True)
         result = shared.sync(root, cfg, src)
         with path.open("xb") as f:
             f.write(canonical(cfg))
         return dict(result, **cfg)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
+    if action == "research-notes":
+        from . import journey, onboarding
+        onboarding.require_closed(root)
+        if args.policy == "on":
+            shared.remote(cfg, p)
+            cfg["researchNotes"] = True
+        else:
+            cfg.pop("researchNotes", None)
+        journey.write(root, ".lts/shared.json", cfg)
+        return cfg
+    if action == "auto-merge":
+        from . import journey, onboarding
+        onboarding.require_closed(root)
+        check(cfg["autoPR"], "Automatic private PRs must be enabled first.")
+        if args.policy == "on":
+            shared.remote(cfg, p)
+            cfg["autoMerge"] = True
+        else:
+            cfg.pop("autoMerge", None)
+        journey.write(root, ".lts/shared.json", cfg)
+        return cfg
     if action == "followups":
         from .continuations import followups
         from .target_cli import read_snapshot, require_snapshot
         require_snapshot(p)
         graph, pin = read_snapshot(args.snapshot)
         return followups(root, cfg, graph, pin, parse(args.evidence.read_bytes()), args.owner)
+    if action == "find":
+        from .dossier import find
+        return find(root, p, args.target, expand=args.all)
+    if action == "seal":
+        from .vault_seal import seal
+        return seal(root, p, args.path, local(root, args.file).read_bytes(),
+                    parse(local(root, args.evidence).read_bytes()))
     if action == "lookup":
         if getattr(args, "query", None) is not None:
+            from .dossier import find, aliases
             from .notes import search
+            result = find(root, p, args.query, expand=True)
+            scoped = [h for h in result.get("matches", []) if aliases(h["target"]) & aliases(args.target)]
+            if scoped:
+                return dict(matches=scoped[:3], more=len(scoped) > 3, verified=False, status="cached")
             return search(root, cfg, args.target, args.query)
-        return shared.history(root, cfg, args.target)
+        from .research_notes import recall
+        from .dossier import find
+        result = shared.history(root, cfg, args.target)
+        result["dossier"] = find(root, p, args.target)
+        notes = recall(root, p, args.target, full=getattr(args, "full", False))
+        if notes:
+            result["research"] = notes
+        return result
     if action == "observe":
-        check(p["learning"] in ("observe", "advise"), "Learning off.")
+        check(p["learning"] in ("observe", "evolve"), "Learning off.")
         return shared.insights(root, cfg)
     if action == "pending":
         check(p["storage"] == "vault", "Writable history required.")
         return pending(root, cfg)
     src = shared.remote(cfg, p)
+    if action in ("reconcile", "catalog", "supplement"):
+        from . import vault_catalog, vault_events
+        if action == "reconcile":
+            return vault_events.reconcile(root, cfg, src, args.numbers, args.handle)
+        if action == "catalog":
+            return vault_catalog.refresh(root, cfg, src)
+        files = {}
+        for filename in args.files:
+            path = local(root, filename)
+            check(Path(filename).parts[0] in ("reports", "proofs") and path.is_file()
+                  and path.stat().st_size <= 240000, "Select a specific research file.")
+            data = path.read_bytes()
+            name = vault_events.attachment(args.record, path.name, data)
+            check(name not in files, "Duplicate supplement name.")
+            files[name] = data
+        check("rounds/"+args.record+"/record.json" in src.tree(src.head("research-vault")), "Unknown round.")
+        result = vault_events.apply(root, cfg, src, files)
+        return dict(result, navigation=vault_catalog.refresh(root, cfg, src))
     if action == "index-notes":
         from .notes import index
         return index(root, cfg, args.target, src)
     if action == "sync":
         return shared.sync(root, cfg, src)
     if action == "flush":
-        return pending(root, cfg, src, args.key)
+        return pending(root, cfg, src, args.key, merge=args.merge, refresh=args.refresh_index)
     return contribution(src, args)

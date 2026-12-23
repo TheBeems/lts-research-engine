@@ -6,6 +6,39 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Distinguish a missing GitHub CLI sign-in from a rate limit and explain how to reconnect.
 
+- Verify private contribution versions before dispatch. Search previous attempts, PRs, aliases, supplements and screening decisions locally. Reconcile later evidence in a dated Vault register. Preserve earlier receipts across corrections, refresh reviews on a new revision and recognize statement assignments through the next route. See [Vault continuity](docs/vault-continuity.md).
+
+- Compare exact open batch paths in native chat, preserve missing runs and upstream faults separately from rejections, and recall independently checked counterexamples by affected step. Count exact skips, refuted steps and LTS confirmations separately from points.
+
+- Check full proof ancestry and prior duplicate receipts in native chat. Suggest weighted routes only for explicit mixes. Read long session logs in blocks, measure per-attempt token deltas and track all seven specialists. Count freshly approved corrections in eligible trials.
+
+- Start lts-mcp 0.3.0 with six core tools. Load skills and team tools on demand, check historical handbacks and failed attempts and summarize their outcomes privately. Replace the legacy Python Hawktalk adapter with native chat search. Remove `--hawk-python` and `--hawktalk` from the old command paths.
+
+- Pass each configured model and reasoning effort explicitly in native chat. Compare them with local Codex turn metadata and surface mismatches. Keep unverified work out of instruction trials.
+
+- Compare empty desk requests, duplicated work, role and skill outcomes and official checks against private Vault history. Include a short diary with authorized detailed archives. Require five distinct problems in two rounds before a trial.
+
+- Lead research in Codex chat with visible specialists, full project lts-mcp and six official desk choices. Remove Quick Wins scoring. Record selection outcomes and bundle searchable attempts in one private proposal per round.
+
+- Add opt-in private research reports, exact and related retrieval, partial specialist recovery and descriptive method counts in observer advice. Preserve compact checkpoints and existing delivery permissions.
+
+- Rank Quick Wins by feasibility across a wider desk sample, check original questions earlier and reserve time for synthesis and archiving. Separate missing Wiki entries from outages and conflicts. Group observer advice across time windows while keeping experimental comparisons strict.
+
+- Keep a concise local observer journal for agent-led attempts. Ask for advice in Observe, opt into reversible task and skill experiments with Evolve or disable observation. Legacy Advise profiles open in Observe. Remove automatic ranking from Observe.
+
+- Let the periodic lead choose a private test and specialists before full publication checks. Learn from elapsed time and independent review, keep unverified attempts in the private Vault and support one continuous deadline across multiple hours. Restore narrowly scoped Stack Exchange source reads.
+
+- Allow an older private round PR to report its original base during explicit index refresh. The live history still has to match a chain of verified round merges.
+
+- Opt in to verified squash merges for private round PRs. Checkpoint files, the archive index and the synchronized local copy must agree. Existing PR-only connections keep their policy.
+
+- Remove individual token and time budgets from periodic Codex rounds. Keep the shared limits, usage accounting and review requirement. Skip recent automatic targets for 24 hours, avoid late specialist starts and keep incomplete notes out of publication review.
+
+- Preserve Unicode progress on Windows and support explicit local retirement of expired, fully metered discovery. Ignore paired guide version metadata while retaining instruction checks.
+- Follow exact individual PRs during continuous Autonomous work, recognize narrowly scoped pathless rejections, and keep landing, verification, credit and points separate. Add an explicit read-only LTS receipt check.
+
+- Let a Dot coordinator use the installed GitHub connector for public mathematics preparation and exact scoped PR checks, without a second GitHub CLI login. For large trees, optionally fetch the exact connector-pinned revision with Git before any large API request. The existing evidence gates still apply.
+
 - Add an optional commit-pinned [public LTS source cache and persistent GitHub cooldown](docs/source-cache.md). Immutable local reads spare the API; current source provenance, desk and PR evidence still require verification.
 
 - Add a small live-first LTS shortlist. Save public candidate IDs locally, recheck the next candidate live, and use `prepare --from-queue` to run the existing exact-source and duplicate checks. The local shortlist never grants eligibility. [Workflow](docs/live-shortlist.md).

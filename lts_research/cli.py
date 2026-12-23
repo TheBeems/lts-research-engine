@@ -21,6 +21,8 @@ def parser():
     project.commands(root, groups)
     from . import guided
     guided.commands(groups)
+    from . import chat
+    chat.commands(groups)
     from . import dot_mode
     dot_mode.commands(groups)
     from . import work_queue
@@ -167,12 +169,20 @@ def mcp(argv=None):
 
 
 def main(argv=None):
+    if argv is None:
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = parser().parse_args(argv)
     try:
         from . import project
-        if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "campaign-status"):
+        if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "observer", "campaign-status", "campaign-recover"):
             from .guided import execute
             return execute(args)
+        if args.group == "chat":
+            from .chat import execute
+            print(json.dumps(execute(args), ensure_ascii=False))
+            return 0
         if args.group == "dot":
             from .dot_mode import execute
             print(json.dumps(execute(args), sort_keys=True))
@@ -188,7 +198,7 @@ def main(argv=None):
             from .collector import execute
             result = execute(args)
             sys.stdout.buffer.write(canonical(result) + b"\n")
-            return 0 if result["status"] == "prepared" else 2
+            return 0 if result["status"] in ("prepared", "inspected") else 2
         if args.group == "init":
             require(args.project is None and args.config_dir is None, "Use a new directory.")
             print(json.dumps(project.initialize(args.directory, args.pilot)))

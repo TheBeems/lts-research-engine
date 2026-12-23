@@ -1,5 +1,6 @@
 """Opt-in, read-only exact-head math verifier. No log parsing or archive extraction."""
 from io import BytesIO
+import re
 from zipfile import BadZipFile, ZipFile
 
 from .config import ConfigError, check, parse
@@ -27,6 +28,13 @@ def unpack(raw, info, scope):
             check(z.read("pr.txt").strip() == str(scope.pr).encode(), "Artifact PR mismatch.")
             row = parse(z.read("verdict.json"))
             check(isinstance(row, dict), "Expected file verdict.")
+            # check-proof can fail before writing a path. Only a single-file
+            # PR verified by poll and an exact negative envelope can supply it.
+            if (row.get("verdict") in ("rejected", "fault") and set(row) == {"verdict", "reason"}
+                    and isinstance(row["reason"], str) and row["reason"].strip()):
+                references = re.findall(r"(?:proofs|statements|reductions)/[A-Za-z0-9_.-]+\.lean", row["reason"])
+                if all(path == scope.path for path in references):
+                    row["path"] = scope.path
             return [row]
     except (BadZipFile, RuntimeError, NotImplementedError) as exc:
         raise ConfigError("Unreadable verdict archive.") from exc
@@ -76,13 +84,11 @@ def refresh_inventory(permissions, evidence, get=github):
     main()
 
 
-class GitHub:
-    """One explicit poll per call. Reuse immutable file metadata within a pinned session."""
-    def __init__(self, permissions, scope, run, attempt, get=github):
+class Pull:
+    def __init__(self, permissions, scope, get=github):
         self.permissions = permissions
         self.authorize()
-        check(positive(run) and positive(attempt), "Select a run and attempt.")
-        self.scope, self.run, self.attempt = scope, run, attempt
+        self.scope = scope
         self.get = get
         self.requests = self.unchanged = 0
         self.previous = None
@@ -109,7 +115,17 @@ class GitHub:
             files = self.read(f"pulls/{s.pr}/files")
             check(len(files) == 1 and files[0]["filename"] == s.path
                   and files[0]["status"] in ("added", "modified", "renamed"), "Wrong upstream file.")
+            self.blob = files[0].get("sha")
             self.checked_base = base
+        return pr
+
+
+class GitHub(Pull):
+    """One explicit poll per call. Reuse immutable file metadata within a pinned session."""
+    def __init__(self, permissions, scope, run, attempt, get=github):
+        super().__init__(permissions, scope, get)
+        check(positive(run) and positive(attempt), "Select a run and attempt.")
+        self.run, self.attempt = run, attempt
 
     def run_info(self):
         r = self.read(f"actions/runs/{self.run}")

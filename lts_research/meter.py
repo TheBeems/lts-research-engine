@@ -45,6 +45,19 @@ def values(u):
     return dict(input=u.input, cached=u.cached, output=u.output)
 
 
+def remaining(state):
+    """Gross room across all periodic turns, counting the cache exactly once."""
+    if state["tokens"] is None:
+        return None
+    used = 0
+    for owner in [state, *state["tasks"].values()]:
+        if owner is not state and owner.get("cost") is not None:
+            used += owner["cost"] + owner["usage"]["cached"]
+        elif "meter" in owner:
+            used += owner["meter"]["charged"] + owner["meter"]["cached"]
+    return state["tokens"] - used
+
+
 def ingest(state, event):
     thread, turn, kind, value = notification(event)
     owner = state if thread == state["lead"] else next(
@@ -87,6 +100,8 @@ def ingest(state, event):
         meter["status"] = kind
     uncached, cached, output = Usage(**meter["total"]).delta(Usage(**meter["base"])).totals()
     meter.update(charged=uncached+output, cached=cached, overrun=limit is not None and uncached+output > limit)
+    if state.get("sharedBudget") and state["tokens"] is not None:
+        meter["overrun"] = remaining(state) < 0
     if owner is state and state.get("discoveryTurn") == turn:
         state["discoveryCost"] = meter["charged"]
     if owner is not state and len(meter["seen"]) == 1 and usage(meter):

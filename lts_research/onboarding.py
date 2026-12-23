@@ -18,6 +18,40 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_VAULT_CONTINUITY = {
+    ".agents/skills/lts-research/SKILL.md": "b922104acc0747cdf7adda42310c62d453801eeba8f84eaa54eb7a5f8df6550f",
+    ".agents/skills/lts-submit/SKILL.md": "568bdfd4c82c126dc320741ace19f9555f8c655cd45508142cef7d4b1cb3f155",
+}
+BEFORE_DESK_EVIDENCE = {
+    ".agents/skills/lts-research/SKILL.md": "620c32b61a7a902aa79c8c9b2dac65919f569857716c03c1d203f15605fea098",
+    ".agents/skills/lts-submit/SKILL.md": "88f7b22c71c4996f1a067279e33ae21e443a5368bf904a4377792e0500b9f3f9",
+}
+BEFORE_DESK_CHECKS = {
+    ".agents/skills/lts-submit/SKILL.md": "2128e70f4c4989a94e3150a0a58ba3d5e71f24eb28255c402359ef0318dafb31",
+    ".agents/skills/lts-research/SKILL.md": "dffab7d59a00dba02f989145048cfba7563065e9b2e46c757eb094f5ce9e6591",
+}
+BEFORE_MCP_CORE = {
+    ".agents/skills/lts-research/SKILL.md": "3d0ba9fb131c9f7ac8969b4d12c4e76ee33e29548474a16cdcb4ab615d61311f",
+    ".agents/skills/lts-install/SKILL.md": "53851f193b3eb3f304ab8f4da122cefe3a23cf23bf40a55c0bdfaaa8b5ff3fbb",
+}
+BEFORE_AGENT_MODELS = {
+    ".agents/skills/lts-research/SKILL.md": "c0b5947f99cf801083300dd3ee849cdca5dfbd534b6da905e3b7bbc47c155eb3",
+    ".agents/skills/lts-delegation/SKILL.md": "1536a4abb34ba2058b38bc30dfb05efc816ace85d488da505da2df93878972e5",
+}
+BEFORE_DESK_OBSERVER = {
+    ".agents/skills/lts-research/SKILL.md": "2c2d56df0d2a08a7316072d6635684bdb72d394a1e281ab3e46474048e32deff",
+}
+BEFORE_CHAT = {
+    "AGENTS.md": "c406618244781338210644d4cb7811bee3f95fff9bfca2319353c45f74fd53eb",
+    ".agents/skills/lts-research/SKILL.md": "49a9c49873add61ef27d706e73cc1ed2ccd4b0bd5371cec7cb0aa46feea62954",
+    ".agents/skills/lts-delegation/SKILL.md": "04694df057269320e9f4f23a88a7788a9670b87cb0883624ae0e7f6f18f785fa",
+    ".agents/skills/lts-submit/SKILL.md": "2e4c16af24e3e3639436bc5507d0bb600127115d1ec38de8a28d74c8b97df740",
+    ".agents/skills/lts-install/SKILL.md": "8cf5fc243901082b42be8eca88f8780a3dbd7a62da702eb2adbecdff0696f1dc",
+}
+BEFORE_AGENT_DISCOVERY = {
+    "AGENTS.md": "ea5b6625f2715edcf484b917b4e1ae27eaa24378f5174722d9da20361802ebe1",
+    ".agents/skills/lts-research/SKILL.md": "5fbcbe04da30270a56f06ae7199a7275fe3e7b5a9ec0c1636439777165e9dd8b",
+}
 BEFORE_11B = {
     ".agents/skills/lts-research/SKILL.md": "e807201c18200c8d22e133de674b6c395871af7850f313bae5553dec944ce14e",
 }
@@ -69,6 +103,19 @@ GUIDED = {
     "AGENTS.md": "65afd570fd01411b455b7f62bf026322768b7340ead5341e64327853227f07bd",
     ".agents/skills/lts-research/SKILL.md": "22bc0de8d616d1bb94b42f1fc833da2dfc494fdf5c730a5631af9b1ada6905d2",
     ".agents/skills/lts-install/SKILL.md": "ca57ed39c76e5db3dbcf93f6816b58d3f7c1254407afd3703cb6e4f1a64258e8",
+}
+BEFORE_SHARED_BUDGET = {
+    ".agents/skills/lts-research/SKILL.md": "2c9458bcb74b3ff307fab7836468474b6a10e759f5662f255357000a828d5818",
+}
+BEFORE_VERDICT_FOLLOWUP = {
+    ".agents/skills/lts-certificate-design/SKILL.md": "98d4921dc063d29ae4edf9be8c15659ce0c1c88cb5874e5046385afdcde553dd",
+    ".agents/skills/lts-countercheck/SKILL.md": "fa99af71c5c48cfb9623f7a651d5dacffb8228642bdf4a5d043972a65c8efb39",
+    ".agents/skills/lts-lean-formalization/SKILL.md": "2200c4d71f4b82e04737889983b5fd8e0291c12999cc8ab7223651ee879b7d12",
+    ".agents/skills/lts-lean-review/SKILL.md": "bd2b204fd8955e3dc3ce12baa62a4857b8cdd199c0e0ac1c496dfda1280e2c6e",
+    ".agents/skills/lts-lemma-transfer/SKILL.md": "62f914622b9cb7c67bd64a32ce0aadeed3de6dd0e95344f256d8c3c205589f51",
+    ".agents/skills/lts-proof-progress/SKILL.md": "b781801dad33bcc5db0093a91e9d34f8cba9e291589f6b7a9ba3cb40bde1110c",
+    ".agents/skills/lts-research/SKILL.md": "34c489e3db273f5d16e7f25c948c52b73d60a3bba0e244d74029b8605225539e",
+    ".agents/skills/lts-submit/SKILL.md": "9525316a80579fd5cd1f114238159b533ef5776585b7f4bc49ca2f43cccda4e0",
 }
 PREVIOUS = {
     ".agents/skills/lts-research/SKILL.md": "c1a60a398dae4c208265b61830fa53a3a51da2106fbebaecdbad068a80c13774",
@@ -212,8 +259,13 @@ def migration_plan(source, changes):
     old = hint.read_text("utf8").strip() if hint.is_file() else None
     files = {k: v.encode() for k, v in native.files_for(team["settings"]).items()}
     config = project.local(source, native.CONFIG)
-    connected = bool(old and config.is_file() and config.read_bytes() ==
-                     files[native.CONFIG] + native.server_config(old).encode())
+    previous = native.files_for(team["settings"], previous=True)[native.CONFIG].encode()
+    before_config = config.read_bytes() if config.is_file() else None
+    block = native.server_config(old)
+    full = block.replace('"--packs", "core"', '"--role", "full"')
+    restricted = full.replace('"full"]', '"solver"]\nenabled_tools = ["lts_find_problems"]')
+    connected = bool(old and before_config in (files[native.CONFIG] + block.encode(),
+                                               files[native.CONFIG] + full.encode(), previous + restricted.encode()))
     if connected:
         check(native.compatible(run["permissions"]), "Incompatible MCP grants.")
         files[native.CONFIG] += native.server_config().encode()
@@ -224,9 +276,14 @@ def migration_plan(source, changes):
         path = project.local(source, name)
         before = digest(path.read_bytes()) if path.is_file() else None
         after = digest(content)
-        recognized = before == after or (name == native.CONFIG and connected) or any(
+        recognized = before == after or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                OLD, PREVIOUS, GUIDED, BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
+                BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
+                BEFORE_CHAT, OLD, PREVIOUS,
+                BEFORE_AGENT_DISCOVERY,
+                BEFORE_SHARED_BUDGET,
+                BEFORE_VERDICT_FOLLOWUP, GUIDED,
+                BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
                 BEFORE_MIXED_DISCOVERY, BEFORE_STATEMENTS, BEFORE_OPTIONAL_CAP,
                 BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,
                 BEFORE_11C, BEFORE_11A, BEFORE_11B))

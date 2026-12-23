@@ -14,6 +14,10 @@ def positive(value):
     return type(value) is int and value > 0
 
 
+def valid_path(path):
+    return isinstance(path, str) and re.fullmatch(r"(proofs|reductions|statements)/[A-Za-z0-9_.-]+\.lean", path)
+
+
 @dataclass(frozen=True)
 class Scope:
     pr: int
@@ -23,7 +27,7 @@ class Scope:
 
     def __post_init__(self):
         check(self.repository == UPSTREAM and positive(self.pr) and re.fullmatch("[a-f0-9]{40}", self.head)
-              and re.fullmatch(r"(proofs|reductions|statements)/[A-Za-z0-9_.-]+\.lean", self.path),
+              and valid_path(self.path),
               "Invalid upstream scope.")
 
 

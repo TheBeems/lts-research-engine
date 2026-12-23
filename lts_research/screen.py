@@ -6,7 +6,45 @@ from .config import check, choice, fields, fingerprint, parse
 from .ledger import canonical, digest
 from .problem_inventory import coverage as problem_coverage
 from .targets import text
-from .verification import UPSTREAM, positive
+from .verification import UPSTREAM, positive, valid_path
+
+
+def overlap(path, inventory):
+    """Compare a lead's shortlist. Neither a new search nor a clearance to publish."""
+    from .shared import problem
+    fields(inventory, ("repository", "complete", "pulls"))
+    check(valid_path(path) and ".." not in path and inventory["repository"] == UPSTREAM
+          and isinstance(inventory["pulls"], list), "Expected an upstream contribution path and PR list.")
+    complete = inventory["complete"] is True
+    related = False
+    for row in inventory["pulls"]:
+        fields(row, ("number", "base", "head", "filesHead", "state", "changed", "files"))
+        check(positive(row["number"]) and row["state"] in ("open", "closed", "merged"), "Invalid PR.")
+        if row["state"] != "open" or text(row["base"]) != "main":
+            continue
+        files = row["files"]
+        if sha(row["head"]) != sha(row["filesHead"]) or not isinstance(files, list):
+            complete = False
+            continue
+        seen = set()
+        matched = False
+        for file in files:
+            name = text(file["filename"])
+            if name in seen or file["status"] not in ("added", "modified", "renamed", "copied", "changed", "removed"):
+                complete = False
+                continue
+            seen.add(name)
+            if file["status"] == "removed":
+                continue
+            if name == path:
+                matched = True
+            if valid_path(name) and problem(name) == problem(path):
+                related = True
+        if not positive(row["changed"]) or len(seen) != row["changed"] or len(files) != row["changed"]:
+            complete = False
+        elif matched:
+            return dict(kind="exact", path=path, pr=row["number"], head=row["head"])
+    return dict(kind=("related" if related else "no-match") if complete else "unknown", path=path)
 
 
 def sha(value):

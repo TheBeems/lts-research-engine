@@ -22,6 +22,26 @@ def status(root):
         return data
 
 
+def recent_targets(root, now):
+    """Keep recent periodic discoveries out of new automatic windows, including recovered sessions."""
+    path = project.local(root, "vault/sessions.sqlite")
+    if not path.exists() or not path.stat().st_size:
+        return set()
+    targets = set()
+    with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True)) as db:
+        for (raw,) in db.execute("SELECT data FROM research_sessions ORDER BY rowid DESC"):
+            state = parse(raw)
+            if state.get("closed") and state.get("end", now) <= now - 86400:
+                break
+            if (state.get("periodic") and state.get("closed") and state.get("discovery")
+                    and (state.get("target") or state.get("exploration"))):
+                if state.get("target"):
+                    targets.add(state["target"])
+                if state.get("exploration"):
+                    targets.add(state["exploration"]["key"])
+    return targets
+
+
 def require_owner(root, request=None):
     current = status(root)
     if current and current["status"] != "closed":
@@ -55,7 +75,8 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
     saved = onboarding.policy(root)
     if continuous:
         check(host is None and route["periodic"], "Continuous mode requires approved periodic control.")
-        seconds = min(seconds, saved["seconds"])
+        from .guided import effective_policy
+        seconds = effective_policy(saved, dict(seconds=seconds), continuous=True)["seconds"]
         tokens = onboarding.token_limit(saved["tokens"], tokens)
     check(tokens is not None or (host is None and route["periodic"]), "Hard host controls require a token ceiling.")
     onboarding.validate(saved | dict(tokens=tokens, reserve=reserve))
@@ -64,7 +85,11 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
                   budget=tokens, remaining=tokens, completed=[], inFlight=False)
     owner = dict(request=request, deadline=record["deadline"], continuous=continuous)
     confirmation = project.local(root, ".lts/confirmation.json").read_bytes()
-    with closing(sqlite3.connect(project.local(root, "vault/campaigns.sqlite"))) as db:
+    skipped = recent_targets(root, time()) if continuous else set()
+    from .followup import background
+    watch = continuous and route["delivery"] == "autonomous"
+    with closing(sqlite3.connect(project.local(root, "vault/campaigns.sqlite"))) as db, background(
+            root, record["deadline"], watch) as notify:
         with db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("CREATE TABLE IF NOT EXISTS campaigns(id TEXT PRIMARY KEY, data BLOB)")
@@ -76,8 +101,6 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
         def save():
             with db:
                 db.execute("UPDATE campaigns SET data=? WHERE id=?", (canonical(record), request))
-
-        skipped = set()
 
         def observe(event):
             if continuous:
@@ -91,15 +114,20 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
             emit(event)
 
         reason = "round-limit"
+        notify()
         while continuous or len(record["completed"]) < rounds:
             cap = onboarding.token_limit(saved["tokens"], record["remaining"])
             seconds_left = min(saved["seconds"], int(record["deadline"]-time()))
+            if continuous and record["completed"] and seconds_left < min(saved["seconds"], 300):
+                reason = "closeout-window"
+                break
             if (cap is not None and cap < 10) or seconds_left < 2:
                 reason = "budget"
                 break
             check(saved == onboarding.policy(root)
                   and confirmation == project.local(root, ".lts/confirmation.json").read_bytes(),
                   "Settings changed between rounds.")
+            skipped_before = len(skipped)
             record.pop("delivery", None)
             record.update(inFlight=True, session=None)
             save()
@@ -119,10 +147,15 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
             from .sessions import report
             row = report(state)
             gross = None if row["tokens"] is None else row["tokens"] + row["cached"]
-            record["completed"].append(dict(session=row["session"], target=row["target"], gross=gross,
+            attempted = row.get("exploration", {}).get("key")
+            if attempted:
+                skipped.add(attempted)
+            record["completed"].append(dict(session=row["session"], target=row["target"] or attempted, gross=gross,
                                             delivery=record.get("delivery")))
             record.update(inFlight=False, remaining=None if gross is None or tokens is None else record["remaining"]-gross)
             save()
+            if (record.get("delivery") or {}).get("submitted"):
+                notify()
             if continuous and not row["target"] and not row.get("leadTurn") and not row.get("tasks"):
                 reason = "no-eligible-target"
                 break
@@ -130,7 +163,8 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
                 record.update(status="resume-required", reason="unknown-or-excess-cost")
                 save()
                 return record
-            if (code or row["closing"] <= floor or not row["target"]
+            moved_on = continuous and len(skipped) > skipped_before
+            if (code or row["closing"] <= floor or not (row["target"] or attempted or moved_on)
                     or not continuous and record.get("delivery", {}).get("submitted")):
                 reason = "stop"
                 break
@@ -153,3 +187,54 @@ def acknowledge(root, request):
         record.update(status="closed", reason="retired-after-reconciliation", remaining=None, inFlight=False)
         db.execute("UPDATE campaigns SET data=? WHERE id=?", (canonical(record), request))
         return record
+
+
+@exclusive
+def recover_discovery(root, request, session, *, apply=False):
+    """Retire an expired discovery after the measured selection, before any delivery."""
+    from . import meter, sessions
+    from .archive_cli import queue
+    mode = "?mode=rw" if apply else "?mode=ro"
+    ledger = project.local(root, "vault/sessions.sqlite")
+    campaigns = project.local(root, "vault/campaigns.sqlite")
+    with closing(sqlite3.connect(ledger.as_uri()+mode, uri=True, timeout=0)) as db, db:
+        db.execute("ATTACH DATABASE ? AS history", (campaigns.as_uri()+mode,))
+        db.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
+        now = time()
+        def latest(table, key):
+            row = db.execute(f"SELECT id,data FROM {table} ORDER BY rowid DESC LIMIT 1").fetchone()
+            check(row and key and row[0] == key, "Select the latest campaign and session.")
+            return parse(row[1])
+
+        record = latest("history.campaigns", request)
+        state = latest("research_sessions", session)
+        check(record["request"] == request and record["status"] == "running" and record["inFlight"]
+              and record.get("session") == session and "delivery" not in record
+              and state["id"] == session and state["periodic"] and not state["closed"]
+              and state["discovery"] and state["target"] and not state["tasks"]
+              and not state.get("transportLost") and max(record["deadline"], state["deadline"]) < now,
+              "Only expired periodic discovery without active work can be retired.")
+        current = state["meter"]
+        turn = state["discoveryTurn"]
+        usage = meter.settle(state, None, turn)
+        check(turn and current["seen"] == [turn] and current["status"] == "completed"
+              and usage and sessions.cost(usage) == state["discoveryCost"] == current["charged"]
+              and not current["overrun"], "Reconcile the host meter manually.")
+        delivery = project.local(root, "vault/delivery.sqlite")
+        if delivery.exists():
+            db.execute("ATTACH DATABASE ? AS transport", (delivery.as_uri()+"?mode=ro",))
+            if db.execute("SELECT 1 FROM transport.sqlite_master WHERE name='individual'").fetchone():
+                check(not db.execute("SELECT 1 FROM transport.individual WHERE id=?", (session,)).fetchone(),
+                      "Reconcile the delivery before closure.")
+        result = dict(request=request, session=session, applied=apply, usage=usage, closing=None,
+                      remaining=None, archive="local-only" if state.get("archiveBinding") else "unbound")
+        if apply:
+            state.update(closed=True, end=now, closing=None, leadCost=current["charged"],
+                         leadUsage=usage, recovery="expired-discovery")
+            if state.get("archiveBinding"):
+                state["archiveKey"] = queue(db, state["archiveBinding"], state, None, state["leadCost"])
+            record.update(status="closed", reason="expired-discovery", remaining=None, inFlight=False,
+                          interrupted=dict(session=session, gross=current["charged"]+usage["cached"]))
+            db.execute("UPDATE research_sessions SET data=? WHERE id=?", (canonical(state), session))
+            db.execute("UPDATE history.campaigns SET data=? WHERE id=?", (canonical(record), request))
+        return result

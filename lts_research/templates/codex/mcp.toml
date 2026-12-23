@@ -2,8 +2,7 @@
 # LTS Research Engine managed MCP
 [mcp_servers.lts-mcp]
 command = "python"
-args = ["-I", "-B", "-m", "lts_mcp.server", "--role", "solver"]
-enabled_tools = ["lts_find_problems"]
+args = ["-I", "-B", "-m", "lts_mcp.server", "--packs", "core"]
 
 [mcp_servers.wiki-mcp]
 url = "https://wiki.lefttosolve.com/mcp"

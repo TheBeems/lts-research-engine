@@ -64,7 +64,7 @@ The editor shows plain names first and technical IDs under details. The CLI and 
 | `roles.*.operations` | Which configured operations a role may request. A profile does not spawn agents. |
 | `roles.*.skills` | Individual guidance selections for that role. An empty list allows research without a skill pack. |
 | `storage` | `none` keeps session state in memory, `vault-read` permits historical retrieval, `vault` also permits local append through the lead. The public catalogue is separate. |
-| `learning` | `off` skips method scoring, `observe` records predictions for later evaluation, `advise` can display validated recommendations. Both active modes require writable private storage. |
+| `learning` | `off` disables observation and experimental instructions. `observe` keeps a local journal and gives advice on request. `evolve` adds [reversible instruction trials](decisions/0021-private-observer.md). Both enabled modes need writable private storage. |
 | `output` | `compact` for shortlists, `full` for complete available evidence, `adaptive` to choose by operation and expected expansions, `native` for provider-specific previews. |
 | `localLean` | `enabled` defaults to false. Select one backend and the roles eligible to request diagnostics. Static reference skills are independent. |
 | `performance` | Optional preferences for session caching, incremental public refresh, sharing identical reads, on-demand guides and usage reporting. Defaults are documented below. |
@@ -102,7 +102,7 @@ Each integration declares a stable ID, version, supported operations, source dom
 |---|---|---|
 | `snapshot` | `problem.search`, `atlas.list` | Local, explicitly imported revision. Only answer from sections actually present. |
 | `sqlite` | `problem.search` | Engine-owned local FTS5 catalogue, independently selectable from Hawktalktech. |
-| `hawktalk` | `problem.search` via `lts_find_problems` | Local metadata search in a prepared index. Keep sync separate. Block background refresh, update checks, team actions and desk operations in this adapter. |
+| `hawktalk` | `problem.search` via `lts_find_problems` | Native Codex MCP only. The stored grant controls registration. Other operations still require their own authority. For offline CLI searches explicitly select sqlite or snapshot. |
 | `wiki-mcp` | `problem.brief`, `problem.failures`, `lemma.search`, `lemma.read`, `atlas.target` | Call `math_brief`, `math_dead_ends`, `search_lemmas` or `find_by_type`, `get_declaration` and scoped `get_unlocks` respectively. Only public IDs and approved public query terms. |
 | `wiki-http` | `atlas.list`, `lemma.search`, `lemma.read` | Paged public reads of `/api/unlocks`, `/api/search` and `/api/decl/<id>`. Verify index identity at both ends of a paged read. |
 | `lts-cli` | `preview.frontier`, `preview.search` | Optional shell display. Fixed command and typed arguments, no pass-through flags. Do not expose its setup, checks, claims, submission commands or atlas state to the decision engine. |

@@ -29,11 +29,11 @@ def commands(groups):
 def execute(args):
     with Store(args.config_dir or config_home()) as settings:
         if args.action == "progress":
-            from .comparison import observer
             from .progress import progress
             check(args.project, "Use a private project.")
-            observer(settings)
-            return progress(args.project)
+            run = settings.bind({})
+            check(enabled(run), "Learning disabled.")
+            return progress(args.project) | dict(mode=run["permissions"]["learning"])
         if args.action in ("register", "compare", "outcomes"):
             from time import time
             from .comparison import compare, observer, register

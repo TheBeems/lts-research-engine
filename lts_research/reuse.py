@@ -3,7 +3,7 @@ from pathlib import Path
 
 from .config import check, fields
 from .ledger import canonical, digest
-from .meter import usage
+from .meter import remaining as round_remaining, usage
 from .target_cli import read_snapshot
 from .targets import text
 
@@ -64,8 +64,9 @@ def revise(state, req, now, root):
     check(usage(measured) and measured["turn"] == req["finalTurn"] and measured["status"] == "completed",
           "Need a completed measured turn on this assignment.")
     check(task.get("lastRevision") != req["finalTurn"], "Follow-up already issued. Reconcile with the host.")
-    remaining = min(task["workTokens"], task["reserved"] - measured["charged"])
-    check(remaining > 0, "No tokens left in this reservation.")
+    remaining = (round_remaining(state) if state.get("sharedBudget") else
+                 min(task["workTokens"], task["reserved"] - measured["charged"]))
+    check(remaining is None or remaining > 0, "No tokens left in this reservation.")
     graph, _ = read_snapshot(Path(text(req["snapshot"])), state["snapshot"])
     check(graph.open(state["target"])["pin"] == state["pin"], "Target changed.")
     if task["role"] == "proof_reviewer" and not task.get("requirementsDigest"):

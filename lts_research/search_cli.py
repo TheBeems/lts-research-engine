@@ -25,8 +25,8 @@ def commands(groups):
         if name in ("build", "index-public"):
             cmd.add_argument("--output", type=Path, required=True)
         else:
-            cmd.add_argument("--provider", choices=("sqlite", "snapshot", "hawktalk"))
-            cmd.add_argument("--hawk-python", type=Path)
+            cmd.add_argument("--provider", choices=("sqlite", "snapshot", "hawktalk"),
+                             help="local sqlite or snapshot. Hawktalk search moved to native chat")
         if name == "search":
             cmd.add_argument("query")
             cmd.add_argument("--size", type=positive, default=5)
@@ -111,11 +111,8 @@ def execute(args):
         name = args.provider or grants.get("problem.search", {}).get("primary")
         check(name in ("sqlite", "snapshot", "hawktalk"), "No local provider for this role.")
         authorize(run, args.role, name)
-        if name == "hawktalk":
-            from .hawktalk import Hawktalk
-            check(args.action != "detail", "Detail unavailable for Hawktalktech.")
-            source = stack.enter_context(Hawktalk(args.file, args.hawk_python or sys.executable))
-        elif name == "sqlite":
+        check(name != "hawktalk", "Use native lts_find_problems in chat or explicitly select sqlite or snapshot.")
+        if name == "sqlite":
             source = SQLite(args.file)
         else:
             source = from_snapshot(args.file)

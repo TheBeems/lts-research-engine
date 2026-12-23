@@ -152,7 +152,8 @@ class PublicGitHub:
         if self.source_cache and self.source_cache.pinned(revision):
             blob = self._tree(revision).get(path)
             check(blob, "Source absent from the pinned cache.")
-            return self.source_cache.source(blob)
+            if self.source_cache.has_blob(blob):
+                return self.source_cache.source(blob)
         if path == "data/catalog.json" and revision in self.catalogue_blobs:
             blob = self.catalogue_blobs[revision]
             return self.metadata("--method", "GET", "-H", "Accept: application/vnd.github.raw+json",

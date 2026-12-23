@@ -8,7 +8,7 @@ import re
 from time import time
 
 from . import scope, intake, managed, onboarding, project, screen, statements
-from .collection_targets import catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
+from .collection_targets import catalogue, desk_bound_extra, exact_extra_catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
 from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
 from .ledger import digest
@@ -77,6 +77,8 @@ class _Capture:
                 continue
             if not wiki:
                 context["wikiUnavailable"] = True
+            if "wiki" not in self.guides and isinstance(self.public, PublicEvidence):
+                context["wikiGuideOffline"] = True
             context["observedMain"] = current
             desk = item["packet"]["desk"][key]
             inventory = item["packet"]["inventories"][key]
@@ -103,7 +105,7 @@ def local_prior(root, run, graph, packet, key):
     return history(args, run["permissions"]["storage"], current, None)
 
 
-def public_context(public, key, graph, revision, github, blobs, changed):
+def public_context(public, key, graph, revision, github, blobs, changed, *, title=None):
     node = ".".join(key.split("/")[1:])
     row = graph.rows[key]
     failures = {node: public.previous(node)}
@@ -111,7 +113,11 @@ def public_context(public, key, graph, revision, github, blobs, changed):
     if node != root:
         failures[root] = public.previous(root)
     name = row["declaration"].rsplit(".", 1)[-1]
-    ideas = public.lemmas(name if name not in ("main", "H1", "H2", "H3", "H4") else node)
+    query = name if name not in ("main", "H1", "H2", "H3", "H4") else node
+    if failures[node].get("coverage") == "not-indexed" and statements.requested(key):
+        # Use only public desk text. Keep the missing history explicit even if a lemma matches.
+        query = title or query
+    ideas = public.lemmas(query)
     check(isinstance(ideas["hits"], list) and type(ideas["hasMore"]) is bool, "Invalid reusable lemma results.")
     sources = []
     hits = [h for h in ideas["hits"] if h["status"] in ("proved", "solved") and h["private"] is False]
@@ -135,6 +141,7 @@ def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, 
     deadline = min(deadline, until)
     public = PublicEvidence(run["permissions"])
     public.stop_after(deadline-time())
+    public.listing_cache = options.pop("listing_cache", {})
     refreshed = False
     while time() < deadline:
         checkpoint()
@@ -146,6 +153,8 @@ def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, 
                 return dict(status="blocked", target=None, reason=str(exc), rejected=rejected)
             refreshed = True
             continue
+        if result["status"] == "explore":
+            return result
         if result["status"] != "blocked":
             for item in result.get("options", {"selected": result}).values():
                 item["rejected"] = rejected + item["rejected"]
@@ -163,7 +172,7 @@ def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, 
 
 
 def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original",
-            exclude=(), mixed=False, discovery_seconds=FRESH):
+            exclude=(), mixed=False, discovery_seconds=FRESH, agent_first=False):
     """Build a pinned packet. For an open managed session pass stage=False."""
     check(subject in ("math", "physics", "biology"), "Unknown preparation subject.")
     root = project.project_root(Path(root))
@@ -181,6 +190,11 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     if origin != "original" or run["searchStrategy"] == "reuse-close" and target is None:
         return dict(status="held", target=target, origin=origin if origin != "original" else "wiki-reuse")
     require_snapshot(access, "scout")
+    if agent_first:
+        from .exploration import shortlist
+        check(not stage and target is None and run["searchStrategy"] in ("one-proof-away", "quick-wins"),
+              "Agent discovery needs unassigned automatic work.")
+        return shortlist(root, run, public, exclude, mixed, discovery_seconds)
     authorize_read(access)
     check(not mixed or (not stage and target is None and run["searchStrategy"] in ("one-proof-away", "quick-wins")),
           "Mixed discovery needs an unassigned periodic mathematics round.")
@@ -262,7 +276,7 @@ def _statement(capture, names, target, limit=CAP, mixed=False):
                     reason="No eligible unformalized question with complete source evidence.")
     key, graph, packet, problem, brief = candidate
     try:
-        context = (public_context(public, key, graph, revision, github, blobs, capture.changed)
+        context = (public_context(public, key, graph, revision, github, blobs, capture.changed, title=problem["title"])
                    if capture.wiki else _without_wiki())
     except WikiOffline:
         context = _without_wiki()
@@ -296,7 +310,10 @@ def _options(proof, statement):
 def _proof(capture, root, run, target, exclude, limit, mixed):
     public, github, revision, blobs = capture.public, capture.github, capture.revision, capture.blobs
     pool, started, guides, wiki = capture.pool, capture.started, capture.guides, capture.wiki
-    known, extras, fc_commit = catalogue(github, revision, blobs)
+    if target and target.startswith("extra/"):
+        known, extras, fc_commit = exact_extra_catalogue(target, revision, blobs)
+    else:
+        known, extras, fc_commit = catalogue(github, revision, blobs)
     # Every Quick Wins catalogue candidate outranks every atlas leaf. Avoid paging
     # the lower tier only when it cannot affect any of the available screening slots.
     leading = []
@@ -323,7 +340,7 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         return dict(status="blocked", target=None, revision=revision, rejected=[], reason="No eligible proof candidates.")
     rows, assumptions, frontiers, details, records, rejected = {}, {}, {}, {}, {}, []
     selected = None
-    desk_only = set()
+    desk_only, desk_bindings = set(), {}
     order = [key_for(r, n, known) for r, n in ranked[:limit]]
     atlas_nodes = {item["node"] for item in atlas}
     for (root_id, node), key in zip(ranked[:limit], order):
@@ -343,27 +360,35 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                 except (WikiOffline, OSError):
                     # tree_rows still verifies the *complete* pinned tree. Only a
                     # simple catalogue root can be reconstructed without Wiki declarations.
-                    if root_id not in known.index or node != root_id:
-                        raise
                     desk_only.add(root_id)
-                    files = dict(files=[], decls=[])
-                    leaves = dict(settled=False, disproved=False, leaves=[])
-                additions, scopes = tree_rows(github, revision, blobs, known, root_id, files,
-                                              leaves, fc_commit, atlas_nodes)
+                    if target and target.startswith("extra/") and root_id not in known.index and node != root_id:
+                        details[key] = public.problem(node)
+                        additions, scopes, desk_bindings[key] = desk_bound_extra(
+                            github, revision, blobs, known, root_id, node, details[key])
+                        leaves = dict(leaves=[])  # No Wiki claims are inferred.
+                    elif root_id in known.index and node == root_id:
+                        files = dict(files=[], decls=[])
+                        leaves = dict(settled=False, disproved=False, leaves=[])
+                    else:
+                        raise
+                if key not in desk_bindings:
+                    additions, scopes = tree_rows(github, revision, blobs, known, root_id, files,
+                                                  leaves, fc_commit, atlas_nodes)
                 frontiers[root_id] = leaves
                 rows.update(additions)
                 assumptions.update(scopes)
             check(key in rows, "Exact declaration absent from pinned source.")
             board = pool.submit(public.board, node, revision)
-            problem = pool.submit(public.problem, node)
+            problem = pool.submit(public.problem, node) if key not in desk_bindings else None
             root_board = pool.submit(public.board, root_id, revision) if root_id != node else None
             desk = board.result()
-            details[key] = problem.result()
+            if problem is not None:
+                details[key] = problem.result()
             check(details[key]["id"] == node and details[key]["proofFile"] == screen.proof_path(key)
                   and type(details[key]["liveAgents"]) is int and details[key]["liveAgents"] >= 0,
                   "Desk problem and proof path disagree.")
             if (details[key]["solution"] is not None or any(details[key].get(field) for field in
-                    ("pending", "solved", "flagged", "misstated", "editorialHold", "blocked", "claimed", "liveAgents"))):
+                    ("pending", "solved", "refuted", "flagged", "misstated", "editorialHold", "blocked", "claimed", "liveAgents"))):
                 desk["matches"].append({"source": "live problem state"})
             if root_board:
                 original = root_board.result()
@@ -421,6 +446,8 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         rejected.append(dict(target=selected, reasons=[reason]))
         return dict(status="blocked", target=selected, revision=revision, rejected=rejected, reason=reason)
     context["problem"] = details[selected]
+    if selected in desk_bindings:
+        context["declarationBinding"] = desk_bindings[selected]
     packet["candidateOrder"] = list(records)
     packet["poolSize"] = len(ranked)
     prior = local_prior(root, run, graph, packet, selected)
@@ -442,6 +469,11 @@ def commands(groups):
     choice = cmd.add_mutually_exclusive_group()
     choice.add_argument("--target", help="exact upstream ID or target path")
     choice.add_argument("--from-queue", action="store_true", help="recheck the short live-discovered list first")
+    cmd.add_argument("--github-connector", help="private workspace mailbox for the Dot GitHub connector")
+    cmd.add_argument("--git-source-cache", action="store_true",
+                     help="fetch the connector-pinned public revision with Git, without checkout")
+    cmd.add_argument("--connector-check-prs", action="store_true",
+                     help="verify matching PR identities and all changed paths only; do not stage")
     cmd.add_argument("--subject", choices=("math", "physics", "biology"))
     cmd.add_argument("--origin", choices=("original", "wiki-frontier", "wiki-reuse"), default="original",
                      help="provenance of an assigned target")
@@ -456,6 +488,32 @@ def execute(args):
     root = project.project_root(args.project or Path.cwd())
     with Store(project.settings(root)) as db:
         run = db.bind({})
+    github = None
+    use_git_cache = getattr(args, "git_source_cache", False)
+    check(not use_git_cache or (getattr(args, "github_connector", None)
+          and not getattr(args, "connector_check_prs", False)), "Choose connector preparation for the Git source cache.")
+    if getattr(args, "github_connector", None):
+        from .dot_github import client
+        check(args.subject in (None, "math") and args.origin == "original" and (args.target or args.from_queue),
+              "Select an original mathematics target or an existing shortlist.")
+        check(re.fullmatch(r"workspace/github-connector-[a-z0-9]{8,40}", args.github_connector),
+              "Select a new private connector mailbox inside the project workspace.")
+        github = client(root, run["permissions"], project.local(root, args.github_connector),
+                        use_git_cache=use_git_cache)
+    if getattr(args, "connector_check_prs", False):
+        from .problem_inventory import coverage, scoped_pairs
+        check(github is not None and args.target and not args.from_queue,
+              "Use an exact proof path and the active GitHub connector.")
+        path = "proofs/" + args.target + ".lean"
+        scope = coverage(path)
+        before = github.revision()
+        pairs = scoped_pairs(github, path)
+        after = github.revision()
+        return dict(status="inspected", revision=before, observedRevision=after, stableMain=before == after,
+                    advisoryOnly=True, coverage=scope, inspected=[dict(number=r["number"], state=r["state"],
+                    files=len(files), matches=any(path in (f["filename"], f.get("previous_filename")) for f in files))
+                    for r, files in pairs], evidenceStaged=False)
+    transport = {"github": github} if github is not None else {}
     if args.from_queue:
         from .work_queue import next_candidate
         check(args.origin == "original" and args.subject in (None, "math"), "Use the queue for mathematics only.")
@@ -464,5 +522,5 @@ def execute(args):
         choice = next_candidate(root, public)
         if choice["status"] != "candidate":
             return dict(status="blocked", reason="No available shortlisted candidate.", queue=choice)
-        return prepare(root, run, target=choice["candidate"]["id"], public=public)
-    return prepare(root, run, target=args.target, subject=subject_for(args.subject, args.target), origin=args.origin)
+        return prepare(root, run, target=choice["candidate"]["id"], public=public, **transport)
+    return prepare(root, run, target=args.target, subject=subject_for(args.subject, args.target), origin=args.origin, **transport)

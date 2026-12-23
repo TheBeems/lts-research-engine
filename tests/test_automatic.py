@@ -193,6 +193,18 @@ class Delivery(unittest.TestCase):
                          body="Lease: 12345678\nAgent: codex\nModel: "+self.wiki[0]["model"]))
         self.assertNotIn(LEASE, str([self.posts, self.wiki, events, automatic.status(self.root)]))
 
+    def test_wiki_index_outage_keeps_independent_review_and_submission_checks(self):
+        prepare = self.prepare
+        def unavailable(*args, **kwargs):
+            data = prepare(*args, **kwargs)
+            data["publicEvidence"]["wikiUnavailable"] = True
+            return data
+        with patch.object(collector, "prepare", unavailable), patch.object(runtime, "prepare", unavailable):
+            events = self.cli("start", "--auto")
+        self.assertEqual(events[-2]["delivery"]["pr"], 7)
+        self.assertEqual(self.wiki[-1]["final_sha"], digest(RAW))
+        self.assertEqual(self.desk[-1][1]["reason"], "submitted")
+
     def test_project_approval_survives_readiness_and_one_round_override(self):
         self.cli("configure", "--no-token-limit")
         self.assertFalse(self.cli("next")[0]["projectApproved"])
@@ -210,6 +222,22 @@ class Delivery(unittest.TestCase):
         self.approve = False
         self.cli("start", "--auto")
         self.assertFalse(self.posts or self.desk)
+        self.assertEqual(self.wiki[-1]["outcome"], "other")
+
+    def test_screening_note_never_starts_publication_review(self):
+        original = self.lead.turn
+        def note(*args):
+            result = original(*args)
+            if result["id"] == "2":
+                result["answer"] = "**Screening result: incomplete. No submission drafted.**"
+            return result
+        with patch.object(self.lead, "turn", note):
+            events = self.cli("start", "--auto")
+        record = next(row for row in events if "candidate" in row)
+        self.assertEqual(record["review"], dict(status="pending", reason="incomplete-screening"))
+        self.assertTrue((self.root/record["candidate"]["file"]).is_file())
+        self.assertTrue(events[-1]["closed"])
+        self.assertFalse(self.reviewer.started or self.posts or self.desk)
         self.assertEqual(self.wiki[-1]["outcome"], "other")
 
     def test_missing_historical_file_keeps_research_private(self):
@@ -282,7 +310,7 @@ class Delivery(unittest.TestCase):
         self.assertTrue((self.root/"reports"/(events[-1]["session"]+".json")).is_file())
         self.assertFalse(self.wiki or self.desk or self.posts)
 
-    def test_verified_periodic_file_does_not_wait_for_vault_merge(self):
+    def test_periodic_file_cannot_bypass_private_receipt(self):
         from lts_research import shared
         from lts_research.delivery_cli import handoff
         def connected(*args, **kwargs):
@@ -290,8 +318,10 @@ class Delivery(unittest.TestCase):
                     patch.object(shared, "remote", side_effect=AssertionError("Unexpected Vault read")):
                 return handoff(*args, **kwargs)
         with patch.object(automatic.delivery_cli, "handoff", connected):
-            events = self.cli("start", "--auto")
-        self.assertTrue(events[-2]["delivery"]["submitted"])
+            self.cli("start", "--auto", expected=1)
+        # The test injects a binding only at the last handoff, after simulated staging.
+        self.assertFalse(any(route.endswith("/pulls") for route, _ in self.posts))
+        self.assertIs(automatic.status(self.root)[0]["submitted"], False)
         entry = automatic.status(self.root)[0]
         self.assertEqual(digest((self.root/entry["file"]).read_bytes()), entry["sha256"])
 
@@ -332,10 +362,10 @@ class Delivery(unittest.TestCase):
 
     def test_only_wiki_reads_carry_attempt_id(self):
         access = dict(network=True)
-        with (patch("lts_research.public_evidence.HTTPSConnection") as factory,
+        with (patch("lts_research.public_evidence.build_opener") as factory,
               patch("lts_research.public_evidence.desk_get", return_value=b"{}") as desk):
-            connection = factory.return_value
-            reply = connection.getresponse.return_value
+            open_request = factory.return_value.open
+            reply = open_request.return_value.__enter__.return_value
             reply.status = 200
             reply.read.return_value = b"{}"
             source = automatic.PublicEvidence(access, interval=0, attempt=dict(id="codex-token", model="model"))
@@ -345,7 +375,7 @@ class Delivery(unittest.TestCase):
                 if host == automatic.DESK:
                     desk.assert_called_once_with(path)
                 else:
-                    self.assertEqual("X-Attempt" in connection.request.call_args.kwargs["headers"], tagged)
+                    self.assertEqual(open_request.call_args.args[0].has_header("X-attempt"), tagged)
 
     def test_wrong_statement_or_placeholder(self):
         for raw in (RAW.replace(b"demo", b"other"), SKELETON.encode(), b"theorem main : True := trivial"):
