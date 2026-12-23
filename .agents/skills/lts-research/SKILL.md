@@ -133,7 +133,12 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
   suggest checks and cannot prove a defect. Use lts_find_problems only for related context and follow
   next_cursor with identical filters. Reserve lts_triage_batch for already known related IDs. Never
   rank or replace official assignments. Before each new angle consult lts_negative_space.
-  Use `chat recall ID` (statements/ID for formalizations) and archive lookup locally. Search for reusable
+  Read the compact private dossier returned by chat screen before briefing specialists. Use
+  `chat recall ID` (statements/ID for formalizations) and `archive find ID --all` to expand it.
+  Supports public PR numbers, problem aliases and literal phrases. Treat historical stages as
+  snapshots. Prefer the latest event and hash-matched file over the candidate in an old note.
+  Inspect the exact skip reason, unresolved gap and linked supplements. Pass only relevant
+  context privately. Never forward private search results to any public tool. Search for reusable
   declarations with lts_wiki_search, lts_wiki_decl and lts_wiki_unlocks. Cross-check math_brief and
   math_dead_ends on the hosted Wiki. Report missing evidence and keep independent work moving.
 - Follow [delegation](../lts-delegation/SKILL.md). Start native specialists visibly, state the role and
@@ -267,6 +272,13 @@ object (worked, loss, next, open, each up to 180 printable characters) to
 Keep advice private until requested. Never let missing observations block research or archiving.
 
 Finish with `chat close ROUND`. Append `--archive` for authorized automatic private archiving.
+For a connected Vault follow the private main gate in lts-submit before every delivery or repair.
+Record the canonical public PR URL and exact head in receipt and each verdict. On a verified
+archive close, reconcile any remaining outcomes with `archive reconcile PR ... --handle HANDLE`
+under the existing private grant. Use the contributor's public handle. Inspect pending work and
+resolve divergent heads before retrying. Preserve useful notes and reproducible checks after
+privacy review via `archive supplement RECORD_ID reports/... proofs/...`. Specify files individually.
+Only include relevant source material and no transcripts, local identifiers or credentials.
 One PR contains the selection log and searchable reports. Retry the same close on a recoverable failure.
 For later official evidence use `chat outcome ROUND NUMBER merged REFERENCE` (or accepted, rejected, pending).
 For a missing matching run use awaiting-run, for a checker fault checker_fault and for an upstream

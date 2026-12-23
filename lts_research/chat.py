@@ -26,7 +26,9 @@ def commands(groups):
     models = actions.add_parser("models", help="native launch arguments or local host verification")
     models.add_argument("--check", nargs=3, action="append", metavar=("ROLE", "THREAD", "SINCE"))
     actions.add_parser("summary").add_argument("round")
-    actions.add_parser("recall").add_argument("target")
+    recall = actions.add_parser("recall")
+    recall.add_argument("target")
+    recall.add_argument("--full", action="store_true", help="include historical text, even superseded candidates")
     actions.add_parser("overlap", help="compare exact paths in a public PR shortlist from stdin").add_argument("path")
     route = actions.add_parser("route", help="suggest one of the explicitly permitted desk routes")
     route.add_argument("round")
@@ -208,6 +210,9 @@ def update(root, args, access, team=None):
         item = parse(raw)
         references = item.pop("threads", {}) if isinstance(item, dict) else {}
         validate(item)
+        if cfg and item["stage"] == "submitted" and getattr(args, "native", False):
+            from .vault_seal import require_record
+            require_record(root, cfg, access, item)
         check(not data["closed"] and args.number == len(items)+1, "Closed round or out-of-order record.")
         start = getattr(args, "measure_from", None)
         if start is not None:
@@ -266,6 +271,16 @@ def update(root, args, access, team=None):
     if args.action == "close" and args.archive:
         row = bundle(key, data, bool(cfg.get("researchNotes")))
         result["archive"] = archive(root, cfg, access, row)
+    if (getattr(args, "native", False) and cfg and cfg.get("autoMerge") and cfg.get("researchNotes")
+            and data["closed"] and data["binding"] == cfg and
+            (args.action == "outcome" or args.action == "close" and args.archive)):
+        from . import vault_events
+        from .verification import UPSTREAM
+        selected = items if args.action == "close" else [items[args.number-1]]
+        numbers = [int(m[1]) for i in selected if (m := re.search(
+            r"https://github\.com/"+re.escape(UPSTREAM)+r"/pull/([1-9]\d*)\b", i.get("receipt", "")))]
+        if numbers:
+            result["followup"] = vault_events.reconcile(root, cfg, shared.remote(cfg, access), numbers)
     return result
 
 
@@ -285,8 +300,10 @@ def execute(args):
         if args.action == "route":
             return desk_checks.recommend(data, args.allow)
         raw = sys.stdin.buffer.read(65537) if args.verify else None
-        return desk_checks.screen(data, args.route, args.target, args.revision,
-                                  b"" if raw and len(raw) > 65536 else raw)
+        from .dossier import find
+        return dict(desk_checks.screen(data, args.route, args.target, args.revision,
+                                  b"" if raw and len(raw) > 65536 else raw),
+                    dossier=find(root, access, args.target))
     if args.action == "models":
         return agent_models.command(root, team, args.check)
     if args.action == "status":
@@ -311,5 +328,8 @@ def execute(args):
         except shared.SAFE:
             return dict(warning="Observer unavailable. Keep the original task.")
     if args.action == "recall":
-        return dict(notes=research_notes.recall(root, access, args.target, full=True))
+        from .dossier import find
+        return dict(dossier=find(root, access, args.target),
+                    notes=research_notes.recall(root, access, args.target, full=args.full))
+    args.native = True
     return update(root, args, access, team)

@@ -310,7 +310,7 @@ class Delivery(unittest.TestCase):
         self.assertTrue((self.root/"reports"/(events[-1]["session"]+".json")).is_file())
         self.assertFalse(self.wiki or self.desk or self.posts)
 
-    def test_verified_periodic_file_does_not_wait_for_vault_merge(self):
+    def test_periodic_file_cannot_bypass_private_receipt(self):
         from lts_research import shared
         from lts_research.delivery_cli import handoff
         def connected(*args, **kwargs):
@@ -318,8 +318,10 @@ class Delivery(unittest.TestCase):
                     patch.object(shared, "remote", side_effect=AssertionError("Unexpected Vault read")):
                 return handoff(*args, **kwargs)
         with patch.object(automatic.delivery_cli, "handoff", connected):
-            events = self.cli("start", "--auto")
-        self.assertTrue(events[-2]["delivery"]["submitted"])
+            self.cli("start", "--auto", expected=1)
+        # The test injects a binding only at the last handoff, after simulated staging.
+        self.assertFalse(any(route.endswith("/pulls") for route, _ in self.posts))
+        self.assertIs(automatic.status(self.root)[0]["submitted"], False)
         entry = automatic.status(self.root)[0]
         self.assertEqual(digest((self.root/entry["file"]).read_bytes()), entry["sha256"])
 

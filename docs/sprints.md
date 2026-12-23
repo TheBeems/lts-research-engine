@@ -2,6 +2,8 @@
 
 ## Sprint 11 · Agent-led onboarding
 
+The [Vault continuity follow-up](vault-continuity.md) joins the private archive, recall and verified contribution work in 11P, 11T and 11Z.
+
 | Sprint | Delivered scope | Verification boundary |
 |---|---|---|
 | 11A | Project routing, installation Vault offer and receipt | Local |

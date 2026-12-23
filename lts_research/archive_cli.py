@@ -30,6 +30,20 @@ def commands(groups):
     options.add_argument("--query", help="one literal phrase in the optional note index")
     options.add_argument("--full", action="store_true", help="include unverified private research text")
     actions.add_parser("index-notes").add_argument("target")
+    search = actions.add_parser("find", help="offline IDs, PRs, phrases, history and skips")
+    search.add_argument("target")
+    search.add_argument("--all", action="store_true")
+    reconcile = actions.add_parser("reconcile", help="refresh explicitly selected private outcomes")
+    reconcile.add_argument("numbers", type=int, nargs="+")
+    reconcile.add_argument("--handle", help="also read official outcomes for this public handle")
+    actions.add_parser("catalog", help="publish verified private navigation")
+    supplement = actions.add_parser("supplement")
+    supplement.add_argument("record")
+    supplement.add_argument("files", nargs="+")
+    seal = actions.add_parser("seal", help="reviewed contribution to private main only")
+    seal.add_argument("path")
+    seal.add_argument("file")
+    seal.add_argument("evidence")
     follow = actions.add_parser("followups")
     follow.add_argument("snapshot", type=Path)
     follow.add_argument("evidence", type=Path)
@@ -150,6 +164,7 @@ def contribution(source, args):
     check(args.pr > 0 and tree.get(code) == blob_id(body) and record in tree, "Exact archive required.")
     meta = parse(source.blob(tree[record]))
     check(meta.pop("status") == "reviewed", "Historical or already submitted. Reconcile separately.")
+    meta.pop("supersedes", None)
     review(meta, path, body)
     pr = source.api(f"/pulls/{args.pr}")
     check(pr["merged"] is True and pr["base"]["ref"] == MAIN
@@ -217,12 +232,26 @@ def execute(args):
         require_snapshot(p)
         graph, pin = read_snapshot(args.snapshot)
         return followups(root, cfg, graph, pin, parse(args.evidence.read_bytes()), args.owner)
+    if action == "find":
+        from .dossier import find
+        return find(root, p, args.target, expand=args.all)
+    if action == "seal":
+        from .vault_seal import seal
+        return seal(root, p, args.path, local(root, args.file).read_bytes(),
+                    parse(local(root, args.evidence).read_bytes()))
     if action == "lookup":
         if getattr(args, "query", None) is not None:
+            from .dossier import find, aliases
             from .notes import search
+            result = find(root, p, args.query, expand=True)
+            scoped = [h for h in result.get("matches", []) if aliases(h["target"]) & aliases(args.target)]
+            if scoped:
+                return dict(matches=scoped[:3], more=len(scoped) > 3, verified=False, status="cached")
             return search(root, cfg, args.target, args.query)
         from .research_notes import recall
+        from .dossier import find
         result = shared.history(root, cfg, args.target)
+        result["dossier"] = find(root, p, args.target)
         notes = recall(root, p, args.target, full=getattr(args, "full", False))
         if notes:
             result["research"] = notes
@@ -234,6 +263,24 @@ def execute(args):
         check(p["storage"] == "vault", "Writable history required.")
         return pending(root, cfg)
     src = shared.remote(cfg, p)
+    if action in ("reconcile", "catalog", "supplement"):
+        from . import vault_catalog, vault_events
+        if action == "reconcile":
+            return vault_events.reconcile(root, cfg, src, args.numbers, args.handle)
+        if action == "catalog":
+            return vault_catalog.refresh(root, cfg, src)
+        files = {}
+        for filename in args.files:
+            path = local(root, filename)
+            check(Path(filename).parts[0] in ("reports", "proofs") and path.is_file()
+                  and path.stat().st_size <= 240000, "Select a specific research file.")
+            data = path.read_bytes()
+            name = vault_events.attachment(args.record, path.name, data)
+            check(name not in files, "Duplicate supplement name.")
+            files[name] = data
+        check("rounds/"+args.record+"/record.json" in src.tree(src.head("research-vault")), "Unknown round.")
+        result = vault_events.apply(root, cfg, src, files)
+        return dict(result, navigation=vault_catalog.refresh(root, cfg, src))
     if action == "index-notes":
         from .notes import index
         return index(root, cfg, args.target, src)

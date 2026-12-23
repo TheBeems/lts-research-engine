@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Verify private contribution versions before dispatch. Search previous attempts, PRs, aliases, supplements and screening decisions locally. Reconcile later evidence in a dated Vault register. Preserve earlier receipts across corrections, refresh reviews on a new revision and recognize statement assignments through the next route. See [Vault continuity](docs/vault-continuity.md).
+
 - Compare exact open batch paths in native chat, preserve missing runs and upstream faults separately from rejections, and recall independently checked counterexamples by affected step. Count exact skips, refuted steps and LTS confirmations separately from points.
 
 - Check full proof ancestry and prior duplicate receipts in native chat. Suggest weighted routes only for explicit mixes. Read long session logs in blocks, measure per-attempt token deltas and track all seven specialists. Count freshly approved corrections in eligible trials.
