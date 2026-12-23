@@ -64,6 +64,8 @@ def build(db):
     db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS dossiers USING fts5("
                "body, aliases, card UNINDEXED, tokenize='unicode61 remove_diacritics 2')")
     db.execute("DELETE FROM dossiers")
+    db.execute("CREATE TABLE IF NOT EXISTS dossier_schema(version INTEGER PRIMARY KEY)")
+    db.execute("INSERT OR REPLACE INTO dossier_schema VALUES(2)")
     records, notes, events, sources, parents, files = {}, {}, {}, {}, {}, {}
     for path, sha, data in db.execute("SELECT path,sha,data FROM records"):
         check(blob_id(data) == sha, "Corrupt Vault record.")
@@ -81,7 +83,7 @@ def build(db):
             files[path] = raw.decode()
     for path, row in records.items():
         if shared.ENTRY.fullmatch(path):
-            sources[row["path"]] = row["sha256"]
+            sources[row["path"]] = (path, row)
         for number, item in enumerate(row.get("selection", []), 1):
             if item.get("record"):
                 parents[item["record"]] = (path, number, item)
@@ -99,7 +101,8 @@ def build(db):
         if shared.ENTRY.fullmatch(path):
             add(dict(kind="contribution", target=row["path"], status=row["status"],
                      file="contributions/"+row["path"], sha256=row["sha256"], source=path,
-                     branch=MAIN, pr=row.get("submission", {}).get("pr")))
+                     branch=MAIN, pr=row.get("submission", {}).get("pr"),
+                     review=row.get("review"), verification=row.get("verification")))
             continue
         for n, item in enumerate(row.get("selection", []), 1):
             if item["stage"] == "skip":
@@ -126,10 +129,15 @@ def build(db):
                     linked.add(pr)
                     keys.update(aliases(event["path"]))
                     card["latest"] = event
-                    if sources.get(event["path"]) == event["sha256"]:
+                    evidence, meta = sources.get(event["path"], (None, {}))
+                    if meta.get("sha256") == event["sha256"]:
                         card["file"] = "contributions/"+event["path"]
+                        card["review"] = dict(evidence=evidence, decision=meta.get("review"),
+                                              scope=meta.get("scope", "")[:300],
+                                              verification=meta.get("verification", "")[:200])
                     candidate = note.get("work", {}).get("candidate")
-                    card["sameBytes"] = digest(candidate.encode()) == event["sha256"] if candidate else None
+                    card["candidateSha256"] = digest(candidate.encode()) if candidate else None
+                    card["sameBytes"] = card["candidateSha256"] == event["sha256"] if candidate else None
         extra = json.dumps(note.get("work", {}), ensure_ascii=False)
         refs = [p for p in files if p.startswith("supplements/"+row["id"]+"/")]
         if refs:

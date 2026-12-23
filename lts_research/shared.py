@@ -87,7 +87,8 @@ def sync(root, cfg, source):
         db.execute("CREATE TABLE IF NOT EXISTS targets(root TEXT, path TEXT, PRIMARY KEY(root,path))")
         from . import dossier
         old = dict(db.execute("SELECT branch,sha FROM refs"))
-        indexed = db.execute("SELECT 1 FROM sqlite_master WHERE name='dossiers'").fetchone()
+        indexed = (db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_schema'").fetchone()
+                   and db.execute("SELECT 1 FROM dossier_schema WHERE version=2").fetchone())
         for branch, head in heads.items():
             initialized = db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone()
             if old.get(branch) == head and (branch != HISTORY or initialized and indexed):

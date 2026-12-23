@@ -57,6 +57,8 @@ class Continuity(TestCase):
             card = dossier.find(self.root, P, term)["matches"][0]
             self.assertEqual(card["latest"]["github"], "merged")
             self.assertFalse(card["sameBytes"])
+            self.assertEqual(card["candidateSha256"], digest(b"old file"))
+            self.assertEqual(card["review"]["decision"], "approved")
             self.assertEqual(card["file"], "contributions/"+self.path)
         self.assertEqual(dossier.find(self.root, P, "MO 651")["matches"][0]["reason"], "exact duplicate")
         self.assertFalse(dossier.find(self.root, P, "322")["matches"])

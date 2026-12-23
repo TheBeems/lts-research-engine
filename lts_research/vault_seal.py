@@ -42,13 +42,21 @@ def seal(root, access, path, body, metadata):
     if code in tree or record in tree:
         check(code in tree and record in tree, "Reconcile incomplete private archive.")
         prev = parse(source.blob(tree[record]))
-        check(prev.get("status") == "reviewed" and prev["path"] == path
+        check((prev.get("status") == "reviewed" or
+               (prev.get("status") == "historical" and prev.get("submission", {}).get("github") == "open"
+                and prev["sha256"] != meta["sha256"])) and prev["path"] == path
               and blob_id(source.blob(tree[code])) == tree[code]
               and digest(source.blob(tree[code])) == prev["sha256"], "Reconcile historical artifact.")
         if prev["sha256"] == meta["sha256"]:
             prev.pop("supersedes", None)
             check(prev == meta, "Review revision changed.")
             return dict(verify(source, path, body, meta["revision"]), merge=base, unchanged=True)
+        if prev["status"] == "historical":
+            from .vault_events import github
+            earlier = prev["submission"]
+            live = github(earlier["pr"])
+            check(live["github"] == "open" and live["path"] == path and live["head"] == earlier["head"]
+                  and live["blob"] == tree[code], "Reconcile the earlier PR before a correction.")
         meta["supersedes"] = prev["sha256"]
     files = {code: body, record: canonical(meta)+b"\n"}
     for index in ("contributions/README.md", "solutions/README.md"):
