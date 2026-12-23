@@ -1,0 +1,156 @@
+"""Synthetic Vault records only. Never contact GitHub."""
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from lts_research import dossier, shared, vault_catalog, vault_events, vault_publish, vault_seal
+from lts_research.archive_remote import HISTORY, MAIN, blob_id
+from lts_research.config import ConfigError, parse
+from lts_research.ledger import canonical, digest
+from tests.test_archive_merge import AUTO, Vault
+from tests.test_shared import P, ROW, Source
+
+
+class Continuity(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        (self.root/"vault").mkdir()
+        (self.root/".lts").mkdir()
+        self.cfg = dict(AUTO, researchNotes=True)
+        (self.root/".lts/shared.json").write_bytes(canonical(self.cfg))
+        self.src = Source()
+        self.raw = b"theorem main : True := by trivial\n"
+        self.path = "proofs/oeis-a123456.lean"
+        self.meta = dict(path=self.path, sha256=digest(self.raw), revision="5"*40,
+                         author="lead", reviewer="peer", review="approved", scope="one", verification="static")
+
+    def fixture(self):
+        from lts_research import research_notes
+        target = "oeis-a123456"
+        item = dict(target=target, stage="submitted", receipt="https://github.com/lefttosolve2/open-math-agents/pull/321",
+                    record="b"*24)
+        skip = dict(target="mo-651", stage="skip", reason="exact duplicate", route="step")
+        row = dict(ROW, id="a"*24, target="discovery", selection=[item, skip], ended="2026-01-01")
+        other = dict(ROW, id=item["record"], target=target)
+        for r in (row, other):
+            self.src.add(HISTORY, f"rounds/{r['id']}/record.json", canonical(r)+b"\n")
+        note = research_notes.build(other, dict(candidate="old file"),
+                                    dict(approach="harmonic analysis", finding="partial", gap="case 3",
+                                         next="check dimensions", lemmas="unknown"), "pending", "A78 model")
+        folder = "rounds/"+item["record"]+"/"
+        self.src.add(HISTORY, folder+"research.json", canonical(note)+b"\n")
+        self.src.add(MAIN, "evidence/proofs/oeis-a123456/archive.json",
+                     canonical(dict(self.meta, status="historical")))
+        self.event = dict(pr=321, head="d"*40, merge="a"*40, path=self.path,
+                          github="merged", sha256=digest(self.raw), source=folder+"research.json",
+                          observed={"lean": "passed"}, target=target, blob=blob_id(self.raw))
+        for path, raw in vault_events.record(None, self.event, None).items():
+            self.src.add(HISTORY, path, raw)
+        self.src.add(HISTORY, "supplements/"+item["record"]+"/work.md", b"quaternion example")
+        shared.sync(self.root, self.cfg, self.src)
+
+    def test_aliases_full_text_and_versions(self):
+        self.fixture()
+        for term in ("A123456", "#321", "PR 321", "A78", "harmonic analysis",
+                     "quaternion example", "https://github.com/lefttosolve2/open-math-agents/pull/321"):
+            card = dossier.find(self.root, P, term)["matches"][0]
+            self.assertEqual(card["latest"]["github"], "merged")
+            self.assertFalse(card["sameBytes"])
+            self.assertEqual(card["file"], "contributions/"+self.path)
+        self.assertEqual(dossier.find(self.root, P, "MO 651")["matches"][0]["reason"], "exact duplicate")
+        self.assertFalse(dossier.find(self.root, P, "322")["matches"])
+        self.assertEqual(dossier.find(self.root, {"storage": "none"}, "321"), {})
+        with closing(shared.cache(self.root, self.cfg)) as db:
+            pages = vault_catalog.render(db, self.src.repo)
+            self.assertIn("Earlier candidate differs", str(pages))
+            self.assertIn("unknown", str(pages))
+            old = vault_events.events(db)[321]
+        self.assertFalse(vault_events.record(None, self.event, old))
+        self.assertTrue(vault_events.record(None, dict(self.event, observed={"points": 0}), old))
+
+    def test_reject_wrong_event_and_invalid_supplements(self):
+        self.src.add(HISTORY, "updates/"+"f"*64+".json", b"{}")
+        with self.assertRaises(ConfigError):
+            shared.sync(self.root, self.cfg, self.src)
+        for name, data in (("../work.md", b"bad"), ("log.md", b"password: hidden"), ("run.exe", b"no")):
+            with self.assertRaises(ConfigError):
+                vault_events.attachment("a"*24, name, data)
+
+    def test_review_and_revision_binding(self):
+        meta = vault_seal.approved(self.path, self.raw, self.meta)
+        self.assertNotEqual(meta["author"], self.meta["author"])
+        for raw, fields in ((self.raw+b" ", {}), (self.raw, {"reviewer": "lead"})):
+            with self.assertRaises(ConfigError):
+                vault_seal.approved(self.path, raw, dict(self.meta, **fields))
+        self.src.add(MAIN, "contributions/"+self.path, self.raw)
+        self.src.add(MAIN, "evidence/proofs/oeis-a123456/archive.json", canonical(meta))
+        self.assertFalse(vault_seal.verify(self.src, self.path, self.raw, "5"*40)["publicAuthorized"])
+        for raw, rev in ((self.raw+b" ", "5"*40), (self.raw, "6"*40)):
+            with self.assertRaises(ConfigError):
+                vault_seal.verify(self.src, self.path, raw, rev)
+
+    def test_only_one_first_statement_placeholder(self):
+        path = "statements/a-new-statement.lean"
+        for body in (b"theorem main : Prop := by sorry\n", b"theorem main : True := by sorry\nsorry"):
+            meta = dict(self.meta, path=path, sha256=digest(body))
+            if body.endswith(b"\n"):
+                vault_seal.approved(path, body, meta)
+            else:
+                with self.assertRaises(ConfigError):
+                    vault_seal.approved(path, body, meta)
+
+    def test_rogue_tree_stops_before_merge(self):
+        src = Vault()
+        src.extra["other"] = ("100755", "a"*40)
+        with self.assertRaises(ConfigError):
+            vault_publish.publish(src, HISTORY, src.parent, {"test.md": b"one"}, "test")
+        self.assertEqual(src.puts, 0)
+
+    def test_connected_receipt_requires_the_live_approved_bytes(self):
+        from unittest.mock import patch
+        meta = vault_seal.approved(self.path, self.raw, self.meta)
+        self.src.add(MAIN, "contributions/"+self.path, self.raw)
+        self.src.add(MAIN, "evidence/proofs/oeis-a123456/archive.json", canonical(meta))
+        item = dict(receipt="https://github.com/lefttosolve2/open-math-agents/pull/87 head "+"8"*40,
+                    target="oeis-a123456", route="open", revision="5"*40,
+                    report=dict(work=dict(candidate=self.raw.decode(), review="Approved "+digest(self.raw))))
+        live = dict(head="8"*40, blob=blob_id(self.raw), path=self.path)
+        with patch.object(shared, "remote", return_value=self.src), patch.object(vault_events, "github", return_value=live):
+            self.assertTrue(vault_seal.require_record(self.root, self.cfg, P, item)["archiveVerified"])
+            live["blob"] = "9"*40
+            with self.assertRaises(ConfigError):
+                vault_seal.require_record(self.root, self.cfg, P, item)
+
+    def test_tracker_must_match_file_and_explicit_credit(self):
+        self.fixture()
+        listing = {321: dict(state="accepted", id="other", meaning="Accepted: merged and credited")}
+        self.assertEqual(vault_events.combine(self.event, listing), self.event)
+        listing[321]["id"] = "oeis-a123456"
+        result = vault_events.combine(self.event, listing)
+        self.assertEqual(result["observed"]["credit"], "awarded")
+        self.assertNotIn("points", result["observed"])
+        self.assertNotIn("credit", vault_events.combine(dict(self.event, github="open"), listing)["observed"])
+
+    def test_append_outcome_after_close_and_protect_old_head(self):
+        self.fixture()
+        key = "20000101-old"
+        parent = "rounds/"+digest(("chat/"+key).encode())[:24]+"/record.json"
+        other = "rounds/"+"a"*24+"/record.json"
+        original = parse(self.src.blob(self.src.tree(self.src.head(HISTORY))[other]))
+        original.update(id=parent.split("/")[1])
+        self.src.add(HISTORY, parent, canonical(original))
+        self.src.add(MAIN, "contributions/"+self.path, self.raw)
+        with closing(shared.cache(self.root, self.cfg, write=True)) as db, db:
+            data = canonical(original)
+            db.execute("INSERT INTO records VALUES (?,?,?,?)", (parent, blob_id(data), HISTORY, data))
+        folder = self.root/"vault/chat"
+        folder.mkdir()
+        diary = dict(binding=self.cfg, closed=True, items=original["selection"],
+                     outcomes={"1": dict(verdict="merged", credit="awarded", evidence="d"*40)})
+        (folder/(key+".json")).write_bytes(canonical(diary))
+        read = lambda pr: {k: self.event[k] for k in ("pr", "path", "head", "merge", "github", "blob")}
+        update = vault_events.capture(self.root, self.cfg, self.src, [321], read)
+        self.assertEqual(parse(next(iter(update.values())))["observed"]["credit"], "awarded")
+        with self.assertRaises(ConfigError):
+            vault_events.capture(self.root, self.cfg, self.src, [321], lambda pr: dict(read(pr), blob="f"*40))

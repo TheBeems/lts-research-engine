@@ -85,10 +85,12 @@ def sync(root, cfg, source):
         db.execute("CREATE TABLE IF NOT EXISTS refs(branch TEXT PRIMARY KEY, sha TEXT)")
         db.execute("CREATE TABLE IF NOT EXISTS records(path TEXT PRIMARY KEY, sha TEXT, branch TEXT, data BLOB)")
         db.execute("CREATE TABLE IF NOT EXISTS targets(root TEXT, path TEXT, PRIMARY KEY(root,path))")
+        from . import dossier
         old = dict(db.execute("SELECT branch,sha FROM refs"))
+        indexed = db.execute("SELECT 1 FROM sqlite_master WHERE name='dossiers'").fetchone()
         for branch, head in heads.items():
             initialized = db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone()
-            if old.get(branch) == head and (branch != HISTORY or initialized):
+            if old.get(branch) == head and (branch != HISTORY or initialized and indexed):
                 continue
             tree = source.tree(head)
             pattern = RECORD if branch == HISTORY else ENTRY
@@ -111,7 +113,10 @@ def sync(root, cfg, source):
             if branch == HISTORY:
                 from . import research_notes
                 research_notes.sync(db, source, tree)
+                dossier.sync_files(db, source, tree)
             db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))
+        if not indexed or heads != old:
+            dossier.build(db)
         count = db.execute("SELECT count(*) FROM records").fetchone()[0]
     return dict(heads=heads, fetched=changed, removed=removed, records=count)
 

@@ -15,8 +15,16 @@ Check the live lease, heartbeat and STOP signals, exact upstream path, desk, ope
 Repeat the [exact file comparison](../lts-research/SKILL.md#compare-the-intended-file) for the
 final contribution. Include all returned batch files regardless of age or author volume.
 
-For native Codex, require independent review and attribution on the exact bytes. Keep the reviewed
-digest and result in the private report. Recheck any edits. No local Lean, personal fork Actions or
+For native Codex, require independent review and attribution on the exact bytes.
+For a connected private Vault before **any** fork staging, public PR or correction run
+`archive seal UPSTREAM_PATH PROJECT_FILE REVIEW_JSON` in the private project. Require current
+private contribution authority. The review JSON fields are path, sha256, revision (upstream
+base), author, reviewer (distinct role names only), review ("approved"), scope and verification.
+Use only the independent decision on the exact bytes. Require archiveVerified, matching path,
+revision and SHA-256 and verified private main. A missing or stale receipt stops delivery.
+Do this again for every change. Only after the private check, refresh public evidence,
+permissions and the lease. A private merge cannot authorize public delivery.
+Record the public PR URL, head SHA and approved digest in report.work.review. Recheck any edits. No local Lean, personal fork Actions or
 changes to official checks. The official oma.sh submit can run a local checker. Where that conflicts
 with policy, use the already authorized individual upstream GitHub PR path with official remote checks.
 Use only the reviewed file from clean upstream main, verify the fork's workflow policy, check for

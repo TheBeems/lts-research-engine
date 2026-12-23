@@ -292,6 +292,11 @@ class Automatic:
                       reviewer=record["review"]["reviewer"], review="approved", scope="exact", verification="static")
         self.evidence = dict(target=key, revision=rev, review=review)
         submission.authority(self.root, self.sid, self.spec, self.evidence)
+        from . import shared, vault_seal
+        binding = shared.config(self.root)
+        if binding:
+            guard()
+            self.evidence["archive"] = vault_seal.seal(self.root, self.run["permissions"], self.path, raw, review)
         self.save(file=filename, sha256=checksum, blob=self.expected)
         guard()
         self.public = PublicEvidence(self.run["permissions"], attempt=self.attempt)
@@ -353,6 +358,11 @@ class Automatic:
             self.evidence["leaseUntil"] = packet["observedAt"] + 300
             self.beat()
             self.save(stage="staging")
+            check(shared.config(self.root) == binding, "Private archive binding changed before staging.")
+            if binding:
+                source = shared.remote(binding, self.run["permissions"])
+                vault_seal.verify(source, self.path, raw, rev)
+                self.beat()
             self.fork.stage(self.spec, raw, self.expected, self.beat)
             self.save(stage="preflight", head=self.spec["head"])
             with preconditions():
