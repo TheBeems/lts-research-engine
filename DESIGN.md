@@ -99,7 +99,7 @@ Start selected MCP processes lazily and reuse them within a session. Where the e
 
 ## 2. Scientific method as a practical research loop
 
-Adopt the explicit obstruction and falsification discipline of [math-research-template](https://github.com/kimihiro64/math-research-template/blob/2c0408a399f9380611f7f0c9a0436dd36676fb08/.research/docs/RESEARCH_METHOD.md). The following decisions work even without installed skills. An enabled guide helps produce the required evidence. Users may choose individual guides from different packs.
+Adopt the coverage, obstruction and falsification checks of [math-research-template](https://github.com/kimihiro64/math-research-template/blob/ebf75751f9dc3562083b158df4a71a843e814144/.research/docs/RESEARCH_METHOD.md). The following decisions work even without installed skills. An enabled guide helps produce the required evidence. Users may choose individual guides from different packs.
 
 | Decision | Skill to load | Output needed before proceeding |
 |---|---|---|

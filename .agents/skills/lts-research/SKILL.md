@@ -152,6 +152,10 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
   context privately. Never forward private search results to any public tool. Search for reusable
   declarations with lts_wiki_search, lts_wiki_decl and lts_wiki_unlocks. Cross-check math_brief and
   math_dead_ends on the hosted Wiki. Report missing evidence and keep independent work moving.
+- Before committing to a full solution, check how the argument covers every legal input.
+  For a split, require a method for the complementary cases and a step combining the results.
+  Investigate missing coverage first. Credit a solved step only for its stated scope.
+
 - Follow [delegation](../lts-delegation/SKILL.md). Start native specialists visibly, state the role and
   question, report the returned evidence and explain the next decision. Follow the project team
   selection and concurrency rules. Keep review independent.
