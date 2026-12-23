@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Check full proof ancestry and prior duplicate receipts in native chat. Suggest weighted routes only for explicit mixes. Read long session logs in blocks, measure per-attempt token deltas and track all seven specialists. Count freshly approved corrections in eligible trials.
+
 - Start lts-mcp 0.3.0 with six core tools. Load skills and team tools on demand, check historical handbacks and failed attempts and summarize their outcomes privately. Replace the legacy Python Hawktalk adapter with native chat search. Remove `--hawk-python` and `--hawktalk` from the old command paths.
 
 - Pass each configured model and reasoning effort explicitly in native chat. Compare them with local Codex turn metadata and surface mismatches. Keep unverified work out of instruction trials.

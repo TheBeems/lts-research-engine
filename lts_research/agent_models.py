@@ -53,24 +53,73 @@ def session(thread):
     raise ValueError("Session unavailable.")
 
 
-def latest(stream):
-    """Read only a bounded tail. A partial write or missing turn yields no evidence."""
+def backwards(stream):
+    """Scan complete lines in reverse with bounded memory, including across large tool outputs."""
     end = stream.seek(0, 2)
-    start = max(0, end-2*1024*1024)
-    stream.seek(start)
-    if start:
-        stream.readline()
-    lines = stream.read()
-    check(lines.endswith(b"\n"), "Incomplete log.")
-    for raw in reversed(lines.splitlines()):
-        if b'"turn_context"' in raw[:128]:
+    check(end > 0, "Empty log.")
+    stream.seek(end-1)
+    check(stream.read(1) == b"\n", "Incomplete log.")
+    end -= 1
+    rest = b""
+    limit = 2 * 1024 * 1024
+    while end:
+        start = max(0, end-65536)
+        stream.seek(start)
+        block = stream.read(end-start)
+        check(len(block) == end-start, "Changed log.")
+        pieces = block.split(b"\n")
+        pieces[-1] = (pieces[-1] + rest)[:limit+1]
+        yield from reversed(pieces[1:])
+        rest = pieces[0]
+        end = start
+    yield rest
+
+
+def latest(stream):
+    for raw in backwards(stream):
+        if b'"turn_context"' in raw[:128] or b'"turn_context"' in raw[-128:]:
             event = parse(raw)
             if event["type"] == "turn_context":
                 return event
-    raise ValueError("No recent context.")
+    raise ValueError("No context.")
 
 
-def observed(role, thread, since):
+def millis(event):
+    stamp = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
+    check(stamp.tzinfo, "Missing time zone.")
+    return round(stamp.timestamp()*1000)
+
+
+def delta(stream, header, start):
+    """Subtract cumulative counters once, even across worker follow-ups. Never infer missing usage."""
+    last = previous = None
+    for raw in backwards(stream):
+        if b'"token_count"' not in raw or b'"event_msg"' not in raw:
+            continue
+        event = parse(raw)
+        payload = event["payload"]
+        if event["type"] != "event_msg" or payload["type"] != "token_count":
+            continue
+        stamp = millis(event)
+        if payload["info"] is None:
+            # Initial rate-limit notifications are not counter readings.
+            continue
+        total = payload["info"]["total_token_usage"]["total_tokens"]
+        check(type(total) is int and total >= 0 and stamp <= time.time()*1000+1000,
+              "Invalid counter.")
+        if previous is not None:
+            check(total <= previous[1] and stamp <= previous[0], "Counter reset.")
+        if stamp <= start:
+            check(last is not None, "No new reading.")
+            return last - total
+        if last is None:
+            last = total
+        previous = stamp, total
+    check(last is not None and start <= millis(header) <= previous[0], "No baseline.")
+    return last
+
+
+def observed(role, thread, since, *, usage_from=None):
     parent = os.environ.get("CODEX_THREAD_ID", "")
     check(THREAD.fullmatch(parent) and type(since) is int and since >= 0, "Missing host binding.")
     if role == "lead":
@@ -83,11 +132,32 @@ def observed(role, thread, since):
             origin = meta["source"]["subagent"]["thread_spawn"]
             check(thread != parent and origin["parent_thread_id"] == parent
                   and origin["agent_path"] == "/root/"+role, "Wrong parent or role.")
+        if usage_from is not None:
+            return delta(stream, header, usage_from)
         event = latest(stream)
-    stamp = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
-    check(stamp.tzinfo and since <= round(stamp.timestamp()*1000) <= time.time()*1000+1000, "Stale turn.")
+    check(since <= millis(event) <= time.time()*1000+1000, "Stale turn.")
     payload = event["payload"]
     return dict(model=payload["model"], reasoningEffort=payload["effort"])
+
+
+def measure(item, references, start):
+    roles = item["observation"]["roles"]
+    check(type(start) is int and 0 < start <= time.time()*1000 and "lead" in roles,
+          "Invalid measurement start.")
+    check(item["tokens"] is None and all(t.get("tokens") is None for t in roles.values()),
+          "Do not mix manual and host counters.")
+    for role, turn in roles.items():
+        try:
+            check(turn["runtime"]["status"] == "matched", "Unverified role.")
+            ref = references.get(role, {})
+            if role != "lead":
+                check(ref["since"] >= start, "Worker predates attempt.")
+            turn["tokens"] = observed(role, ref.get("id"), start, usage_from=start)
+        except UNAVAILABLE:
+            turn["tokens"] = None
+    values = [turn["tokens"] for turn in roles.values()]
+    item["tokens"] = None if None in values else sum(values)
+    return item["tokens"]
 
 
 def validate_pair(pair):

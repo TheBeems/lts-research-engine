@@ -7,7 +7,7 @@ import sys
 from time import time
 
 from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
-from . import agent_models, desk_observer
+from . import agent_models, desk_checks, desk_observer
 from .desk_history import statistics
 from .config import check, fields, parse
 from .ledger import canonical
@@ -26,6 +26,15 @@ def commands(groups):
     models.add_argument("--check", nargs=3, action="append", metavar=("ROLE", "THREAD", "SINCE"))
     actions.add_parser("summary").add_argument("round")
     actions.add_parser("recall").add_argument("target")
+    route = actions.add_parser("route", help="suggest one of the explicitly permitted desk routes")
+    route.add_argument("round")
+    route.add_argument("--allow", nargs="+", choices=DESK, required=True)
+    screen = actions.add_parser("screen", help="prepare a pinned ancestor query or check its response on stdin")
+    screen.add_argument("round")
+    screen.add_argument("route", choices=DESK)
+    screen.add_argument("target")
+    screen.add_argument("--revision", required=True)
+    screen.add_argument("--verify", action="store_true")
     plan = actions.add_parser("plan")
     plan.add_argument("route", choices=DESK)
     plan.add_argument("kind")
@@ -44,6 +53,8 @@ def commands(groups):
             cmd.add_argument("--archive", action="store_true")
         else:
             cmd.add_argument("number", type=int)
+            if name == "record":
+                cmd.add_argument("--measure-from", type=int, metavar="MS")
             if name == "outcome":
                 cmd.add_argument("verdict", choices=OUTCOMES)
                 cmd.add_argument("evidence")
@@ -62,6 +73,7 @@ def validate(item):
     fields(item, COLUMNS, ("report", "revision", "receipt", "observation"))
     if "observation" in item:
         desk_observer.validate(item["observation"])
+        desk_observer.check_review(item)
     for key in ("route", "kind", "target", "source", "topic", "stage", "reason"):
         value = research_notes.safe(item[key])
         check(len(value) <= 200 and value.isprintable(), "Use short printable fields.")
@@ -187,6 +199,10 @@ def update(root, args, access, team=None):
         references = item.pop("threads", {}) if isinstance(item, dict) else {}
         validate(item)
         check(not data["closed"] and args.number == len(items)+1, "Closed round or out-of-order record.")
+        start = getattr(args, "measure_from", None)
+        if start is not None:
+            check(observing and "lead" in item.get("observation", {}).get("roles", {}),
+                  "Measurement needs an observed lead.")
         if not observing:
             item.pop("observation", None)
         elif "observation" in item:
@@ -196,6 +212,8 @@ def update(root, args, access, team=None):
             result.update(agent_models.capture(root, team, roles, references))
             for role, turn in roles.items():
                 turn["runtime"] = result["models"][role]
+            if start is not None:
+                result["tokens"] = agent_models.measure(item, references, start)
         items.append(dict(item, end=int(time()), observed=observing))
     elif args.action == "outcome":
         check(0 < args.number <= len(items) and items[args.number-1]["stage"] == "submitted",
@@ -241,6 +259,13 @@ def execute(args):
         run = db.bind({})
         team = db.get("team", run["teamId"])["settings"]
     access = run["permissions"]
+    if args.action in ("screen", "route"):
+        data = desk_checks.history(root, access, args.round)
+        if args.action == "route":
+            return desk_checks.recommend(data, args.allow)
+        raw = sys.stdin.buffer.read(65537) if args.verify else None
+        return desk_checks.screen(data, args.route, args.target, args.revision,
+                                  b"" if raw and len(raw) > 65536 else raw)
     if args.action == "models":
         return agent_models.command(root, team, args.check)
     if args.action == "status":

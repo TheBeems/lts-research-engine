@@ -125,6 +125,53 @@ class Models(TestCase):
         self.assertEqual(restored["models"], summary["models"])
         self.assertEqual(sum(restored["observerModels"].values()), 1)
 
+    def test_long_session_with_large_output_and_newer_bad_turn(self):
+        with self.path.open("ab") as stream:
+            stream.write(b'{"type":"response_item","payload":"' + b'x'*3000000 + b'"}\n')
+            stream.write(b'{"type":"response_item"}\n'*100000)
+        self.assertEqual(models.verify(self.selected, "wiki_scout", self.ref)["status"], "matched")
+        with self.path.open("ab") as stream:
+            stream.write(b'{"type":"turn_context","broken":}\n')
+        self.assertEqual(models.verify(self.selected, "wiki_scout", self.ref)["status"], "unverified")
+
+    def add_readings(self, path, totals):
+        with path.open("ab") as stream:
+            for i, total in enumerate(totals):
+                payload = dict(type="token_count", info=dict(total_token_usage=dict(total_tokens=total)))
+                stamp = STAMP.replace(".000", f".00{i}")
+                stream.write(canonical(dict(timestamp=stamp, type="event_msg", payload=payload))+b"\n")
+
+    def test_measured_record_multiple_readings_and_reset(self):
+        self.add_readings(models.session(PARENT), [80, 90, 90, 100])
+        self.add_readings(self.path, [9, 11, 14])
+        roles = dict(lead=dict(effect="stop"), wiki_scout=dict(effect="relevant"))
+        obj = dict(TRY, tokens=None, observation=dict(roles=roles), threads=dict(wiki_scout=self.ref))
+        with self.assertRaises(ConfigError):
+            self.record("record", dict(obj, tokens=17), measure_from=SINCE)
+        report = self.record("record", obj, measure_from=SINCE)
+        self.assertEqual(report["tokens"], 25)
+        self.write(CHILD, "wiki_scout")
+        self.add_readings(self.path, [9, 11, 0, 6])
+        self.assertRaises(ConfigError, models.observed, "wiki_scout", CHILD, SINCE, usage_from=SINCE)
+        self.assertRaises(ConfigError, models.observed, "lead", None, SINCE, usage_from=SINCE+4)
+
+    def test_worker_created_during_attempt_has_zero_baseline(self):
+        header = dict(timestamp=STAMP)
+        reading = dict(type="event_msg", timestamp=STAMP.replace(".000", ".002"),
+                       payload=dict(type="token_count", info=dict(total_token_usage=dict(total_tokens=31))))
+        stream = BytesIO(canonical(reading)+b"\n")
+        self.assertEqual(models.delta(stream, header, SINCE-1), 31)
+        with self.assertRaises(ConfigError):
+            models.delta(stream, header, SINCE+1)
+
+    def test_missing_worker_usage_does_not_become_zero(self):
+        self.add_readings(models.session(PARENT), [50, 99])
+        roles = dict(lead=dict(effect="stop"), wiki_scout=dict(effect="relevant"))
+        obj = dict(TRY, tokens=None, observation=dict(roles=roles), threads=dict(wiki_scout=self.ref))
+        self.assertIsNone(self.record("record", obj, measure_from=SINCE)["tokens"])
+        report = chat.execute(Namespace(project=self.root, action="summary", round="20000101-test"))
+        self.assertEqual({r["name"]: r["tokens"] for r in report["roles"]}, dict(lead=49, wiki_scout=None))
+
     def test_missing_reference_and_forged_runtime(self):
         roles = dict(wiki_scout=dict(effect="duplicate"))
         obj = dict(TRY, observation=dict(roles=roles))

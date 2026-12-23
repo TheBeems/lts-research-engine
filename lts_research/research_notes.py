@@ -63,7 +63,8 @@ def validate(note, target, sha):
     fields(note["summary"], SUMMARY)
     for value in note["summary"].values():
         check(len(safe(value)) <= 300 and value.isprintable(), "Invalid summary.")
-    fields(note["work"], (), (*ROLES, "lead", "candidate", "assessment", "review"))
+    fields(note["work"], (), (*ROLES, "search_engineer", "strategist", "ci_reader",
+                              "lead", "candidate", "assessment", "review"))
     check(note["work"], "Empty research attachment.")
     for value in note["work"].values():
         safe(value)

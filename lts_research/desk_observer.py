@@ -13,6 +13,9 @@ EFFECTS = {
     "reducer": ("useful", "redundant", "gap"),
     "lean_formalizer": ("first-pass", "rework", "failed"),
     "proof_reviewer": ("caught", "missed", "clean"),
+    "search_engineer": ("witness", "exhaustive", "partial", "gap"),
+    "strategist": ("pivot", "useful", "redundant"),
+    "ci_reader": ("duplicate", "diagnostics", "runner", "rejected"),
 }
 CAUSES = ("duplicate", "source", "scope", "premise", "types", "time", "wiki", "other")
 CONTRIBUTIONS = ("proof", "reduction", "statement")
@@ -33,8 +36,11 @@ MCP = {
 
 
 def validate(obs):
-    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp"))
+    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256"))
     fields(obs["roles"], (), EFFECTS)
+    if "reviewedSha256" in obs:
+        check(obs["roles"].get("proof_reviewer", {}).get("effect") == "caught"
+              and re.fullmatch("[a-f0-9]{64}", obs["reviewedSha256"]), "Invalid fresh review.")
     signals = obs.get("mcp", {})
     fields(signals, (), MCP)
     for name, value in signals.items():
@@ -56,6 +62,15 @@ def validate(obs):
             check(value is None or type(value) is int and value >= 0, "Invalid role measurement.")
         if "skill" in turn or "value" in turn:
             check(turn.get("skill") in METHODS and turn.get("value") in VALUES, "Invalid skill result.")
+
+
+def check_review(item):
+    """A caught error alone is not approval. Bind the reviewer's final attestation to saved bytes."""
+    approval = item["observation"].get("reviewedSha256")
+    if approval is not None:
+        work = item.get("report", {}).get("work", {})
+        check(item["stage"] in ("submitted", "reviewed") and work.get("review") and work.get("candidate")
+              and digest(work["candidate"].encode("utf8")) == approval, "Final review does not match candidate.")
 
 
 def context(root, route, kind, skill):
@@ -101,7 +116,10 @@ def record(root, access, key, number, item):
     signals = [obs["signal"]] if "signal" in obs else []
     wiki = roles.get("wiki_scout", {}).get("effect")
     missing = {"outage": ["wiki"], "unindexed": ["wiki index entry"]}.get(wiki, [])
-    reviewed = item["stage"] in ("reviewed", "submitted") and roles.get("proof_reviewer", {}).get("effect") == "clean"
+    check_review(item)
+    effect = roles.get("proof_reviewer", {}).get("effect")
+    reviewed = item["stage"] in ("reviewed", "submitted") and (
+        effect == "clean" or (effect == "caught" and "reviewedSha256" in obs))
     usable = (item["seconds"] > 0 and "lead" in roles and wiki != "outage"
               and item["stage"] in ("reviewed", "submitted", "incomplete")
               and (reviewed or item["stage"] == "incomplete"))
@@ -165,6 +183,7 @@ def stats(pairs, waits=()):
                 requests=len(rows)+len(waits), empty=len(waits), waitSeconds=sum(w["seconds"] for w in waits),
                 attempts=len(rows)-len(skipped), skippedSeconds=lost["seconds"] or 0,
                 skippedMeasuredTokens=lost["tokens"], skippedUnknownUsage=lost["tokensUnknown"],
+                correctedReviews=sum("reviewedSha256" in r.get("observation", {}) for r in rows),
                 duplicates=len(duplicates), duplicateSeconds=sum(r["seconds"] for r in duplicates),
                 assignments=len(rows), distinct=len({shared.problem(r["target"]) for r in rows}),
                 stages=Counter(r["stage"] for r in rows), seconds=seconds,
