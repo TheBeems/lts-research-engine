@@ -61,8 +61,9 @@ def initialize(directory, pilot=False):
         if name == ".agents/skills/lts-delegation/SKILL.md":
             continue  # Installed with the Codex reservation workflow.
         path = root / name
-        path.parent.mkdir(mode=0o700)
-        path.write_bytes(markdown)
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with path.open("xb") as handle:
+            handle.write(markdown)
     (root/".gitignore").write_bytes(b"*\n")
     with Store(root/".lts/settings") as db:
         run = db.bind({"profileId": "deep-research"} if pilot else {}, action="select")

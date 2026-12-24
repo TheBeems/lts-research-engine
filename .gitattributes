@@ -1,5 +1,7 @@
 *.sh text eol=lf
 tools/hooks/pre-push text eol=lf
 .agents/skills/**/SKILL.md text eol=lf
+.agents/skills/*/agents/*.yaml text eol=lf
+.agents/skills/*/references/*.md text eol=lf
 lts_research/templates/**/*.md text eol=lf
 tests/pre_dot_round_research_skill.md text eol=lf

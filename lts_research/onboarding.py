@@ -18,6 +18,14 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_SKILL_REFRESH = {
+    ".agents/skills/lts-arithmetic-tensor/SKILL.md": "d45fa9bf578e3cff5869dcd0299fc9a5c3a46e6aef0ba3acc351f4be17d6da03",
+    ".agents/skills/lts-certificate-design/SKILL.md": "1360e7e43830428f139e72bbc9e9d1cc27b9da77d2d0a9eaabf3f1aeb088ad11",
+    ".agents/skills/lts-earlier-together-inside/SKILL.md": "637adf78fa4b9f14a5cc92a3717afd31dc12df3bf507592ec2b7c7f04b17f48b",
+    ".agents/skills/lts-lean-formalization/SKILL.md": "ca3e57a521de05d2ab57031315b6d95e494a8a858baecabb39ee50fe5dbacfe3",
+    ".agents/skills/lts-mathematical-research/SKILL.md": "acac638d085c7468484fdf79b6fe1842cb4b27b33682a276845c2252c4cfbb6e",
+    ".agents/skills/lts-research-triage/SKILL.md": "77d93729dafbb52785d60ea181a04ba6cb3a44a2d49fcc3e74d66a6e4f6b509e",
+}
 # Exact managed guide shipped immediately before the shared Dot round projection.
 BEFORE_DOT_ROUND_HISTORY = {
     ".agents/skills/lts-research/SKILL.md": "ab97908b9900d83071bf48e7a12d1db7d1a097583e87c09997e8e10a9ca3cb49",
@@ -296,7 +304,7 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
+                BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Expand six research skills for triage, proof coverage, formalization, finite certificates and difficult bounds. Install their companion references and agent metadata while preserving existing skill identifiers and upgrade conflict checks.
+
 - Recognize the exact managed research skill shipped before the shared Dot round history so side-by-side upgrades preserve custom-edit conflict detection.
 
 - Project verified, immutable Dot checkpoints into the existing private round index and native research recall, with explicit unverified provenance and unknown usage. Support deterministic historical backfill without duplicating proof bytes or inventing native rounds.

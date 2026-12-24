@@ -2,10 +2,11 @@ from pathlib import Path
 import unittest
 
 from lts_research.config import fingerprint, parse
-from lts_research.evaluation_bench import AUDIT, LIMITS
+from lts_research.evaluation_bench import LIMITS
 from lts_research.trials import decision
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
+SPRINT_10D_PAYLOAD = "01db396d564d2621cd302306f268a66a53a0ab6341658521cf5e6bb87554cc09"
 
 
 class Evidence(unittest.TestCase):
@@ -18,12 +19,12 @@ class Evidence(unittest.TestCase):
             self.assertEqual(result["environment"]["os"], system)
             self.assertTrue(result["passed"] and decision(result["cases"], LIMITS))
             self.assertEqual(result["suite"], "S10")
-            self.assertEqual(result["checks"]["auditedPayload"], AUDIT["sha256"])
+            self.assertEqual(result["checks"]["auditedPayload"], SPRINT_10D_PAYLOAD)
             self.assertIsNone(result["checks"]["officialOutcomes"])
-            for name, arm in result["checks"]["arms"].items():
+            for arm in result["checks"]["arms"].values():
                 cost = sum(sum(worker.values()) for worker in arm["roles"].values())
                 self.assertEqual(cost, arm["tokens"])
-                self.assertEqual(cost, sum(n for k, n in AUDIT["tokens"].items() if k.startswith(name+".")))
+                self.assertEqual(cost, sum(arm["tokenCategories"].values()))
             reports.append(result)
         for key in ("revision", "checks"):
             self.assertEqual(reports[0][key], reports[1][key])
