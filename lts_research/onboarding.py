@@ -18,6 +18,12 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_LTS_CONTRACT_CLEANUP = {
+    ".agents/skills/lts-lean-formalization/SKILL.md": "4056f8ae258631adf522388cffce6ed714592f503646e323c206a1196223b6bc",
+    ".agents/skills/lts-proof-architecture/SKILL.md": "ba4207e06a52bdbec14a3664d9fcb4614e4fd2f38ff3125579d811e88ebcd698",
+    ".agents/skills/lts-mathematical-research/SKILL.md": "4e208d608e926da3f584fe63d4d04f37cb8adf3e6b92e7ac5c82d2098af0c5af",
+    ".agents/skills/lts-arithmetic-tensor/SKILL.md": "ab0d92affd0dcb03d50b8493f70ff29057da7eb32ed93b833f48bebb89be1b93",
+}
 BEFORE_SKILL_REFRESH = {
     ".agents/skills/lts-arithmetic-tensor/SKILL.md": "d45fa9bf578e3cff5869dcd0299fc9a5c3a46e6aef0ba3acc351f4be17d6da03",
     ".agents/skills/lts-certificate-design/SKILL.md": "1360e7e43830428f139e72bbc9e9d1cc27b9da77d2d0a9eaabf3f1aeb088ad11",
@@ -304,7 +310,7 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
+                BEFORE_LTS_CONTRACT_CLEANUP, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,

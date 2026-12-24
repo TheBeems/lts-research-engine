@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Align Lean guidance with the individual LTS contribution and official upstream checker; remove unused standalone challenge-project instructions. Add a situational section index for the arithmetic tensor geometry references and recognize the preceding exact managed guides on upgrade.
+
 - Expand six research skills for triage, proof coverage, formalization, finite certificates and difficult bounds. Install their companion references and agent metadata while preserving existing skill identifiers and upgrade conflict checks.
 
 - Recognize the exact managed research skill shipped before the shared Dot round history so side-by-side upgrades preserve custom-edit conflict detection.
