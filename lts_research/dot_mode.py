@@ -70,7 +70,8 @@ def select(root, run, packet_path, targets, now):
     check(path.is_file() and path.stat().st_size <= MAX_PACKET, "Missing or oversized private evidence packet.")
     packet = parse(path.read_bytes())
     fields(packet, ("snapshot", "inventories", "assumptions", "main", "desk", "observedAt"),
-           ("context", "candidateOrder", "poolSize"))
+           ("context", "candidateOrder", "poolSize", "researchOnly"))
+    check(type(packet.get("researchOnly", False)) is bool, "Invalid private evidence marker.")
     graph = Graph(packet["snapshot"])
     pin = fingerprint(packet["snapshot"])
     check(graph.complete and screen.sha(packet["main"]) == graph.revision, "Use complete evidence at one main revision.")

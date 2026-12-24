@@ -515,3 +515,124 @@ class ExactDeskLeaf(unittest.TestCase):
                     statement="True", skeleton=self.skeleton) | override
         public.problem = lambda node: step
         return public
+
+
+class ExactCatalogueLeaf(unittest.TestCase):
+    setUp = Collection.setUp
+    collect = Collection.collect
+    key = "catalogue/example/R1/H1/R2/H2"
+    node = "example.R1.H1.R2.H2"
+
+    def pinned(self, *, corruption=None, nested=True, leaf=True, proved=False):
+        from hashlib import sha1
+        github = GitHub()
+        files = {"data/catalog.json": github.source(MAIN, "data/catalog.json")}
+        def reduction(name):
+            return REDUCTION_SOURCE.replace("R_example_R1", "R_" + name.replace(".", "_"))
+        for name in ["example.R1", "example.R1.H1.R2"]:
+            files[f"reductions/{name}.lean"] = reduction(name)
+        if nested:
+            for i in range(1, 31):
+                name = f"example.R1.H2.R{i}"
+                files[f"reductions/{name}.lean"] = reduction(name)
+        if not leaf:
+            name = self.node + ".R1"
+            files[f"reductions/{name}.lean"] = reduction(name)
+        if proved:
+            files[f"proofs/{self.node}.lean"] = "proof"
+        def oid(source):
+            raw = source.encode()
+            return sha1(b"blob " + str(len(raw)).encode() + b"\x00" + raw).hexdigest()
+        github.tree = lambda rev: {p: "0"*40 if p == corruption else oid(v) for p, v in files.items()}
+        github.source = lambda rev, path: files[path]
+        return github
+
+    def desk(self, *, stale=False, **override):
+        public = Sources()
+        public.revision = (lambda: (FC, "old")) if stale else unittest.mock.Mock(
+            side_effect=collector.WikiOffline("index unavailable"))
+        public.board = lambda node, rev: dict(revision=rev, complete=True, matches=[], notes=[])
+        def problem(node):
+            base = dict(id=node, proofFile=f"proofs/{node}.lean", solution=None,
+                        liveAgents=0, solved=False, refuted=False, blocked=False)
+            if node == self.node:
+                base.update(kind="step", parent="example.R1.H1", reduction="example.R1.H1.R2",
+                            module="OMAReductions.R_example_R1_H1_R2", statement="True",
+                            skeleton="import OMAReductions.R_example_R1_H1_R2\ntheorem OMA.solution : type_of% @OMA.R_example_R1_H1_R2.H2 := by sorry")
+                base.update(override)
+            return base
+        public.problem = problem
+        return public
+
+    def test_large_root_focused_scope_private_only(self):
+        for stale in (False, True):
+            github, public = self.pinned(), self.desk(stale=stale)
+            github.problem_changes = lambda old, new: {"reductions/example.R1.lean"}
+            result = self.collect(public, github, target=self.key, stage=False)
+            self.assertEqual(result["status"], "prepared", result)
+            context = result["publicEvidence"]
+            binding = context["declarationBinding"]
+            self.assertTrue(result["packet"]["researchOnly"])
+            self.assertTrue(context["researchOnly"])
+            self.assertIsNone(context["wiki"])
+            self.assertEqual(len(binding["included"]), 2)
+            self.assertEqual(len(binding["omitted"]), 30)
+            self.assertIn("catalogue/example/R1/H2", result["obligations"])
+            self.assertFalse(public.queries)
+            self.assertEqual(managed.choose(self.root, self.run_data, self.key, result["packet"])[0]["target"], self.key)
+            from lts_research import dot_mode
+            from time import time
+            self.dest.write_bytes(canonical(result["packet"]))
+            self.assertEqual(dot_mode.select(self.root, self.run_data, "workspace/current.json",
+                                             [self.key], time())["target"], self.key)
+
+
+    def test_catalogue_and_reduction_blob_integrity_and_leaf(self):
+        for options in (dict(corruption="data/catalog.json"),
+                        dict(corruption="reductions/example.R1.lean"), dict(leaf=False), dict(proved=True)):
+            result = self.collect(self.desk(), self.pinned(**options), target=self.key, stage=False)
+            self.assertEqual(result["status"], "blocked", result)
+        for override in (dict(solved=True), dict(refuted=True), dict(blocked=True),
+                         dict(statement="False"), dict(liveAgents=1)):
+            result = self.collect(self.desk(**override), self.pinned(), target=self.key, stage=False)
+            self.assertEqual(result["status"], "blocked", result)
+
+    def test_ancestor_closed_and_exact_pr_remain_blocked(self):
+        public = self.desk()
+        original = public.problem
+        public.problem = lambda node: dict(original(node), solved=True) if node == "example" else original(node)
+        result = self.collect(public, self.pinned(), target=self.key, stage=False)
+        self.assertEqual(result["status"], "blocked")
+        github = self.pinned()
+        path = f"proofs/{self.node}.lean"
+        github.pulls = lambda rev, **kwargs: [dict(number=12, base="main", state="open", head=FC, filesHead=FC,
+            baseSha=MAIN, filesBase=MAIN, changed=2, files=[dict(filename=path, status="added"),
+                                                         dict(filename="proofs/other.lean", status="added")])]
+        self.assertEqual(self.collect(self.desk(), github, target=self.key, stage=False)["status"], "blocked")
+
+    def test_alias_and_change_during_capture_do_not_bypass_screen(self):
+        with self.assertRaises(collector.WikiOffline):
+            self.collect(self.desk(), self.pinned(), target=self.node, stage=False)
+        github = self.pinned()
+        github.revision = iter([MAIN, FC]).__next__
+        github.problem_changes = lambda old, new: {"proofs/example.R1.H1.lean"}
+        self.assertEqual(self.collect(self.desk(), github, target=self.key, stage=False)["status"], "blocked")
+
+    def test_multi_module_import_is_bound_and_drift_blocks(self):
+        github = self.pinned()
+        tree, source = github.tree, github.source
+        from lts_research.collection_targets import registry_blob
+        parent = "reductions/example.R1.H1.R2.lean"
+        dep, transitive = "reductions/other.R1.lean", "reductions/other.R2.lean"
+        files = {parent: "import Mathlib OMAReductions.R_other_R1\n" + source(MAIN, parent),
+                 dep: "import Mathlib OMAReductions.R_other_R2\n" + REDUCTION_SOURCE,
+                 transitive: REDUCTION_SOURCE}
+        github.tree = lambda rev: tree(rev) | {name: registry_blob(content) for name, content in files.items()}
+        github.source = lambda rev, path: files[path] if path in files else source(rev, path)
+        result = self.collect(self.desk(), github, target=self.key, stage=False)
+        self.assertEqual(result["status"], "prepared", result)
+        self.assertIn(dep, result["publicEvidence"]["declarationBinding"]["dependencies"])
+        self.assertIn(transitive, result["publicEvidence"]["declarationBinding"]["dependencies"])
+        github.revision = iter([MAIN, FC]).__next__
+        github.problem_changes = lambda old, new: {transitive}
+        self.assertEqual(self.collect(self.desk(), github, target=self.key, stage=False)["status"], "blocked")

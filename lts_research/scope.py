@@ -20,7 +20,7 @@ def related(path, root):
 
 
 def dependencies(public):
-    paths = set()
+    paths = set(public.get("declarationBinding", {}).get("dependencies", {}))
     for item in public.get("lemmas", []):
         row = item["declaration"]
         paths.add(row.get("decl", row)["file"])

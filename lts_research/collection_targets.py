@@ -77,7 +77,8 @@ def split_id(value):
 
 
 def catalogue(github, revision, blobs):
-    data = parse(github.source(revision, "data/catalog.json"))
+    raw = github.source(revision, "data/catalog.json")
+    data = parse(raw)
     entries, meta = data["problems"], data["meta"]
     check(isinstance(entries, list) and type(meta["total"]) is int and len(entries) == meta["total"],
           "Incomplete pinned upstream catalogue.")
@@ -85,6 +86,7 @@ def catalogue(github, revision, blobs):
                  source=text(item["file"]), status=text(item["kind"]), original=item)
             for item in entries]
     known = Catalogue(revision, rows)
+    known.source_blob = registry_blob(raw)
     extras = {exact(path.removeprefix("statements/").removesuffix(".lean"))
               for path in blobs if re.fullmatch(r"statements/" + NAME + r"\.lean", path)}
     check(not extras.intersection(known.index), "Ambiguous extra and catalogue root.")
@@ -177,10 +179,13 @@ def _layout(value):
             for i, part in enumerate(parts)]
 
 
-def checked_registry_blob(source, expected):
+def registry_blob(source):
     raw = text(source).encode("utf8")
-    blob = sha1(b"blob " + str(len(raw)).encode() + b"\x00" + raw).hexdigest()
-    check(blob == expected, "Source bytes disagree with the pinned Git blob.")
+    return sha1(b"blob " + str(len(raw)).encode() + b"\x00" + raw).hexdigest()
+
+
+def checked_registry_blob(source, expected):
+    check(registry_blob(source) == expected, "Source bytes disagree with the pinned Git blob.")
     return source
 
 
@@ -200,7 +205,7 @@ def verify_desk_declaration(problem, node, path, code):
     check(hyp in statements, "Exact hypothesis missing from the pinned reduction.")
     statement = statements[hyp]
     source = uncomment(text(problem.get("skeleton")))
-    bindings = re.findall(r"(?m)^theorem OMA\.solution[ \t]*:[ \t]*(\S+)[ \t]*:=", source)
+    bindings = re.findall(r"(?m)^theorem OMA\.solution[ \t]*:[ \t]*(?:type_of%[ \t]+@)?(\S+)[ \t]*:=", source)
     imports = re.findall(r"(?m)^import[ \t]+(\S+)[ \t]*$", source)
     check(bindings == [declaration] and imports == [module]
           and _layout(text(problem.get("statement")).strip()) == _layout(statement.strip()),
@@ -231,6 +236,111 @@ def desk_bound_extra(github, revision, blobs, known, root, node, problem):
     return rows, contexts, dict(source="lts-desk-and-pinned-git", revision=revision, path=path,
                                blob=blobs[path], declaration=declaration, node=node)
 
+
+def desk_bound_catalogue(github, revision, blobs, known, root, node, problem, public, fc_commit):
+    """Private-only exact catalogue lineage, using no stale Wiki declarations.
+
+    The full Git inventory is inspected, but only the alternatives attached to
+    ancestors of the requested leaf are materialized. No omitted branch can
+    be treated as proved or used as evidence for publication.
+    """
+    check(root in known.index and node != root and re.fullmatch(re.escape(root) + STEP, node),
+          "An exact catalogue step is required.")
+    check(known.revision == revision and known.source_blob == blobs.get("data/catalog.json"),
+          "Catalogue bytes disagree with the pinned Git blob.")
+    ancestors = [root]
+    tail = node[len(root)+1:].split(".")
+    for i in range(0, len(tail), 2):
+        ancestors.append(ancestors[-1] + "." + ".".join(tail[i:i+2]))
+    prefix = re.escape(root)
+    reductions, proofs = {}, {}
+    for path, blob in blobs.items():
+        if path.startswith("reductions/" + root + "."):
+            check(re.fullmatch(r"reductions/" + prefix + STEP + r"\.R[1-9][0-9]*\.lean", path),
+                  "Malformed root reduction path.")
+            reductions[path[11:-5]] = path
+        elif path == f"proofs/{root}.lean" or path.startswith("proofs/" + root + "."):
+            check(re.fullmatch(r"proofs/" + prefix + STEP + r"\.lean", path),
+                  "Malformed root proof path.")
+            proofs[path[7:-5]] = path
+    for name in reductions:
+        parent = name.rsplit(".", 1)[0]
+        check(parent == root or parent.rsplit(".", 1)[0] in reductions,
+              "Missing pinned reduction ancestor.")
+    check(not any(name.rsplit(".", 1)[0] == node for name in reductions),
+          "Exact catalogue target is not a leaf.")
+    selected = {path for name, path in reductions.items() if name.rsplit(".", 1)[0] in ancestors[:-1]}
+    path = reductions.get(node.rsplit(".", 1)[0])
+    check(path in selected and len(selected) <= 24, "Missing or oversized exact catalogue lineage.")
+    for ancestor in ancestors[:-1]:
+        check(ancestor not in proofs, "Ancestor already proved on pinned main.")
+        detail = public.problem(ancestor)
+        check(detail.get("id") == ancestor and detail.get("proofFile") == f"proofs/{ancestor}.lean"
+              and "solution" in detail and detail["solution"] is None
+              and all(type(detail.get(k)) is bool and not detail[k] for k in ("solved", "refuted", "blocked"))
+              and not any(detail.get(k) for k in ("pending", "flagged", "misstated", "editorialHold")),
+              "Live ancestor is closed or its identity is unconfirmed.")
+    sources = {}
+    def read(rev, name):
+        if name not in sources:
+            sources[name] = checked_registry_blob(github.source(rev, name), blobs[name])
+        return sources[name]
+    declaration, statement = verify_desk_declaration(problem, node, path, uncomment(read(revision, path)))
+    scoped = {name: blobs[name] for name in selected | set(proofs.values())}
+    rows, contexts = tree_rows(github, revision, scoped, known, root, None, None, fc_commit, set(), read=read)
+    original = rows[key_for(root, root, known)]
+    header = re.sub(r"\s+", " ", uncomment(original["statement"]).strip())
+    definitions = re.sub(r"\s+", " ", uncomment(original["definitions"]).strip())
+    check(definitions.count(header + " :=") == 1, "Pinned catalogue declaration header disagrees.")
+    # Record omitted descendants as unresolved, not as leaf or solved evidence.
+    omitted = set(reductions.values()) - selected
+    for name, file in reductions.items():
+        if file in omitted:
+            parent = key_for(root, name.rsplit(".", 1)[0], known)
+            if parent in rows and rows[parent]["status"] == "open":
+                rows[parent]["status"] = "reduced"
+    key = key_for(root, node, known)
+    check(key in rows and rows[key]["declaration"] == declaration and rows[key]["statement"] == statement,
+          "Exact hypothesis missing from the pinned catalogue lineage.")
+    # Resolve every registered import reachable from the selected files. Reject
+    # ambiguous module aliases and cap the transitive source reads.
+    modules = {}
+    for name in blobs:
+        if re.fullmatch(r"(?:reductions|statements)/" + NAME + r"\.lean", name):
+            directory, stem = name[:-5].split("/")
+            module = ("OMAReductions.R_" if directory == "reductions" else "OMAStatements.S_") + re.sub(r"[^A-Za-z0-9_]", "_", stem)
+            modules.setdefault(module, []).append(name)
+    dependencies = set(selected)
+    todo = sorted(selected)
+    while todo:
+        file = todo.pop()
+        code = uncomment(read(revision, file))
+        imported = set()
+        for command in re.findall(r"(?m)^[ \t]*(?:(?:public|private|meta)[ \t]+)*import\b([^\n]*)", code):
+            names = command.split()
+            check(names and all(re.fullmatch(r"[A-Za-z0-9_'][A-Za-z0-9_'.]*", name) for name in names),
+                  "Unsupported registered dependency import syntax.")
+            imported.update(names)
+        # Conservatively include registered module references on continuation
+        # lines as well, rather than missing a dependency of a multiline import.
+        imported.update(re.findall(r"\b(?:OMAReductions|OMAStatements)\.[A-Za-z0-9_'.]+", code))
+        for module in sorted(imported):
+            if not module.startswith(("OMAReductions.", "OMAStatements.")):
+                continue
+            hits = modules.get(module, [])
+            check(len(hits) == 1, "Missing or ambiguous registered import: " + module)
+            dep = hits[0]
+            if dep not in dependencies:
+                dependencies.add(dep)
+                check(len(dependencies) <= 48, "Exact catalogue dependencies exceed bounded source reads.")
+                todo.append(dep)
+    return rows, contexts, dict(source="lts-desk-and-pinned-git", revision=revision, path=path,
+                               blob=blobs[path], declaration=declaration, node=node,
+                               scope="exact-catalogue-lineage", researchOnly=True,
+                               catalogueBlob=blobs["data/catalog.json"], catalogueRevision=fc_commit,
+                               included=sorted(selected), omitted=sorted(omitted),
+                               dependencies={p: blobs[p] for p in sorted(dependencies)},
+                               rootInventory={p: blobs[p] for p in sorted(set(reductions.values()) | set(proofs.values()))})
 
 def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit, atlas_nodes, *, read=None):
     expected = {path for path in blobs if re.fullmatch(
