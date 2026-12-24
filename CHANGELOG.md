@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Validate the live catalogue root and step status using their distinct schemas. Recognize a coherently truncated Wiki dossier as unavailable without accepting contradictory metadata; exact private research remains subject to all pinned lineage, duplicate and publication gates.
+
 - Allow private research on an explicit catalogue leaf when the Wiki cannot be pinned. Bind the exact live step, catalogue, bounded registered lineage and imports to current main, retain duplicate checks, and require full evidence before delivery.
 
 - Distinguish a missing GitHub CLI sign-in from a rate limit and explain how to reconnect.
