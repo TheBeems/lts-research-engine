@@ -85,6 +85,7 @@ class Mailbox:
 
 def client(root, permissions, directory, *, use_git_cache=False):
     github = PublicGitHub.for_project(permissions, root)
+    github.cache_comparison_trees = use_git_cache
     bridge = Mailbox(directory)
 
     def get(path, *, repository=UPSTREAM):

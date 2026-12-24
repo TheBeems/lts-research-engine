@@ -80,6 +80,45 @@ class DotGithubTests(unittest.TestCase):
                        url+"&token=bad"):
             self.assertFalse(approved(denied), denied)
 
+    def test_capped_comparison_uses_exact_historical_git_only_when_opted_in(self):
+        older, newer = "a"*40, "b"*40
+        root = Path(self.enterContext(TemporaryDirectory()))
+        (root/"workspace").mkdir()
+        url = f"{API}repos/{UPSTREAM}/compare/{older}...{newer}?per_page=1"
+        def read(candidate):
+            self.assertEqual(candidate, url)
+            return json.dumps(dict(status="ahead", behind_by=0, base_commit=dict(sha=older),
+                merge_base_commit=dict(sha=older), files=[dict(filename=f"proofs/p{i}.lean", status="added")
+                                                        for i in range(300)]))
+        path = "reductions/example.R1.lean"
+        unchanged = ("100644", "blob", "c"*40)
+        before = {path: unchanged}
+        after = {path: ("100644", "blob", "d"*40), "proofs/new.lean": unchanged}
+        with patch.object(Mailbox, "__init__", return_value=None), patch.object(Mailbox, "read", side_effect=read):
+            repo = client(root, permissions(), root, use_git_cache=True)
+            with patch.object(repo.source_cache, "sync_comparison") as sync, patch.object(
+                    repo.source_cache, "comparison_tree", side_effect=[before, after]), patch.object(
+                    repo, "tree", side_effect=AssertionError("Unexpected large tree API")):
+                self.assertEqual(repo.problem_changes(older,newer), {path,"proofs/new.lean"})
+                self.assertEqual([x.args for x in sync.call_args_list], [(older,), (newer,)])
+            with patch.object(repo.source_cache, "sync_comparison", side_effect=ConfigError("fetch unavailable")) as sync, patch.object(
+                    repo, "tree", side_effect=AssertionError("Unexpected alternate route")):
+                with self.assertRaisesRegex(ConfigError, "fetch unavailable"):
+                    repo.problem_changes(older,newer)
+                sync.assert_called_once_with(older)
+            for malformed in ({path: ("120000","blob","d"*40)},
+                              {path: ("100755","blob","d"*40)},
+                              {path: unchanged,"other":("160000","commit","d"*40)}):
+                with patch.object(repo.source_cache, "sync_comparison"), patch.object(
+                        repo.source_cache, "comparison_tree", side_effect=[before, malformed]):
+                    with self.assertRaisesRegex(ConfigError, "Nonregular"):
+                        repo.problem_changes(older,newer)
+            repo = client(root, permissions(), root, use_git_cache=False)
+            with patch.object(repo.source_cache, "sync_comparison") as sync, patch.object(
+                    repo, "tree", side_effect=[{path:"c"*40},{path:"d"*40}]):
+                self.assertEqual(repo.problem_changes(older,newer), {path})
+                sync.assert_not_called()
+
     def test_opt_in_git_fetch_uses_only_the_live_connector_pin_once(self):
         pin = "a"*40
         root = Path(self.enterContext(TemporaryDirectory()))

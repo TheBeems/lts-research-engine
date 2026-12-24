@@ -111,6 +111,56 @@ class LocalSource(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "cooldown"):
             api.source("b"*40, "theorem.lean")  # a different revision is not silently substituted
 
+    def test_comparison_cache_preserves_active_pin_and_mode_aware_tree(self):
+        temp = Path(self.enterContext(TemporaryDirectory()))
+        work = temp / "source"
+        work.mkdir()
+        def git(*args, cwd=work):
+            return subprocess.check_output(["git", *args], cwd=cwd, stderr=subprocess.PIPE).decode().strip()
+        git("init", "--template=")
+        (work / "example.lean").write_text("first", encoding="utf-8")
+        git("add", "example.lean")
+        git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "first")
+        older = git("rev-parse", "HEAD")
+        (work / "example.lean").write_text("second", encoding="utf-8")
+        git("add", "example.lean")
+        git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "second")
+        newer = git("rev-parse", "HEAD")
+        path = temp / "cache.git"
+        git("clone", "--bare", str(work), str(path), cwd=temp)
+        git("--git-dir", str(path), "update-ref", "refs/lts-cache/main", newer, cwd=temp)
+        git("--git-dir", str(path), "update-ref", "refs/lts-cache/comparison", older, cwd=temp)
+        cache = SourceCache(path)
+        self.assertEqual(cache.ref(), newer)
+        self.assertEqual(cache.comparison_tree(older)["example.lean"][:2], ("100644", "blob"))
+        self.assertNotEqual(cache.comparison_tree(older), cache.comparison_tree(newer))
+        self.assertEqual(cache.ref(), newer)
+        with self.assertRaisesRegex(ConfigError, "not pinned"):
+            cache.comparison_tree("f"*40)
+
+    def test_comparison_fetch_verifies_exact_sha_without_moving_main(self):
+        cache = SourceCache(Path("/unused/cache.git"))
+        older, current = "a"*40, "b"*40
+        cache.present = lambda: True
+        cache.ref = lambda: current
+        cache.comparison_ref = lambda: None
+        calls = []
+        def git(*args, **kwargs):
+            calls.append((args, kwargs))
+            return SimpleNamespace(returncode=0, stdout=(older+"\n").encode())
+        cache._run = git
+        self.assertEqual(cache.sync_comparison(older)["revision"], older)
+        self.assertEqual(calls[0][0][-1], older)
+        self.assertIn("--filter=blob:none", calls[0][0])
+        self.assertTrue(calls[0][1]["fetching"])
+        self.assertEqual(calls[-1][0], ("update-ref", "refs/lts-cache/comparison", older))
+        self.assertNotIn(("update-ref", "refs/lts-cache/main", older), [c[0] for c in calls])
+        calls.clear()
+        with self.assertRaisesRegex(ConfigError, "differs"):
+            cache.sync_comparison("c"*40)
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(any(c[0][0] == "update-ref" for c in calls))
+
     def test_sync_only_records_a_matching_main_from_fixed_origin(self):
         mirror = SourceCache(Path("/unused/cache.git"))
         calls = []
