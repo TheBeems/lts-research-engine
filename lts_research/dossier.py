@@ -116,6 +116,8 @@ def build(db):
                     **(note.get("summary") or {k: row[k] for k in shared.HINTS if row.get(k)}))
         if note:
             card["note"] = path.replace("record.json", "results.md")
+        if row.get("origin") == "dot-checkpoint-v1":
+            card.update(origin=row["origin"], checkpoint=row["checkpoint"], verification="unconfirmed")
         keys = {normal(m) for m in re.findall(r"\b[A-Z]\d{2,}\b", card["topic"]+" "+card.get("finding", ""))}
         if row["id"] in parents:
             parent, number, item = parents[row["id"]]

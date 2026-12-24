@@ -4,12 +4,13 @@ No network, credentials, public submissions or archive modifications here.
 """
 import argparse
 import base64
+from datetime import datetime, timezone
 from pathlib import Path
 import re
 import stat
 from tempfile import TemporaryDirectory
 
-from .archive_remote import name, oid
+from .archive_remote import blob_id, name, oid
 from .config import check, fields, parse
 from .ledger import canonical, digest
 from .project import local, project_root
@@ -123,11 +124,118 @@ def prepare(root, target, upstream, engine, selected, notes):
     return dict(sha256=key, path=PREFIX + key + ".json", packet=str(packet), **cfg)
 
 
-def restore(root, key, target, upstream, file):
+
+def inbox_packet(root, key, file):
     check(isinstance(key, str) and HEX64.fullmatch(key), "Invalid checkpoint identifier.")
     check(isinstance(file, str) and re.fullmatch(r"vault/dot-connector/inbox/[0-9a-f]{64}\.json", file)
           and Path(file).name == key + ".json", "Use the exact connector inbox packet.")
-    row, body = checked_packet(bounded(local(root, file), PACKET_LIMIT), binding(root), key)
+    return bounded(local(root, file), PACKET_LIMIT)
+
+
+ORIGIN = "dot-checkpoint-v1"
+
+
+def round_record(raw, cfg, key, commit=None, at=None):
+    """Project immutable checkpoint evidence, not an invented native session."""
+    item, _ = checked_packet(raw, cfg, key)
+    check((commit is None) == (at is None), "Supply both verified creation commit and UTC date, or neither.")
+    if commit is not None:
+        oid(commit)
+        stamp = datetime.fromisoformat(at)
+        check(stamp.tzinfo is not None, "Checkpoint date must be timezone-aware.")
+        at = stamp.astimezone(timezone.utc).isoformat()
+    notes = item["notes"]
+    key_id = digest((ORIGIN + ":" + key).encode())[:24]
+    return dict(id=key_id, target=item["target"], revision=item["upstream"], origin=ORIGIN,
+                mode="research-only", profile="Dot", method="Dot checkpoint",
+                started=None, ended=at, tokens=None, verification="unconfirmed",
+                outcome=notes["claim"], failure=notes["blocker"], next=notes["next"], lemmas=[],
+                checkpoint=dict(path=PREFIX+key+".json", sha256=key, artifact=item["file"],
+                                artifactSha256=item["sha256"], engine=item["engine"],
+                                creationCommit=commit, observedAt=at))
+
+
+def round_projection(raw, cfg, key, commit=None, at=None):
+    from . import shared, research_notes
+    row = round_record(raw, cfg, key, commit, at)
+    # The summary is searchable in existing native recall; the exact proof bytes
+    # remain exclusively in the immutable packet. This note is not verification.
+    summary = dict(approach="Dot checkpoint", finding=row["outcome"][:300],
+                   gap=row["failure"][:300], next=row["next"][:300], lemmas="unknown")
+    note = research_notes.build(row, {"lead": ("Claim: "+row["outcome"]+"\nGap: "+row["failure"]+
+                                "\nNext test: "+row["next"]+"\nImmutable checkpoint: "+row["checkpoint"]["path"]+
+                                "\nArtifact SHA256: "+row["checkpoint"]["artifactSha256"])}, summary, "unverified", row["target"])
+    files = shared.round_files(dict(row, research=note))
+    return dict(id=row["id"], sha256=key, origin=ORIGIN, verifiedProof=False,
+                indexLine=shared.index_line(row), files={p: b.decode("utf-8") for p, b in files.items()})
+
+
+def project_round(root, key, file, commit=None, at=None):
+    return round_projection(inbox_packet(root, key, file), binding(root), key, commit, at)
+
+
+
+def merge_index(index, projections):
+    """Add only missing exact rows, preserving all native entries and text."""
+    marker = "|---|---|---|---|---|---|---:|"
+    check(isinstance(index, str) and index.count(marker) == 1, "Reconcile the round index.")
+    seen, additions = set(), []
+    for p in projections:
+        key = p["id"]
+        check(re.fullmatch("[0-9a-f]{24}", key) and key not in seen, "Duplicate projection.")
+        seen.add(key)
+        line = p["indexLine"]
+        check("\n" not in line and "\r" not in line and f"](rounds/{key}/)" in line,
+              "Invalid index entry.")
+        old = [row for row in index.splitlines() if f"](rounds/{key}/)" in row]
+        if old:
+            check(old == [line], "Conflicting index entry.")
+        else:
+            additions.append(line)
+    if not additions:
+        return index
+    return index.replace(marker, marker+"\n"+"\n".join(additions), 1)
+
+def sync_rounds(db, source, tree, cfg):
+    """Validate each projected record and all its links against the pinned tree.
+
+    Cache only the verified tree fingerprint; a changed/missing packet or any
+    altered projection file forces revalidation. No raw proof bytes go to the
+    search index. A native record needs no extra reads.
+    """
+    db.execute("CREATE TABLE IF NOT EXISTS dot_rounds(path TEXT PRIMARY KEY, fingerprint TEXT)")
+    prior = dict(db.execute("SELECT path,fingerprint FROM dot_rounds"))
+    active = set()
+    trusted = dict(repo=cfg["repo"], id=cfg["id"], branch=BRANCH)
+    for path, record, raw in db.execute("SELECT path,sha,data FROM records WHERE branch=?", (BRANCH,)):
+        row = parse(raw)
+        if row.get("origin") != ORIGIN and "checkpoint" not in row:
+            continue
+        check(row.get("origin") == ORIGIN and isinstance(row.get("checkpoint"), dict),
+              "Invalid Dot projection.")
+        p = row["checkpoint"]
+        key = p.get("sha256")
+        check(isinstance(key, str) and HEX64.fullmatch(key) and p.get("path") == PREFIX+key+".json",
+              "Invalid Dot checkpoint reference.")
+        paths = [path.removesuffix("record.json")+f for f in
+                 ("record.json", "report.md", "research.json", "results.md")] + [p["path"]]
+        check(all(k in tree for k in paths) and tree[path] == record,
+              "Incomplete Dot projection or missing checkpoint.")
+        fp = digest(canonical({k: tree[k] for k in paths}))
+        active.add(path)
+        if prior.get(path) == fp:
+            continue
+        packet = source.blob(tree[p["path"]], limit=PACKET_LIMIT)
+        check(blob_id(packet) == tree[p["path"]], "Changed checkpoint blob.")
+        expected = round_projection(packet, trusted, key, p.get("creationCommit"), p.get("observedAt"))
+        check(path == f"rounds/{expected['id']}/record.json" and
+              all(tree.get(k) == blob_id(v.encode("utf-8")) for k, v in expected["files"].items()),
+              "Dot projection does not match its checkpoint.")
+        db.execute("INSERT OR REPLACE INTO dot_rounds VALUES(?,?)", (path, fp))
+    db.executemany("DELETE FROM dot_rounds WHERE path=?", [(p,) for p in prior.keys()-active])
+
+def restore(root, key, target, upstream, file):
+    row, body = checked_packet(inbox_packet(root, key, file), binding(root), key)
     check((row["target"], row["upstream"]) == (target, upstream), "Wrong target or revision.")
     directory = spool(root, "restored", key)
     # Stage the entire restore so a failed file write cannot leave a
@@ -158,6 +266,11 @@ def main(argv=None):
     stage = cmds.add_parser("prepare")
     for key in ("target", "upstream", "engine", "file", *NOTES):
         stage.add_argument("--" + key, required=True)
+    projection = cmds.add_parser("project-round")
+    for key in ("key", "file"):
+        projection.add_argument("--"+key, required=True)
+    projection.add_argument("--commit")
+    projection.add_argument("--at")
     recover = cmds.add_parser("restore")
     for key in ("key", "target", "upstream", "file"):
         recover.add_argument("--" + key, required=True)
@@ -172,6 +285,8 @@ def main(argv=None):
         elif args.action == "prepare":
             value = prepare(root, args.target, args.upstream, args.engine, args.file,
                             {key: getattr(args, key) for key in NOTES})
+        elif args.action == "project-round":
+            value = project_round(root, args.key, args.file, args.commit, args.at)
         else:
             value = restore(root, args.key, args.target, args.upstream, args.file)
         print(canonical(value).decode())

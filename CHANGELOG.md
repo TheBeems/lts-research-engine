@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Project verified, immutable Dot checkpoints into the existing private round index and native research recall, with explicit unverified provenance and unknown usage. Support deterministic historical backfill without duplicating proof bytes or inventing native rounds.
+
 - For opt-in Git source caching, validate a capped forward comparison using complete, exact historical and current Git trees before querying oversized tree payloads. Preserve the active source pin and reject mode or nonregular object changes.
 
 - Complete large Wiki problem dossiers using the documented files and declarations pages. Validate the preview, page metadata, identities, totals and continuity before accepting the full pinned dossier. Keep existing capture and delivery gates.

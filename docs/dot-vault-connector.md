@@ -3,8 +3,10 @@
 Use this route when the Dot already has an authenticated GitHub connector.
 The engine's container never reads, stores or refreshes a GitHub token on this
 route. The Dot, not an engine worker, owns the connector calls. A standalone
-engine without the Dot cannot upload. This route does not replace the current
-`archive` CLI, change public delivery, or start background jobs.
+engine without the Dot cannot upload. Dot and native Codex work share the
+existing private `rounds/` index and searchable archive; Dot checkpoints remain
+immutable recovery objects, not a parallel research history. This route does
+not change public delivery or start background jobs.
 
 ## Bind and save
 
@@ -32,7 +34,10 @@ engine without the Dot cannot upload. This route does not replace the current
    force, or send it to a different repository. Re-read the exact commit and
    branch and check the digest. If there is a collision or an ambiguous
    response, read and compare once; do not retry a write automatically.
-4. If the connector expires, leave the packet in the local outbox and mark it
+4. After a verified readback, project the checkpoint into the shared round
+   history as described below. A successful packet save by itself is not a
+   completed history update.
+5. If the connector expires, leave the packet in the local outbox and mark it
    pending. Do not switch to public GitHub, the legacy GitHub CLI, an external
    search service, or another account.
 
@@ -46,3 +51,54 @@ The local tool independently checks the packet, artifact, exact target and
 revision, then writes it to a new restoration directory. It will not overwrite
 an existing copy or execute the file. A successful restore proves byte
 integrity, not Lean verification or provenance of the mathematical claim.
+
+## Shared round history (including existing checkpoints)
+
+Each verified Dot packet has exactly one deterministic projection under
+`rounds/<id>/`: `record.json`, `report.md`, `research.json` and `results.md`.
+This is the same record and search surface native Codex uses, but origin
+`dot-checkpoint-v1` denotes a checkpoint, not a complete native execution.
+The report directly links to the immutable packet. The research summary and
+exact checkpoint reference are searchable via the regular archive sync,
+history/dossier and research recall. Artifact bytes remain only in the packet;
+there are no duplicate proof files, invented token counts, session start
+times, Evolve measurements or official proof verdicts.
+
+Use the existing authenticated connector to read and verify an exact packet
+from the private branch and place its bytes in the project inbox. The
+coordinator may include a verified creation commit and timezone-aware
+timestamp obtained from that commit; do not substitute the current time.
+When the original commit/date is unavailable, omit both options (unknown).
+Generate only the local projection proposal:
+
+`python -I -B -m lts_research.dot_vault --project PROJECT project-round --key SHA256 --file vault/dot-connector/inbox/SHA256.json --commit CREATION_SHA --at 2026-12-24T15:00:00Z`.
+
+The output includes the four UTF-8 files, `indexLine`, and the exact
+checkpoint key. `round_projection` and `merge_index` provide the equivalent
+pure functions for an explicitly authorized batch backfill. Date is the
+checkpoint observation time, not a reconstructed run end time. Projected
+records are labelled Dot in the README and excluded from native per-round
+performance totals. Multiple packets (e.g. split artifacts) are individually
+recoverable references, not evidence of multiple independent trials.
+
+The trusted coordinator must verify its repo/branch binding, packet and
+current private branch head on readback before creating projection files.
+For an existing directory: accept only an identical projection; stop if
+any file conflicts. For a partial write: reconcile exact existing bytes
+before continuing; do not overwrite. A changed README is refreshed only
+from the current branch and only missing exact rows are inserted into its
+existing table using `merge_index` (conflicting rows block). Prefer one
+verified private commit for the new files and index; re-read the committed
+files and branch and compare before marking the projection complete.
+This generates no public writes and leaves prior checkpoint packets intact.
+The same procedure backfills historical packets without inventing session
+metadata or modifying a native round.
+
+On future regular archive sync, Codex validates the exact checkpoint
+packet's canonical encoding, repository binding, content digest and artifact
+digest, and verifies every projected file against that packet in the pinned
+tree. Unchanged packet/projection identities require no repeated reads;
+a missing or conflicting packet/file blocks the refresh. All such findings
+remain unverified discovery hints and must be independently rechecked before
+use as mathematical evidence. The projection alone grants no public
+submission, verification or wider private access.
