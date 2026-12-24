@@ -352,6 +352,36 @@ class Chat(TestCase):
             self.assertIn(name, conflicts)
             self.assertIn(other, conflicts)
 
+    def test_upgrade_exact_shipped_pre_dot_round_research_skill(self):
+        # Public pre-#108 guide from exact main 84affc2, also shipped in v7.
+        # This exercises the real allowlist, not a patched test-only digest.
+        name = ".agents/skills/lts-research/SKILL.md"
+        old = Path(__file__).with_name("pre_dot_round_research_skill.md").read_bytes()
+        self.assertEqual(onboarding.digest(old),
+                         "ab97908b9900d83071bf48e7a12d1db7d1a097583e87c09997e8e10a9ca3cb49")
+        source, dest = self.root/"before-dot", self.root/"after-dot"
+        onboarding.install(source, {})
+        path = source/name
+        managed = path.read_bytes()
+        self.assertNotEqual(old, managed)
+        path.write_bytes(old)
+        _, conflicts, preview = onboarding.migration_plan(source, {})
+        self.assertFalse(conflicts)
+        self.assertTrue(preview["generated"][name]["changed"])
+        self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+        self.assertEqual((dest/name).read_bytes(), managed)
+        self.assertEqual(path.read_bytes(), old)
+        # No custom edits, or a known hash at another managed path, are allowed.
+        path.write_bytes(old + b"custom note\n")
+        other = ".agents/skills/lts-research-triage/SKILL.md"
+        (source/other).write_bytes(old)
+        blocked = self.root/"blocked"
+        result = onboarding.upgrade(source, blocked, {}, True)
+        self.assertFalse(result["applied"])
+        self.assertIn(name, result["conflicts"])
+        self.assertIn(other, result["conflicts"])
+        self.assertFalse(blocked.exists())
+
     def test_exact_full_migrates_to_core_and_preserves_customizations(self):
         root = self.root/"full"
         onboarding.install(root, {})
