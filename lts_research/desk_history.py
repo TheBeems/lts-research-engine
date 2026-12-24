@@ -19,6 +19,9 @@ def archive(root, cfg, coverage, seen, pairs, waits, observers):
                 check(shared.blob_id(raw) == sha, "Wrong blob.")
                 row = shared.extract(path, raw)
                 obj = parse(raw)
+                if obj.get("origin") == "dot-checkpoint-v1":
+                    coverage["dotCheckpoints"] += 1
+                    continue
                 if shared.ENTRY.fullmatch(path):
                     contributions[row["verification"] or "unknown"] += 1
                 elif obj.get("mode") != "chat":
@@ -60,7 +63,7 @@ def archive(root, cfg, coverage, seen, pairs, waits, observers):
                 coverage["records"] += 1
             except INVALID:
                 coverage["invalid"] += 1
-    for _, note in research_notes.entries(root, cfg):
+    for _, note in research_notes.entries(root, cfg, native_only=True):
         stages[note["stage"]] += 1
         method = research_notes.technique(note)
         methods[method if re.fullmatch("[a-z -]{1,32}", method) else "other"] += 1

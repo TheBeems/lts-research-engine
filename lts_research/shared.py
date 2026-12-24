@@ -52,6 +52,8 @@ def extract(path, raw):
     if match:
         check(obj["id"] == match[1], "Wrong archive round.")
         row = {k: obj.get(k) for k in (*HINTS, "target", "revision", "tokens", "verification", "profile")}
+        if obj.get("origin") == "dot-checkpoint-v1":
+            row.update(origin=obj["origin"], checkpoint=obj["checkpoint"]["path"])
     else:
         stem = ENTRY.fullmatch(path)[1]
         check(obj["path"] == stem + ".lean" and re.fullmatch("[0-9a-f]{64}", obj["sha256"]),
@@ -89,9 +91,10 @@ def sync(root, cfg, source):
         old = dict(db.execute("SELECT branch,sha FROM refs"))
         indexed = (db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_schema'").fetchone()
                    and db.execute("SELECT 1 FROM dossier_schema WHERE version=2").fetchone())
+        dot_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='dot_rounds'").fetchone()
         for branch, head in heads.items():
             initialized = db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone()
-            if old.get(branch) == head and (branch != HISTORY or initialized and indexed):
+            if old.get(branch) == head and (branch != HISTORY or initialized and indexed and dot_ready):
                 continue
             tree = source.tree(head)
             pattern = RECORD if branch == HISTORY else ENTRY
@@ -112,11 +115,12 @@ def sync(root, cfg, source):
                     db.execute("INSERT OR IGNORE INTO targets VALUES(?,?)", (problem(target.strip()), path))
                 changed += 1
             if branch == HISTORY:
-                from . import research_notes
+                from . import dot_vault, research_notes
+                dot_vault.sync_rounds(db, source, tree, cfg)
                 research_notes.sync(db, source, tree)
                 dossier.sync_files(db, source, tree)
             db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))
-        if not indexed or heads != old:
+        if not indexed or heads != old or not dot_ready:
             dossier.build(db)
         count = db.execute("SELECT count(*) FROM records").fetchone()[0]
     return dict(heads=heads, fetched=changed, removed=removed, records=count)
@@ -139,12 +143,16 @@ def history(root, cfg, target):
 def insights(root, cfg):
     """Describe historical methods without training, ranking or imputing outcomes."""
     with closing(cache(root, cfg)) as db:
-        result = []
+        result, checkpoints = [], []
         for path, sha, raw in db.execute("SELECT path,sha,data FROM records WHERE branch=? ORDER BY path", (HISTORY,)):
             check(blob_id(raw) == sha, "Corrupt cache.")
             row = extract(path, raw)
-            result.append(dict(path=path, **{k: row[k] for k in ("method", "profile", "tokens",
-                               "failure", "outcome", "verification")}))
+            item = dict(path=path, **{k: row[k] for k in ("method", "profile", "tokens",
+                        "failure", "outcome", "verification")})
+            if row.get("origin") == "dot-checkpoint-v1":
+                checkpoints.append(dict(item, origin=row["origin"], checkpoint=row["checkpoint"]))
+            else:
+                result.append(item)
         groups = {}
         for item in result:
             k = (item["profile"], item["method"])
@@ -157,7 +165,8 @@ def insights(root, cfg):
         for group in groups.values():
             if group["measured"] == group["rounds"]:
                 group["totalTokens"] = group["measuredTokens"]
-        return dict(observations=result, byMethod=list(groups.values()), policyChanged=False)
+        return dict(observations=result, checkpointObservations=checkpoints,
+                    byMethod=list(groups.values()), policyChanged=False)
 
 
 def brief(root, permissions, target, refresh=True):
@@ -220,7 +229,15 @@ def round_files(row):
     attempts = row.pop("attempts", [])
     diary = row.pop("observerDiary", None)
     raw = canonical(row) + b"\n"
-    report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
+    if row.get("origin") == "dot-checkpoint-v1":
+        p = row["checkpoint"]
+        report = (f"# Dot checkpoint {key}\n\nTarget: `{row['target']}`\n\n"
+                  "Unverified research checkpoint; no native session, token or Evolve metrics are asserted.\n\n"
+                  f"Claim (unverified):\n\n    {row['outcome']}\n\n"
+                  f"Exact artifact: [immutable checkpoint](../../{p['path']})\n\n"
+                  "See [record](record.json) for scope.\n").encode()
+    else:
+        report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
     extra = {}
     if note:
         from .research_notes import files
@@ -247,7 +264,9 @@ def round_files(row):
 def index_line(row):
     key = row["id"]
     tokens = row["tokens"] if row["tokens"] is not None else "unknown"
-    return (f"| [{key}](rounds/{key}/) | {row['started'][:10]} | {row['target']} | "
+    date = (row.get("started") or row.get("ended") or "unknown")[:10]
+    label = "Dot "+key if row.get("origin") == "dot-checkpoint-v1" else key
+    return (f"| [{label}](rounds/{key}/) | {date} | {row['target']} | "
             f"[Report](rounds/{key}/report.md) | — | [Record](rounds/{key}/record.json) | {tokens} |")
 
 

@@ -146,6 +146,8 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
   rank or replace official assignments. Before each new angle consult lts_negative_space.
   Read the compact private dossier returned by chat screen before briefing specialists. Use
   `chat recall ID` (statements/ID for formalizations) and `archive find ID --all` to expand it.
+  Dot checkpoint projections appear in this same dossier and archive. Follow their exact private
+  checkpoint references to recover the artifact; these are unverified leads, not native run metrics.
   Supports public PR numbers, problem aliases and literal phrases. Treat historical stages as
   snapshots. Prefer the latest event and hash-matched file over the candidate in an old note.
   Inspect the exact skip reason, unresolved gap and linked supplements. Pass only relevant

@@ -214,8 +214,8 @@ def completed(raw):
     return float("-inf")
 
 
-def entries(root, cfg):
-    """Read only attachments still bound to the current cached record."""
+def entries(root, cfg, *, native_only=False):
+    """Read bound attachments; optionally exclude unmetered Dot projections."""
     with closing(shared.cache(root, cfg)) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone():
             return
@@ -225,7 +225,10 @@ def entries(root, cfg):
                 "SELECT path,n.sha,n.data,r.sha,r.data FROM research n JOIN records r USING(path) "
                 "ORDER BY completed(r.data) DESC, path DESC"):
             check(blob_id(raw) == sha and blob_id(original) == record, "Corrupt research cache.")
-            yield path, validate(parse(raw), parse(original)["target"], record)
+            item = parse(original)
+            if native_only and item.get("origin") == "dot-checkpoint-v1":
+                continue
+            yield path, validate(parse(raw), item["target"], record)
 
 
 def identity(key):
@@ -298,7 +301,7 @@ def methods(root, permissions):
         cfg = shared.config(root)
         if not cfg:
             return []
-        for _, note in entries(root, cfg):
+        for _, note in entries(root, cfg, native_only=True):
             key = family(note["target"]), technique(note)
             group = buckets.setdefault(key, {})
             group.setdefault(shared.problem(note["target"]), note["stage"])
