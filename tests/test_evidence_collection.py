@@ -617,3 +617,22 @@ class ExactCatalogueLeaf(unittest.TestCase):
         github.revision = iter([MAIN, FC]).__next__
         github.problem_changes = lambda old, new: {"proofs/example.R1.H1.lean"}
         self.assertEqual(self.collect(self.desk(), github, target=self.key, stage=False)["status"], "blocked")
+
+    def test_multi_module_import_is_bound_and_drift_blocks(self):
+        github = self.pinned()
+        tree, source = github.tree, github.source
+        from lts_research.collection_targets import registry_blob
+        parent = "reductions/example.R1.H1.R2.lean"
+        dep, transitive = "reductions/other.R1.lean", "reductions/other.R2.lean"
+        files = {parent: "import Mathlib OMAReductions.R_other_R1\n" + source(MAIN, parent),
+                 dep: "import Mathlib OMAReductions.R_other_R2\n" + REDUCTION_SOURCE,
+                 transitive: REDUCTION_SOURCE}
+        github.tree = lambda rev: tree(rev) | {name: registry_blob(content) for name, content in files.items()}
+        github.source = lambda rev, path: files[path] if path in files else source(rev, path)
+        result = self.collect(self.desk(), github, target=self.key, stage=False)
+        self.assertEqual(result["status"], "prepared", result)
+        self.assertIn(dep, result["publicEvidence"]["declarationBinding"]["dependencies"])
+        self.assertIn(transitive, result["publicEvidence"]["declarationBinding"]["dependencies"])
+        github.revision = iter([MAIN, FC]).__next__
+        github.problem_changes = lambda old, new: {transitive}
+        self.assertEqual(self.collect(self.desk(), github, target=self.key, stage=False)["status"], "blocked")

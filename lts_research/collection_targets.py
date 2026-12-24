@@ -314,7 +314,17 @@ def desk_bound_catalogue(github, revision, blobs, known, root, node, problem, pu
     todo = sorted(selected)
     while todo:
         file = todo.pop()
-        for module in re.findall(r"(?m)^import[ \t]+(\S+)", uncomment(read(revision, file))):
+        code = uncomment(read(revision, file))
+        imported = set()
+        for command in re.findall(r"(?m)^[ \t]*(?:(?:public|private|meta)[ \t]+)*import\b([^\n]*)", code):
+            names = command.split()
+            check(names and all(re.fullmatch(r"[A-Za-z0-9_'][A-Za-z0-9_'.]*", name) for name in names),
+                  "Unsupported registered dependency import syntax.")
+            imported.update(names)
+        # Conservatively include registered module references on continuation
+        # lines as well, rather than missing a dependency of a multiline import.
+        imported.update(re.findall(r"\b(?:OMAReductions|OMAStatements)\.[A-Za-z0-9_'.]+", code))
+        for module in sorted(imported):
             if not module.startswith(("OMAReductions.", "OMAStatements.")):
                 continue
             hits = modules.get(module, [])
