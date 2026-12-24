@@ -8,7 +8,7 @@ import re
 from time import time
 
 from . import scope, intake, managed, onboarding, project, screen, statements
-from .collection_targets import catalogue, desk_bound_extra, exact_extra_catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
+from .collection_targets import catalogue, desk_bound_catalogue, desk_bound_extra, exact_extra_catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
 from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
 from .ledger import digest
@@ -53,11 +53,13 @@ class _Capture:
         current = self.github.revision()
         if current != self.revision and not hasattr(self.github, "problem_changes"):
             raise scope.Refresh("Public evidence changed during capture.")
+        options = result.get("options", {"selected": result})
+        needs_wiki = any(item["status"] == "prepared" and not item["publicEvidence"].get("researchOnly")
+                         for item in options.values())
         try:
-            wiki = self.public.revision() if self.wiki else None
+            wiki = self.public.revision() if self.wiki and needs_wiki else None
         except WikiOffline:
             wiki = None
-        options = result.get("options", {"selected": result})
         for item in options.values():
             if item["status"] != "prepared":
                 continue
@@ -67,7 +69,7 @@ class _Capture:
             source = Graph(item["packet"]["snapshot"]).open(key)["definitions"]
             try:
                 scope.validate(self.github, self.revision, current, root, paths, source)
-                if wiki and wiki[0] != self.wiki[0]:
+                if wiki and not context.get("researchOnly") and wiki[0] != self.wiki[0]:
                     scope.validate(self.github, self.wiki[0], wiki[0], root, paths, source)
             except scope.Refresh as exc:
                 item["rejected"].append(dict(target=key, reasons=[str(exc)]))
@@ -75,7 +77,7 @@ class _Capture:
                 item.pop("packet")
                 item.pop("publicEvidence")
                 continue
-            if not wiki:
+            if not wiki or context.get("researchOnly"):
                 context["wikiUnavailable"] = True
             if "wiki" not in self.guides and isinstance(self.public, PublicEvidence):
                 context["wikiGuideOffline"] = True
@@ -344,16 +346,20 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
     order = [key_for(r, n, known) for r, n in ranked[:limit]]
     atlas_nodes = {item["node"] for item in atlas}
     for (root_id, node), key in zip(ranked[:limit], order):
+        exact_catalogue = target == key and key.startswith("catalogue/") and node != root_id
+        stale = None
         try:
             capture.check_root(root_id)
         except ConfigError as exc:
-            rejected.append(dict(target=key, reasons=[str(exc)]))
-            continue
+            stale = str(exc)
+            if not exact_catalogue:
+                rejected.append(dict(target=key, reasons=[stale]))
+                continue
         try:
             if root_id not in frontiers:
                 try:
-                    if not wiki:
-                        raise WikiOffline("Missing Wiki revision.")
+                    if not wiki or stale:
+                        raise WikiOffline("Missing or stale Wiki revision.")
                     dossier = pool.submit(public.dossier, root_id)
                     leaves = pool.submit(public.frontier, root_id).result()
                     files = dossier.result()
@@ -366,6 +372,15 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                         additions, scopes, desk_bindings[key] = desk_bound_extra(
                             github, revision, blobs, known, root_id, node, details[key])
                         leaves = dict(leaves=[])  # No Wiki claims are inferred.
+                    elif exact_catalogue:
+                        try:
+                            details[key] = public.problem(node)
+                            additions, scopes, desk_bindings[key] = desk_bound_catalogue(
+                                github, revision, blobs, known, root_id, node, details[key], public, fc_commit)
+                        except UNAVAILABLE as exc:
+                            rejected.append(dict(target=key, reasons=[r for r in (stale, str(exc)) if r]))
+                            continue
+                        leaves = dict(leaves=[])
                     elif root_id in known.index and node == root_id:
                         files = dict(files=[], decls=[])
                         leaves = dict(settled=False, disproved=False, leaves=[])
@@ -448,6 +463,9 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
     context["problem"] = details[selected]
     if selected in desk_bindings:
         context["declarationBinding"] = desk_bindings[selected]
+        if desk_bindings[selected].get("researchOnly"):
+            context["researchOnly"] = packet["researchOnly"] = True
+            wiki = None
     packet["candidateOrder"] = list(records)
     packet["poolSize"] = len(ranked)
     prior = local_prior(root, run, graph, packet, selected)

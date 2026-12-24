@@ -150,6 +150,7 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
     fields(evidence, ("revision", "observedAt", "leaseUntil", "target", "review", "screen",
                       "deskClear", "workflowSafe", "protocolCurrent", "authorized", "stop"),
            ("archive", "reductionInventory"))
+    check(not evidence["screen"].get("researchOnly"), "Exact catalogue fallback is private research only. Refresh full evidence before publishing.")
     now = clock()
     check(0 <= now-evidence["observedAt"] <= 300 and now < evidence["leaseUntil"]
           and evidence["stop"] is False and all(evidence[k] is True for k in

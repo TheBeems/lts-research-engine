@@ -134,6 +134,7 @@ class Automatic:
               and state["periodic"] and not state["closed"] and state["target"] == row["id"],
               "Only original individual assignments are supported.")
         with preconditions():
+            check(not public.get("researchOnly"), "Exact catalogue fallback is private research only. Refresh full evidence before publishing.")
             check(not public.get("wikiConflict"), "Resolve contradictory Wiki evidence for this target.")
             context = public.get("coordination", {})
             check(not context.get("history") or context.get("priorWork"),
@@ -305,6 +306,7 @@ class Automatic:
             check(fresh["status"] == "prepared" and fresh["target"] == key,
                   "Recheck the exact assignment before claiming.")
             public, packet = fresh["publicEvidence"], fresh["packet"]
+            check(not public.get("researchOnly"), "Exact catalogue fallback is private research only. Refresh full evidence before publishing.")
             check(not public.get("wikiConflict"), "Resolve contradictory Wiki evidence for this target.")
             guide_check(public)
             for field in ("notes", "rootNotes", "history", "priorWork"):

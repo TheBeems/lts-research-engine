@@ -205,6 +205,17 @@ class Delivery(unittest.TestCase):
         self.assertEqual(self.wiki[-1]["final_sha"], digest(RAW))
         self.assertEqual(self.desk[-1][1]["reason"], "submitted")
 
+    def test_exact_catalogue_fallback_never_claims_or_publishes(self):
+        prepare = self.prepare
+        def private(*args, **kwargs):
+            data = prepare(*args, **kwargs)
+            data["publicEvidence"]["researchOnly"] = True
+            data["packet"]["researchOnly"] = True
+            return data
+        with patch.object(collector, "prepare", private), patch.object(runtime, "prepare", private):
+            self.cli("start", "--auto")
+        self.assertFalse(self.posts or self.desk or self.sent)
+
     def test_project_approval_survives_readiness_and_one_round_override(self):
         self.cli("configure", "--no-token-limit")
         self.assertFalse(self.cli("next")[0]["projectApproved"])
