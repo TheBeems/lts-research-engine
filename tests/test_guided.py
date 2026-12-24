@@ -684,7 +684,8 @@ class Guided(unittest.TestCase):
                 status = guided.describe(self.root,db,"math",name)
                 out = []
                 self.assertEqual(conduct(self.root,db,status,False,out.append,fake),0)
-                self.assertIn("# Test one mechanism", prompts[-1]["guide"])
+                guide = self.root / ".agents/skills/lts-mathematical-research/SKILL.md"
+                self.assertEqual(prompts[-1]["guide"], guide.read_text("utf8"))
                 self.assertNotIn("prior", prompts[-1])
                 self.assertEqual(out[-1]["tokens"],total)
                 self.assertEqual(out[-1]["target"],"catalogue/beta")
