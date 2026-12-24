@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- For opt-in Git source caching, validate a capped forward comparison using complete, exact historical and current Git trees before querying oversized tree payloads. Preserve the active source pin and reject mode or nonregular object changes.
+
 - Complete large Wiki problem dossiers using the documented files and declarations pages. Validate the preview, page metadata, identities, totals and continuity before accepting the full pinned dossier. Keep existing capture and delivery gates.
 
 - Validate the live catalogue root and step status using their distinct schemas. Recognize a coherently truncated Wiki dossier as unavailable without accepting contradictory metadata; exact private research remains subject to all pinned lineage, duplicate and publication gates.

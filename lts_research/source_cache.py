@@ -11,6 +11,7 @@ from .verification import UPSTREAM
 
 DIRECTORY = "workspace/lts-upstream.git"
 REF = "refs/lts-cache/main"
+COMPARISON_REF = "refs/lts-cache/comparison"
 ORIGIN = f"https://github.com/{UPSTREAM}.git"
 
 
@@ -73,6 +74,52 @@ class SourceCache:
 
     def pinned(self, revision):
         return self.ref() == sha(revision)
+
+    def comparison_ref(self):
+        if not self.present():
+            return None
+        result = self._run("rev-parse", "--verify", COMPARISON_REF+"^{commit}")
+        return sha(result.stdout.strip().decode("ascii")) if not result.returncode else None
+
+    def sync_comparison(self, expected):
+        """Fetch a comparison-authenticated SHA without moving the active pin."""
+        expected = sha(expected)
+        check(self.present(), "Missing initialized public source cache.")
+        if expected not in (self.ref(), self.comparison_ref()):
+            result = self._run("fetch", "--depth=1", "--no-tags", "--no-recurse-submodules",
+                               "--filter=blob:none", ORIGIN, expected, fetching=True)
+            check(result.returncode == 0, "Could not synchronize exact comparison revision. No alternate route tried.")
+            fetched = self._run("rev-parse", "--verify", "FETCH_HEAD^{commit}")
+            check(fetched.returncode == 0 and fetched.stdout.strip().decode("ascii") == expected,
+                  "Fetched comparison revision differs. Do not use the snapshot.")
+            check(self._run("update-ref", COMPARISON_REF, expected).returncode == 0,
+                  "Cannot record pinned comparison revision.")
+        return dict(status="cached", revision=expected)
+
+    def comparison_tree(self, revision):
+        """Complete mode-aware tree for a freshly authenticated comparison."""
+        revision = sha(revision)
+        check(revision in (self.ref(), self.comparison_ref()), "Comparison revision is not pinned.")
+        result = self._run("ls-tree", "-r", "-z", revision)
+        raw = result.stdout
+        check(result.returncode == 0 and len(raw) <= 64_000_000
+              and (not raw or raw.endswith(b"\0")), "Incomplete cached comparison tree.")
+        rows = {}
+        for entry in raw.split(b"\0")[:-1]:
+            parts = entry.split(b"\t", 1)
+            check(len(parts) == 2, "Invalid cached comparison entry.")
+            try:
+                fields = parts[0].decode("ascii").split()
+                path = parts[1].decode("utf-8")
+            except UnicodeError as exc:
+                raise ConfigError("Invalid cached comparison encoding.") from exc
+            check(len(fields) == 3, "Invalid cached comparison metadata.")
+            mode, kind, oid = fields
+            check(path and path not in rows and (mode, kind) in (
+                ("100644", "blob"), ("100755", "blob"), ("120000", "blob"), ("160000", "commit")),
+                "Duplicate or invalid cached comparison path.")
+            rows[path] = (mode, kind, sha(oid))
+        return rows
 
     def tree(self, revision):
         result = self._run("ls-tree", "-r", "-z", sha(revision))
