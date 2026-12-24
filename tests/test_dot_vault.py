@@ -4,7 +4,8 @@ import unittest
 import subprocess
 import sys
 
-from lts_research import dot_vault, shared, dossier, research_notes
+from lts_research import dot_vault, shared, dossier, research_notes, desk_history
+from collections import Counter
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical
 from tests.test_shared import Source, P, ROW
@@ -155,6 +156,12 @@ class DotVaultTests(unittest.TestCase):
         self.assertEqual(len(insights["byMethod"]), 1)
         self.assertEqual(len(insights["checkpointObservations"]), 1)
         self.assertEqual(insights["observations"][0]["tokens"], 11)
+        self.assertEqual(list(research_notes.entries(self.root, cfg, native_only=True)), [])
+        coverage = Counter()
+        observer = desk_history.archive(self.root, cfg, coverage, set(), [], [], Counter())
+        self.assertEqual(coverage["dotCheckpoints"], 1)
+        self.assertNotIn("Dot", observer["legacyProfiles"])
+        self.assertEqual(coverage["reports"], 0)
         before = src.reads
         self.assertEqual(sync()["fetched"], 0)
         self.assertEqual(src.reads, before)
