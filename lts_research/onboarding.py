@@ -18,6 +18,10 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+# Exact managed guide shipped immediately before the shared Dot round projection.
+BEFORE_DOT_ROUND_HISTORY = {
+    ".agents/skills/lts-research/SKILL.md": "ab97908b9900d83071bf48e7a12d1db7d1a097583e87c09997e8e10a9ca3cb49",
+}
 BEFORE_TEMPLATE_COVERAGE = {
     ".agents/skills/lts-mathematical-research/SKILL.md": "164355c3717aec6dcd7962db69b7660b6f9b454911c1403845d6750d2a18a3e9",
     ".agents/skills/lts-research/SKILL.md": "c35bed8beb52928db56a7c8350748556c4938096bf37ba00846191631fd945d9",
@@ -292,7 +296,7 @@ def migration_plan(source, changes):
         after = digest(content)
         recognized = before == after or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_TEMPLATE_COVERAGE,
+                BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,

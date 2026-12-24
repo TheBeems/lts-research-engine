@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Recognize the exact managed research skill shipped before the shared Dot round history so side-by-side upgrades preserve custom-edit conflict detection.
+
 - Project verified, immutable Dot checkpoints into the existing private round index and native research recall, with explicit unverified provenance and unknown usage. Support deterministic historical backfill without duplicating proof bytes or inventing native rounds.
 
 - For opt-in Git source caching, validate a capped forward comparison using complete, exact historical and current Git trees before querying oversized tree payloads. Preserve the active source pin and reject mode or nonregular object changes.
