@@ -8,7 +8,7 @@ from lts_research import collector, managed, project
 from lts_research.cli import parser
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical
-from lts_research.public_evidence import DESK, WIKI, PublicEvidence
+from lts_research.public_evidence import DESK, WIKI, PublicEvidence, WikiDossierIncomplete, WikiOffline
 from lts_research.store import Store
 
 MAIN = "a" * 40
@@ -414,6 +414,26 @@ class Collection(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "Incomplete desk response"):
             public.board("another", MAIN)
 
+    def test_dossier_truncation_requires_coherent_counts_and_exact_identity(self):
+        complete = dict(problem={"id": "example"}, files=[{"path": "a"}],
+                        totalFiles=1, decls=[{"name": "A"}], totalDecls=1)
+        def read(host, path):
+            self.assertEqual((host, path), (WIKI, "/api/problem/example"))
+            return canonical(response)
+        public = PublicEvidence(self.run_data["permissions"], read, interval=0)
+        response = complete
+        self.assertEqual(public.dossier("example"), complete)
+        response = dict(complete, totalDecls=2)
+        with self.assertRaisesRegex(WikiOffline, "Incomplete Wiki"):
+            public.dossier("example")
+        for response in (dict(complete, problem={"id": "other"}, totalFiles=2),
+                         dict(complete, totalFiles=0), dict(complete, totalFiles=1.0),
+                         dict(complete, totalFiles=2, totalDecls=0),
+                         dict(complete, files=[None], totalFiles=2)):
+            with self.assertRaises(ConfigError) as error:
+                public.dossier("example")
+            self.assertNotIsInstance(error.exception, WikiOffline)
+
     def test_problem_pages_preserve_exact_steps(self):
         requests = []
 
@@ -553,8 +573,14 @@ class ExactCatalogueLeaf(unittest.TestCase):
             side_effect=collector.WikiOffline("index unavailable"))
         public.board = lambda node, rev: dict(revision=rev, complete=True, matches=[], notes=[])
         def problem(node):
-            base = dict(id=node, proofFile=f"proofs/{node}.lean", solution=None,
-                        liveAgents=0, solved=False, refuted=False, blocked=False)
+            base = dict(id=node, proofFile=f"proofs/{node}.lean", solution=None, liveAgents=0)
+            if node == "example":
+                # The original detail endpoint uses kind=open, not step flags.
+                base.update(kind="open", stepsTotal=2,
+                            steps=[{"id": "example.R1.H1"}, {"id": "example.R1.H2"}],
+                            steps_next=None)
+            else:
+                base.update(kind="step", solved=False, refuted=False, blocked=False)
             if node == self.node:
                 base.update(kind="step", parent="example.R1.H1", reduction="example.R1.H1.R2",
                             module="OMAReductions.R_example_R1_H1_R2", statement="True",
@@ -596,6 +622,63 @@ class ExactCatalogueLeaf(unittest.TestCase):
                          dict(statement="False"), dict(liveAgents=1)):
             result = self.collect(self.desk(**override), self.pinned(), target=self.key, stage=False)
             self.assertEqual(result["status"], "blocked", result)
+
+    def test_root_and_step_status_schemas_reject_unknown_or_conflicting_fields(self):
+        cases = [
+            ("example", {"kind": "solved"}, ()),
+            ("example", {"kind": "step"}, ()),
+            ("example", {}, ("kind",)),
+            ("example", {}, ("solution",)),
+            ("example", {"solution": {"proof": "already closed"}}, ()),
+            ("example", {"proofFile": "proofs/other.lean"}, ()),
+            ("example", {"id": "other"}, ()),
+            ("example", {"stepsTotal": 3}, ()),
+            ("example", {"solved": True}, ()),
+            ("example", {"refuted": True}, ()),
+            ("example", {"blocked": True}, ()),
+            ("example", {"solved": 0}, ()),
+            ("example", {"editorialHold": True}, ()),
+            ("example", {"pending": True}, ()),
+            ("example", {"flagged": True}, ()),
+            ("example.R1.H1", {}, ("solved",)),
+            ("example.R1.H1", {"kind": "open"}, ()),
+            ("example.R1.H1", {"blocked": True}, ()),
+            ("example.R1.H1", {"refuted": 0}, ()),
+        ]
+        for ancestor, changes, missing in cases:
+            with self.subTest(ancestor=ancestor, changes=changes, missing=missing):
+                public = self.desk()
+                original = public.problem
+                def problem(node):
+                    detail = original(node)
+                    if node == ancestor:
+                        detail.update(changes)
+                        for field in missing:
+                            detail.pop(field)
+                    return detail
+                public.problem = problem
+                self.assertEqual(self.collect(public, self.pinned(), target=self.key,
+                                              stage=False)["status"], "blocked")
+
+    def test_truncated_dossier_allows_only_exact_private_fallback(self):
+        public = self.desk()
+        public.revision = lambda: (MAIN, "build")
+        public.dossier = unittest.mock.Mock(side_effect=WikiDossierIncomplete("Incomplete Wiki problem dossier."))
+        public.frontier = lambda root: dict(disproved=False, settled=False, leaves=[])
+        result = self.collect(public, self.pinned(), target=self.key, stage=False)
+        self.assertEqual(result["status"], "prepared", result)
+        self.assertTrue(result["packet"]["researchOnly"])
+        self.assertTrue(result["publicEvidence"]["wikiUnavailable"])
+        for target in ("catalogue/example", self.node):
+            with self.assertRaisesRegex(ConfigError, "Incomplete Wiki"):
+                self.collect(public, self.pinned(), target=target, stage=False)
+        public.frontier = unittest.mock.Mock(side_effect=ConfigError("Invalid frontier identity."))
+        with self.assertRaisesRegex(ConfigError, "Invalid frontier identity"):
+            self.collect(public, self.pinned(), target=self.key, stage=False)
+        public.frontier = unittest.mock.Mock(side_effect=WikiOffline("Frontier unavailable."))
+        public.dossier = unittest.mock.Mock(side_effect=ConfigError("Wrong Wiki problem."))
+        with self.assertRaisesRegex(ConfigError, "Wrong Wiki problem"):
+            self.collect(public, self.pinned(), target=self.key, stage=False)
 
     def test_ancestor_closed_and_exact_pr_remain_blocked(self):
         public = self.desk()

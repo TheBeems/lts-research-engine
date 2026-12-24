@@ -275,10 +275,22 @@ def desk_bound_catalogue(github, revision, blobs, known, root, node, problem, pu
     for ancestor in ancestors[:-1]:
         check(ancestor not in proofs, "Ancestor already proved on pinned main.")
         detail = public.problem(ancestor)
+        # Original catalogue details use kind=open and do not necessarily
+        # expose the three Boolean step flags. The exact step schema does.
+        flags = ("solved", "refuted", "blocked")
+        if ancestor == root:
+            open_status = (detail.get("kind") == "open"
+                           and all(k not in detail or detail[k] is False for k in flags)
+                           and type(detail.get("stepsTotal")) is int
+                           and isinstance(detail.get("steps"), list)
+                           and len(detail["steps"]) == detail["stepsTotal"])
+        else:
+            open_status = (detail.get("kind") == "step"
+                           and all(detail.get(k) is False for k in flags))
         check(detail.get("id") == ancestor and detail.get("proofFile") == f"proofs/{ancestor}.lean"
-              and "solution" in detail and detail["solution"] is None
-              and all(type(detail.get(k)) is bool and not detail[k] for k in ("solved", "refuted", "blocked"))
-              and not any(detail.get(k) for k in ("pending", "flagged", "misstated", "editorialHold")),
+              and "solution" in detail and detail["solution"] is None and open_status
+              and all(k not in detail or detail[k] is False
+                      for k in ("pending", "flagged", "misstated", "editorialHold")),
               "Live ancestor is closed or its identity is unconfirmed.")
     sources = {}
     def read(rev, name):

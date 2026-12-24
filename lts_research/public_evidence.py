@@ -29,6 +29,10 @@ class WikiOffline(ConfigError):
     """The optional index is unavailable. Never represent this as an empty result."""
 
 
+class WikiDossierIncomplete(WikiOffline):
+    """Exact problem identity, but a coherently truncated dossier."""
+
+
 def public_request(host, path, attribution=None):
     # Same fixed-origin HTTPS transport on desktops and proxy-only cloud hosts.
     question = host == "api.stackexchange.com" and re.fullmatch(
@@ -228,9 +232,17 @@ class PublicEvidence:
         self.permit("wiki-http", "atlas.list", "scout")
         value = self.json(WIKI, "/api/problem/" + quote(problem, safe=""))
         check(value["problem"]["id"] == problem, "Wrong Wiki problem.")
+        incomplete = False
         for rows, total in (("files", "totalFiles"), ("decls", "totalDecls")):
-            check(isinstance(value[rows], list) and type(value[total]) is int
-                  and len(value[rows]) == value[total], "Incomplete Wiki problem dossier.")
+            check(isinstance(value.get(rows), list) and type(value.get(total)) is int
+                  and 0 <= len(value[rows]) <= value[total]
+                  and all(isinstance(row, dict) for row in value[rows]),
+                  "Invalid Wiki problem dossier.")
+            incomplete |= len(value[rows]) < value[total]
+        if incomplete:
+            # A valid identity and coherent counts, but fewer rows than
+            # advertised. No partial Wiki data may be used as proof evidence.
+            raise WikiDossierIncomplete("Incomplete Wiki problem dossier.")
         return value
 
     def frontier(self, problem):
