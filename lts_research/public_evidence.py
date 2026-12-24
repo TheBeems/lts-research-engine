@@ -230,20 +230,77 @@ class PublicEvidence:
 
     def dossier(self, problem):
         self.permit("wiki-http", "atlas.list", "scout")
-        value = self.json(WIKI, "/api/problem/" + quote(problem, safe=""))
-        check(value["problem"]["id"] == problem, "Wrong Wiki problem.")
-        incomplete = False
-        for rows, total in (("files", "totalFiles"), ("decls", "totalDecls")):
+        path = "/api/problem/" + quote(problem, safe="")
+        value = self.json(WIKI, path)
+        check(isinstance(value, dict) and isinstance(value.get("problem"), dict)
+              and value["problem"].get("id") == problem, "Wrong Wiki problem.")
+        sections = (("files", "totalFiles"), ("decls", "totalDecls"))
+        for rows, total in sections:
             check(isinstance(value.get(rows), list) and type(value.get(total)) is int
                   and 0 <= len(value[rows]) <= value[total]
                   and all(isinstance(row, dict) for row in value[rows]),
                   "Invalid Wiki problem dossier.")
-            incomplete |= len(value[rows]) < value[total]
-        if incomplete:
-            # A valid identity and coherent counts, but fewer rows than
-            # advertised. No partial Wiki data may be used as proof evidence.
-            raise WikiDossierIncomplete("Incomplete Wiki problem dossier.")
-        return value
+
+        def identity(kind, row):
+            if kind == "files":
+                key = row.get("path")
+                check(isinstance(key, str) and bool(key) and not key.startswith("/")
+                      and not any(part in ("", ".", "..") for part in key.split("/")),
+                      "Invalid Wiki dossier file identity.")
+                return key
+            key = row.get("id")
+            check((type(key) is int or isinstance(key, str))
+                  and bool(re.fullmatch(r"[1-9][0-9]{0,15}", str(key))),
+                  "Invalid Wiki dossier declaration identity.")
+            subject = row.get("problemId")
+            check(isinstance(subject, str) and (subject == problem or subject.startswith(problem + ".")),
+                  "Wrong Wiki dossier declaration problem.")
+            return str(key)
+
+        # The root endpoint returns a bounded preview. The documented files
+        # and declarations endpoints have independent limit/offset pagination.
+        # Check both previews before requesting any pages, and never treat
+        # malformed or inconsistent evidence as an unavailable index.
+        result = dict(value)
+        limit = 200
+        pages_needed = sum((value[total] + limit - 1) // limit for rows, total in sections
+                           if len(value[rows]) < value[total])
+        if pages_needed:
+            if (any(value[total] > 50_000 for _, total in sections)
+                    or self.deadline is not None and self.last is not None
+                    and self.last + pages_needed * self.interval >= self.deadline):
+                raise WikiDossierIncomplete("Incomplete Wiki problem dossier: bounded capture cannot finish.")
+        for kind, total_key in sections:
+            preview, total = value[kind], value[total_key]
+            keys = [identity(kind, row) for row in preview]
+            check(len(set(keys)) == len(keys), "Duplicate Wiki dossier preview identity.")
+            if len(preview) == total:
+                continue
+            gathered, seen = [], set()
+            while len(gathered) < total:
+                offset = len(gathered)
+                page = self.json(WIKI, path + "/" + kind, offset=offset, limit=limit)
+                check(isinstance(page, dict), "Invalid Wiki dossier page object.")
+                batch = page.get(kind)
+                check(type(page.get("offset")) is int and page["offset"] == offset
+                      and type(page.get("limit")) is int and page["limit"] == limit
+                      and type(page.get("total")) is int and page["total"] == total
+                      and type(page.get("hasMore")) is bool
+                      and isinstance(batch, list)
+                      and all(isinstance(row, dict) for row in batch),
+                      "Wiki dossier page metadata changed or is invalid.")
+                check(len(batch) == min(limit, total - offset)
+                      and page["hasMore"] == (offset + len(batch) < total),
+                      "Incomplete or inconsistent Wiki dossier page.")
+                for row in batch:
+                    key = identity(kind, row)
+                    check(key not in seen, "Duplicate Wiki dossier page identity.")
+                    seen.add(key)
+                    gathered.append(row)
+            check(gathered[:len(preview)] == preview,
+                  "Wiki dossier preview changed during pagination.")
+            result[kind] = gathered
+        return result
 
     def frontier(self, problem):
         self.permit("wiki-http", "atlas.list", "scout")

@@ -416,23 +416,106 @@ class Collection(unittest.TestCase):
 
     def test_dossier_truncation_requires_coherent_counts_and_exact_identity(self):
         complete = dict(problem={"id": "example"}, files=[{"path": "a"}],
-                        totalFiles=1, decls=[{"name": "A"}], totalDecls=1)
+                        totalFiles=1, decls=[{"id": 1, "name": "A", "problemId": "example"}],
+                        totalDecls=1)
         def read(host, path):
-            self.assertEqual((host, path), (WIKI, "/api/problem/example"))
-            return canonical(response)
+            self.assertEqual(host, WIKI)
+            if path == "/api/problem/example":
+                return canonical(response)
+            self.assertEqual(path, "/api/problem/example/decls?offset=0&limit=200")
+            raise WikiOffline("Wiki page unavailable.")
         public = PublicEvidence(self.run_data["permissions"], read, interval=0)
         response = complete
         self.assertEqual(public.dossier("example"), complete)
         response = dict(complete, totalDecls=2)
-        with self.assertRaisesRegex(WikiOffline, "Incomplete Wiki"):
+        with self.assertRaises(WikiOffline):
             public.dossier("example")
         for response in (dict(complete, problem={"id": "other"}, totalFiles=2),
                          dict(complete, totalFiles=0), dict(complete, totalFiles=1.0),
                          dict(complete, totalFiles=2, totalDecls=0),
                          dict(complete, files=[None], totalFiles=2)):
+            current = PublicEvidence(self.run_data["permissions"], read, interval=0)
             with self.assertRaises(ConfigError) as error:
-                public.dossier("example")
+                current.dossier("example")
             self.assertNotIsInstance(error.exception, WikiOffline)
+
+    def test_dossier_fetches_both_complete_paged_sections(self):
+        files = [dict(path=f"reductions/example.R{i}.lean") for i in range(1, 240)]
+        decls = [dict(id=i, name=f"Example.H{i}", problemId="example") for i in range(1, 440)]
+        preview = dict(problem={"id": "example"}, files=files[:100], totalFiles=len(files),
+                       decls=decls[:100], totalDecls=len(decls), progress={"open": 3})
+        expected_calls = ["/api/problem/example", "/api/problem/example/files?offset=0&limit=200",
+                          "/api/problem/example/files?offset=200&limit=200",
+                          "/api/problem/example/decls?offset=0&limit=200",
+                          "/api/problem/example/decls?offset=200&limit=200",
+                          "/api/problem/example/decls?offset=400&limit=200"]
+        calls = []
+        def read(host, path):
+            self.assertEqual(host, WIKI)
+            calls.append(path)
+            if path == expected_calls[0]:
+                return canonical(preview)
+            kind = "files" if "/files?" in path else "decls"
+            source = files if kind == "files" else decls
+            offset = int(path.split("offset=")[1].split("&")[0])
+            return canonical({kind: source[offset:offset+200], "offset": offset, "limit": 200,
+                              "total": len(source), "hasMore": offset+200 < len(source)})
+        source = PublicEvidence(self.run_data["permissions"], read, interval=0)
+        self.assertEqual(source.dossier("example"),
+                         dict(preview, files=files, decls=decls))
+        self.assertEqual(calls, expected_calls)
+
+    def test_dossier_pagination_fails_closed_on_invalid_or_changed_pages(self):
+        decls = [dict(id=i, name=f"H{i}", problemId="example") for i in range(1, 204)]
+        preview = dict(problem={"id": "example"}, files=[], totalFiles=0,
+                       decls=decls[:2], totalDecls=len(decls))
+        first = dict(decls=decls[:200], offset=0, limit=200, total=len(decls), hasMore=True)
+        last = dict(decls=decls[200:], offset=200, limit=200, total=len(decls), hasMore=False)
+        cases = [
+            (dict(first, offset=False), last),
+            (dict(first, limit=100), last),
+            (dict(first, total=len(decls)+1), last),
+            (dict(first, hasMore=1), last),
+            (dict(first, hasMore=False), last),
+            (dict(first, decls=decls[:199]), last),
+            (dict(first, decls=[dict(decls[0], problemId="wrong")] + decls[1:200]), last),
+            (dict(first, decls=[dict(decls[0], id=0)] + decls[1:200]), last),
+            (dict(first, decls=[dict(decls[0], name="different")] + decls[1:200]), last),
+            (first, dict(last, decls=[decls[0]] + decls[201:])),
+            (first, dict(last, offset=201)),
+            (first, dict(last, hasMore=True)),
+        ]
+        for page1, page2 in cases:
+            with self.subTest(page1=page1.get("offset"), page2=page2.get("offset")):
+                def read(host, path):
+                    if path == "/api/problem/example":
+                        return canonical(preview)
+                    return canonical(page1 if "offset=0" in path else page2)
+                source = PublicEvidence(self.run_data["permissions"], read, interval=0)
+                with self.assertRaises(ConfigError) as error:
+                    source.dossier("example")
+                self.assertNotIsInstance(error.exception, WikiOffline)
+
+    def test_dossier_rejects_nonobject_page(self):
+        preview = dict(problem={"id": "example"}, files=[], totalFiles=0,
+                       decls=[], totalDecls=1)
+        for page in (None, [], "not an object", True):
+            with self.subTest(page=page):
+                def read(host, path):
+                    return canonical(preview if path == "/api/problem/example" else page)
+                source = PublicEvidence(self.run_data["permissions"], read, interval=0)
+                with self.assertRaisesRegex(ConfigError, "Invalid Wiki dossier page object.") as error:
+                    source.dossier("example")
+                self.assertNotIsInstance(error.exception, WikiOffline)
+
+    def test_dossier_bounds_before_page_reads(self):
+        def read(host, path):
+            self.assertEqual(path, "/api/problem/example")
+            return canonical(dict(problem={"id": "example"}, files=[], totalFiles=50_001,
+                                  decls=[], totalDecls=0))
+        source = PublicEvidence(self.run_data["permissions"], read, interval=0)
+        with self.assertRaisesRegex(WikiOffline, "bounded capture"):
+            source.dossier("example")
 
     def test_problem_pages_preserve_exact_steps(self):
         requests = []

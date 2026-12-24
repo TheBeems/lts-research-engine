@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Complete large Wiki problem dossiers using the documented files and declarations pages. Validate the preview, page metadata, identities, totals and continuity before accepting the full pinned dossier. Keep existing capture and delivery gates.
+
 - Validate the live catalogue root and step status using their distinct schemas. Recognize a coherently truncated Wiki dossier as unavailable without accepting contradictory metadata; exact private research remains subject to all pinned lineage, duplicate and publication gates.
 
 - Allow private research on an explicit catalogue leaf when the Wiki cannot be pinned. Bind the exact live step, catalogue, bounded registered lineage and imports to current main, retain duplicate checks, and require full evidence before delivery.
