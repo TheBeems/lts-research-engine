@@ -18,11 +18,13 @@ The examples here illustrate how to work with the method. They do not certify
 the preprint or any open problem. If the project requires an independent proof,
 trace every imported input and isolate any inadmissible comparison.
 
-For foundations, search or optimization, start with the
-[design and proof checks](references/design.md). Record what the construction
-must recover, which choices are shared and how an independent test could
-reject it. For a direct theorem, replace the failure implication below with
-the actual reduction.
+First consult the [situational reference index](references/index.md). It
+links directly to the relevant theorem checks, price comparisons, error
+budgets, optimization tests and worked examples. Read the applicable
+sections, not the full reference collection by default. Record what the
+construction must recover, which choices are shared and how an independent
+test could reject it. For a direct theorem, replace the failure implication
+below with the actual reduction.
 
 ## 1. Work backwards from failure
 
@@ -85,8 +87,8 @@ also contains every mixed word. They have different costs.
    diameter to one only for a positive diameter and homogeneous costs of
    the same degree. With valuations, audit the coefficient scale as well.
 3. For exact restrictions or simultaneous dyadic and norm errors, use the
-   [cost and error worksheet](references/costs.md). For arithmetic information
-   at different places, first read [transfer across places](references/places.md).
+   [cost and error worksheet](references/costs.md#simultaneous-errors). For arithmetic information
+   at different places, first read [transfer across places](references/places.md#simultaneous-height-comparison).
    Choose between the simultaneous height inequality and the approximation
    theorems by their hypotheses. Do not change the prime in a dyadic theorem.
 

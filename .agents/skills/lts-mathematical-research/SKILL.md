@@ -12,10 +12,10 @@ declaration and owner. For an open choice of problem start with
 
 ## Start with the actual problem
 
-Confirm the intended repository, working tree, build root and proof branch.
-A nested directory may belong to the parent build or be an independent
-experiment. Keep the user's chosen boundary. Read the current handoff,
-statement and necessary definitions first. Preserve unrelated edits.
+Confirm the pinned upstream main revision, registered LTS target and its
+exact contribution path. Keep private experiments separate from the single
+intended submission file. Read the current handoff, statement and required
+definitions first. Preserve unrelated edits.
 
 Check the live statement, recorded dependencies and planned use against the pinned source. Inspect definitions for assumptions missing from the handoff.
 

@@ -1,6 +1,6 @@
 ---
 name: lts-lean-formalization
-description: Formalize a named live obligation in Lean with narrow imports, focused modules, source fidelity, and kernel-checked progress. Use for Lean proof design, implementation, repair, and dependency audits; do not use for numerical exploration or merely cosmetic refactors.
+description: Formalize a named live obligation in Lean with narrow imports, one exact contribution file, source fidelity, and official upstream evidence. Use for Lean proof design, implementation, repair, and dependency audits; do not use for numerical exploration or merely cosmetic refactors.
 ---
 
 # Lean Formalization
@@ -10,11 +10,10 @@ Follow the LTS project guide. Only the official upstream LTS checker may execute
 ## Choose a target
 
 Use the [hard-theorem review](../lts-mathematical-research/references/proof-review.md)
-before editing. Confirm the correct build root, package, module and exact
-theorem. Identify the first unproved input, the definitions and fields it
-uses, and the declaration that consumes it. Preserve pre-existing changes.
-Do not switch to an experimental project or add a dependency simply to
-make a proof easier to import.
+before editing. Confirm the exact live LTS target, upstream file path,
+revision, declaration and permitted imports. Identify the first unproved
+input, its definitions and first consumer. Preserve pre-existing changes.
+Do not add an unrelated dependency simply to make a proof easier to import.
 
 Confirm that prerequisites exist at the pinned source revision. For a new estimate, use
 the [numerical truth check](../lts-mathematical-research/SKILL.md) first.
@@ -36,23 +35,22 @@ with an independent proof where possible.
 
 ## Make one proof change
 
-Before editing, inspect the target file's size and role plus every reused
-declaration's exact owner, signature, namespace, and hypotheses. Prefer a new
-focused module for a hard theorem or helper cluster. Use narrow, sorted,
-nonredundant imports. If several lemmas are likely, start in a dedicated
-module. Use [proof architecture](../lts-proof-architecture/SKILL.md) for file size
-and dependency limits.
-
-Classify every new reusable declaration before editing. If it is independent
-of the project's headline objects and plausible Mathlib material, place it in
-`<Namespace>/Mathlib/`, write it in its eventual upstream namespace, add it to
-the candidate facade and `MATHLIB_PORTING.md`, and build that candidate module
-before any consuming project module. Do not let a candidate import project or
-third-party source merely to simplify the current proof.
+Before editing, inspect the target file's role and every reused declaration's
+exact owner, signature, namespace and hypotheses. Keep the contribution in
+the one exact LTS file required by the current protocol. Use only permitted
+imports from the pinned Mathlib package or exact LTS source files already
+present on upstream main. A missing reusable lemma is a helper inside that file,
+or a separate registered obligation to solve first, not a new library,
+facade or auxiliary submission file. Use
+[proof architecture](../lts-proof-architecture/SKILL.md) to trace cases and
+dependencies, including their first consumers.
 
 Do not add project-local axioms, `admit`, `native_decide`, bodyless constants,
-opaque proof shortcuts, or `sorry` outside the deliberate Challenge statement
-surface. Keep discovery commands and tactic suggestions in disposable probes.
+opaque proof shortcuts, or `sorry`. The only exception is the exact
+first-statement route described in [LTS delivery](../lts-submit/SKILL.md),
+not a proof or reduction. Keep exploratory commands and tactic suggestions
+out of the submitted file. Use static inspection and pinned public source;
+do not execute Lean for a diagnostic or probe.
 
 For aliases carrying order or other typeclass instances, inspect elaborated
 parameters and prove the intended direction. A type ascription can leave a
@@ -84,22 +82,23 @@ fields, definitions and actual arguments at call sites. A short application
 of a previously proved lemma can be substantive. A long proof can still
 assume the very estimate it claims to establish.
 
-If the build times out, distinguish resource failure from a rejected proof.
-Inspect imports, isolate new work and retry a focused check. A warm-cache
-success alone says little about a clean build. Report the exact command
-and outcome. A module split is maintenance. Credit a proof only for the
-checked implication it establishes.
+If the official check times out, distinguish resource failure from a
+rejected proof. Inspect the exact public logs and changed source; do not
+rerun the checker yourself or submit a probe. For a current, exact rejection,
+review a focused repair and use the existing individual PR route. If output
+is incomplete, preserve uncertainty. Credit a proof only for the checked
+implication it establishes.
 
-## Audit an advertised theorem
+## Audit the advertised LTS theorem
 
-For every Palomar boundary edit, require `set_option autoImplicit false` in
-both `Challenge.lean` and `Solution.lean`. Challenge may import only exact
-`Mathlib.*` providers. Spell both advertised types over the same public
-constants; a project alias on one side and its unfolding on the other is not an
-acceptable match. Use pinned upstream boundary and Comparator evidence when the project provides it.
+Compare the exact submitted declaration and its type with the registered
+statement or reduction leaf at the pinned source revision. Preserve imports,
+namespace, hypotheses, binder types and required metadata. Check actual
+definitions rather than replacing the advertised claim with a convenient
+alias or a narrower predicate. For reductions, determine the obligation of
+each hypothesis and show that their conjunction implies the parent. Keep
+unverified assumptions explicit.
 
-For an external Challenge, check the advertised predicate using its own
-definitions and audit the exact proof's axioms. Compare reachable fixed
-definitions with the pinned structural checker, including universes and binder
-metadata. Reserve Comparator's definition list for intentional holes. Keep
-fixed definitions out of it. Distinguish local replay from hosted verification.
+Record official checker evidence for the exact file and head separately
+from submission, merge, credit and human review. A static review or another
+agent's successful proof is not a verdict for the submitted bytes.
