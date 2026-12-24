@@ -232,7 +232,8 @@ class PublicEvidence:
         self.permit("wiki-http", "atlas.list", "scout")
         path = "/api/problem/" + quote(problem, safe="")
         value = self.json(WIKI, path)
-        check(value["problem"]["id"] == problem, "Wrong Wiki problem.")
+        check(isinstance(value, dict) and isinstance(value.get("problem"), dict)
+              and value["problem"].get("id") == problem, "Wrong Wiki problem.")
         sections = (("files", "totalFiles"), ("decls", "totalDecls"))
         for rows, total in sections:
             check(isinstance(value.get(rows), list) and type(value.get(total)) is int
@@ -279,6 +280,7 @@ class PublicEvidence:
             while len(gathered) < total:
                 offset = len(gathered)
                 page = self.json(WIKI, path + "/" + kind, offset=offset, limit=limit)
+                check(isinstance(page, dict), "Invalid Wiki dossier page object.")
                 batch = page.get(kind)
                 check(type(page.get("offset")) is int and page["offset"] == offset
                       and type(page.get("limit")) is int and page["limit"] == limit

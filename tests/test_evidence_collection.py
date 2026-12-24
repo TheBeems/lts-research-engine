@@ -496,6 +496,18 @@ class Collection(unittest.TestCase):
                     source.dossier("example")
                 self.assertNotIsInstance(error.exception, WikiOffline)
 
+    def test_dossier_rejects_nonobject_page(self):
+        preview = dict(problem={"id": "example"}, files=[], totalFiles=0,
+                       decls=[], totalDecls=1)
+        for page in (None, [], "not an object", True):
+            with self.subTest(page=page):
+                def read(host, path):
+                    return canonical(preview if path == "/api/problem/example" else page)
+                source = PublicEvidence(self.run_data["permissions"], read, interval=0)
+                with self.assertRaisesRegex(ConfigError, "Invalid Wiki dossier page object.") as error:
+                    source.dossier("example")
+                self.assertNotIsInstance(error.exception, WikiOffline)
+
     def test_dossier_bounds_before_page_reads(self):
         def read(host, path):
             self.assertEqual(path, "/api/problem/example")
