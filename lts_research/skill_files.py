@@ -12,8 +12,13 @@ check(len(set(NAMES)) == len(NAMES) and all(name.startswith("lts-") and name.isa
 
 
 def installed():
-    return {f".agents/skills/{name}/SKILL.md": (SKILLS / name / "SKILL.md").read_bytes()
-            for name in NAMES}
+    files = {}
+    for name in NAMES:
+        root = SKILLS / name
+        for path in (root / "SKILL.md", *sorted(root.glob("agents/*.yaml")),
+                     *sorted(root.glob("references/*.md"))):
+            files[f".agents/skills/{path.relative_to(SKILLS).as_posix()}"] = path.read_bytes()
+    return files
 
 
 class Descriptions(Mapping):

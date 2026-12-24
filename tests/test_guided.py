@@ -313,6 +313,10 @@ class Guided(unittest.TestCase):
         for name in names:
             path = self.root / ".agents/skills" / name / "SKILL.md"
             self.assertTrue(path.read_text("utf8").startswith("---\nname: " + name + "\ndescription: "))
+        for name in ("lts-arithmetic-tensor/agents/openai.yaml",
+                     "lts-mathematical-research/references/proof-review.md"):
+            self.assertEqual((self.root / ".agents/skills" / name).read_bytes(),
+                             (SKILLS / name).read_bytes())
         folder = self.root / ".codex"
         lead = tomllib.loads((folder / "config.toml").read_text("utf8"))
         self.assertEqual(lead["agents"]["max_concurrent_threads_per_session"], 4)

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Finite Certificates"
+  short_description: "Design compact finite certificates and replay"
+  default_prompt: "Use $lts-certificate-design to plan a bounded certificate and its independent replay."
+
+policy:
+  allow_implicit_invocation: true
