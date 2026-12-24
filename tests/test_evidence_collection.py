@@ -669,6 +669,17 @@ class ExactCatalogueLeaf(unittest.TestCase):
         self.assertEqual(result["status"], "prepared", result)
         self.assertTrue(result["packet"]["researchOnly"])
         self.assertTrue(result["publicEvidence"]["wikiUnavailable"])
+        public.frontier = lambda root: dict(disproved=False, settled=False, leaves=[
+            dict(node=self.node, claim="another contributor")])
+        result = self.collect(public, self.pinned(), target=self.key, stage=False)
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("desk-review-required", result["rejected"][0]["reasons"])
+        for status in ("settled", "disproved"):
+            public.frontier = lambda root: dict(
+                dict(disproved=False, settled=False, leaves=[]), **{status: True})
+            result = self.collect(public, self.pinned(), target=self.key, stage=False)
+            self.assertEqual(result["status"], "blocked")
+        public.frontier = lambda root: dict(disproved=False, settled=False, leaves=[])
         for target in ("catalogue/example", self.node):
             with self.assertRaisesRegex(ConfigError, "Incomplete Wiki"):
                 self.collect(public, self.pinned(), target=target, stage=False)

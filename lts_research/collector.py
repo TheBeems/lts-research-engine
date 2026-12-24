@@ -357,6 +357,7 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                 continue
         try:
             if root_id not in frontiers:
+                leaves = None
                 try:
                     if not wiki or stale:
                         raise WikiOffline("Missing or stale Wiki revision.")
@@ -386,13 +387,19 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                         leaves = dict(leaves=[])  # No Wiki claims are inferred.
                     elif exact_catalogue:
                         try:
+                            if leaves is not None:
+                                check(not leaves["settled"] and not leaves["disproved"],
+                                      "Live Wiki frontier marks the problem closed.")
                             details[key] = public.problem(node)
                             additions, scopes, desk_bindings[key] = desk_bound_catalogue(
                                 github, revision, blobs, known, root_id, node, details[key], public, fc_commit)
                         except UNAVAILABLE as exc:
                             rejected.append(dict(target=key, reasons=[r for r in (stale, str(exc)) if r]))
                             continue
-                        leaves = dict(leaves=[])
+                        # Retain affirmative coordination evidence from a
+                        # successful frontier even when the dossier is absent.
+                        if leaves is None:
+                            leaves = dict(leaves=[])
                     elif root_id in known.index and node == root_id:
                         files = dict(files=[], decls=[])
                         leaves = dict(settled=False, disproved=False, leaves=[])
