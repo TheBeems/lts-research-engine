@@ -14,4 +14,4 @@ Return: **Target | Exact evidence | Extra restriction | Candidate lemma | What i
 
 Example: having routes for several vertex-transitive graphs only establishes those cases. A useful bridge would show that a prescribed sharp family lifts through a specific kind of cover and state exactly which covers it handles. Check that graph hypotheses survive projection before treating the quotient as a solved base case.
 
-Keep private work in the private project and distinguish a private candidate from an official Lean verdict. This skill does not authorize publishing or running local Lean.
+Keep private work in the private project and distinguish a private candidate from an official Lean verdict. This skill does not authorize publishing or running local Lean; the separate explicit opt-in CLI grant is required.

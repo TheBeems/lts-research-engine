@@ -99,7 +99,7 @@ def validate_profile(p):
     fields(p.get("localLean", {}), (), LEAN)
     lean = p["localLean"] = deepcopy(LEAN) | p.get("localLean", {})
     check(type(lean["enabled"]) is bool, "Local Lean requires a boolean.")
-    choice(lean["backend"], ("lean-lsp-mcp", "lean-tools-mcp"), "Lean backend")
+    choice(lean["backend"], ("lean-lsp-mcp", "lean-tools-mcp", "lean-cli"), "Lean backend")
     selections(lean["roles"], p["roles"], "Lean role")
     check(not lean["enabled"] or lean["roles"], "Select a Lean role before opting in.")
 
@@ -185,7 +185,7 @@ def resolve_profile(profile, registry=PROVIDERS, unavailable=()):
         roles[name] = {"operations": routes, "skills": grants["skills"]}
     lean = profile["localLean"]
     return {"providers": states, "roles": roles, "localLean": {
-        **lean, "effective": False, "status": "blocked in static build" if lean["enabled"] else "off"},
+        **lean, "effective": False, "status": ("explicit setup required" if lean["backend"] == "lean-cli" else "backend unavailable") if lean["enabled"] else "off"},
         **{k: profile[k] for k in ("network", "storage", "learning", "output", "performance")}}
 
 

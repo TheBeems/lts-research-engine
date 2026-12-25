@@ -116,7 +116,7 @@ cd "$project"
 |---|---|
 | Local engine | Check `python -V` or `python3 -V`, pip and venv. The installer tests SQLite FTS5 with trigram support. Use a [Python distribution](https://www.python.org/downloads/) with these modules. On Ubuntu install the matching python3-venv and python3-pip packages if absent. The source build needs setuptools 68+ and may download build dependencies. The installed engine uses the standard library. |
 | Offline wheel | Add `--wheel PATH --sha256 TRUSTED_DIGEST` to both installer commands. Use an independently verified digest from the approved build. This route uses pip with no index. Use `--pages PATH` for an existing complete public capture with files named by offset. Without a capture the installer tests SQLite privately and configures the Wiki atlas. No sample catalogue becomes live evidence. |
-| Live mathematics | Verify [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) with authentication where required, a trusted signed-in Codex runtime with app-server support, authorized Wiki HTTP and MCP routes, and access to current upstream and desk evidence. Use the normal sign-in flows. Never ask for a token in chat. No local Lean, Lake or Elan. |
+| Live mathematics | Verify [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) with authentication where required, a trusted signed-in Codex runtime with app-server support, authorized Wiki HTTP and MCP routes, and access to current upstream and desk evidence. Use the normal sign-in flows. Never ask for a token in chat. No local Lean, Lake or Elan by default. See [optional local Lean](#optional-local-lean). |
 | Physics and biology | Read the current [physics](https://lefttosolve.com/physics/verify) or [biology](https://lefttosolve.com/biology/verify) contract and [protocol](https://lefttosolve.com/join.txt). Check Python, Git, curl, gh and the subject client where required. Check Docker for sandbox replay. Keep the certificate files together. For biology compare the desk, all prior submissions and batches before investigation. |
 | Optional | A shared private Vault needs separate approval and GitHub access. Leave it disconnected when unused. Node 24 is for engine development checks. |
 
@@ -163,3 +163,74 @@ Reconcile old sessions before an upgrade. The native round ID and numbered entri
 vault/chat. If interrupted, verify the actual desk lease and receipts before continuing. Resume
 at the next number. Repeat the same close to recover a private proposal. See
 [migration and rollback](docs/decisions/0024-native-chat.md).
+
+## Optional local Lean
+
+The regular installation and every new/imported profile leave local Lean off. The
+offline profile editor never installs, starts or probes Lean. The direct CLI backend
+is separate from the unavailable MCP adapters and is currently supported on Linux
+with Bubblewrap, libseccomp, prlimit, Git, Python, curl and zstd/tar. Keep the project,
+public LTS source checkout and public dependency cache separate. Use the exact
+upstream commit established by current LTS screening, never a private fork or a
+checkout containing secrets. The engine rejects changed source, toolchain or
+dependency pins and incomplete sparse import chains. No default Elan installation
+is needed: the pinned official Lean release contains Lean and Lake.
+
+Make a local profile copy, explicitly select the CLI backend and grant a role:
+
+```sh
+lts-research --project PROJECT profile save-as deep-research "Local Lean" --lean on --set /localLean/backend '"lean-cli"'
+lts-research --project PROJECT run select --profile PROFILE_ID
+```
+
+For a new installation, obtain the SHA-256 for the exact platform asset on the
+official Lean GitHub release matching the formal-conjectures toolchain in the
+LTS catalogue. Then explicitly run:
+
+```sh
+lts-research --project PROJECT lean install --lts PUBLIC_LTS_CHECKOUT --revision EXACT_LTS_SHA --directory NEW_PUBLIC_CACHE --release-sha256 EXACT_RELEASE_SHA256 --authorize
+```
+
+This downloads the exact formal-conjectures commit, official Linux x86_64 release
+and its pinned Mathlib cache. It never claims a LTS problem. The setup process needs
+network access, but only public dependencies are mounted and credentials are not
+forwarded. A failed installation leaves an unregistered cache directory; inspect it
+and reuse a verified installation (or choose a fresh directory), not an unchecked
+partial download. For an existing dedicated, verified installation, use:
+
+```sh
+lts-research --project PROJECT lean setup --lts PUBLIC_LTS_CHECKOUT --revision EXACT_LTS_SHA --fc PINNED_FC_CHECKOUT --toolchain EXTRACTED_LEAN_RELEASE --authorize
+lts-research --project PROJECT lean status --probe
+```
+
+For large LTS repositories, a clean sparse checkout with all tracked `tools/`,
+`data/`, and the complete relevant merged import chain (including any module-name
+collisions) is supported. The full pinned Git tree is used for the lint base; an
+incomplete chain fails closed. Refresh the exact public source and register the
+new pin on change; the Lean/Mathlib installation is reusable if its pins match.
+
+```sh
+lts-research --project PROJECT lean compile experiments/draft.lean --revision EXACT_LTS_SHA --seconds 120
+lts-research --project PROJECT lean check proofs/candidate.lean --revision EXACT_LTS_SHA --submission-path reductions/EXACT_ID.lean --seconds 1200
+```
+
+The first command returns compiler diagnostics; the second executes the exact
+LTS checker with merged-source lint, theorem guard and axiom audit. Both return
+the file digest, source/compiler pin, duration and local status. Keep the result
+private with the candidate. A local pass is not an official Lean verdict, a
+publication permission, scientific novelty, or LTS credit. Continue to use
+official upstream GitHub Actions for the official verdict, and all independent
+review, source and delivery checks. A failed local mandatory protocol check
+blocks submission. Review actual compiler errors and check the corrected digest.
+
+The checker runs in a fresh mount and PID namespace with only public read-only
+dependencies (a private copy-on-write overlay absorbs Lake trace updates), a private scratch directory and the exact input bytes. A seccomp
+filter denies sockets, including Unix sockets; an isolation probe must succeed.
+One process group per project is admitted; wall-clock, per-process address-space,
+Lean heap/thread and observed aggregate RSS limits bound the check. Shared
+memory may be counted conservatively. Turning the profile off or using the
+project STOP signal cancels a running check. A host `OMA_NO_LOCAL_CHECKS` ban
+always wins. No unrestricted fallback is used. A source pin mismatch or missing
+dependency is not a proof error. Clear the opt-in with `profile edit PROFILE_ID
+--revision CURRENT_PROFILE_REVISION --lean off`; the reusable public cache may be
+kept without starting Lean. Reauthorization is required for a different project.

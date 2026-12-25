@@ -165,7 +165,7 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
   exact ID, reuses a compatible plan or calls lts_team_create_plan with fixed lemma headers. Skip
   planning on simple problems. Use lts_team_claim_lemma with a distinct round/role alias and carry
   lemma.claim_epoch into lts_team_post_result as claim_epoch. Respect existing claims. Record genuine dead ends, never
-  promote an unverified draft. Skip writes requiring local Lean. Team state conveys no desk lease.
+  promote an unverified draft. Skip writes requiring local Lean unless the enabled isolated checker has actually passed the required exact bytes. Team state conveys no desk lease.
 - After each substantive attempt use lts_stall_record with the public ID, local round alias, a short
   technique and measured progress when learning is enabled and private local logging authorized. Omit unknown
   metrics. Check for an automatic entry after a team dead end or ratchet and avoid double logging.
@@ -176,7 +176,10 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
 - The agent chooses a method skill and tests the route. Preserve counterexamples, failed methods and
   remaining gaps. For a candidate follow [submission](../lts-submit/SKILL.md), including lts_submit_preflight
   when compatible with the local execution policy. Use lts_ci_snapshot only for actual submitted work.
-  Only current official evidence establishes a verdict. Never run local Lean or fork Actions.
+  Only current official evidence establishes an official verdict. Local Lean is off by default.
+  If explicitly enabled and configured, use `lean compile` for draft diagnostics and `lean check` with
+  the exact upstream revision and intended submission path; preserve the receipt privately and repair errors.
+  Never use personal fork Actions or bypass sandbox/host restrictions.
 - Release or reconcile the lease before moving on. Record the outcome immediately as below. For a timed round
   repeat the authorized route or mix while time remains. Close even when interrupted. Report real attempts,
   unknowns, usage, archive receipt, submission, verdict and credit separately.

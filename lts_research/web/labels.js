@@ -14,7 +14,7 @@ export const labels = {
   none: 'Disabled', observe: 'Observe', evolve: 'Evolve', cache: 'Cache local results',
   incrementalSync: 'Incremental index updates', shareReads: 'Share identical reads',
   onDemandSkills: 'Load guidance on demand', usageReport: 'Usage reports',
-  'lean-lsp-mcp': 'Lean LSP MCP', 'lean-tools-mcp': 'Lean Tools MCP (unavailable)',
+  'lean-cli': 'Isolated Lean CLI', 'lean-lsp-mcp': 'Lean LSP MCP (unavailable)', 'lean-tools-mcp': 'Lean Tools MCP (unavailable)',
   'lean4/draft': 'Lean 4 · Draft', 'lean4/review': 'Lean 4 · Review',
 };
 export const sources = {

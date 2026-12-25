@@ -114,7 +114,7 @@ def doctor(directory):
     return dict(version=1, settings="project", guide="matched", sqlite=sqlite3.sqlite_version,
                 history=history, profile=run["profileId"], team=run["teamId"],
                 mode=run["researchMode"], strategy=run["searchStrategy"],
-                localLean=access["localLean"]["effective"], learning=access["learning"],
+                localLean=access["localLean"]["effective"], localLeanRequested=access["localLean"]["enabled"], learning=access["learning"],
                 limitMinutes=prefs["seconds"]/60, paidCredits=False, publication=prefs["publicSubmission"],
                 reserve=prefs["reserve"], tokenCap=prefs["tokens"], providers="unprobed",
                 dispatch=False)

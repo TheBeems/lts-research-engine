@@ -78,8 +78,8 @@ function profileBody() {
   }
   if(tab==='lean') {
     const lean=p.localLean;
-    html=row('Request local Lean','This static build blocks local execution.',toggle('lean','enabled',lean.enabled,'Request local Lean'),'lock')+
-      `<div class="fields">${select('backend',['lean-lsp-mcp','lean-tools-mcp'],lean.backend)}</div>
+    html=row('Request local Lean','Off by default. The CLI backend requires separate explicit setup.',toggle('lean','enabled',lean.enabled,'Request local Lean'),'lock')+
+      `<div class="fields">${select('backend',['lean-lsp-mcp','lean-tools-mcp','lean-cli'],lean.backend)}</div>
       <div class="section">Requested roles</div>`+Object.keys(p.roles).map(id=>row(label(id),'',toggle('leanRole',id,lean.roles.includes(id)))).join('')+
       '<p class="hint">Enable at least one role and select it here before saving a request. Only official upstream results can verify a proof.</p>';
   }
@@ -110,7 +110,7 @@ async function preview() {
       <div class="metric"><b>${reachable.size}</b> of ${selected.length} selected sources eligible</div>
       ${list.map(([id,status])=>`<div class="stat"><span>${label(id)}</span><strong class="${status===t.eligible?'ok':'warn'}">${status}</strong></div>`).join('')}
       <hr><div class="stat">History<strong>${label(p.storage)}</strong></div>
-      <div class="stat">Local Lean<strong class="${p.localLean.enabled?'warn':''}">${p.localLean.enabled?'Blocked by policy':'Off'}</strong></div>
+      <div class="stat">Local Lean<strong class="${p.localLean.enabled?'warn':''}">${p.localLean.enabled?'Setup required':'Off'}</strong></div>
       <details><summary>Role permissions</summary>${Object.entries(p.roles).map(([k,r])=>`<h3>${label(k)}</h3>
       ${Object.entries(r.operations).map(([op,o])=>`<small>${label(op)} · ${o.primary?label(o.primary):t[o.status]}</small>`).join('')}
       <small>${r.skills.length} approved guides</small>`).join('')||'No roles selected'}</details>

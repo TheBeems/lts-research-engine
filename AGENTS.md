@@ -11,7 +11,7 @@ Help the user make independently checked progress on a Left to Solve (LTS) probl
 | **Install LTS Research** | Follow [the installation skill](.agents/skills/lts-install/SKILL.md) and [first installation](INSTALL.md#first-installation). Stop after verification. |
 
 Keep the Vault and drafts outside this checkout. Use only the six official desk routes.
-Never take a lease for setup or testing. Never run local Lean or fork Actions.
+Never take a lease for setup or testing. Local Lean defaults to off. Use only the explicitly configured isolated CLI in a permitted private project; never use personal fork Actions.
 
 ## Engine development
 

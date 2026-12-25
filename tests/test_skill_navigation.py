@@ -65,7 +65,9 @@ class SkillNavigation(unittest.TestCase):
     def test_lean_guidance_uses_single_lts_file_and_official_checks(self):
         guide = skill_files.markdown("lts-lean-formalization")
         self.assertIn("one exact LTS file", guide)
-        self.assertIn("Only the official upstream LTS checker may execute Lean", guide)
+        self.assertIn("Only official upstream LTS Actions establishes an official verdict", guide)
+        self.assertIn("By default do not execute Lean locally", guide)
+        self.assertIn("explicitly enabled, host-permitted isolated CLI", guide)
         self.assertIn("not a proof or reduction", guide)
         for name in skill_files.NAMES:
             text = skill_files.markdown(name)
