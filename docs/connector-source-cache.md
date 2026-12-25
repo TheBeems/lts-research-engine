@@ -28,3 +28,47 @@ An authenticated capped comparison can exhaust its unchanged 18-read budget afte
 A later separately authorized main acquisition verifies the retained base and stored intermediate, fresh base→progress ancestry and fresh progress→current main comparison, counting both requests within the original budget. A genuine authenticated behind relation may reject a newer checkpoint; divergence, denial, malformed metadata or hash disagreement ends acquisition without another route. A pin equal to the intermediate follows the ordinary exact retained-anchor route, not a shortcut. Only a fully reconstructed exact live revision can rotate main; progress is retired in the same transaction. Scope/Wiki comparisons never seed from the durable progress record. No new source fetch, retry loop, private proof, raw diff/patch, lease or publication authority is created.
 
 This cache is still historical until live pin and all screening gates pass. Existing v1 public-anchor bundles recover the official three slots only. A progress-containing recovery bundle requires a separately verified progress-aware exporter/importer; do not label a three-slot bundle as complete progress recovery.
+
+### Reusing historical split metadata
+
+A completed exact capped-comparison plan can also retain one bounded historical
+DAG in the separate `workspace/connector-source-v1.sqlite.plan.sqlite` sidecar.
+This is a planning hint, not an anchor, authorized source revision, private
+research record, or proof of current ancestry. It contains only the public
+commit IDs/ordered parent IDs, exact planned path, retained-base/start/goal,
+first commit and digest of the capped change metadata. The complete DAG and
+derived path are revalidated on readback; one singleton record, at most 1,400
+commits and 32 parents each, 2 MB canonical metadata and 4 MB database are
+bounded. CAS prevents an older run from overwriting a newer plan. The current
+anchor database, including its independent progress schema, is unchanged.
+
+An explicit main acquisition still authenticates the current main and retained
+base ancestry on each new run. If a valid previous plan covers the current
+historical checkpoint and same goal, its path suffix can supply pivot choices
+without fetching the same complete metadata pages. At the original pair, live
+ahead count, first commit and capped change digest must agree. If main advanced,
+the old goal may be a historical waypoint only after separately authenticating
+that old-goal-to-current-main relation; every waypoint segment still needs its
+own fresh exact forward compare, authenticated commit and complete tree hash.
+Only a verified behind relation excludes a too-new goal; any divergence,
+denial, malformed comparison, corruption or mismatch stops. Each request
+counts against the unchanged 18-read budget and each split retains the depth
+limit. A waypoint is never authorized for direct source/Wiki use. Advancing the
+official main makes the old-base hint stale; a later complete plan replaces it
+by CAS. A stored plan is never reused for Wiki or arbitrary source acquisition.
+
+The sidecar is intended only for trusted engine-generated local cache bytes.
+A locally coherent rewrite does not authenticate remote ancestry: fabricated
+pivots can trigger a bounded request to the fixed public connector, but an
+unknown or refused pair stops without fallback, progress or staging. Do not
+import arbitrary third-party plan files.
+
+The sidecar is optional for recovery, but must be separately backed up and
+restored if retaining planning savings across a cloud reset. Keep it outside
+private research artifacts and validate the singleton plan with the exact
+engine before/after an exact byte copy. Existing 3-slot/progress archive
+recovery remains valid without it; absence merely requires normal complete
+replanning on a later authorized run, not weaker checks. Synthetic tests cover
+same-goal and moved-goal reuse, fewer metadata reads, corrupt or coherently
+rewritten plans, changed comparison metadata, CAS and strict authorization.
+Live availability and official verification remain separate.
