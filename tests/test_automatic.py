@@ -27,13 +27,16 @@ class ExplicitDeskOnly(unittest.TestCase):
     KEY = "extra/sample/R1/H2"
 
     def public(self):
-        return dict(deskOnly=self.KEY, wikiOmitted=True, wiki=None, guides={"protocol":GUIDE},
-                    previousAttempts={}, lemmas=[], lemmaCoverage="not-requested",lemmaSearchHasMore=None,
+        return dict(deskOnly=self.KEY, wikiUnpinned=True, wiki=None, guides={"protocol":GUIDE},
+                    wikiGuideOffline=True,wikiUnavailable=True,researchOnly=True,protocolReporting="review-required",
+                    wikiAdvisory={k:dict(status="skipped-after-outage",reason="Wiki guide unavailable")
+                        for k in ("problem","frontier","failures:sample","failures:sample.R1.H2","search:sample.R1.H2")},
+                    previousAttempts={}, lemmas=[], lemmaCoverage="advisory-unpinned",lemmaSearchHasMore=None,
                     declarationBinding={"scope":"complete-extra-lineage"}, coordination={},
                     problem={"id":"sample.R1.H2","proofFile":"proofs/sample.R1.H2.lean",
                              "skeleton":"import Example\ntheorem OMA.solution : True := by sorry"})
 
-    def test_explicit_begin_requires_selected_mode_and_omits_wiki_attempt(self):
+    def test_explicit_begin_holds_reporting_review_without_wiki_attempt_or_fork(self):
         a=automatic.Automatic(Path("."),dict(permissions={}))
         row=dict(id=self.KEY,pin="pin",origin="original",revision=MAIN,definitions="source")
         state=dict(id="session",pin="pin",periodic=True,closed=False,target=self.KEY,model="test")
@@ -48,14 +51,15 @@ class ExplicitDeskOnly(unittest.TestCase):
              patch.object(a,"save") as saved:
             with self.assertRaises(automatic.DeliveryHold):
                 a.begin("session",row,self.public(),lambda:None)
-            a.begin("session",row,self.public(),lambda:None,desk_only=self.KEY)
-            self.assertEqual(a.desk_only,self.KEY)
-            saved.assert_any_call(stage="research",wiki="omitted",deskOnly=self.KEY)
+            with self.assertRaisesRegex(automatic.DeliveryHold,"Private research only"):
+                a.begin("session",row,self.public(),lambda:None,desk_only=self.KEY)
+            saved.assert_not_called()
 
     def test_fresh_capture_keeps_exact_mode_and_rejects_downgrade(self):
         a=automatic.Automatic(Path("."),{});a.public=object();a.desk_only=self.KEY
         board=dict(revision=MAIN,complete=True,notes=[],matches=[],board=None)
-        packet=dict(deskOnly=self.KEY,main=MAIN,inventories={self.KEY:{}},
+        packet=dict(deskOnly=self.KEY,main=MAIN,inventories={self.KEY:{}},researchOnly=True,
+                    protocolReporting="review-required",wikiAdvisory=self.public()["wikiAdvisory"],
                     desk={self.KEY:dict(board,rootNotes=[],rootBoard=board,ancestorBoards={})})
         result=dict(status="prepared",target=self.KEY,publicEvidence=self.public(),packet=packet)
         with patch.object(collector,"prepare",return_value=result) as prepare:
@@ -84,6 +88,14 @@ class Transport(unittest.TestCase):
                     automatic.guide_check(dict(guides=dict(protocol=other, wiki="wiki")))
             with self.assertRaises(ConfigError):
                 automatic.guide_check(dict(guides=dict(protocol=changed, wiki="other")))
+
+    def test_new_reviewed_protocol_digest_is_desk_only_and_not_default(self):
+        changed=GUIDE+"\nReview-specific rule"
+        with patch.object(automatic,"GUIDES",dict(protocol=automatic.guide_digest("protocol",GUIDE),wiki=digest(b"wiki"))), \
+             patch.object(automatic,"DESK_ONLY_PROTOCOL",automatic.guide_digest("protocol",changed)):
+            automatic.desk_only_guide_check(dict(protocol=changed,wiki="wiki"))
+            with self.assertRaises(ConfigError):automatic.guide_check(dict(guides=dict(protocol=changed,wiki="wiki")))
+            with self.assertRaises(ConfigError):automatic.desk_only_guide_check(dict(protocol=changed,wiki="bad"))
 
     def test_errors_and_redirects_do_not_replay_or_disclose_lease(self):
         for code in (302, 409, 410, 429, 503):

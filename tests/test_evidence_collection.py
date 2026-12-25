@@ -578,37 +578,47 @@ class ExactDeskLeaf(unittest.TestCase):
         public.board = unittest.mock.Mock(side_effect=lambda node, rev:
             dict(revision=rev, complete=True, matches=[], notes=[], board=None) |
             ((board_override or {}).get(node, {})))
-        public.guides = unittest.mock.Mock(return_value={"protocol": GUIDE if guide is None else guide})
-        for name in ("revision", "atlas", "dossier", "frontier", "previous", "lemmas", "declaration"):
+        public.guides = unittest.mock.Mock(return_value={"protocol": GUIDE if guide is None else guide, "wiki":"wiki"})
+        for name in ("revision", "atlas", "declaration"):
             setattr(public, name, unittest.mock.Mock(side_effect=AssertionError("Unexpected Wiki read: "+name)))
+        public.dossier=unittest.mock.Mock(return_value=dict(problem=dict(id="sample"),files=[],decls=[],totalFiles=0,totalDecls=0))
+        public.frontier=unittest.mock.Mock(return_value=dict(problemId="sample",settled=False,disproved=False,leaves=[]))
+        public.previous=unittest.mock.Mock(return_value=dict(pages=[],coverage="structured"))
+        public.lemmas=unittest.mock.Mock(return_value=dict(hits=[],hasMore=False))
         return public
 
     def checked_explicit(self, public=None, github=None, **options):
         from lts_research import automatic
         from tests.test_automatic import GUIDE
-        with patch.object(automatic, "GUIDES", dict(protocol=automatic.guide_digest("protocol", GUIDE), wiki="unused")):
+        with patch.object(automatic, "GUIDES", dict(protocol=automatic.guide_digest("protocol", GUIDE), wiki=automatic.guide_digest("wiki","wiki"))):
             return self.collect(public or self.explicit_desk(), github or self.pinned(),
                                 target=self.key, desk_only=True, **options)
 
-    def test_explicit_desk_only_never_reads_wiki_and_binds_exact_packet(self):
+    def test_explicit_desk_only_reads_advisory_without_pinning_wiki_and_binds_exact_packet(self):
         from lts_research import dot_mode
         from time import time
         public = self.explicit_desk()
         result = self.checked_explicit(public, stage=False)
         self.assertEqual(result["status"], "prepared")
         context, packet = result["publicEvidence"], result["packet"]
-        self.assertEqual((packet["deskOnly"], context["deskOnly"], context["wikiOmitted"]), (self.key,self.key,True))
+        self.assertEqual((packet["deskOnly"], context["deskOnly"], context["wikiUnpinned"]), (self.key,self.key,True))
         self.assertIsNone(context["wiki"])
-        self.assertNotIn("wikiUnavailable", context)
-        self.assertNotIn("wikiGuideOffline", context)
-        self.assertEqual(context["lemmaCoverage"], "not-requested")
-        self.assertIsNone(context["lemmaSearchHasMore"])
+        self.assertFalse(context["wikiUnavailable"])
+        self.assertFalse(context["wikiGuideOffline"])
+        self.assertTrue(context["researchOnly"])
+        self.assertEqual(context["lemmaCoverage"], "advisory-unpinned")
+        self.assertFalse(context["lemmaSearchHasMore"])
         self.assertIsNone(result["public"]["lemmaCount"])
         self.assertEqual(context["declarationBinding"]["scope"], "complete-extra-lineage")
         self.assertEqual(set(context["declarationBinding"]["dependencies"]), {"statements/sample.lean",self.reduction})
         public.guides.assert_called_once_with("math", desk_only=True)
-        for method in ("revision","atlas","dossier","frontier","previous","lemmas","declaration"):
+        for method in ("revision","atlas","declaration"):
             getattr(public, method).assert_not_called()
+        public.dossier.assert_called_once_with("sample",preview_only=True)
+        public.frontier.assert_called_once_with("sample")
+        public.lemmas.assert_called_once_with("sample.R1.H2")
+        self.assertEqual([c.args[0] for c in public.previous.call_args_list],["sample","sample.R1.H2"])
+        self.assertEqual(packet["wikiAdvisory"],context["wikiAdvisory"])
         self.assertIsNotNone(managed.choose(self.root, self.run_data, self.key, packet)[0])
         with self.assertRaises(ConfigError):
             managed.choose(self.root, self.run_data, None, packet)
@@ -616,6 +626,82 @@ class ExactDeskLeaf(unittest.TestCase):
         self.assertEqual(dot_mode.select(self.root, self.run_data, "workspace/current.json", [self.key], time())["target"],self.key)
         with self.assertRaises(ConfigError):
             dot_mode.select(self.root, self.run_data, "workspace/current.json", [self.key, "extra/sample/R1/H1"], time())
+
+    def test_desk_only_partial_advisory_and_genuine_outage(self):
+        p=self.explicit_desk()
+        p.dossier.return_value.update(totalFiles=1)
+        p.frontier.side_effect=WikiOffline("Wiki unavailable.")
+        result=self.checked_explicit(p,stage=False)
+        context=result["publicEvidence"]
+        self.assertTrue(context["wikiUnavailable"])
+        self.assertEqual(context["wikiAdvisory"]["problem"],dict(status="partial",files=0,declarations=0))
+        self.assertEqual(context["wikiAdvisory"]["frontier"]["status"],"unavailable")
+        self.assertEqual(context["wikiAdvisory"]["search:sample.R1.H2"]["status"],"skipped-after-outage")
+        self.assertIsNone(context["lemmaSearchHasMore"])
+        p.previous.assert_not_called();p.lemmas.assert_not_called()
+        self.assertTrue(result["packet"]["researchOnly"])
+
+    def test_desk_only_affirmative_conflict_or_malformed_never_downgrades(self):
+        for section, value in [
+            ("dossier",dict(problem=dict(id="sample"),files=[dict(path="proofs/sample.R1.H2.lean")],decls=[],totalFiles=1,totalDecls=0)),
+            ("dossier",dict(problem=dict(id="sample"),files=[],decls=[dict(id=1,problemId="sample.R1.H2",file="proofs/sample.R1.H2.lean",status="proved")],totalFiles=3,totalDecls=2)),
+            ("dossier",dict(problem=dict(id="sample"),files=[dict(path="proofs/sample.lean")],decls=[],totalFiles=2,totalDecls=0)),
+            ("dossier",dict(problem=dict(id="wrong"),files=[],decls=[],totalFiles=0,totalDecls=0)),
+            ("frontier",dict(problemId="sample",settled=True,disproved=False,leaves=[])),
+            ("frontier",dict(problemId="sample",settled=False,disproved=False,leaves=[dict(node="sample.R1.H2",claim=True,ready=False)])),
+            ("frontier",dict(problemId="sample",settled=False,disproved=False,leaves=[dict(node="sample.R1.H2",claim=False,ready=True)])),
+            ("frontier",dict(problemId="wrong",settled=False,disproved=False,leaves=[])),
+            ("lemmas",dict(hits=[],hasMore=None)),
+            ("lemmas",dict(hits=[dict(file="proofs/sample.R1.H2.lean",status="proved",private=False)],hasMore=True)),
+            ("lemmas",dict(hits=[dict(file="proofs/sample.lean",status="solved",private=False)],hasMore=False)),
+        ]:
+            p=self.explicit_desk()
+            getattr(p,section).return_value=value
+            if section in ("dossier","frontier"):
+                p.previous.side_effect=WikiOffline("later outage cannot erase positive evidence")
+            with self.subTest(section=section,value=value),self.assertRaises(ConfigError):
+                self.checked_explicit(p)
+            self.assertFalse(self.dest.exists())
+            if section in ("dossier","frontier"):
+                p.previous.assert_not_called()
+
+    def test_desk_only_sibling_and_unverified_search_hits_are_not_exact_proofs(self):
+        p=self.explicit_desk()
+        p.dossier.return_value.update(decls=[
+            dict(id=1,problemId="sample.R1.H1",file="proofs/sample.R1.H1.lean",status="proved"),
+            dict(id=2,problemId="sample.R1.H2",file="proofs/sample.R1.H2.lean",status="unverified")],totalDecls=2)
+        p.lemmas.return_value=dict(hits=[
+            dict(file="proofs/sample.R1.H1.lean",status="proved"),
+            dict(file="proofs/sample.R1.H2.lean",status="unverified"),
+            dict(file="reductions/sample.R1.lean",status="proved")],hasMore=False)
+        result=self.checked_explicit(p,stage=False)
+        self.assertEqual(result["status"],"prepared")
+        self.assertEqual(result["publicEvidence"]["wikiAdvisory"]["search:sample.R1.H2"]["hits"],3)
+        self.assertEqual(result["publicEvidence"]["lemmas"],[])
+
+    def test_desk_only_changed_wiki_guide_halts_before_connector(self):
+        p=self.explicit_desk();p.guides.return_value["wiki"]="unknown changed wiki"
+        g=self.pinned();g.revision=unittest.mock.Mock(side_effect=AssertionError("Unexpected source read"))
+        with self.assertRaises(ConfigError):self.checked_explicit(p,g)
+        g.revision.assert_not_called();self.assertFalse(self.dest.exists())
+
+    def test_desk_only_receipt_and_private_boundary_cannot_be_removed(self):
+        import copy
+        result=self.checked_explicit(stage=False)
+        for field in ("deskOnly","researchOnly","protocolReporting","wikiAdvisory"):
+            packet=copy.deepcopy(result["packet"]);packet.pop(field)
+            with self.assertRaises(ConfigError):managed.choose(self.root,self.run_data,self.key,packet)
+        packet=copy.deepcopy(result["packet"]);packet["wikiAdvisory"]["search:sample.R1.H2"]={"status":"complete"}
+        with self.assertRaises(ConfigError):managed.choose(self.root,self.run_data,self.key,packet)
+
+    def test_desk_only_stages_real_private_packet(self):
+        result=self.checked_explicit()
+        self.assertEqual(result["status"],"prepared")
+        packet=parse(self.dest.read_bytes())
+        self.assertTrue(packet["researchOnly"])
+        self.assertEqual(packet["protocolReporting"],"review-required")
+        self.assertEqual(packet["wikiAdvisory"],result["public"]["wikiAdvisory"])
+        self.assertIsNotNone(managed.choose(self.root,self.run_data,self.key,packet)[0])
 
     def test_desk_only_packet_cannot_drop_or_falsify_ancestor_board(self):
         import copy
@@ -686,15 +772,14 @@ class ExactDeskLeaf(unittest.TestCase):
             self.checked_explicit(p)
         self.assertFalse(self.dest.exists())
 
-    def test_desk_only_guides_omit_wiki_at_provider_boundary(self):
+    def test_desk_only_guides_read_both_at_provider_boundary(self):
         calls=[]
         def read(host,path):
             calls.append((host,path))
-            self.assertEqual((host,path),(DESK,"/join.txt"))
-            return b"protocol"
+            return b"protocol" if host == DESK else b"wiki"
         public=PublicEvidence(self.run_data["permissions"],read,interval=0)
-        self.assertEqual(public.guides("math",desk_only=True),{"protocol":"protocol"})
-        self.assertEqual(calls,[(DESK,"/join.txt")])
+        self.assertEqual(public.guides("math",desk_only=True),{"protocol":"protocol","wiki":"wiki"})
+        self.assertEqual(calls,[(DESK,"/join.txt"),(WIKI,"/agents.txt")])
 
     def test_mismatch_never_stages(self):
         for field, bad in [("parent", "other"), ("reduction", "sample.R2"),
@@ -929,7 +1014,7 @@ class ExactCatalogueLeaf(unittest.TestCase):
                                              [self.key], time())["target"], self.key)
 
 
-    def test_explicit_desk_only_catalogue_stays_private_and_omits_wiki(self):
+    def test_explicit_desk_only_catalogue_stays_private_when_wiki_unavailable(self):
         from lts_research import automatic
         from tests.test_automatic import GUIDE
         public=self.desk()
@@ -941,7 +1026,8 @@ class ExactCatalogueLeaf(unittest.TestCase):
         self.assertEqual(result["status"],"prepared",result)
         self.assertTrue(result["packet"]["researchOnly"])
         self.assertEqual(result["packet"]["deskOnly"],self.key)
-        self.assertTrue(result["publicEvidence"]["wikiOmitted"])
+        self.assertTrue(result["publicEvidence"]["wikiUnpinned"])
+        self.assertTrue(result["publicEvidence"]["wikiUnavailable"])
 
     def test_catalogue_and_reduction_blob_integrity_and_leaf(self):
         for options in (dict(corruption="data/catalog.json"),
