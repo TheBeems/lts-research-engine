@@ -16,6 +16,11 @@ PROMPT = "join.txt 2026-12-25.3"
 # must recompute them from fresh official guide bytes and verify the actual
 # prompt label. This module does not authorize claims, attempts or delivery.
 from .automatic import DESK_ONLY_PROTOCOL_NEXT, DESK_ONLY_WIKI
+
+# The exact normalized current guide pair was independently reviewed for the
+# original named manual evidence model only. This is not a public allowlist
+# change, a transport permission, or an approval for site/SSH receipts.
+PROSPECTIVE_ORIGINAL_PROTOCOL = "febe99e87acc036e7039b39f59e5ba629b7e09ef3fb4f5128b66a6373832d16c"
 WIKI_PROMPT = "lefttoask agents.txt 2026-12-22.1"
 PLAN = "Prospectively verify an existing candidate against the current registered target and submission requirements. Submit only if independently reviewed and eligible."
 AFTER = "Independently reviewed the exact candidate and submitted it for official verification."
@@ -159,7 +164,7 @@ class Attempt:
         return "proofs/" + self.node + ".lean"
 
 
-def prepare(*, attempt_id, key, main, pin, candidate_sha256, candidate_blob, lease_digest,
+def _prepare(*, expected_protocol_digest, attempt_id, key, main, pin, candidate_sha256, candidate_blob, lease_digest,
             identity, expected_agent, expected_model, expected_holder, id_evidence, forecast_bp, forecast_minutes, forecast_at, forecast_evidence,
             now, current, guides, preclaim, wiki_claim, desk_lease):
 
@@ -176,7 +181,7 @@ def prepare(*, attempt_id, key, main, pin, candidate_sha256, candidate_blob, lea
           "Require an observed configured agent/model and authority for public metadata.")
     _random_id(id_evidence,attempt_id,now,expected_agent)
     fields(guides,("protocolDigest","wikiDigest","protocolPrompt","wikiPrompt","observedAt","verified","routeReviewed"))
-    check(guides["protocolDigest"]==DESK_ONLY_PROTOCOL_NEXT and guides["wikiDigest"]==DESK_ONLY_WIKI
+    check(guides["protocolDigest"]==expected_protocol_digest and guides["wikiDigest"]==DESK_ONLY_WIKI
           and guides["protocolPrompt"]==PROMPT and guides["wikiPrompt"]==WIKI_PROMPT
           and 0<=now-_time(guides["observedAt"])<=300 and guides["verified"] is True
           and guides["routeReviewed"] is True, "Review exact current guides and original named route.")
@@ -248,6 +253,16 @@ def prepare(*, attempt_id, key, main, pin, candidate_sha256, candidate_blob, lea
                     dr,dq,desk_lease["leasePrefix"],pc,sc,
                     _hex(current["wikiClaimObservationDigest"],64),_hex(current["deskLeaseObservationDigest"],64))
     return _current(current,state,now)
+
+
+def prepare(**arguments):
+    """Current reviewed original named manual *offline* evidence preparation."""
+    return _prepare(expected_protocol_digest=PROSPECTIVE_ORIGINAL_PROTOCOL, **arguments)
+
+
+def _prepare_legacy_replay(**arguments):
+    """Only to reconstruct a historical journal for read-only inspection."""
+    return _prepare(expected_protocol_digest=DESK_ONLY_PROTOCOL_NEXT, **arguments)
 
 
 def open_request(state, *, current, now):

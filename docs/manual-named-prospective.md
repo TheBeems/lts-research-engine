@@ -1,4 +1,4 @@
-# Named original manual delivery: offline evidence model, not transport
+# Named original manual delivery: offline evidence model and preclaim journal, not transport
 
 The user-provided clarification from LTS administration confirms that an original
 named leaf may use the documented manual path outside the Wiki reuse/client
@@ -13,6 +13,14 @@ including for an extra leaf, and its output cannot authorize publication.
 state-transition prototype for a **new genuine prospective verification/delivery
 attempt** on a previously identified candidate. They are not an authenticated
 adapter and are not connected to any CLI, submission or automatic route.
+The current original named manual guide pair (Join version 2026-12-25.3, Wiki
+version 2026-12-22.1) has been separately reviewed for this offline model. The
+site-first/SSH changes apply to the client route; this model continues to require
+a real individual GitHub PR and truthful final SHA/PR URL, under the administrator
+clarification for the original named route. Prior-digest journals can be replayed
+for inspection, but cannot advance or open a new attempt. Other guide and delivery
+allowlists are unchanged.
+
 Inputs described as verified are attestations supplied by a separately trusted
 adapter; local hashes bind bytes, not the truth of those attestations. The
 prototype emits harmless data structures for the proposed reporting payload, not
@@ -30,7 +38,18 @@ An adapter still needs all the following before an actual external operation:
    with no tracking headers. Keep current official main, source identity and
    duplicate/claimed/STOP evidence exact, including ancestors and open PR files.
 2. Record exact preclaim evidence and a fresh random independent attempt ID.
-   The future adapter must durably journal both claim POST intents before send, reconcile any uncertain result, and handle early unsuccessful/partial claim cleanup independently (this prototype starts only after both accepted receipts). Record a verified accepted original Wiki frontier claim first (no reuse or
+   The new offline `prospective_preclaim` journal durably records a single project
+   claim sequence: fresh immutable evidence at each boundary, Wiki POST intent,
+   accepted original Wiki receipt, then exact desk GET intent (a mutating
+   operation even though the HTTP method is GET). Only a new committed CAS
+   transition exposes the fixed normalized request descriptor. Replay never
+   re-emits it. Any unknown, denial or reconciliation holds; even a reconciled
+   accepted observation cannot advance to another mutating intent. Cleanup
+   observations bind known accepted lease digests; a future trusted host must
+   implement actual independently verified cleanup and persist the separate
+   credential boundary. A project singleton prevents a new attempt ID from
+   evading an unresolved local claim. A new-attempt retirement mechanism is not
+   implemented. Record a verified accepted original Wiki frontier claim first (no reuse or
    ready-to-reuse); only after that receipt take an accepted exact, nondegraded
    desk HTTP lease. Store raw leases in a trusted private credential boundary,
    never in this journal. The journal binds their digests, accepted response/
@@ -78,3 +97,26 @@ entire journal, and cannot prove actual external dispatch. A future adapter must
 verify actual responses and reconcile the journal independently before any
 public action. The tests exclusively use synthetic receipts; no new claims,
 leases, attempt records or public delivery have been performed by this feature.
+
+## Bound local handoff
+
+`prospective_journal.initialize_from_preclaim` is an explicit offline handoff
+from the accepted preclaim CAS journal. It requires the existing project policy
+to explicitly allow public submission, verifies the expected journal revision
+and hash, reads only its accepted lease attestations, and binds their journal
+identity to the initial event. Direct synthetic/offline initialization remains
+available for tests and old evidence; it is not a trusted host route. Bound
+transitions hold the preclaim read lock through the prospective local commit,
+refuse a changed preclaim journal and recheck public policy before
+opening work, review, staging or PR dispatch binding. Neither method sends a
+network request or establishes actual external authority.
+
+A trusted host still has to observe the real runtime model, GitHub owner and
+permissions, actual live receipt/readback, current guides and source/duplicate
+checks, authorization and STOP immediately before every dispatch. Model
+availability, chosen preference, an automation's configured label, or a local
+boolean is not runtime evidence. A native Codex host may use its permitted
+runtime attestation; another host needs a trusted actual-model observation.
+Do not read a restricted session log or bypass a missing host capability. No
+network adapter, credential handling, arbitrary endpoint, actual claims,
+failed/released attempt transport or public submission has been added.
