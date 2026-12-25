@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Plan capped connector comparisons along a validated bounded parent DAG instead of chronological list positions, reusing explicit ancestor subpaths and refusing incomplete evidence without fallback.
+
 - Recognize balanced named helper namespaces preceding the exact registered namespace in pinned Lean reductions; bind statements to the registered body and reject ambiguous scope or declaration aliases.
 
 - Reconstruct ordinary genuinely unsigned connector commit objects from bounded authenticated Git metadata and accept only the exact pinned Git object hash; retain strict signed-object and whole-tree validation.

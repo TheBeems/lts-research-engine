@@ -5,6 +5,8 @@ from .source_reconstruction import (API, Refusal, VerifiedTree, authenticated_co
     baseline, reconstruct_next, tree_root, git_hash, git, oid)
 from .source_cache import SourceCache
 from urllib.parse import urlsplit
+from collections import deque
+import re
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -12,6 +14,8 @@ import subprocess
 MAX_READS=18
 MAX_DEPTH=7
 MAX_SNAPSHOTS=3
+PLAN_PAGE_SIZE=100
+MAX_PLAN_PARENTS=32
 
 class AnchorTooNew(ConfigError):
     pass
@@ -20,27 +24,130 @@ class ScopeDisqualified(ConfigError):
     """Exact evidence, but changed paths make this scope unsuitable."""
 
 
-def compare_metadata(row,old,new,*,files=True,allow_behind=False):
-    url=urlsplit(row.get('url',''))
-    check(url.scheme=='https' and url.netloc=='api.github.com' and url.path==f'/repos/lefttosolve2/open-math-agents/compare/{old}...{new}' and not url.fragment,
-          'Compare response does not bind the exact SHA pair.')
-    ahead=row.get('ahead_by')
+def _metadata(ok, predicate):
+    # Static predicate labels only: never echo connector response data.
+    check(ok, 'Invalid exact comparison metadata: '+predicate+'.')
+
+
+def _is_sha(value):
+    return isinstance(value,str) and re.fullmatch('[0-9a-f]{40}',value) is not None
+
+
+def compare_metadata(row,old,new,*,files=True,allow_behind=False,
+                     page_size=1,page=1,expected_ahead=None):
+    _metadata(isinstance(row,dict),'response object')
+    raw_url=row.get('url')
+    _metadata(isinstance(raw_url,str),'URL type')
+    try: url=urlsplit(raw_url)
+    except ValueError: raise ConfigError('Invalid exact comparison metadata: URL syntax.') from None
+    _metadata(url.scheme=='https' and url.netloc=='api.github.com'
+              and url.path==f'/repos/lefttosolve2/open-math-agents/compare/{old}...{new}'
+              and not url.fragment,'exact SHA pair URL')
+    base,merge=row.get('base_commit'),row.get('merge_base_commit')
+    _metadata(isinstance(base,dict) and base.get('sha')==old,'base commit')
+    _metadata(isinstance(merge,dict),'merge base object')
+    ahead,behind,total=row.get('ahead_by'),row.get('behind_by'),row.get('total_commits')
+    _metadata(type(ahead)is int,'ahead_by type')
+    _metadata(type(behind)is int,'behind_by type')
+    _metadata(type(total)is int,'total_commits type')
     if allow_behind and row.get('status')=='behind':
-        check(row.get('base_commit',{}).get('sha')==old and row.get('merge_base_commit',{}).get('sha')==new
-              and ahead==0 and type(row.get('behind_by'))is int and row['behind_by']>0
-              and row.get('total_commits')==0 and row.get('commits')==[], 'Incomplete behind-anchor metadata.')
+        _metadata(merge.get('sha')==new,'behind merge base')
+        _metadata(ahead==0 and behind>0 and total==0,'behind counts')
+        _metadata(row.get('commits')==[],'behind commits')
         raise AnchorTooNew('Exact authenticated anchor is newer than requested pin.')
-    check(row.get('status')=='ahead' and row.get('behind_by')==0 and row.get('base_commit',{}).get('sha')==old
-          and row.get('merge_base_commit',{}).get('sha')==old and type(ahead)is int and ahead>0 and row.get('total_commits')==ahead,
-          'Incomplete or divergent exact comparison.')
+    _metadata(row.get('status')=='ahead','forward status')
+    _metadata(behind==0,'behind_by zero')
+    _metadata(merge.get('sha')==old,'forward merge base')
+    _metadata(ahead>0,'ahead_by positive')
+    _metadata(total==ahead,'total_commits equals ahead_by')
+    if expected_ahead is not None:
+        _metadata(ahead==expected_ahead,'consistent ahead_by across pages')
     if files:
         rows=row.get('files')
-        check(isinstance(rows,list) and 0<=len(rows)<=300 and all(isinstance(f,dict) and isinstance(f.get('filename'),str) for f in rows)
-              and len({f['filename'] for f in rows})==len(rows),'Missing or malformed comparison paths.')
+        _metadata(isinstance(rows,list) and 0<=len(rows)<=300
+                  and all(isinstance(f,dict) and isinstance(f.get('filename'),str) for f in rows),
+                  'comparison paths shape')
+        _metadata(len({f['filename'] for f in rows})==len(rows),'unique comparison paths')
     commits=row.get('commits')
-    check(isinstance(commits,list) and len(commits)==1 and isinstance(commits[0],dict),'Incomplete bounded commit page.')
-    sha(commits[0].get('sha'))
+    expected=min(page_size,ahead-(page-1)*page_size)
+    _metadata(expected>0 and isinstance(commits,list) and len(commits)==expected,
+              'exact commit page length')
+    _metadata(all(isinstance(c,dict) and _is_sha(c.get('sha')) for c in commits),
+              'commit page SHA')
     return ahead
+
+
+def ordered_parents(row):
+    parents=row.get('parents')
+    _metadata(isinstance(parents,list) and len(parents)<=MAX_PLAN_PARENTS
+              and all(isinstance(p,dict) and _is_sha(p.get('sha')) for p in parents),
+              'ordered parent SHA array')
+    result=tuple(p['sha'] for p in parents)
+    _metadata(len(set(result))==len(result),'unique parent SHAs')
+    return result
+
+
+def capped_path_metadata(rows):
+    """Compare only stable change metadata, never optional patch bodies."""
+    _metadata(isinstance(rows,list) and len(rows)==300,'capped path count')
+    normalized=[]
+    for row in rows:
+        _metadata(isinstance(row,dict) and isinstance(row.get('filename'),str)
+                  and bool(row.get('filename')),'capped path filename')
+        _metadata(isinstance(row.get('status'),str) and bool(row.get('status'))
+                  and _is_sha(row.get('sha')),'capped path status/SHA')
+        previous=row.get('previous_filename')
+        _metadata('previous_filename' not in row or
+                  (isinstance(previous,str) and bool(previous)),
+                  'capped previous filename')
+        normalized.append((row['filename'],row['status'],row['sha'],previous))
+    _metadata(len({row[0] for row in normalized})==len(normalized),'unique capped paths')
+    return sorted(normalized)
+
+
+def ancestor_path(old,new,parents):
+    """A longest explicit parent path, not a chronological-list midpoint.
+
+    Outside parents are historical boundaries of the exact ahead set. Never
+    traverse them or infer ancestry from them. Only an explicit edge to old
+    can start a usable path. All selected segments still require independent
+    authenticated forward comparisons and exact root reconstruction.
+    """
+    _metadata(old not in parents,'old absent from ahead set')
+    _metadata(new in parents,'new present in ahead set')
+    # Every listed commit must be an ancestor of new in the returned graph.
+    reached=set()
+    pending=[new]
+    while pending:
+        current=pending.pop()
+        if current in reached: continue
+        reached.add(current)
+        pending.extend(p for p in parents[current] if p in parents and p not in reached)
+    _metadata(len(reached)==len(parents),'all commits reachable backward from new')
+    # Kahn traversal checks cycles and computes the longest path from old.
+    # Ties retain the first in the ordered parent list, not page chronology.
+    children={c:[] for c in parents}
+    indegree={c:0 for c in parents}
+    for c,ps in parents.items():
+        for p in ps:
+            if p in parents:
+                children[p].append(c); indegree[c]+=1
+    ready=deque(sorted(c for c,n in indegree.items() if not n))
+    lengths={old:0}; previous={}; visited=0
+    while ready:
+        c=ready.popleft(); visited+=1
+        eligible=[p for p in parents[c] if p in lengths]
+        if eligible:
+            p=max(eligible,key=lengths.__getitem__)
+            lengths[c]=lengths[p]+1; previous[c]=p
+        for child in children[c]:
+            indegree[child]-=1
+            if not indegree[child]: ready.append(child)
+    _metadata(visited==len(parents),'acyclic parent graph')
+    _metadata(new in previous,'explicit old-to-new parent path')
+    path=[new]
+    while path[-1]!=old: path.append(previous[path[-1]])
+    return tuple(reversed(path))
 
 
 class CompareSource:
@@ -108,20 +215,54 @@ class CompareSource:
             self.regular_maps.pop(evicted,None); self.mode_maps.pop(evicted,None)
         return result
 
-    def _chain(self,prior,new,depth=0):
+    def _plan(self,old,new,comparison):
+        ahead=comparison['ahead_by']
+        check(ahead>1,'Single commit reaches compare cap; no exact reconstruction.')
+        pages=(ahead+PLAN_PAGE_SIZE-1)//PLAN_PAGE_SIZE
+        # At least two segment compares and two authenticated commit reads
+        # must remain even if each segment is immediately below the cap.
+        check(self.limit-self.reads>=pages+4,'Exact compare plan exceeds remaining read budget.')
+        original_paths=capped_path_metadata(comparison['files'])
+        parents={}
+        for page in range(1,pages+1):
+            result=self.read(f'compare/{old}...{new}?per_page={PLAN_PAGE_SIZE}&page={page}')
+            compare_metadata(result,old,new,files=page==1,page_size=PLAN_PAGE_SIZE,
+                             page=page,expected_ahead=ahead)
+            if page==1:
+                _metadata(capped_path_metadata(result['files'])==original_paths,
+                          'consistent capped path metadata across page sizes')
+                _metadata(result['commits'][0]['sha']==comparison['commits'][0]['sha'],
+                          'consistent first commit across page sizes')
+            for row in result['commits']:
+                revision=row['sha']
+                _metadata(revision not in parents,'unique ahead commit SHAs')
+                parents[revision]=ordered_parents(row)
+        _metadata(len(parents)==ahead,'complete ahead commit count')
+        path=ancestor_path(old,new,parents)
+        return path,parents
+
+    def _chain(self,prior,new,depth=0,*,path=None,parents=None):
         check(depth<=MAX_DEPTH,'Bounded exact compare chain exhausted.')
         if prior.revision==new: return prior
         old=prior.revision; comparison=self.compare(old,new)
+        if path is not None:
+            _metadata(path[0]==old and path[-1]==new,'planned segment endpoints')
+            _metadata(comparison['ahead_by']>=len(path)-1,'planned segment ahead_by')
         count=len(comparison['files'])
         if count==300:
-            ahead=comparison['ahead_by']; check(ahead>1,'Single commit reaches compare cap; no exact reconstruction.')
-            page=max(1,ahead//2)
-            pivot=sha(self.compare(old,new,page)['commits'][0]['sha'])
-            check(pivot not in (old,new),'No interior authenticated comparison pivot.')
-            # Both recursive comparisons must independently establish ancestry.
-            first=self._chain(prior,pivot,depth+1)
-            return self._chain(first,new,depth+1)
+            check(comparison['ahead_by']>1,'Single commit reaches compare cap; no exact reconstruction.')
+            if path is None:
+                path,parents=self._plan(old,new,comparison)
+            check(len(path)>2,'Adjacent parent segment reaches compare cap; no exact reconstruction.')
+            check(depth<MAX_DEPTH,'Bounded exact compare chain exhausted.')
+            check(self.limit-self.reads>=4,'Exact compare split exceeds remaining read budget.')
+            pivot_index=len(path)//2
+            pivot=path[pivot_index]
+            first=self._chain(prior,pivot,depth+1,path=path[:pivot_index+1],parents=parents)
+            return self._chain(first,new,depth+1,path=path[pivot_index:],parents=parents)
         commit=self.read('git/commits/'+new)
+        if parents is not None:
+            _metadata(ordered_parents(commit)==parents[new],'planned endpoint parent order')
         try:
             # Empty forward diff is valid only if exact authenticated new root is
             # unchanged; no compare assumptions. Same commit format requirements.
