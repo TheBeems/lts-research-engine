@@ -4,6 +4,8 @@ from .screen import sha
 from .source_reconstruction import (API, Refusal, VerifiedTree, authenticated_commit,
     baseline, reconstruct_next, tree_root, git_hash, git, oid)
 from .source_cache import SourceCache
+from .ledger import canonical, digest
+from .public_compare_plan import PublicPlan, build as build_plan
 from urllib.parse import urlsplit
 from collections import deque
 import re
@@ -157,6 +159,7 @@ class CompareSource:
         self.initial=baseline_revision or self.cache.ref()
         self.repo=Path(baseline_repo or self.cache.path)
         self.anchor_store=anchor_store
+        self.plan_store=PublicPlan(anchor_store.path) if anchor_store is not None else None
         stored=anchor_store.slots() if anchor_store is not None else {}
         check(self.initial is not None or stored, 'No complete local public tree anchor. Choose another route in a new authorized run.')
         self.initial=sha(self.initial) if self.initial is not None else None
@@ -241,6 +244,65 @@ class CompareSource:
         path=ancestor_path(old,new,parents)
         return path,parents
 
+    def _suffix(self,plan,base,old,new,comparison):
+        # A cached plan is only a pivot hint. It never supplies a source
+        # revision, compare result or exact commit/root. All selected segments
+        # still receive independent current connector evidence.
+        if plan is None or plan.base!=base or plan.goal!=new or old not in plan.path:
+            return None
+        suffix=plan.path[plan.path.index(old):]
+        _metadata(len(suffix)>=2 and comparison['ahead_by']>=len(suffix)-1,
+                  'retained historical plan suffix')
+        if old==plan.start:
+            _metadata(comparison['ahead_by']==len(plan.parents)
+                      and comparison['commits'][0]['sha']==plan.first
+                      and digest(canonical(capped_path_metadata(comparison['files'])))==plan.capped_digest,
+                      'retained comparison metadata matches original capped pair')
+        return suffix,plan.parents
+
+    def _plan_and_save(self,old,new,comparison,progress):
+        path,parents=self._plan(old,new,comparison)
+        if progress is not None:
+            # Only the explicit live-main acquisition from retained official
+            # main can write the singleton historical plan. Unchanged anchor
+            # CAS, no arbitrary-Wiki or scope plan.
+            check(self.anchor_store.slots().get('main')==progress['base'],
+                  'Public anchor changed before historical plan save.')
+            plan=build_plan(progress['base'],old,new,comparison['commits'][0]['sha'],
+                            digest(canonical(capped_path_metadata(comparison['files']))),path,parents)
+            self.plan_store.save(plan,expected=progress['plan'].identity if progress['plan'] else None)
+            progress['plan']=plan
+        return path,parents
+
+    def _main_chain(self,prior,new,progress):
+        # If live main moved forward, finish an existing historical suffix as
+        # a waypoint only after *fresh* authenticated old-goal -> new ancestry.
+        # Prior -> new was already authenticated by the caller. No source
+        # promotion, no fallback on divergence/refusal, same read/depth budget.
+        plan=progress['plan'] if progress is not None else None
+        if (plan is not None and plan.base==progress['base'] and plan.goal!=new
+                and prior.revision in plan.path and prior.revision!=plan.goal):
+            try:self.compare(plan.goal,new,allow_behind=True)
+            except AnchorTooNew:
+                # Proven behind relation alone excludes a now-too-new plan.
+                pass
+            else:
+                comparison=self.compare(prior.revision,plan.goal)
+                if prior.revision==plan.start:
+                    _metadata(len(comparison['files'])==300,'retained original capped pair remains capped')
+                # Use cached metadata only when a capped split is actually
+                # needed. A direct verified segment remains a normal compare.
+                if len(comparison['files'])==300:
+                    suffix=self._suffix(plan,progress['base'],prior.revision,plan.goal,comparison)
+                    check(suffix is not None,'Missing retained historical suffix.')
+                    path,parents=suffix
+                else:
+                    path=plan.path[plan.path.index(prior.revision):]
+                    parents=plan.parents
+                first=self._chain(prior,plan.goal,path=path,parents=parents,progress=progress)
+                return self._chain(first,new,progress=progress)
+        return self._chain(prior,new,progress=progress)
+
     def _chain(self,prior,new,depth=0,*,path=None,parents=None,progress=None):
         check(depth<=MAX_DEPTH,'Bounded exact compare chain exhausted.')
         if prior.revision==new: return prior
@@ -249,10 +311,17 @@ class CompareSource:
             _metadata(path[0]==old and path[-1]==new,'planned segment endpoints')
             _metadata(comparison['ahead_by']>=len(path)-1,'planned segment ahead_by')
         count=len(comparison['files'])
+        retained_plan=progress['plan'] if progress is not None else None
+        if (retained_plan is not None and retained_plan.base==progress['base']
+                and retained_plan.start==old and retained_plan.goal==new):
+            _metadata(count==300,'retained original capped pair remains capped')
+            self._suffix(retained_plan,progress['base'],old,new,comparison)
         if count==300:
             check(comparison['ahead_by']>1,'Single commit reaches compare cap; no exact reconstruction.')
             if path is None:
-                path,parents=self._plan(old,new,comparison)
+                retained=(self._suffix(progress['plan'],progress['base'],old,new,comparison)
+                          if progress is not None else None)
+                path,parents=retained or self._plan_and_save(old,new,comparison,progress)
             check(len(path)>2,'Adjacent parent segment reaches compare cap; no exact reconstruction.')
             check(depth<MAX_DEPTH,'Bounded exact compare chain exhausted.')
             check(self.limit-self.reads>=4,'Exact compare split exceeds remaining read budget.')
@@ -309,6 +378,7 @@ class CompareSource:
                 self._persist('main',result,expected)
             return result
         stored=self.anchor_store.slots() if self.anchor_store is not None else {}
+        plan=(self.plan_store.load() if rev==self.latest_main and self.plan_store is not None and stored.get('main') else None)
         progress=(self.anchor_store.load_progress(stored['main'])
                   if rev==self.latest_main and self.anchor_store is not None and stored.get('main') else None)
         result=self._load(rev,stored)
@@ -328,18 +398,18 @@ class CompareSource:
                 try: self.compare(progress.snapshot.revision,rev,allow_behind=True)
                 except AnchorTooNew: pass
                 else:
-                    result=self._chain(progress.snapshot,rev,progress=dict(
-                        base=progress.base,goal=rev,expected=progress.identity))
+                    result=self._main_chain(progress.snapshot,rev,progress=dict(
+                        base=progress.base,goal=rev,expected=progress.identity,plan=plan))
             candidates=list(dict.fromkeys(x for x in (stored.get('main'),stored.get('previous'),stored.get('wiki'),self.initial,self.cache.comparison_ref()) if x is not None))
             for candidate in candidates if result is None else ():
                 prior=self._load(candidate,stored)
                 check(prior is not None,'Missing selected public anchor.')
                 try: self.compare(prior.revision,rev,allow_behind=True)
                 except AnchorTooNew: continue
-                checkpoint=(dict(base=stored['main'],goal=rev,expected=None)
+                checkpoint=(dict(base=stored['main'],goal=rev,expected=None,plan=plan)
                     if rev==self.latest_main and candidate==stored.get('main')
                     and self.anchor_store is not None and progress is None else None)
-                result=self._chain(prior,rev,progress=checkpoint)
+                result=self._main_chain(prior,rev,progress=checkpoint)
                 break
             check(result is not None,'Requested Wiki/source pin predates all valid retained anchors.')
         if rev==self.latest_main: self._persist('main',result,stored.get('main'))

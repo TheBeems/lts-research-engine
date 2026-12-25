@@ -5,6 +5,7 @@ from lts_research.config import ConfigError
 from lts_research.public_anchors import PublicAnchors, bounded_unpack, digest
 from lts_research.source_reconstruction import reconstruct, reconstruct_next, git_hash
 from lts_research.connector_source import CompareSource
+from lts_research.public_compare_plan import PublicPlan
 import test_source_reconstruction as fixtures
 from test_connector_source import Fake,FakeCache,compared,route,plan_page,signed_with_parents
 
@@ -163,11 +164,12 @@ class Anchors(unittest.TestCase):
         self.assertEqual(len(gh.calls),8)
         # New host run, same observed pin and both fresh ancestry comparisons.
         gh2=Fake(FakeCache(self.f.repo,None),routes)
-        resumed=CompareSource(gh2,anchor_store=PublicAnchors(self.path),limit=9);resumed.allow_main(goal)
+        resumed=CompareSource(gh2,anchor_store=PublicAnchors(self.path),limit=6);resumed.allow_main(goal)
         out=resumed.snapshot(goal)
         self.assertEqual(out.root,commits[goal]['tree']['sha'])
         self.assertEqual(gh2.calls[:2],[route(p0,p2),route(p2,goal)])
-        self.assertLessEqual(len(gh2.calls),9)
+        self.assertEqual(len(gh2.calls),6)
+        self.assertNotIn(route(p2,goal,size=100),gh2.calls)
         self.assertNotIn(route(p0,goal),gh2.calls)
         self.assertEqual(self.store.slots(),dict(main=goal,previous=p0,wiki=self.two.revision))
         self.assertIsNone(self.store.load_progress(goal))
@@ -266,6 +268,145 @@ class Anchors(unittest.TestCase):
             self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='progress'").fetchone())
         self.assertEqual(self.path.read_bytes(),before)
         self.assertIsNone(self.store.load_progress(self.one.revision))
+
+    def saved_plan_fixture(self):
+        self.store.save('main',self.one)
+        revs,routes,commits=self.waves(); p0,p1,p2,p3,goal=revs
+        gh=Fake(FakeCache(self.f.repo,None),routes)
+        src=CompareSource(gh,anchor_store=self.store,limit=9);src.allow_main(goal)
+        with self.assertRaisesRegex(ConfigError,'remaining read budget'):src.snapshot(goal)
+        plan=PublicPlan(self.path).load()
+        self.assertEqual((plan.base,plan.start,plan.goal,plan.path),(p0,p0,goal,tuple(revs)))
+        self.assertEqual(self.store.load_progress(p0).snapshot.revision,p2)
+        return revs,routes,commits,plan
+
+    def test_moving_tip_finishes_old_waypoint_then_exact_new_root(self):
+        revs,routes,commits,plan=self.saved_plan_fixture()
+        p0,p1,p2,p3,goal=revs
+        # New exact commit with unchanged tree, so the old goal is an actual
+        # historical waypoint, never a source authorized by the new live pin.
+        new,k=signed_with_parents(self.f,commits[goal]['tree']['sha'],[goal])
+        routes[route(p2,new)]=compared(p2,new,routes[route(p2,goal)]['files'],pivot=p3,ahead=3)
+        routes[route(goal,new)]=compared(goal,new,[],pivot=new)
+        routes['git/commits/'+new]=k
+        gh=Fake(FakeCache(self.f.repo,None),routes)
+        src=CompareSource(gh,anchor_store=self.store,limit=9);src.allow_main(new)
+        exact=src.snapshot(new)
+        self.assertEqual(exact.root,k['tree']['sha']);self.assertEqual(exact.revision,new)
+        self.assertEqual(gh.calls[:4],[route(p0,p2),route(p2,new),route(goal,new),route(p2,goal)])
+        self.assertEqual(len(gh.calls),9)
+        self.assertNotIn(route(p2,goal,size=100),gh.calls)
+        self.assertNotIn(route(p2,new,size=100),gh.calls)
+        self.assertEqual(self.store.slots(),dict(main=new,previous=p0))
+        self.assertIsNone(self.store.load_progress(new))
+        self.assertNotIn(goal,src.authorized)
+        with self.assertRaises(ConfigError):src.snapshot(goal)
+        self.assertEqual(len(gh.calls),9)
+
+    def test_moving_tip_denied_waypoint_is_terminal(self):
+        revs,routes,commits,plan=self.saved_plan_fixture()
+        p0,p1,p2,p3,goal=revs;new='f'*40
+        routes[route(p2,new)]=compared(p2,new,routes[route(p2,goal)]['files'],pivot=p3,ahead=3)
+        routes[route(goal,new)]=ConfigError('Connector denied')
+        gh=Fake(FakeCache(self.f.repo,None),routes)
+        src=CompareSource(gh,anchor_store=self.store);src.allow_main(new)
+        with self.assertRaises(ConfigError):src.snapshot(new)
+        self.assertTrue(src.failed)
+        self.assertEqual(gh.calls,[route(p0,p2),route(p2,new),route(goal,new)])
+        self.assertEqual(self.store.load_progress(p0).snapshot.revision,p2)
+        self.assertEqual(PublicPlan(self.path).load(),plan)
+        self.assertEqual(self.store.slots(),{'main':p0})
+
+    def test_plan_corruption_cas_and_restore(self):
+        revs,routes,commits,plan=self.saved_plan_fixture()
+        store=PublicPlan(self.path)
+        with self.assertRaisesRegex(ConfigError,'concurrently'):store.save(plan,expected=None)
+        self.assertEqual(store.save(plan,expected=plan.identity),plan.identity)
+        copy_path=self.path.with_name('restored.sqlite')
+        restored=PublicPlan(copy_path)
+        restored.path.write_bytes(store.path.read_bytes())
+        self.assertEqual(restored.load(),plan)
+        # Corrupt sidecar fails closed before any connector or current-source
+        # action; the separate verified progress and official slots are intact.
+        with sqlite3.connect(store.path) as db:db.execute("UPDATE plan SET body=?",(b'{}',))
+        gh=Fake(FakeCache(self.f.repo,None),routes)
+        src=CompareSource(gh,anchor_store=self.store);src.allow_main(revs[-1])
+        with self.assertRaises(ConfigError):src.snapshot(revs[-1])
+        self.assertTrue(src.failed);self.assertEqual(gh.calls,[])
+        self.assertEqual(self.store.load_progress(revs[0]).snapshot.revision,revs[2])
+        self.assertEqual(self.store.slots(),{'main':revs[0]})
+
+    def test_cached_plan_does_not_authorize_a_wiki_pin(self):
+        revs,routes,commits,plan=self.saved_plan_fixture()
+        gh=Fake(FakeCache(self.f.repo,None),routes)
+        src=CompareSource(gh,anchor_store=self.store)
+        with self.assertRaises(ConfigError):src.snapshot(revs[-1])
+        self.assertEqual(gh.calls,[])
+        self.assertIsNone(self.store.load(revs[-1]))
+
+    def test_locally_rehashed_parent_order_still_requires_authenticated_endpoint(self):
+        from lts_research.ledger import canonical
+        revs,routes,commits,plan=self.saved_plan_fixture()
+        p0,p1,p2,p3,goal=revs
+        # A local coherent rewrite is not external authenticity. The path
+        # still derives even with a fictitious outside parent, but the actual
+        # authenticated endpoint parent order must reject before progress.
+        record=plan.record()
+        record['parents'][p3].append('a'*40)
+        raw=canonical(record)
+        with sqlite3.connect(PublicPlan(self.path).path) as db:
+            db.execute("UPDATE plan SET body=?,digest=?",(raw,digest(raw)))
+        self.assertEqual(PublicPlan(self.path).load().path,plan.path)
+        gh=Fake(FakeCache(self.f.repo,None),routes)
+        src=CompareSource(gh,anchor_store=self.store);src.allow_main(goal)
+        with self.assertRaisesRegex(ConfigError,'planned endpoint parent order'):src.snapshot(goal)
+        self.assertTrue(src.failed);self.assertEqual(self.store.slots(),{'main':p0})
+        self.assertEqual(self.store.load_progress(p0).snapshot.revision,p2)
+        self.assertIn('git/commits/'+p3,gh.calls)
+
+    def test_original_capped_metadata_mismatch_refuses_reuse(self):
+        revs,routes,commits,plan=self.saved_plan_fixture()
+        p0,p1,p2,p3,goal=revs
+        # Fresh local anchor without progress (e.g. a metadata-only planning
+        # interruption). The original immutable compare pair must agree.
+        other=PublicAnchors(self.path.with_name('other.sqlite'))
+        other.save('main',self.one)
+        store=PublicPlan(other.path);store.save(plan,expected=None)
+        changed=copy.deepcopy(routes[route(p0,goal)])
+        changed['files'][0]['sha']='a'*40 if changed['files'][0]['sha']!='a'*40 else 'b'*40
+        routes[route(p0,goal)]=changed
+        gh=Fake(FakeCache(self.f.repo,None),routes)
+        src=CompareSource(gh,anchor_store=other);src.allow_main(goal)
+        with self.assertRaisesRegex(ConfigError,'retained comparison metadata'):src.snapshot(goal)
+        self.assertTrue(src.failed);self.assertEqual(gh.calls,[route(p0,goal)])
+        self.assertEqual(other.slots(),{'main':p0});self.assertIsNone(other.load_progress(p0))
+
+    def test_coherently_rehashed_fabricated_pivot_refuses_without_fallback(self):
+        from lts_research.ledger import canonical
+        revs,routes,commits,plan=self.saved_plan_fixture()
+        p0,p1,p2,p3,goal=revs;fake='f'*40
+        record=plan.record()
+        record['parents'].pop(p3)
+        record['parents'][fake]=[p2]
+        record['parents'][goal]=[fake]
+        record['path']=[p0,p1,p2,fake,goal]
+        raw=canonical(record)
+        with sqlite3.connect(PublicPlan(self.path).path) as db:
+            db.execute("UPDATE plan SET body=?,digest=?",(raw,digest(raw)))
+        self.assertEqual(PublicPlan(self.path).load().path,tuple(record['path']))
+        # Even coherent local fabrication is not evidence of a remote commit.
+        # The fixed upstream connector must refuse the fabricated exact pair.
+        routes[route(p2,fake)]=ConfigError('Connector refused fabricated pivot')
+        gh=Fake(FakeCache(self.f.repo,None),routes)
+        src=CompareSource(gh,anchor_store=self.store);src.allow_main(goal)
+        with self.assertRaisesRegex(ConfigError,'fabricated pivot'):src.snapshot(goal)
+        self.assertTrue(src.failed)
+        self.assertEqual(gh.calls,[route(p0,p2),route(p2,goal),route(p2,fake)])
+        self.assertEqual(self.store.slots(),{'main':p0})
+        self.assertEqual(self.store.load_progress(p0).snapshot.revision,p2)
+        self.assertIsNone(self.store.load(fake))
+        with self.assertRaises(ConfigError):src.snapshot(goal)
+        self.assertEqual(len(gh.calls),3)
 
 
 if __name__=='__main__': unittest.main()

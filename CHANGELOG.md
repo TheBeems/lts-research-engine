@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Retain one bounded historical capped-comparison DAG as an advisory pivot plan. Reuse an exact suffix across fresh authorized main acquisitions, including an independently verified earlier goal as a waypoint, while retaining all fresh exact ancestry, object/root, read-budget and source gates.
+
 - Support longer ordinary unsigned connector commit messages below 256 KiB through a strict explicit-offset/UTC search of at most 18 exact hash candidates. Preserve the existing short-message search, source budget and whole-tree gates.
 
 - Recognize the independently reviewed revised join.txt catalogue wording and consistent repeated count only for explicit research-only intake. Add a separate offline prospective original named-leaf evidence model and CAS journal for dual claims, truthful reporting and exact one-file delivery receipts; no transport, CLI, or public delivery permission is added.
