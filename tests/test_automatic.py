@@ -96,6 +96,12 @@ class Transport(unittest.TestCase):
             automatic.desk_only_guide_check(dict(protocol=changed,wiki="wiki"))
             with self.assertRaises(ConfigError):automatic.guide_check(dict(guides=dict(protocol=changed,wiki="wiki")))
             with self.assertRaises(ConfigError):automatic.desk_only_guide_check(dict(protocol=changed,wiki="bad"))
+        with patch.object(automatic,"GUIDES",dict(protocol=automatic.guide_digest("protocol",GUIDE),wiki=digest(b"wiki"))), \
+             patch.object(automatic,"DESK_ONLY_PROTOCOL_CATALOGUE_NOTE",automatic.guide_digest("protocol",changed)):
+            automatic.desk_only_guide_check(dict(protocol=changed,wiki="wiki"))
+            with self.assertRaises(ConfigError):automatic.guide_check(dict(guides=dict(protocol=changed,wiki="wiki")))
+            with self.assertRaises(ConfigError):automatic.desk_only_guide_check(dict(protocol=changed+" changed",wiki="wiki"))
+            with self.assertRaises(ConfigError):automatic.desk_only_guide_check(dict(protocol=changed,wiki="bad"))
 
     def test_reviewed_wiki_digest_only_for_explicit_private_intake(self):
         newer_wiki="New reviewed Wiki guidance"
