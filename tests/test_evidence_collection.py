@@ -363,6 +363,23 @@ class Collection(unittest.TestCase):
         self.assertEqual(packet["assumptions"][KEY], "True")
         self.assertEqual(graph.rows["catalogue/example/R1"]["statement"], "H1 → H2 → True")
 
+    def test_wiki_and_pinned_helper_namespace_use_exact_registered_body(self):
+        helper = ("namespace OMA.Auxiliary\ntheorem checksum : True := by trivial\n"
+                  "end OMA.Auxiliary\n")
+        with patch(__name__ + ".REDUCTION_SOURCE", helper + REDUCTION_SOURCE):
+            self.collect(target=KEY)
+        graph = collector.Graph(parse(self.dest.read_bytes())["snapshot"])
+        self.assertEqual(graph.rows[KEY]["statement"], "True")
+        self.assertEqual(graph.rows[KEY]["declaration"], "OMA.R_example_R1.H1")
+
+    def test_wiki_qualified_declaration_alias_does_not_override_registry(self):
+        source = Sources()
+        dossier = source.dossier("example")
+        dossier["decls"][1]["name"] = "Other.H1"
+        with patch.object(source, "dossier", return_value=dossier), self.assertRaises(ConfigError):
+            self.collect(public=source, target=KEY)
+        self.assertFalse(self.dest.exists())
+
     def test_ambiguous_source_blocks_staging(self):
         bad = REDUCTION_SOURCE.replace("def H2", "def other : Prop := False\ndef H2")
         with patch(__name__ + ".REDUCTION_SOURCE", bad), self.assertRaisesRegex(ConfigError, "boundary"):
@@ -569,6 +586,90 @@ class ExactDeskLeaf(unittest.TestCase):
         row = next(row for row in rows if row["id"] == self.key)
         self.assertEqual(row["statement"], "True")
         self.assertIn("legacy_helper", row["definitions"])
+
+    def test_preceding_named_helper_namespaces_preserve_exact_binding(self):
+        helpers = ("import Mathlib\nnamespace Research.Helpers\nopen scoped BigOperators\n"
+                   "theorem checksum (x : Nat) : x = x := by\n  rfl\n"
+                   "private lemma transfer : True := by trivial\n/- block comment -/\nend Research.Helpers\n"
+                   "namespace SecondHelpers\ntheorem another : True := by trivial\n"
+                   "end SecondHelpers\n")
+        result = self.collect(self.desk(), self.pinned(source=helpers + self.source),
+                              target=self.key, stage=False)
+        self.assertEqual(result["status"], "prepared")
+        self.assertEqual(result["publicEvidence"]["declarationBinding"]["declaration"],
+                         "OMA.R_sample_R1.H2")
+        rows = result["packet"]["snapshot"]["pages"][0]["rows"]
+        row = next(row for row in rows if row["id"] == self.key)
+        self.assertEqual(row["statement"], "True")
+        self.assertIn("theorem checksum", row["definitions"])
+
+    def test_helper_scope_injection_and_ambiguity_never_stage(self):
+        pre = "namespace Research.Helpers\n"
+        end = "end Research.Helpers\n"
+        good = "theorem checksum : True := by trivial\n"
+        cases = [
+            pre + "theorem main : True := by trivial\n" + end + self.source,
+            pre + "def H1 : Prop := True\n" + end + self.source,
+            pre + "theorem «H2» : True := by trivial\n" + end + self.source,
+            pre + "theorem _root_.OMA.R_sample_R1.H2 : True := by trivial\n" + end + self.source,
+            pre + "private theorem H2 : True := by trivial\n" + end + self.source,
+            pre + "theorem checksum : True := by trivial theorem H2 : True := by trivial\n" + end + self.source,
+            pre + "theorem checksum : True := by\n  theorem H2 : True := by trivial\n" + end + self.source,
+            pre + "namespace Nested\n" + good + "end Nested\n" + end + self.source,
+            pre + good + "  end Research.Helpers\n" + self.source,
+            pre + good + "end\n" + self.source,
+            pre + good + "end Wrong\n" + self.source,
+            pre + "section S\n" + good + "end S\n" + end + self.source,
+            pre + "macro_rules | _ => _\n" + good + end + self.source,
+            pre + "elab \"foo\" : command => pure ()\n" + good + end + self.source,
+            pre + "syntax \"foo\" : command\n" + good + end + self.source,
+            pre + "noncomputable section\n" + good + end + self.source,
+            pre + good + end + "def H2 : Prop := True\n" + self.source,
+            "def H2 : Prop := True\n" + pre + good + end + self.source,
+            self.source + pre + good + end,
+            pre + good + end + pre + good + end + self.source,
+            pre + good + good + end + self.source,
+            pre + "  run_cmd pure ()\n" + good + end + self.source,
+            pre + good + "  alias H1 := checksum\n" + end + self.source,
+            pre + "theorem/- gap -/H1 : True := by trivial\n" + end + self.source,
+            pre + "private/- gap -/theorem/- gap -/H2 : True := by trivial\n" + end + self.source,
+            pre + good + "  local/- gap -/notation \"dummy\" => True\n" + end + self.source,
+            pre + good + "  open/- gap -/OMA\n" + end + self.source,
+            pre + good + "  alias/- gap -/_root_.OMA.R_sample_R1.H1 := checksum\n" + end + self.source,
+            pre + good + end + self.source.replace("def H1", "theorem/- gap -/H1 : True := by trivial\ndef H1"),
+            pre + good + end + self.source.replace("def H1", "@[local] syntax/- gap -/\"dummy\" : term\ndef H1"),
+            pre + good + end + self.source.replace("def H1", "local/- gap -/notation \"dummy\" => True\ndef H1"),
+            pre + good + end + self.source.replace("def H1", "private/- gap -/theorem/- gap -/H1 : True := by trivial\ndef H1"),
+            pre + good + "  alias _root_.OMA.R_sample_R1.H1 := checksum\n" + end + self.source,
+            pre + good + "  #eval 1\n" + end + self.source,
+            pre + good + "  run_tac pure ()\n" + end + self.source,
+            pre + good + "  universe u\n" + end + self.source,
+            pre + good + "  include x\n" + end + self.source,
+            pre + good + "  omit x\n" + end + self.source,
+            pre + good + "  variable (x : Nat)\n" + end + self.source,
+            pre + good + "  attribute [simp] checksum\n" + end + self.source,
+            pre + "open scoped BigOperators\n  unknown_command\n" + good + end + self.source,
+            pre + "theorem transfer : OMA.R_sample_R1.H2 := by trivial\n" + end + self.source,
+            pre + "theorem transfer : «main» := by trivial\n" + end + self.source,
+            pre + good + "  @[local] syntax \"dummy\" : term\n" + end + self.source,
+            pre + good + "  @[local]\n  syntax \"dummy\" : term\n" + end + self.source,
+            pre + good + "  alias\n    H1 := checksum\n" + end + self.source,
+            pre + good + end + self.source.replace("def H1", "alias H1 := Research.Helpers.checksum\ndef H1"),
+            pre + good + end + self.source.replace("def H1", "@[local] syntax \"dummy\" : term\ndef H1"),
+            pre + good + end + self.source.replace("def H1", "@[local]\n  syntax \"dummy\" : term\ndef H1"),
+            pre + good + end + self.source.replace("def H1", "  #eval 1\ndef H1"),
+            pre + good + end + self.source.replace("def H1", "alias\n H1 := Research.Helpers.checksum\ndef H1"),
+            pre + good + end + self.source + self.source,
+            pre.replace("Research.Helpers", "OMA.R_sample_R1") +
+                 good + end.replace("Research.Helpers", "OMA.R_sample_R1") + self.source,
+            pre + good + end + self.source.replace("def H2", "private def H2 : Prop := False\ndef H2"),
+            pre + good + end + self.source.replace("def H2", "theorem «H2» : True := by trivial\ndef H2"),
+            pre + good + end + self.source.replace("theorem main", "theorem main.extra"),
+        ]
+        for source in cases:
+            with self.subTest(source=source[:100]), self.assertRaises(ConfigError):
+                self.collect(self.desk(), self.pinned(source=source), target=self.key)
+            self.assertFalse(self.dest.exists())
 
     def test_nested_helper_and_unfinished_body_remain_ambiguous(self):
         for replacement in ("  theorem legacy_helper : H2 := by trivial\ntheorem main",

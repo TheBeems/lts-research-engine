@@ -28,6 +28,8 @@ Within the Quick Wins catalogue tier, prefer problems without a reduction tree b
 
 Wiki problem and frontier GETs may return a temporary 404 during discovery. Retry 404, 408, 500, 502, 503, 504 and timeouts after 4, 8 and 16 seconds, subject to the shared request interval and the original capture deadline. A Retry-After header defers the request to a later capture. Log the endpoint without query strings or headers. Never replay writes, retry invalid evidence or treat an unavailable dossier as empty. A persistent error rejects that candidate. A revision change still invalidates the capture.
 
+Pinned Lean registry declarations are extracted only from the exact registered namespace. A file may contain earlier, separately named and balanced helper namespaces with ordinary theorem/lemma declarations. Root/inter-block declarations, nested or unnamed scope endings, reserved declaration identifiers in helper blocks, aliases, syntax-changing commands, and unsupported attributes fail closed. Comment removal preserves lexical separators and line positions; the intentionally restricted lexical subset is not a general Lean parser. Wiki declaration identity, desk statement and skeleton agreement, and all existing exact-source and duplicate checks remain required by their selected route. This lexical extraction is not Lean verification.
+
 ## Alternatives
 
 An exhaustive scan can find opaque batches but needs a separate indexing service at current scale. A title-only search is cheaper and misses references included only in batch descriptions or verdict comments.

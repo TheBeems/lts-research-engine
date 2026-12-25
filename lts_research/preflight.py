@@ -17,8 +17,8 @@ BLOCK = re.compile(r"/-|-/")
 TOKEN = re.compile(r'--[^\n]*|/-|"(?s:(?:\\.|[^"\\])*)"|«[^»]*»|["«]')
 
 
-def uncomment(source):
-    """Preserve quoted markers and drop nested Lean comments before measuring."""
+def uncomment(source, *, preserve_separators=False):
+    """Drop nested comments; optionally preserve lexical boundaries and offsets."""
     pieces, pos = [], 0
     while match := TOKEN.search(source, pos):
         pieces.append(source[pos:match.start()])
@@ -32,7 +32,12 @@ def uncomment(source):
                     pos = mark.end()
                     break
             check(not depth, "Unterminated block comment.")
-        elif not value.startswith("--"):
+            if preserve_separators:
+                pieces.append(re.sub(r"[^\n]", " ", source[match.start():pos]))
+        elif value.startswith("--"):
+            if preserve_separators:
+                pieces.append(" " * len(value))
+        else:
             check(len(value) > 1, "Unterminated quoted token.")
             pieces.append(value)
     return "".join(pieces) + source[pos:]
