@@ -108,6 +108,61 @@ def get(host, path, *, attribution=None):
         raise error(f"Public evidence from {location}: {label}.") from exc
 
 
+def metadata_missing_preview(value, problem):
+    """Recognize an explicitly null metadata object from coherent rooted rows.
+
+    This is a partial, unpinned advisory identity only, never a reconstructed
+    problem object or a substitute for a pinned dossier.
+    """
+    if not isinstance(value, dict) or "problem" not in value or value["problem"] is not None:
+        return False
+    for rows, total in (("files", "totalFiles"), ("decls", "totalDecls")):
+        check(isinstance(value.get(rows), list) and type(value.get(total)) is int
+              and 0 < len(value[rows]) <= value[total]
+              and all(isinstance(row, dict) for row in value[rows]),
+              "Invalid metadata-missing Wiki dossier preview.")
+    progress = value.get("progress")
+    check(isinstance(progress, dict) and type(progress.get("closed")) is bool,
+          "Missing exact Wiki dossier closure flag.")
+    base = re.escape(problem) + r"(?:\.R[1-9][0-9]*\.H[1-9][0-9]*)*"
+    node_pattern = re.compile(base + r"(?:\.R[1-9][0-9]*)?")
+    path_pattern = re.compile(r"(statements|reductions|proofs)/(" + node_pattern.pattern + r")\.lean")
+
+    def rooted_path(path):
+        match = path_pattern.fullmatch(path) if isinstance(path, str) else None
+        check(match is not None, "Wrong metadata-missing Wiki dossier path.")
+        directory, node = match.groups()
+        check((directory == "statements" and node == problem)
+              or (directory == "reductions" and re.fullmatch(base+r"\.R[1-9][0-9]*", node))
+              or (directory == "proofs" and re.fullmatch(base, node)),
+              "Invalid metadata-missing Wiki dossier path.")
+        return directory, node
+
+    paths, ids, witness = set(), set(), False
+    for row in value["files"]:
+        path = row.get("path")
+        directory, node = rooted_path(path)
+        check(row.get("dir") == directory and row.get("node") == node and path not in paths,
+              "Incoherent metadata-missing Wiki file identity.")
+        paths.add(path)
+        witness = witness or node == problem
+    all_paths = set(paths)
+    for row in value["decls"]:
+        key, subject, path = row.get("id"), row.get("problemId"), row.get("file")
+        _, node = rooted_path(path)
+        check((type(key) is int or isinstance(key, str))
+              and bool(re.fullmatch(r"[1-9][0-9]{0,15}", str(key))) and str(key) not in ids
+              and isinstance(subject, str) and node_pattern.fullmatch(subject)
+              and (subject == node or node.startswith(subject + ".") or subject.startswith(node + ".")),
+              "Incoherent metadata-missing Wiki declaration identity.")
+        all_paths.add(path)
+        ids.add(str(key))
+        witness = witness or node == problem
+    check(len(all_paths) <= value["totalFiles"], "Incoherent metadata-missing Wiki file inventory.")
+    check(witness, "Missing exact root witness in metadata-missing Wiki dossier.")
+    return True
+
+
 class PublicEvidence:
     def __init__(self, permissions, fetch=get, wiki=None, interval=3.1, *, attempt=None):
         self.attribution = ({"X-Agent": "codex", "X-Attempt": attempt["id"], "X-Model": attempt["model"]}
@@ -235,8 +290,9 @@ class PublicEvidence:
         self.permit("wiki-http", "atlas.list", "scout")
         path = "/api/problem/" + quote(problem, safe="")
         value = self.json(WIKI, path)
-        check(isinstance(value, dict) and isinstance(value.get("problem"), dict)
-              and value["problem"].get("id") == problem, "Wrong Wiki problem.")
+        check((isinstance(value, dict) and isinstance(value.get("problem"), dict)
+               and value["problem"].get("id") == problem)
+              or (preview_only and metadata_missing_preview(value, problem)), "Wrong Wiki problem.")
         sections = (("files", "totalFiles"), ("decls", "totalDecls"))
         for rows, total in sections:
             check(isinstance(value.get(rows), list) and type(value.get(total)) is int

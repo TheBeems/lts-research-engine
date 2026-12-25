@@ -164,7 +164,7 @@ def public_marker(public, assigned=None):
 
 def advisory(public, marker, guides):
     """Fixed public IDs only; never fetch a reusable declaration or compare Wiki trees."""
-    from .public_evidence import WikiOffline, WikiDossierIncomplete
+    from .public_evidence import WikiOffline, WikiDossierIncomplete, metadata_missing_preview
     from .ledger import canonical
     root = marker.split("/")[1]
     node = ".".join(marker.split("/")[1:])
@@ -192,7 +192,9 @@ def advisory(public, marker, guides):
             return None
     dossier = read("problem", lambda: public.dossier(root, preview_only=True))
     if dossier is not None:
-        check(isinstance(dossier, dict) and dossier.get("problem", {}).get("id") == root,
+        missing_metadata = metadata_missing_preview(dossier, root)
+        metadata = dossier.get("problem") if isinstance(dossier, dict) else None
+        check(missing_metadata or (isinstance(metadata, dict) and metadata.get("id") == root),
               "Wrong advisory Wiki problem.")
         for rows, total in (("files", "totalFiles"), ("decls", "totalDecls")):
             check(isinstance(dossier.get(rows), list) and type(dossier.get(total)) is int
@@ -200,13 +202,16 @@ def advisory(public, marker, guides):
                   and all(isinstance(r, dict) for r in dossier[rows]), "Malformed Wiki advisory dossier.")
         check(all(isinstance(r.get("path"), str) for r in dossier["files"]), "Missing advisory Wiki file identity.")
         check(not any(r["path"] in exact_proofs for r in dossier["files"])
-              and not any(proof_hit(r) for r in dossier["decls"]),
+              and not any(proof_hit(r) or (missing_metadata and r.get("file") in exact_proofs)
+                          for r in dossier["decls"]),
               "Wiki advisory reports an exact target or ancestor proof path. Resolve conflict before proceeding.")
-        metadata = dossier["problem"]
-        check(not any(metadata.get(k) for k in ("solved", "settled", "disproved", "refuted", "solution"))
-              and metadata.get("status") not in ("solved", "settled", "disproved", "refuted", "proved"),
+        progress = dossier.get("progress")
+        check(not (isinstance(progress, dict) and progress.get("closed") is True)
+              and (missing_metadata or (
+                  not any(metadata.get(k) for k in ("closed", "solved", "settled", "disproved", "refuted", "solution"))
+                  and metadata.get("status") not in ("closed", "solved", "settled", "disproved", "refuted", "proved"))),
               "Wiki advisory reports a closed root. Resolve conflict before proceeding.")
-        receipts["problem"] = dict(status="complete" if len(dossier["files"]) == dossier["totalFiles"]
+        receipts["problem"] = dict(status="complete" if not missing_metadata and len(dossier["files"]) == dossier["totalFiles"]
               and len(dossier["decls"]) == dossier["totalDecls"] else "partial",
               files=len(dossier["files"]), declarations=len(dossier["decls"]))
     frontier = read("frontier", lambda: public.frontier(root))

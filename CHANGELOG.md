@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Allow an explicitly null Wiki problem metadata record only as a partial preview in private desk-only preparation when rooted file/declaration identities and the closure flag are coherent. Preserve exact proof and closure conflict gates; continue other advisory checks without treating missing metadata as an outage.
+
 - Accept the independently reviewed exact join.txt catalogue-count explanation digest only in explicit private desk-only research intake; leave default, prospective and public delivery gates unchanged.
 
 - Separate operational core, secondary offline evaluation and archival test layers with unfiltered full release discovery; make tests assert configured behavior rather than mutable defaults, and share equivalent synthetic source-reconstruction setups without dropping refusal cases.

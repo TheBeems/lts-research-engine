@@ -627,6 +627,77 @@ class ExactDeskLeaf(unittest.TestCase):
         with self.assertRaises(ConfigError):
             dot_mode.select(self.root, self.run_data, "workspace/current.json", [self.key, "extra/sample/R1/H1"], time())
 
+    def null_metadata_preview(self):
+        return dict(problem=None,
+                    files=[dict(path="statements/sample.lean", dir="statements", node="sample"),
+                           dict(path="proofs/sample.R1.H1.lean", dir="proofs", node="sample.R1.H1")],
+                    decls=[dict(id=1, problemId="sample", file="statements/sample.lean"),
+                           dict(id=2, problemId="sample", file="proofs/sample.R1.H1.lean", status="proved")],
+                    totalFiles=2, totalDecls=2, progress=dict(closed=False))
+
+    def provider_for_preview(self, preview):
+        def read(host, path):
+            self.assertEqual((host, path), (WIKI, "/api/problem/sample"))
+            return canonical(preview)
+        return PublicEvidence(self.run_data["permissions"], read, interval=0)
+
+    def test_null_metadata_dossier_remains_partial_in_explicit_private_preparation(self):
+        preview = self.null_metadata_preview()
+        provider = self.provider_for_preview(preview)
+        # Ordinary/pinned use still requires the real root metadata record.
+        with self.assertRaisesRegex(ConfigError, "Wrong Wiki problem"):
+            provider.dossier("sample")
+        self.assertEqual(provider.dossier("sample", preview_only=True), preview)
+        p = self.explicit_desk()
+        p.dossier = provider.dossier
+        result = self.checked_explicit(p, stage=False)
+        context, packet = result["publicEvidence"], result["packet"]
+        self.assertEqual(result["status"], "prepared")
+        self.assertEqual(context["wikiAdvisory"]["problem"], dict(status="partial",files=2,declarations=2))
+        self.assertFalse(context["wikiUnavailable"])
+        self.assertEqual(context["wikiAdvisory"], packet["wikiAdvisory"])
+        self.assertTrue(packet["researchOnly"])
+        self.assertEqual(packet["protocolReporting"], "review-required")
+        p.frontier.assert_called_once_with("sample")
+        self.assertEqual([c.args[0] for c in p.previous.call_args_list], ["sample", "sample.R1.H2"])
+        p.lemmas.assert_called_once_with("sample.R1.H2")
+
+    def test_null_metadata_dossier_rejects_identity_and_positive_conflicts(self):
+        from copy import deepcopy
+        preview = self.null_metadata_preview()
+        cases = [
+            ("missing problem", lambda d: d.pop("problem")),
+            ("wrong root metadata", lambda d: d.update(problem=dict(id="other"))),
+            ("missing rows", lambda d: d.update(files=[])),
+            ("unrooted path", lambda d: d["files"][0].update(path="statements/other.lean")),
+            ("mismatched file identity", lambda d: d["files"][0].update(node="sample.R1.H1")),
+            ("mismatched directory", lambda d: d["files"][0].update(dir="proofs")),
+            ("foreign declaration", lambda d: d["decls"][1].update(problemId="sample-other")),
+            ("foreign declaration path", lambda d: d["decls"][1].update(file="proofs/other.lean")),
+            ("invalid declaration ID", lambda d: d["decls"][1].update(id=0)),
+            ("impossible file inventory", lambda d: d["decls"].append(
+                dict(id=3, problemId="sample", file="reductions/sample.R2.lean"))
+             or d.update(files=d["files"][:1], totalDecls=3)),
+            ("missing root witness", lambda d: d.update(files=d["files"][1:], decls=d["decls"][1:])),
+            ("invalid closure flag", lambda d: d.update(progress=dict(closed=0))),
+            ("closed root", lambda d: d.update(progress=dict(closed=True))),
+            ("exact ancestor proof path", lambda d: d["files"].append(
+                dict(path="proofs/sample.lean", dir="proofs", node="sample")) or d.update(totalFiles=3)),
+            ("exact declared proof path", lambda d: d["decls"][1].update(file="proofs/sample.R1.H2.lean")
+             or d.update(totalFiles=3)),
+        ]
+        for label, change in cases:
+            with self.subTest(label=label):
+                response = deepcopy(preview)
+                change(response)
+                p = self.explicit_desk()
+                p.dossier = self.provider_for_preview(response).dossier
+                with self.assertRaises(ConfigError) as error:
+                    self.checked_explicit(p)
+                self.assertNotIsInstance(error.exception, WikiOffline)
+                self.assertFalse(self.dest.exists())
+                p.frontier.assert_not_called()
+
     def test_desk_only_partial_advisory_and_genuine_outage(self):
         p=self.explicit_desk()
         p.dossier.return_value.update(totalFiles=1)
