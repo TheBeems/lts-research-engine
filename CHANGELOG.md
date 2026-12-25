@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an explicit connector-only exact public source reconstruction route using bounded authenticated comparisons, complete Git tree/object hash verification, transactional bounded public anchors, and terminal refusal checks before staging. Keep the current source and duplicate gates; no automatic transport fallback.
+
 - Add an explicit, default-off Linux local Lean CLI backend with pinned public dependency installation, isolated compiler and exact LTS checker, role and host policy gates, private digest-bound receipts, resource limits and separate official CI status.
 
 - Align Lean guidance with the individual LTS contribution and official upstream checker; remove unused standalone challenge-project instructions. Add a situational section index for the arithmetic tensor geometry references and recognize the preceding exact managed guides on upgrade.

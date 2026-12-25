@@ -83,9 +83,10 @@ class Mailbox:
                 reply.unlink(missing_ok=True)
 
 
-def client(root, permissions, directory, *, use_git_cache=False):
+def client(root, permissions, directory, *, use_git_cache=False, use_compare_cache=False):
     github = PublicGitHub.for_project(permissions, root)
     github.cache_comparison_trees = use_git_cache
+    check(not (use_git_cache and use_compare_cache), "Choose one exact source route.")
     bridge = Mailbox(directory)
 
     def get(path, *, repository=UPSTREAM):
@@ -134,9 +135,11 @@ def client(root, permissions, directory, *, use_git_cache=False):
     def revision():
         nonlocal latest
         latest = live_revision()
+        if compare_source is not None: compare_source.allow_main(latest)
         return latest
 
     cache_filled = False
+    compare_source = None
 
     def tree(revision):
         nonlocal cache_filled
@@ -144,6 +147,8 @@ def client(root, permissions, directory, *, use_git_cache=False):
         revision = sha(revision)
         # Fetch only a live connector-pinned public revision and do so before
         # asking the connector for any large Git tree. No fallback after refusal.
+        if compare_source is not None:
+            return compare_source.regular(revision)
         if use_git_cache and not cache_filled and revision == latest:
             if not github.source_cache.pinned(revision):
                 github.remote(github.source_cache.sync, revision, exact=True, tree_only=True)
@@ -153,4 +158,34 @@ def client(root, permissions, directory, *, use_git_cache=False):
     github.revision = revision
 
     github.get, github._metadata, github.scoped_details, github.tree = get, meta, rest_rows, tree
+    if use_compare_cache:
+        from .connector_source import CompareSource
+        from .source_reconstruction import git_hash
+        from . import project
+        from .public_anchors import PublicAnchors
+        anchor_store = PublicAnchors(project.local(root, "workspace/connector-source-v1.sqlite"))
+        compare_source = CompareSource(github, anchor_store=anchor_store)
+        prior_authorize, prior_source = github.authorize, github.source
+        prior_read, prior_metadata, prior_files, prior_pulls = github.read, github.metadata, github.files, github.pulls
+        def checked_source(revision, path):
+            expected = compare_source.blob(revision, path)
+            check(expected, "Source absent from exact reconstructed tree.")
+            raw = prior_source(revision, path)
+            check(git_hash(b"blob", raw.encode("utf-8")) == expected, "Pinned source blob bytes differ.")
+            return raw
+        def guarded(operation):
+            return lambda *a, **kw: compare_source.guard(operation, *a, **kw)
+        github.authorize = guarded(prior_authorize)
+        github.read, github.metadata = guarded(prior_read), guarded(prior_metadata)
+        github.revision, github.scoped_details = guarded(revision), guarded(rest_rows)
+        github.files, github.pulls = guarded(prior_files), guarded(prior_pulls)
+        github._tree = compare_source._regular_map
+        github.source = guarded(checked_source)
+        # Existing separately validated closed PR-head reads are not public-main
+        # source tree reads. Keep their prior raw route, after authenticated PR
+        # identity and exact head validation; guard transport errors identically.
+        github.historical_source = guarded(prior_source)
+        github.exact_comparison = compare_source.changed
+        github.require_untainted = compare_source.require_untainted
+        github.integrity_guard = compare_source.guard
     return github

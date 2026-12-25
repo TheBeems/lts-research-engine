@@ -39,3 +39,6 @@ GitHub indexing can be delayed. Batches without an indexed mention can be missed
 ## Verification and rollback
 
 Exercise mixed discovery, path collisions, incomplete pages, changed heads, cold and warm reads, Wiki drift and the final preflight with synthetic evidence. Revert the change and restore the matching project and environment after closing active sessions. The legacy cache reader ignores the extra table.
+
+
+For an explicitly selected low-traffic connector source route and its exact public anchor retention, see [connector source cache](../connector-source-cache.md).
