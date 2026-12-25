@@ -4,13 +4,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
 import json
+import re
 import sqlite3
 import sys
 import tomllib
 import unittest
 from unittest.mock import patch
 
-from lts_research import guided, managed, onboarding as setup, project, sessions
+from lts_research import guided, managed, native, onboarding as setup, project, sessions
 from lts_research.cli import main
 from lts_research.config import MODELS, ConfigError, fingerprint
 from lts_research.delivery_cli import blob, handoff
@@ -39,8 +40,9 @@ def packet():
 
 
 def hello():
+    lead = native.research_team()["lead"]
     host = dict(models={k: list(v) for k,v in MODELS.items()}, limit=4, thread="lead",
-                model="gpt-6.3-astra", effort="high", isolated=True, cancellation=True,
+                model=lead["model"], effort=lead["reasoningEffort"], isolated=True, cancellation=True,
                 extraCreditsDisabled=True)
     return dict(authorized=True, freshThread=True, meterConnected=True, host=host, protocolChecked=True,
                 balance=80, measuredAt=time())
@@ -200,10 +202,15 @@ class Guided(unittest.TestCase):
         self.assertIsNone(data["hostEvidence"]["balance"]["remaining"])
         self.assertIsNone(data["concurrency"]["verifiedLimit"])
         self.assertFalse(data["independentReview"]["fits"])
-        self.assertEqual(len(data["workers"]), 5)
+        with Store(project.settings(self.root)) as db:
+            team = db.get("team", db.bind({})["teamId"])["settings"]
+        self.assertEqual(set(data["workers"]), {"lead", *team["specialists"]})
+        lines = out.getvalue().splitlines()
         for role, worker in data["workers"].items():
-            self.assertIn(f"{role}  {worker['model']} / {worker['reasoningEffort']}", out.getvalue())
-        self.assertIn("saved 65000, assignment 10000, effective 10000", out.getvalue())
+            self.assertTrue(any(role in line and worker["model"] in line
+                                and worker["reasoningEffort"] in line for line in lines), role)
+        for label, value in (("saved", data["policy"]["tokens"]), ("assignment", 10000), ("effective", 10000)):
+            self.assertRegex(out.getvalue(), rf"(?i)\b{label}\b[^\d\n]*{value}\b")
         self.assertIn(data["nextAction"], out.getvalue())
 
     def test_ready_probe_distinguishes_catalogue_and_balance_from_runtime(self):
@@ -289,12 +296,16 @@ class Guided(unittest.TestCase):
     def test_ready_open_session_and_matching_measured_startup(self):
         setup.install(self.root, self.opts)
         self.stream(None, [hello(), *turn()], 2)
+        with Store(project.settings(self.root)) as store:
+            workers = store.get("team", store.bind({})["teamId"])["settings"]["specialists"]
+        review, reducer = workers["proof_reviewer"], workers["reducer"]
+        other_effort = next(e for e in ("high", "max", "medium", "low") if e != review["reasoningEffort"])
         with closing(sqlite3.connect(self.root/"vault/sessions.sqlite")) as db, db:
             db.execute("CREATE TABLE starts(role TEXT,model TEXT,effort TEXT,cost INTEGER)")
             db.executemany("INSERT INTO starts VALUES(?,?,?,?)", [
-                ("proof_reviewer", "gpt-6.2-sol", "max", 19000),
-                ("proof_reviewer", "gpt-6.2-sol", "high", 30000),
-                ("reducer", "gpt-6.3-astra", "high", 15000)])
+                ("proof_reviewer", review["model"], review["reasoningEffort"], 19000),
+                ("proof_reviewer", review["model"], other_effort, 30000),
+                ("reducer", reducer["model"], reducer["reasoningEffort"], 15000)])
         with patch("subprocess.Popen", side_effect=AssertionError("unexpected probe")):
             data = self.cli("--project", self.root, "ready", "--probe", expected=2)
         self.assertEqual(data["status"], "resume-required")
@@ -304,28 +315,38 @@ class Guided(unittest.TestCase):
         self.assertEqual(data["independentReview"]["minimumRoundTokens"], 97500)
         self.assertEqual(data["workers"]["reducer"]["startup"]["effectiveTokens"], 15000)
 
-    def test_markdown_and_five_native_roles(self):
+    def test_managed_skill_and_native_roster_installation(self):
         from lts_research.skill_files import NAMES, SKILLS
         setup.install(self.root, self.opts)
         names = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
         self.assertEqual(set(NAMES), names)
         for name in names:
             path = self.root / ".agents/skills" / name / "SKILL.md"
-            self.assertTrue(path.read_text("utf8").startswith("---\nname: " + name + "\ndescription: "))
+            self.assertEqual(path.read_bytes(), (SKILLS/name/"SKILL.md").read_bytes())
+            frontmatter = path.read_text("utf8").split("---", 2)[1]
+            self.assertRegex(frontmatter, rf"(?m)^name:\s*{re.escape(name)}\s*$")
+            self.assertRegex(frontmatter, r"(?m)^description:\s*\S")
         for name in ("lts-arithmetic-tensor/agents/openai.yaml",
                      "lts-mathematical-research/references/proof-review.md"):
             self.assertEqual((self.root / ".agents/skills" / name).read_bytes(),
                              (SKILLS / name).read_bytes())
         folder = self.root / ".codex"
         lead = tomllib.loads((folder / "config.toml").read_text("utf8"))
-        self.assertEqual(lead["agents"]["max_concurrent_threads_per_session"], 4)
+        with Store(project.settings(self.root)) as db:
+            team = db.get("team", db.bind({})["teamId"])["settings"]
+        self.assertEqual(team, native.research_team())
+        self.assertEqual(lead["agents"]["max_concurrent_threads_per_session"], team["maxActiveAgents"]-1)
+        self.assertTrue(lead["agents"]["enabled"])
         roles = {"lead": lead}
         for path in (folder / "agents").glob("*.toml"):
             roles[path.stem] = tomllib.loads(path.read_text("utf8"))
-        self.assertEqual({k: (v["model"], v["model_reasoning_effort"]) for k,v in roles.items()}, {
-            "lead": ("gpt-6.3-astra", "high"), "lts_wiki_scout": ("gpt-6.2-sol", "medium"),
-            "lts_reducer": ("gpt-6.3-astra", "high"), "lts_lean_formalizer": ("gpt-6.2-sol", "high"),
-            "lts_proof_reviewer": ("gpt-6.2-sol", "max")})
+        expected = {"lead": team["lead"], **{"lts_"+role: worker for role, worker in team["specialists"].items()}}
+        self.assertEqual(set(roles), set(expected))
+        for name, worker in expected.items():
+            self.assertEqual(roles[name]["model"], worker["model"])
+            self.assertEqual(roles[name]["model_reasoning_effort"], worker["reasoningEffort"])
+            if name != "lead":
+                self.assertEqual(roles[name]["sandbox_mode"], "read-only")
         (self.root / ".agents/skills/lts-lemma-transfer/SKILL.md").write_text("edited")
         self.assertIn("setup", [x["code"] for x in self.cli("--project", self.root, "ready", expected=2)["checks"]])
         self.assertTrue(setup.upgrade(self.root, self.other, {}, False)["conflicts"])

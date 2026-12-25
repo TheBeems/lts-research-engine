@@ -28,7 +28,7 @@ case "$scope" in
         fi
         node -e "if (process.versions.node.split('.')[0] !== '24') throw Error('Use Node 24')"
         node --test
-        "$python" -B -m unittest discover -s tests
+        "$python" -B tools/test_tiers.py full
         for suite in S01 S02 S03 S04 S05 S06 S07 S08 S09 S10; do
             "$python" -B -m lts_research bench verify --suite "$suite" --offline
         done

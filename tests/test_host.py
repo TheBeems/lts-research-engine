@@ -29,7 +29,8 @@ class Host(unittest.TestCase):
     def setUp(self):
         self.team = TEMPLATES["team"]["solo"]
         self.replies = [None, {"account": {"type": "chatgpt", "email": "private"}},
-                        {"data": [{"tools": {}}]}, page("extra", cursor="next"), page("gpt-6.2-sol")]
+                        {"data": [{"tools": {}}]}, page("extra", cursor="next"),
+                        page(self.team["lead"]["model"], [self.team["lead"]["reasoningEffort"]])]
         self.calls = []
 
     def call(self, number, method, params):
@@ -38,7 +39,7 @@ class Host(unittest.TestCase):
 
     def test_scoped_pagination(self):
         result = catalogue(self.team, self.call)
-        self.assertEqual(list(result["models"]), ["gpt-6.2-sol"])
+        self.assertEqual(list(result["models"]), [self.team["lead"]["model"]])
         self.assertEqual(self.calls[-1][1]["cursor"], "next")
         self.assertNotIn("private", str(result))
         self.assertTrue(result["catalogueMatch"])
@@ -47,7 +48,8 @@ class Host(unittest.TestCase):
                          "mcpServerStatus/list", "model/list", "model/list"])
 
     def test_missing_effort_and_partial_catalogue(self):
-        self.replies[-1] = page("gpt-6.2-sol", ["low"])
+        other = next(e for e in ("low", "medium", "high", "max") if e != self.team["lead"]["reasoningEffort"])
+        self.replies[-1] = page(self.team["lead"]["model"], [other])
         self.assertEqual(catalogue(self.team, self.call)["unsupported"], ["lead"])
         self.setUp()
         self.replies[-1]["nextCursor"] = "next"
