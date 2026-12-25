@@ -330,18 +330,146 @@ class Integration(unittest.TestCase):
         routes={upstream+'git/refs/heads/main':json.dumps({'object':{'sha':self.new}}),upstream+route(self.old,self.new):json.dumps(self.comp),upstream+'git/commits/'+self.new:json.dumps(self.f.commit),raw:'added'}
         class Bridge:
             def __init__(self,*args): self.calls=[]
-            def read(self,url): self.calls.append(url); return routes[url]
-        bridge=Bridge(); gh=PublicGitHub({},source_cache=self.cache); gh.authorize=lambda:None
-        with patch('lts_research.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.dot_github.Mailbox',return_value=bridge):
+            def read(self,url):
+                from lts_research.dot_github import approved
+                if not approved(url): raise ConfigError("Unsupported Dot GitHub connector route.")
+                self.calls.append(url); return routes[url]
+        bridge=Bridge()
+        def fresh(*args):
+            gh=PublicGitHub({},source_cache=self.cache); gh.authorize=lambda:None
+            return gh
+        with patch('lts_research.dot_github.PublicGitHub.for_project',side_effect=fresh),patch('lts_research.dot_github.Mailbox',return_value=bridge):
             actual=client(self.root,{},None,use_compare_cache=True)
             self.assertEqual(actual.revision(),self.new)
             self.assertEqual(actual.tree(self.new)['nested/new.lean'],self.f.c)
             self.assertEqual(actual.source(self.new,'nested/new.lean'),'added')
-            self.assertFalse(any('/git/trees/' in url for url in bridge.calls))
-            # A mismatching raw source cannot pass simply because the URL is pinned.
-            routes[raw]='wrong'; actual._source.cache_clear()
-            self.assertRaises(ConfigError,actual.source,self.new,'nested/new.lean')
-            count=len(bridge.calls); self.assertRaises(ConfigError,actual.revision); self.assertEqual(len(bridge.calls),count)
+            self.assertEqual(bridge.calls,[upstream+'git/refs/heads/main',upstream+route(self.old,self.new),
+                                          upstream+'git/commits/'+self.new,raw])
+            # A fresh client still authenticates live main and its exact
+            # tree. The immutable warm blob needs no raw connector request.
+            bridge.calls.clear()
+            warm=client(self.root,{},None,use_compare_cache=True)
+            self.assertEqual(warm.revision(),self.new)
+            self.assertEqual(warm.tree(self.new)['nested/new.lean'],self.f.c)
+            self.assertEqual(warm.source(self.new,'nested/new.lean'),'added')
+            self.assertEqual(bridge.calls,[upstream+'git/refs/heads/main'])
+            # Historical PR-head route must not consume the persisted CAS,
+            # even for the same SHA/path.
+            self.assertEqual(warm.historical_source(self.new,'nested/new.lean'),'added')
+            self.assertEqual(bridge.calls[-1],raw)
+            # A moved main with a changed tree still requires a fresh
+            # compare and commit verification, but the unchanged blob is
+            # shared by object ID across immutable revisions.
+            f=self.f
+            nextroot=f.tree([('040000','tree',f.tree([('100644','blob',f.c,'new.lean')]),'nested'),
+                             ('100755','blob',f.a,'exec'),('120000','blob',f.symlink,'link'),
+                             ('100644','blob',f.c,'bad..lean')])
+            new,commit=signed_with_parents(f,nextroot,[self.new])
+            changes=[dict(filename='exec',status='modified',sha=f.a),
+                     dict(filename='bad..lean',status='added',sha=f.c)]
+            unknown='https://raw.githubusercontent.com/lefttosolve2/open-math-agents/'+new+'/exec'
+            routes.update({upstream+'git/refs/heads/main':json.dumps({'object':{'sha':new}}),
+                           upstream+route(self.new,new):json.dumps(compared(self.new,new,changes)),
+                           upstream+'git/commits/'+new:json.dumps(commit),unknown:'wrong'})
+            moved=client(self.root,{},None,use_compare_cache=True)
+            bridge.calls.clear()
+            self.assertEqual(moved.revision(),new)
+            self.assertEqual(moved.source(new,'nested/new.lean'),'added')
+            self.assertEqual(bridge.calls,[upstream+'git/refs/heads/main',upstream+route(self.new,new),
+                                          upstream+'git/commits/'+new])
+            # A mismatching raw source at an uncached tree object still
+            # cannot pass simply because the URL is pinned.
+            self.assertRaisesRegex(ConfigError,"Pinned source blob bytes differ",moved.source,new,'exec')
+            self.assertEqual(bridge.calls[-1],unknown)
+            count=len(bridge.calls); self.assertRaises(ConfigError,moved.revision); self.assertEqual(len(bridge.calls),count)
+            # A disallowed path cannot reuse the same cached blob merely
+            # because the exact public tree contains an alias to it.
+            bad=client(self.root,{},None,use_compare_cache=True)
+            bad.revision()
+            self.assertRaisesRegex(ConfigError,"Unsupported Dot GitHub connector route",bad.source,new,'bad..lean')
+            self.assertRaises(ConfigError,bad.require_untainted)
+
+    def test_connector_blob_cache_corruption_and_guards(self):
+        from lts_research.github_backoff import Cooldown
+        from lts_research.scope import Refresh
+        import sqlite3
+        from contextlib import closing
+        upstream='https://api.github.com/repos/lefttosolve2/open-math-agents/'
+        raw='https://raw.githubusercontent.com/lefttosolve2/open-math-agents/'+self.new+'/nested/new.lean'
+        routes={upstream+'git/refs/heads/main':json.dumps({'object':{'sha':self.new}}),upstream+route(self.old,self.new):json.dumps(self.comp),upstream+'git/commits/'+self.new:json.dumps(self.f.commit),raw:'added'}
+        calls=[]
+        class Bridge:
+            def read(self,url): calls.append(url); return routes[url]
+        permissions=dict(network=True,providers={"github-evidence":"eligible"},
+                         roles={"lead":{"operations":{"verification.read":{"primary":"github-evidence"}}}})
+        wait=self.root/"workspace/github-wait.sqlite"
+        def fresh(*args):
+            return PublicGitHub(permissions,source_cache=self.cache,cooldown=Cooldown(wait,clock=lambda:100))
+        with patch('lts_research.dot_github.PublicGitHub.for_project',side_effect=fresh),patch('lts_research.dot_github.Mailbox',return_value=Bridge()):
+            actual=client(self.root,permissions,None,use_compare_cache=True)
+            actual.revision()
+            self.assertEqual(actual.source(self.new,'nested/new.lean'),'added')
+            def new_client():
+                instance=client(self.root,permissions,None,use_compare_cache=True)
+                instance.revision()
+                return instance
+            denied=new_client(); before=len(calls)
+            permissions["network"]=False
+            self.assertRaises(ConfigError,denied.source,self.new,'nested/new.lean')
+            self.assertRaises(ConfigError,denied.require_untainted)
+            self.assertEqual(len(calls),before)
+            permissions["network"]=True
+            expired=new_client(); before=len(calls); expired.deadline=0
+            self.assertRaises(Refresh,expired.source,self.new,'nested/new.lean')
+            self.assertEqual(len(calls),before)
+            cooled=new_client(); before=len(calls)
+            with closing(sqlite3.connect(wait)) as db,db:
+                db.execute("INSERT OR REPLACE INTO wait VALUES(1,200,1)")
+            self.assertRaisesRegex(ConfigError,"cooldown active",cooled.source,self.new,'nested/new.lean')
+            self.assertRaises(ConfigError,cooled.require_untainted)
+            self.assertEqual(len(calls),before)
+            with closing(sqlite3.connect(wait)) as db,db:
+                db.execute("DELETE FROM wait")
+            corrupt=new_client(); before=len(calls)
+            with closing(sqlite3.connect(self.root/"workspace/connector-blobs-v1.sqlite")) as db,db:
+                db.execute("UPDATE blobs SET body=? WHERE oid=?",(b"wrong",self.f.c))
+            self.assertRaisesRegex(ConfigError,"Cached public source blob bytes differ",corrupt.source,self.new,'nested/new.lean')
+            self.assertRaises(ConfigError,corrupt.require_untainted)
+            self.assertEqual(len(calls),before)
+
+    def test_public_blob_store_bounded_and_concurrent(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import closing
+        import sqlite3
+        from lts_research import public_blobs
+        cache=public_blobs.PublicBlobs(self.root/"workspace/connector-blobs-v1.sqlite")
+        def put(body):
+            oid=git_hash(b"blob",body)
+            cache.remember(oid,body)
+            return oid
+        with patch.object(public_blobs,"MAX_ENTRY",4),patch.object(public_blobs,"MAX_BYTES",6),patch.object(public_blobs,"MAX_ENTRIES",2):
+            first=put(b"one")
+            # Already initialized writers contend on the same SQLite lock.
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                second,third=list(pool.map(put,[b"two",b"tri"]))
+            self.assertIsNone(cache.read(first))
+            self.assertEqual(cache.read(second),b"two")
+            self.assertEqual(cache.read(third),b"tri")
+            self.assertIsNone(cache.read(put(b"oversized")))
+            fourth=put(b"x")
+            self.assertEqual(cache.read(fourth),b"x")
+            with closing(sqlite3.connect(cache.path)) as db:
+                count,size=db.execute("SELECT count(*),sum(length(body)) FROM blobs").fetchone()
+            self.assertEqual(count,2)
+            self.assertLessEqual(size,6)
+        # Byte and count bounds are independently effective.
+        cache=public_blobs.PublicBlobs(self.root/"workspace/bytes.sqlite")
+        with patch.object(public_blobs,"MAX_ENTRY",4),patch.object(public_blobs,"MAX_BYTES",6),patch.object(public_blobs,"MAX_ENTRIES",3):
+            first=put(b"four")
+            second=put(b"five")
+            self.assertIsNone(cache.read(first))
+            self.assertEqual(cache.read(second),b"five")
+
     def test_actual_connector_client_denial_stops_other_reads(self):
         upstream='https://api.github.com/repos/lefttosolve2/open-math-agents/'
         calls=[]
