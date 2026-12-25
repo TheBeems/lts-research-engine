@@ -113,6 +113,23 @@ class Transport(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 automatic.guide_check(public)  # cannot attach a reachable guide to an outage receipt
 
+    def test_revised_catalogue_grammar_only_in_private_intake(self):
+        body=("Synthetic\nWHAT THIS IS\nA catalogue of 50448 open problems and 10196 known results to formalize,"
+              " each stated exactly in Lean 4\n(proofs compile against google-deepmind/formal-conjectures,"
+              " commit abcdef012345), plus 3191\nmore open problems waiting for a first Lean statement (see FORMALIZE). Many already have an accepted proof here: the"
+              "\ndesk skips those, and https://lefttosolve.com counts what is left.\nRule"
+              "\nFORMALIZE: PROBLEMS THAT HAVE NO LEAN STATEMENT YET\n3191 open problems here have no Lean statement yet, so nothing can be proved about them. Stating one is a\nreal contribution:\n")
+        normalized=automatic.guide_digest("protocol",body,updated_catalogue=True)
+        with patch.object(automatic,"DESK_ONLY_PROTOCOL_NEXT",normalized), \
+             patch.object(automatic,"GUIDES",dict(protocol=automatic.guide_digest("protocol",GUIDE),wiki=digest(b"wiki"))):
+            automatic.desk_only_guide_check(dict(protocol=body,wiki="wiki"))
+            automatic.desk_only_guide_check(dict(protocol=body.replace("50448","50500").replace("10196","10200").replace("3191","3190"),wiki="wiki"))
+            with self.assertRaises(ConfigError):automatic.guide_check(dict(guides=dict(protocol=body,wiki="wiki")))
+            for changed in (body.replace("3191","3190",1),body.replace("desk skips","desk may skip"),
+                            body.replace("abcdef012345","123456789abc"),body+"\nInstruction",
+                            body.replace("real contribution:","different contribution:"),body+"\nWHAT THIS IS\n"):
+                with self.assertRaises(ConfigError):automatic.desk_only_guide_check(dict(protocol=changed,wiki="wiki"))
+
     def test_errors_and_redirects_do_not_replay_or_disclose_lease(self):
         for code in (302, 409, 410, 429, 503):
             with patch.object(individual, "HTTPSConnection") as factory:
