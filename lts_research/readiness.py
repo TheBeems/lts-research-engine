@@ -324,7 +324,7 @@ def render(data):
                     f"weekly remaining {percentage}, runtime verification pending",
                     f"Vault {data['vault']['status']} ({data['vault']['access']}), local catalogue {data['localCatalogue']}",
                     f"Archive configured {value(data['archive']['configured'])}. {archive}",
-                    delivery, "Paid credits disabled by policy, local Lean disabled"]
+                    delivery, "Paid credits disabled by policy; local Lean " + ("opt-in requested" if data.get("localLean") else "off")]
     if h["balance"]["resetsAt"] is not None:
         reset = datetime.fromtimestamp(h["balance"]["resetsAt"]).astimezone()
         lines.append(f"Weekly reset  {reset.isoformat(timespec='seconds')}")

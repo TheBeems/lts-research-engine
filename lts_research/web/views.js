@@ -27,7 +27,7 @@ function setup(boot) {
   const [profile,team]=runNames(boot), s=boot.selected;
   return card('Run settings',slab(stat('Profile',profile)+stat('Team',team)+stat('Mode',label(s.researchMode))+
     stat('Strategy',label(s.searchStrategy))+stat('Agent limit',s.team.effectiveLimit)+
-    stat('Local Lean',s.permissions.localLean.enabled?'Blocked':'Off')),button('research','Edit','','link'));
+    stat('Local Lean',s.permissions.localLean.enabled?'Setup required':'Off')),button('research','Edit','','link'));
 }
 function diagram(info) {
   // Use only known ancestry, never infer an implication from distance.
@@ -77,7 +77,7 @@ function researchForm(boot) {
 }
 function runPreview(s) {
   const gaps=s.missingInputs.length?'Missing '+s.missingInputs.join(', '):s.team.effectiveLimit+' available slots for simulation';
-  return `<span class="grow">${esc(gaps)}<small>History · ${esc(label(s.permissions.storage))} / Local Lean · ${s.permissions.localLean.enabled?'Blocked':'Off'}</small></span>
+  return `<span class="grow">${esc(gaps)}<small>History · ${esc(label(s.permissions.storage))} / Local Lean · ${s.permissions.localLean.enabled?'Setup required':'Off'}</small></span>
     ${badge(s.team.workers.proof_reviewer?.moduleRole==='reviewer'&&s.team.workers.proof_reviewer.status==='eligible'?'Review simulated':'Review pending')}`;
 }
 function details(item,budget) {

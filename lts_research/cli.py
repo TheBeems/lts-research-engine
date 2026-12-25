@@ -55,6 +55,8 @@ def parser():
     archive_cli.commands(groups)
     from . import research_cli
     research_cli.commands(groups)
+    from . import local_lean
+    local_lean.commands(groups)
     from . import verification_cli
     verification_cli.commands(groups)
     from . import delivery_cli
@@ -209,6 +211,11 @@ def main(argv=None):
         if args.project is not None:
             args.config_dir = project.settings(args.project)
             args.project = args.project.resolve()
+        if args.group == "lean":
+            from .local_lean import execute
+            output = execute(args)
+            print(json.dumps(output, ensure_ascii=False))
+            return 2 if output.get("passed") is False else 0
         if args.group == "screen":
             from .screen import execute
             output = execute(args)

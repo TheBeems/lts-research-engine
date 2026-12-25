@@ -221,7 +221,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
     result = dict(subject=subject, target=target, project=str(root), profile=profile["name"], team=team["name"],
                 limit=run["team"]["effectiveLimit"], lead=team["lead"], mode=run["researchMode"],
                 strategy=run["searchStrategy"], learning=access["learning"], history=info["history"],
-                policy=prefs, localLean=False, paidCredits=False, publicAuthorized=False,
+                policy=prefs, localLean=access["localLean"]["enabled"], paidCredits=False, publicAuthorized=False,
                 privateAutoPR=bool(cfg and cfg["autoPR"]), providerStatus="unprobed",
                 delegation=dict(startupFloor=hold, review500Fits=fits, hostVerified=False, sharedBudget=auto),
                 closeout=dict(held=0 if not active else sessions.report(state)["held"], session=state["id"] if active else None),

@@ -6,6 +6,6 @@ The current chat leads and spawns native Codex specialists. Show progress and de
 Only the official desk assigns problems. No background engine, custom shortlist or automatic fallback.
 Use the verified tools in INSTALLATION.md. Keep research, evidence and handoffs in English.
 Keep drafts, failed attempts, private reports and credentials private. Only the lead may deliver
-explicitly authorized independently reviewed work. Never run local Lean or fork Actions.
+explicitly authorized independently reviewed work. Local Lean defaults to off. Use only the explicitly configured isolated CLI in a permitted private project; never use personal fork Actions.
 Use [.agents/skills/lts-install/SKILL.md](.agents/skills/lts-install/SKILL.md) for installation only.
 Develop the engine in its source checkout following DEVELOPER.md.

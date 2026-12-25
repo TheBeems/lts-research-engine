@@ -84,7 +84,7 @@ def overview(root, db):
                 learning=run["permissions"]["learning"], independentReview="required for submission",
                 policy=policy, periodic=periodic, confirmed=confirmation, delivery=confirmation or "research-only",
                 statementApproval=statement_approval(root, run, trial),
-                vault=journey.vault(root), paidCredits=False, localLean=False,
+                vault=journey.vault(root), paidCredits=False, localLean=run["permissions"]["localLean"]["enabled"],
                 choices=dict(profiles=db.listing("profile"), teams=db.listing("team"),
                              modes=MODES, strategies=STRATEGIES, delivery=MODES_SUBMISSION,
                              subjects=["math", "physics", "biology"]),
@@ -102,7 +102,7 @@ def render(data):
              f"Learning {data['learning']} / Vault {data['vault']['choice']}",
              ("Periodic checks before and after each turn. The reserve may be crossed during a turn."
               if data["periodic"] else "Hard host controls require a token cap. Periodic Codex checks make it optional."),
-             "Independent review required for submission. Paid extra credits and local Lean disabled.",
+             "Independent review required for submission. Paid extra credits disabled. Local Lean: " + ("opt-in requested; check local setup" if data["localLean"] else "off") + ".",
              "Research only keeps work private. Autonomous permits eligible original individual mathematics PRs.",
              "Periodic Autonomous includes Wiki attempts, desk leases and public fork branches.",
              "Unassigned periodic rounds compare proof work and first statements within the approved scope.",

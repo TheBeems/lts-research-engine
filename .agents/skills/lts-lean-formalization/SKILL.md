@@ -5,7 +5,7 @@ description: Formalize a named live obligation in Lean with narrow imports, one 
 
 # Lean Formalization
 
-Follow the LTS project guide. Only the official upstream LTS checker may execute Lean. Do not run Lean, Lake or fork Actions locally or remotely outside that checker.
+Follow the LTS project guide. Only official upstream LTS Actions establishes an official verdict. By default do not execute Lean locally. An explicitly enabled, host-permitted isolated CLI may supply local compiler diagnostics or the exact LTS checker result; never invoke raw Lean, Lake, Elan or personal fork Actions. A read-only specialist requests the lead to run the checker.
 
 ## Choose a target
 
@@ -49,8 +49,7 @@ Do not add project-local axioms, `admit`, `native_decide`, bodyless constants,
 opaque proof shortcuts, or `sorry`. The only exception is the exact
 first-statement route described in [LTS delivery](../lts-submit/SKILL.md),
 not a proof or reduction. Keep exploratory commands and tactic suggestions
-out of the submitted file. Use static inspection and pinned public source;
-do not execute Lean for a diagnostic or probe.
+out of the submitted file. Use static inspection and pinned public source. If the separate CLI is ready, the lead may run `lean compile` or `lean check` at the exact source revision and candidate path, then revise against the diagnostics.
 
 For aliases carrying order or other typeclass instances, inspect elaborated
 parameters and prove the intended direction. A type ascription can leave a
@@ -61,7 +60,7 @@ for stale literals. Recheck the consumer with the actual dependency objects.
 ## Verify the change
 
 1. Inspect changed source for placeholders, discovery commands and hidden assumptions.
-2. Obtain the official upstream check for the exact proof and its consumer.
+2. If enabled, obtain the local checker receipt for the exact digest and current source, repair any compiler or lint failure, and require a fresh receipt for every edit. Obtain official upstream evidence after submission.
 3. Check available upstream axiom evidence and record any unverified assumptions.
 4. Check both versions of the diff and any new source files. For example,
    from the project root in a shell that supports single quotes, run the
@@ -84,7 +83,7 @@ assume the very estimate it claims to establish.
 
 If the official check times out, distinguish resource failure from a
 rejected proof. Inspect the exact public logs and changed source; do not
-rerun the checker yourself or submit a probe. For a current, exact rejection,
+rerun official CI or submit a probe. An authorized local repair check is separate. For a current, exact rejection,
 review a focused repair and use the existing individual PR route. If output
 is incomplete, preserve uncertainty. Credit a proof only for the checked
 implication it establishes.

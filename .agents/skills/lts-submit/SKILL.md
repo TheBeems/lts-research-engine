@@ -24,9 +24,10 @@ Use only the independent decision on the exact bytes. Require archiveVerified, m
 revision and SHA-256 and verified private main. A missing or stale receipt stops delivery.
 Do this again for every change. Only after the private check, refresh public evidence,
 permissions and the lease. A private merge cannot authorize public delivery.
-Record the public PR URL, head SHA and approved digest in report.work.review. Recheck any edits. No local Lean, personal fork Actions or
-changes to official checks. The official oma.sh submit can run a local checker. Where that conflicts
-with policy, use the already authorized individual upstream GitHub PR path with official remote checks.
+Record the public PR URL, head SHA and approved digest in report.work.review. Recheck any edits. No personal fork Actions or changes to official checks. Where the current protocol requires a local
+check, use the explicit opt-in isolated CLI (`lean check`) against the exact current upstream revision and
+reviewed candidate path. If off, denied, unavailable or failed, stop delivery when required by the protocol.
+A local pass is not official CI acceptance. Never bypass a current local-check prerequisite.
 Use only the reviewed file from clean upstream main, verify the fork's workflow policy, check for
 existing PRs and record the exact remote head and PR. No batch, unrelated edits, public Vault text or
 credential material. Follow the current attribution and registration protocol. If unavailable, keep

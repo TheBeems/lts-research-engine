@@ -25,7 +25,7 @@ Build a local research assistant that helps people reach independently verified 
 - Keep saved module profiles, research effort and search strategy independent. Installation grants no permission. A disabled integration must incur zero starts, credential reads, network calls and tool-schema tokens.
 - Keep the core usable offline. Prefer local retrieval, deduplicate identical reads, invalidate caches by source revision and scope, and load guidance on demand. Send compact results and references first. Retrieve complete evidence before drawing conclusions.
 - Keep private Vault data, credentials, personal settings and real agent traces out of Git, CI and fixtures. Use synthetic data. Avoid paid credits. Never start a live research round, claim, sign, publish or submit LTS work as a development test.
-- Local Lean is off by default. This workspace allows static editing and simulated adapters only. Never invoke Lean, Lake, Elan, setup scripts or equivalent services here. Only exact official upstream evidence establishes an LTS verdict.
+- Local Lean is off by default. Engine tests stay offline with synthetic adapters; do not install or run Lean in this source checkout. A separate explicitly enabled, isolated private project can run the CLI backend. Only exact official upstream evidence establishes an LTS verdict.
 
 ## Scientific integrity
 

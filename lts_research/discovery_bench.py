@@ -15,10 +15,10 @@ from .store import Store
 from .trials import Payloads, gated, samples
 
 LIMITS = {"page": (25, 100), "team": (100, 100)}
-AUDIT = dict(sha256="1f8c5fad2e6c87b360e74df0b7c32e98f3ae62b045e514d8ad27269d348273ca",
+AUDIT = dict(sha256="c8f030f4792478291579f09d0f11c278f9ffedb4b915dfa4662de85f2befc411",
              tokens=dict(raw=1254, delivered=404, duplicate=205, wiki_scout=393,
                          wiki_scout_schemas=188, reducer=397, reducer_schemas=190,
-                         search_engineer=398, search_engineer_schemas=190, lean_formalizer=402,
+                         search_engineer=398, search_engineer_schemas=190, lean_formalizer=424,
                          lean_formalizer_schemas=77, proof_reviewer=409, proof_reviewer_schemas=77,
                          strategist=395, strategist_schemas=190, ci_reader=405))
 
