@@ -65,6 +65,7 @@ def _investigation_context(public):
     return dict(problem=bounded(public["problem"]), previousAttempts=attempts, lemmas=lemmas,
                 submission=public.get("submission"), coordination=bounded(public.get("coordination", {}), REVIEW_BYTES),
                 wikiUnavailable=public.get("wikiUnavailable", False),
+                **({"wikiOmitted": True} if public.get("wikiOmitted") is True else {}),
                 lemmaSearchHasMore=public["lemmaSearchHasMore"])
 
 
@@ -545,7 +546,10 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             hold = None
             if periodic and deliver:
                 try:
-                    public = dict(public, submission=deliver.begin(sid, graph.open(key), public, lambda: guard(stop)))
+                    from .desk_only_mode import packet_marker
+                    marker = packet_marker(packet, key)
+                    public = dict(public, submission=deliver.begin(sid, graph.open(key), public, lambda: guard(stop),
+                                  **({"desk_only": marker} if marker else {})))
                 except DeliveryHold as exc:
                     hold = str(exc)
                     emit(dict(delivery=dict(submitted=False, reason=hold)))
@@ -560,7 +564,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                 context["scout"] = specialist("wiki_scout",
                     "Compare prior attempts, reusable lemmas and desk work. Identify missing credit and sources.",
                     dict(historyExcerpt=excerpt(context["previousAttempts"]), lemmaExcerpt=excerpt(context["lemmas"]),
-                         deskExcerpt=excerpt(context["coordination"]), wikiUnavailable=context["wikiUnavailable"]))
+                         deskExcerpt=excerpt(context["coordination"]), wikiUnavailable=context["wikiUnavailable"],
+                         **({"wikiOmitted": True} if context.get("wikiOmitted") else {})))
             dependency = None if attempt else investigate_dependency(decision, report["firstTest"]["unresolved"])
             if attempt:
                 context["unverifiedDraft"] = attempt["finding"][:12000]

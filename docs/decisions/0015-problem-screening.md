@@ -30,6 +30,14 @@ Wiki problem and frontier GETs may return a temporary 404 during discovery. Retr
 
 Pinned Lean registry declarations are extracted only from the exact registered namespace. A file may contain earlier, separately named and balanced helper namespaces with ordinary theorem/lemma declarations. Root/inter-block declarations, nested or unnamed scope endings, reserved declaration identifiers in helper blocks, aliases, syntax-changing commands, and unsupported attributes fail closed. Comment removal preserves lexical separators and line positions; the intentionally restricted lexical subset is not a general Lean parser. Wiki declaration identity, desk statement and skeleton agreement, and all existing exact-source and duplicate checks remain required by their selected route. This lexical extraction is not Lean verification.
 
+## Explicit desk-only leaf preparation
+
+The operator may choose intentional Wiki omission in a new mathematics capture using `prepare --target extra/EXACT-ID/R1/H2 --desk-only` (canonical path, including all reduction/hypothesis pairs). The default still collects Wiki evidence and does not switch modes after transport, integrity, or guide failure. Root, discovery, statement, queue, Wiki-reuse and other-subject requests are refused before public reads. The reviewed `join.txt` is mandatory; an unreviewed guide blocks staging.
+
+For an extra leaf the exact current Git tree, every root statement/reduction blob, relevant registered import closure, complete parent chain, live desk declaration/skeleton/statement, open ancestry, target and ancestor desk boards/STOP evidence, exact path inventory and duplicate gates remain mandatory. Current main must still equal the pinned revision before staging. The deliberate absence of Wiki failures, frontier, or lemma context is labeled `wikiOmitted` with unknown coverage, never zero results or a service outage. A catalogue exact-lineage fallback stays research-only and cannot become a submission through this option.
+
+The screened packet records the exact `deskOnly` target and verified root/ancestor boards. Local selection and any eligible delivery must preserve that exact marker; a fresh desk-only recheck is allowed only for the same explicitly selected mode. A manual delivery evidence document must supply the same `deskOnly` target separately from its `screen` packet. This does not grant public authority or convert Dot-private work to public delivery: current main, independent review, existing approval, complete prior-work attribution, private archive where configured, lease/STOP, exact one-file preflight, official checker and delivery gates remain in force. No Wiki attempt is invented.
+
 ## Alternatives
 
 An exhaustive scan can find opaque batches but needs a separate indexing service at current scale. A title-only search is cheaper and misses references included only in batch descriptions or verdict comments.

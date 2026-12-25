@@ -101,6 +101,23 @@ class Recovery(unittest.TestCase):
                 execute(Namespace(project=self.root, action="resume", config_dir=self.root, key=self.job["key"]))
             api.assert_not_called()
 
+    def test_manual_desk_only_requires_matching_marker_and_public_permission(self):
+        from lts_research.delivery_cli import handoff
+        key="extra/sample/R1/H2"
+        packet=dict(deskOnly=key,inventories={key:{}},desk={key:{}})
+        evidence=dict(revision="a"*40,observedAt=100,leaseUntil=200,target=key,
+                      review={},screen=packet,deskClear=True,workflowSafe=True,
+                      protocolCurrent=True,authorized=True,stop=False)
+        for mismatch in (evidence,evidence | {"deskOnly":"extra/other/R1/H2"},
+                         evidence | {"deskOnly":key,"screen":dict(packet,researchOnly=True)},
+                         evidence | {"deskOnly":key,"screen":{"inventories":{key:{}},"desk":{key:{}}}}):
+            with patch("lts_research.onboarding.policy",return_value={"publicSubmission":True}), \
+                 self.assertRaises(ConfigError):
+                handoff(self.root,self.spec,mismatch,lambda *_:self.fail("Unexpected external read"),clock=lambda:100)
+        with patch("lts_research.onboarding.policy",return_value={"publicSubmission":False}), \
+             self.assertRaisesRegex(ConfigError,"Public submission disabled"):
+            handoff(self.root,self.spec,evidence | {"deskOnly":key},lambda *_:self.fail("Unexpected external read"),clock=lambda:100)
+
     def test_change_during_read_is_not_a_confirmed_delivery(self):
         def changed(repo, path):
             result = self.get(repo, path)

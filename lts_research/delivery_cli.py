@@ -149,8 +149,14 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
     expected = blob(root, spec)
     fields(evidence, ("revision", "observedAt", "leaseUntil", "target", "review", "screen",
                       "deskClear", "workflowSafe", "protocolCurrent", "authorized", "stop"),
-           ("archive", "reductionInventory"))
+           ("archive", "reductionInventory", "deskOnly"))
     check(not evidence["screen"].get("researchOnly"), "Exact catalogue fallback is private research only. Refresh full evidence before publishing.")
+    from .desk_only_mode import packet_marker
+    selected = packet_marker(evidence["screen"], evidence["target"])
+    check(("deskOnly" in evidence) == (selected is not None)
+          and evidence.get("deskOnly") == selected,
+          "Explicitly preserve the screened desk-only target in delivery evidence.")
+
     now = clock()
     check(0 <= now-evidence["observedAt"] <= 300 and now < evidence["leaseUntil"]
           and evidence["stop"] is False and all(evidence[k] is True for k in
@@ -211,7 +217,7 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
     current = sha(get(UPSTREAM, "git/ref/heads/main")["object"]["sha"])
     if verify_main:
         verify_main(current)
-    check((verify_main or current == revision)
+    check((current == revision if selected else verify_main or current == revision)
           and policy(root)["publicSubmission"] and blob(root, spec) == expected
           and clock() < evidence["leaseUntil"] and clock()-evidence["observedAt"] <= 300,
           "Delivery state changed. Repeat preflight.")

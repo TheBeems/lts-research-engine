@@ -195,8 +195,13 @@ class PublicEvidence:
     def json(self, host, path, **params):
         return parse(self.request(host, path + ("?" + urlencode(params) if params else "")))
 
-    def guides(self, subject):
+    def guides(self, subject, *, desk_only=False):
+        check(type(desk_only) is bool and (not desk_only or subject == "math"),
+              "Desk-only guides require explicit mathematics.")
         result = {"protocol": self.request(DESK, "/join.txt").decode("utf-8")}
+        if desk_only:
+            text(result["protocol"])
+            return result
         try:
             result["wiki"] = self.request(WIKI, "/agents.txt").decode("utf-8")
         except WikiOffline:

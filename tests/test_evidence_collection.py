@@ -564,6 +564,138 @@ class ExactDeskLeaf(unittest.TestCase):
         self.assertIn("extra/sample/R1/H1", result["obligations"])
         self.assertFalse(self.dest.exists())
 
+    def explicit_desk(self, *, root_override=None, board_override=None, guide=None, **step):
+        from tests.test_automatic import GUIDE
+        public = self.desk(**step)
+        live_leaf = public.problem
+        def problem(node):
+            if node == "sample":
+                return dict(id=node, proofFile="proofs/sample.lean", kind="open", solution=None,
+                            stepsTotal=1, steps=[{"id": "sample.R1.H2"}], liveAgents=0) | (root_override or {})
+            self.assertEqual(node, "sample.R1.H2")
+            return live_leaf(node)
+        public.problem = unittest.mock.Mock(side_effect=problem)
+        public.board = unittest.mock.Mock(side_effect=lambda node, rev:
+            dict(revision=rev, complete=True, matches=[], notes=[], board=None) |
+            ((board_override or {}).get(node, {})))
+        public.guides = unittest.mock.Mock(return_value={"protocol": GUIDE if guide is None else guide})
+        for name in ("revision", "atlas", "dossier", "frontier", "previous", "lemmas", "declaration"):
+            setattr(public, name, unittest.mock.Mock(side_effect=AssertionError("Unexpected Wiki read: "+name)))
+        return public
+
+    def checked_explicit(self, public=None, github=None, **options):
+        from lts_research import automatic
+        from tests.test_automatic import GUIDE
+        with patch.object(automatic, "GUIDES", dict(protocol=automatic.guide_digest("protocol", GUIDE), wiki="unused")):
+            return self.collect(public or self.explicit_desk(), github or self.pinned(),
+                                target=self.key, desk_only=True, **options)
+
+    def test_explicit_desk_only_never_reads_wiki_and_binds_exact_packet(self):
+        from lts_research import dot_mode
+        from time import time
+        public = self.explicit_desk()
+        result = self.checked_explicit(public, stage=False)
+        self.assertEqual(result["status"], "prepared")
+        context, packet = result["publicEvidence"], result["packet"]
+        self.assertEqual((packet["deskOnly"], context["deskOnly"], context["wikiOmitted"]), (self.key,self.key,True))
+        self.assertIsNone(context["wiki"])
+        self.assertNotIn("wikiUnavailable", context)
+        self.assertNotIn("wikiGuideOffline", context)
+        self.assertEqual(context["lemmaCoverage"], "not-requested")
+        self.assertIsNone(context["lemmaSearchHasMore"])
+        self.assertIsNone(result["public"]["lemmaCount"])
+        self.assertEqual(context["declarationBinding"]["scope"], "complete-extra-lineage")
+        self.assertEqual(set(context["declarationBinding"]["dependencies"]), {"statements/sample.lean",self.reduction})
+        public.guides.assert_called_once_with("math", desk_only=True)
+        for method in ("revision","atlas","dossier","frontier","previous","lemmas","declaration"):
+            getattr(public, method).assert_not_called()
+        self.assertIsNotNone(managed.choose(self.root, self.run_data, self.key, packet)[0])
+        with self.assertRaises(ConfigError):
+            managed.choose(self.root, self.run_data, None, packet)
+        self.dest.write_bytes(canonical(packet))
+        self.assertEqual(dot_mode.select(self.root, self.run_data, "workspace/current.json", [self.key], time())["target"],self.key)
+        with self.assertRaises(ConfigError):
+            dot_mode.select(self.root, self.run_data, "workspace/current.json", [self.key, "extra/sample/R1/H1"], time())
+
+    def test_desk_only_packet_cannot_drop_or_falsify_ancestor_board(self):
+        import copy
+        packet=self.checked_explicit(stage=False)["packet"]
+        for change in (lambda d:d.pop("rootBoard"),lambda d:d.pop("rootNotes"),
+                       lambda d:d.pop("ancestorBoards"),
+                       lambda d:d["rootBoard"].update(revision=FC),
+                       lambda d:d["rootBoard"].update(complete=False),
+                       lambda d:d["rootBoard"].update(matches=[{"note":"STOP"}]),
+                       lambda d:d["ancestorBoards"].update({"other":{}})):
+            altered=copy.deepcopy(packet);change(altered["desk"][self.key])
+            with self.assertRaises(ConfigError):
+                managed.choose(self.root,self.run_data,self.key,altered)
+
+    def test_explicit_desk_only_prevalidates_before_any_provider(self):
+        for target,options in [(None,{}),("sample.R1.H2",{}),("extra/sample",{}),
+                               ("extra/sample/R1",{}),("extra/sample/R1/H5",{}),
+                               ("statements/sample",{}),(self.key,{"origin":"wiki-reuse"}),
+                               (self.key,{"subject":"physics"}),(self.key,{"mixed":True}),
+                               (self.key,{"agent_first":True})]:
+            p=self.explicit_desk();g=self.pinned();g.revision=unittest.mock.Mock(side_effect=AssertionError("Unexpected connector read"))
+            with self.subTest(target=target,options=options),self.assertRaises(ConfigError):
+                self.collect(p,g,target=target,desk_only=True,**options)
+            p.guides.assert_not_called();g.revision.assert_not_called();self.assertFalse(self.dest.exists())
+        from lts_research import collector
+        opts=parser().parse_args(["--project",str(self.root),"prepare","--target","extra/sample","--desk-only",
+                                  "--github-connector","workspace/github-connector-abcdefgh"])
+        with patch("lts_research.dot_github.client",side_effect=AssertionError("Unexpected mailbox creation")),self.assertRaises(ConfigError):
+            collector.execute(opts)
+
+    def test_explicit_desk_only_local_stop_prevents_provider_reads(self):
+        (self.root/".lts/STOP").touch()
+        public=self.explicit_desk()
+        with self.assertRaisesRegex(ConfigError,"STOP"):
+            self.checked_explicit(public)
+        public.guides.assert_not_called()
+        self.assertFalse(self.dest.exists())
+
+    def test_explicit_desk_only_does_not_stage_changed_guides_or_stale_source(self):
+        p=self.explicit_desk(guide="unreviewed changed protocol")
+        g=self.pinned();g.revision=unittest.mock.Mock(side_effect=AssertionError("Unexpected source read"))
+        with self.assertRaises(ConfigError):
+            self.checked_explicit(p,g)
+        g.revision.assert_not_called();self.assertFalse(self.dest.exists())
+        stale=self.pinned();stale.revision=unittest.mock.Mock(side_effect=[MAIN,FC])
+        with self.assertRaises(ConfigError):
+            self.checked_explicit(github=stale)
+        self.assertFalse(self.dest.exists())
+        with self.assertRaises(ConfigError):
+            self.checked_explicit(github=self.pinned(corrupt=True))
+        self.assertFalse(self.dest.exists())
+
+    def test_explicit_desk_only_keeps_claim_stop_and_duplicate_gates(self):
+        for public,github in [(self.explicit_desk(solved=True),self.pinned()),
+                              (self.explicit_desk(liveAgents=1),self.pinned()),
+                              (self.explicit_desk(),self.pinned(proved=True))]:
+            with self.subTest(public=public,github=github):
+                result=self.checked_explicit(public,github,stage=False)
+                self.assertEqual(result["status"],"blocked")
+        for override in ({"solution":{"proof":"closed"}},{"proofFile":"proofs/wrong.lean"},{"claimed":True},{"liveAgents":None},{"liveAgents":1}):
+            with self.subTest(override=override), self.assertRaises(ConfigError):
+                self.checked_explicit(self.explicit_desk(root_override=override))
+            self.assertFalse(self.dest.exists())
+        p=self.explicit_desk(board_override={"sample":{"matches":[{"id":1,"note":"STOP"}]}})
+        self.assertEqual(self.checked_explicit(p,stage=False)["status"],"blocked")
+        p=self.explicit_desk(board_override={"sample.R1.H2":{"complete":False}})
+        with self.assertRaises(ConfigError):
+            self.checked_explicit(p)
+        self.assertFalse(self.dest.exists())
+
+    def test_desk_only_guides_omit_wiki_at_provider_boundary(self):
+        calls=[]
+        def read(host,path):
+            calls.append((host,path))
+            self.assertEqual((host,path),(DESK,"/join.txt"))
+            return b"protocol"
+        public=PublicEvidence(self.run_data["permissions"],read,interval=0)
+        self.assertEqual(public.guides("math",desk_only=True),{"protocol":"protocol"})
+        self.assertEqual(calls,[(DESK,"/join.txt")])
+
     def test_mismatch_never_stages(self):
         for field, bad in [("parent", "other"), ("reduction", "sample.R2"),
                            ("module", "Other"), ("proofFile", "proofs/other.lean"),
@@ -796,6 +928,20 @@ class ExactCatalogueLeaf(unittest.TestCase):
             self.assertEqual(dot_mode.select(self.root, self.run_data, "workspace/current.json",
                                              [self.key], time())["target"], self.key)
 
+
+    def test_explicit_desk_only_catalogue_stays_private_and_omits_wiki(self):
+        from lts_research import automatic
+        from tests.test_automatic import GUIDE
+        public=self.desk()
+        public.guides=unittest.mock.Mock(return_value={"protocol":GUIDE})
+        for name in ("revision","atlas","dossier","frontier","previous","lemmas","declaration"):
+            setattr(public,name,unittest.mock.Mock(side_effect=AssertionError("Unexpected Wiki read")))
+        with patch.object(automatic,"GUIDES",dict(protocol=automatic.guide_digest("protocol",GUIDE),wiki="unused")):
+            result=self.collect(public,self.pinned(),target=self.key,stage=False,desk_only=True)
+        self.assertEqual(result["status"],"prepared",result)
+        self.assertTrue(result["packet"]["researchOnly"])
+        self.assertEqual(result["packet"]["deskOnly"],self.key)
+        self.assertTrue(result["publicEvidence"]["wikiOmitted"])
 
     def test_catalogue_and_reduction_blob_integrity_and_leaf(self):
         for options in (dict(corruption="data/catalog.json"),

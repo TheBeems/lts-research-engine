@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from time import time
 
-from . import scope, intake, managed, onboarding, project, screen, statements
+from . import scope, intake, managed, onboarding, project, screen, statements, desk_only_mode
 from .collection_targets import catalogue, desk_bound_catalogue, desk_bound_extra, exact_extra_catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
 from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
@@ -37,6 +37,7 @@ class _Capture:
     guides: dict
     wiki: tuple
     changed: set
+    desk_only: bool = False
 
     def check_root(self, root):
         for path in self.changed:
@@ -51,10 +52,12 @@ class _Capture:
     def confirm(self, result):
         self.require_current()
         current = self.github.revision()
+        if self.desk_only and current != self.revision:
+            raise scope.Refresh("Exact pinned main changed during desk-only capture.")
         if current != self.revision and not hasattr(self.github, "problem_changes"):
             raise scope.Refresh("Public evidence changed during capture.")
         options = result.get("options", {"selected": result})
-        needs_wiki = any(item["status"] == "prepared" and not item["publicEvidence"].get("researchOnly")
+        needs_wiki = not self.desk_only and any(item["status"] == "prepared" and not item["publicEvidence"].get("researchOnly")
                          for item in options.values())
         try:
             wiki = self.public.revision() if self.wiki and needs_wiki else None
@@ -77,10 +80,15 @@ class _Capture:
                 item.pop("packet")
                 item.pop("publicEvidence")
                 continue
-            if not wiki or context.get("researchOnly"):
-                context["wikiUnavailable"] = True
-            if "wiki" not in self.guides and isinstance(self.public, PublicEvidence):
-                context["wikiGuideOffline"] = True
+            if self.desk_only:
+                check(desk_only_mode.public_marker(context, key) == key
+                      and desk_only_mode.packet_marker(item["packet"], key) == key,
+                      "Desk-only evidence mode changed.")
+            else:
+                if not wiki or context.get("researchOnly"):
+                    context["wikiUnavailable"] = True
+                if "wiki" not in self.guides and isinstance(self.public, PublicEvidence):
+                    context["wikiGuideOffline"] = True
             context["observedMain"] = current
             desk = item["packet"]["desk"][key]
             inventory = item["packet"]["inventories"][key]
@@ -88,16 +96,23 @@ class _Capture:
             context["coordination"] = dict(notes=desk.get("notes", []), rootNotes=desk.get("rootNotes", []),
                                            board=desk.get("board"), active=context["problem"].get("liveAgents", 0),
                                            history=matches)
+            if self.desk_only:
+                context["coordination"]["rootBoard"] = desk["rootBoard"]
+                context["coordination"]["ancestorBoards"] = desk["ancestorBoards"]
             if matches:
                 try:
                     guard = getattr(self.github, "integrity_guard", None)
                     context["coordination"]["priorWork"] = (guard(prior_work, self.github, inventory["path"], matches)
                         if guard is not None else prior_work(self.github, inventory["path"], matches))
                 except UNAVAILABLE:
+                    if self.desk_only:
+                        raise
                     context["coordination"]["priorWork"] = None
         self.require_current()
         getattr(self.github, "require_untainted", lambda: None)()
         return _options(**options) if "options" in result else result
+
+
 
 
 def _without_wiki():
@@ -177,10 +192,14 @@ def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, 
 
 
 def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original",
-            exclude=(), mixed=False, discovery_seconds=FRESH, agent_first=False):
+            exclude=(), mixed=False, discovery_seconds=FRESH, agent_first=False, desk_only=False):
     """Build a pinned packet. For an open managed session pass stage=False."""
     check(subject in ("math", "physics", "biology"), "Unknown preparation subject.")
+    marker = desk_only_mode.selection(desk_only, target, subject=subject, origin=origin,
+                                      discovery=mixed or agent_first or bool(exclude))
     root = project.project_root(Path(root))
+    if marker:
+        check(not project.local(root, ".lts/STOP").exists(), "STOP prevents desk-only preparation.")
     access = run["permissions"]
     public = PublicEvidence(access) if public is None else public
     if stage:
@@ -203,7 +222,13 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     authorize_read(access)
     check(not mixed or (not stage and target is None and run["searchStrategy"] in ("one-proof-away", "quick-wins")),
           "Mixed discovery needs an unassigned periodic mathematics round.")
-    guides = public.guides(subject)
+    guides = public.guides(subject, desk_only=True) if marker else public.guides(subject)
+    if marker:
+        # Explicit desk-only preparation is not a changed-guide fallback.
+        from .automatic import guide_check
+        guide_check(dict(deskOnly=marker, wikiOmitted=True, wiki=None, guides=guides,
+                         previousAttempts={}, lemmas=[], lemmaCoverage="not-requested",
+                         lemmaSearchHasMore=None))
     listing_issue = None
     if mixed or statements.requested(target):
         from .statement_sources import listing, rank_statements
@@ -233,14 +258,14 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     if isinstance(public, PublicEvidence):
         public.limit(FRESH)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        wiki_pin = pool.submit(public.revision)
+        wiki_pin = None if marker else pool.submit(public.revision)
         revision = screen.sha(github.revision())
         if mixed or target == statements.DISCOVER:
             rotate = mixed and run["searchStrategy"] == "quick-wins"
             names = rank_statements(ranked, revision if rotate else None)
         blobs = github.tree(revision)
         try:
-            wiki = wiki_pin.result()
+            wiki = wiki_pin.result() if wiki_pin is not None else None
         except WikiOffline:
             wiki = None
         try:
@@ -252,7 +277,7 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
             # Never mix unverifiable Wiki declarations with current sources.
             wiki, changed = None, set()
         check(changed <= blobs.keys(), "Wiki comparison disagrees with pinned tree.")
-        capture = _Capture(pool, public, github, revision, blobs, started, guides, wiki, changed)
+        capture = _Capture(pool, public, github, revision, blobs, started, guides, wiki, changed, bool(marker))
         if statements.requested(target):
             result = _statement(capture, names, target)
         else:
@@ -269,6 +294,8 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
         result = capture.confirm(result)
     getattr(github, "require_untainted", lambda: None)()
     if stage and result["status"] == "prepared":
+        if marker:
+            check(not project.local(root, ".lts/STOP").exists(), "STOP prevents desk-only staging.")
         onboarding.require_closed(root)
         result["public"]["evidence"] = managed.save_input(root, "public", result.pop("publicEvidence"))
         intake.write(root, result.pop("packet"))
@@ -363,7 +390,22 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                 rejected.append(dict(target=key, reasons=[stale]))
                 continue
         try:
-            if root_id not in frontiers:
+            if root_id not in frontiers and capture.desk_only:
+                check(key == target and node != root_id, "Desk-only requires the pinned exact leaf.")
+                details[key] = public.problem(node)
+                if key.startswith("extra/"):
+                    additions, scopes, desk_bindings[key] = desk_bound_extra(
+                        github, revision, blobs, known, root_id, node, details[key], public=public)
+                else:
+                    check(exact_catalogue, "Desk-only requires an exact catalogue leaf.")
+                    additions, scopes, desk_bindings[key] = desk_bound_catalogue(
+                        github, revision, blobs, known, root_id, node, details[key], public, fc_commit)
+                check(key in additions and not additions[key]["children"], "Desk-only target is not an exact leaf.")
+                desk_only.add(root_id)
+                frontiers[root_id] = {"leaves": []}  # No Wiki claim is inferred.
+                rows.update(additions)
+                assumptions.update(scopes)
+            elif root_id not in frontiers:
                 leaves = None
                 try:
                     if not wiki or stale:
@@ -423,6 +465,8 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
             problem = pool.submit(public.problem, node) if key not in desk_bindings else None
             root_board = pool.submit(public.board, root_id, revision) if root_id != node else None
             desk = board.result()
+            if capture.desk_only:
+                desk_only_mode.exact_board(desk, revision)
             if problem is not None:
                 details[key] = problem.result()
             check(details[key]["id"] == node and details[key]["proofFile"] == screen.proof_path(key)
@@ -433,11 +477,28 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                 desk["matches"].append({"source": "live problem state"})
             if root_board:
                 original = root_board.result()
+                if capture.desk_only:
+                    desk_only_mode.exact_board(original, revision)
+                    # Every affirmative STOP on the root is significant even
+                    # when its note does not name the exact child.
+                    desk["matches"].extend(original["matches"])
+                    desk["rootBoard"] = original
                 # Record all ancestor notes. An unrelated completed subgoal is not a duplicate.
                 named = re.compile(r"(?<![\w.-])" + re.escape(node) + r"(?![\w.-])")
                 desk["matches"].extend(match for match in original["matches"]
                                        if "note" in match and named.search(match["note"]))
                 desk["rootNotes"] = original["notes"]
+            if capture.desk_only:
+                # No unrecorded intermediate ancestor board can substitute
+                # for the missing Wiki frontier. Capture every ancestor's STOP
+                # and exact notes, without inferring a negative Wiki result.
+                ancestors = desk_only_mode.ancestor_nodes(root_id, node)
+                desk["ancestorBoards"] = {}
+                for ancestor in ancestors[1:]:
+                    prior = public.board(ancestor, revision)
+                    desk_only_mode.exact_board(prior, revision)
+                    desk["matches"].extend(prior["matches"])
+                    desk["ancestorBoards"][ancestor] = prior
             active = [leaf["node"] for leaf in frontiers[root_id]["leaves"]
                       if leaf["node"] == node and leaf["claim"]]
             desk["matches"].extend(active)
@@ -476,7 +537,9 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         return dict(status="blocked", target=target, revision=revision, rejected=rejected, pool=len(ranked),
                     reason="No screened proof candidate was eligible.")
     try:
-        context = (_without_wiki() if selected.split("/")[1] in desk_only else
+        context = (dict(deskOnly=selected, wikiOmitted=True, previousAttempts={}, lemmas=[],
+                        lemmaSearchHasMore=None, lemmaCoverage="not-requested") if capture.desk_only else
+                   _without_wiki() if selected.split("/")[1] in desk_only else
                    public_context(public, selected, graph, revision, github, blobs, capture.changed))
     except WikiOffline:
         context = _without_wiki()
@@ -492,6 +555,9 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         if desk_bindings[selected].get("researchOnly"):
             context["researchOnly"] = packet["researchOnly"] = True
             wiki = None
+    if capture.desk_only:
+        packet["deskOnly"] = selected
+        desk_only_mode.packet_marker(packet, selected)
     packet["candidateOrder"] = list(records)
     packet["poolSize"] = len(ranked)
     prior = local_prior(root, run, graph, packet, selected)
@@ -503,8 +569,11 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                   guides={k: digest(v.encode()) for k, v in guides.items()},
                   public=dict(priorAttemptCoverage={key: item["coverage"]
                                                     for key, item in context["previousAttempts"].items()},
-                              lemmaCount=len(context["lemmas"])))
+                              lemmaCount=None if capture.desk_only else len(context["lemmas"]),
+                              **({"wikiOmitted": True} if capture.desk_only else {})))
     result.update(packet=packet, publicEvidence=dict(context, guides=guides, wiki=wiki))
+    if capture.desk_only:
+        result["deskOnly"] = selected
     return result
 
 
@@ -513,6 +582,8 @@ def commands(groups):
     choice = cmd.add_mutually_exclusive_group()
     choice.add_argument("--target", help="exact upstream ID or target path")
     choice.add_argument("--from-queue", action="store_true", help="recheck the short live-discovered list first")
+    cmd.add_argument("--desk-only", action="store_true",
+                     help="explicit exact registered leaf; omit Wiki reads, retain desk and source gates")
     cmd.add_argument("--github-connector", help="private workspace mailbox for the Dot GitHub connector")
     cmd.add_argument("--git-source-cache", action="store_true",
                      help="fetch the connector-pinned public revision with Git, without checkout")
@@ -531,6 +602,10 @@ def execute(args):
 
     check(args.config_dir is None, "Use a private project instead of global settings.")
     check(args.target or args.origin == "original", "Specify the exact Wiki assignment.")
+    desk_only = getattr(args, "desk_only", False)
+    subject = subject_for(args.subject, args.target)
+    desk_only_mode.selection(desk_only, args.target, subject=subject, origin=args.origin,
+                             discovery=args.from_queue or getattr(args, "connector_check_prs", False))
     root = project.project_root(args.project or Path.cwd())
     with Store(project.settings(root)) as db:
         run = db.bind({})
@@ -572,4 +647,4 @@ def execute(args):
         if choice["status"] != "candidate":
             return dict(status="blocked", reason="No available shortlisted candidate.", queue=choice)
         return prepare(root, run, target=choice["candidate"]["id"], public=public, **transport)
-    return prepare(root, run, target=args.target, subject=subject_for(args.subject, args.target), origin=args.origin, **transport)
+    return prepare(root, run, target=args.target, subject=subject, origin=args.origin, desk_only=desk_only, **transport)

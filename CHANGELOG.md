@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add explicit, default-off desk-only preparation for one canonical registered mathematics leaf. Deliberately omit Wiki context with unknown lemma coverage, verify the reviewed desk guide and exact live pinned source, ancestor desk boards and duplicates, retain catalogue private-only and require the same explicit mode during any eligible delivery. No automatic fallback or publication grant.
+
 - Plan capped connector comparisons along a validated bounded parent DAG instead of chronological list positions, reusing explicit ancestor subpaths and refusing incomplete evidence without fallback.
 
 - Recognize balanced named helper namespaces preceding the exact registered namespace in pinned Lean reductions; bind statements to the registered body and reject ambiguous scope or declaration aliases.
