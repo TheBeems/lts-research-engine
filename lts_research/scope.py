@@ -26,6 +26,13 @@ def dependencies(public):
         paths.add(row.get("decl", row)["file"])
     return paths
 
+def relevant(path, root, paths=(), source=""):
+    """Preserve the existing conservative lexical reference exclusion."""
+    node = root_of(path)
+    referenced = any(re.search(r"(?<![\w-])"+re.escape(alias)+r"(?![\w-])", source)
+                     for alias in (node, node.replace(".", "_"), "R_"+node.replace(".", "_")))
+    return related(path, root) or path in paths or referenced
+
 
 def validate(github, pinned, current, root, paths=(), source=""):
     if sha(pinned) == sha(current):
@@ -37,8 +44,5 @@ def validate(github, pinned, current, root, paths=(), source=""):
     except ConfigError as exc:
         raise Refresh("Cannot verify changed upstream scope. "+str(exc)) from exc
     for path in changed:
-        node = root_of(path)
-        referenced = any(re.search(r"(?<![\w-])"+re.escape(alias)+r"(?![\w-])", source)
-                         for alias in (node, node.replace(".", "_"), "R_"+node.replace(".", "_")))
-        if related(path, root) or path in paths or referenced:
+        if relevant(path, root, paths, source):
             raise Refresh("Recheck changed problem or dependency at "+current+".")

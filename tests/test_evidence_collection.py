@@ -754,6 +754,187 @@ class ExactDeskLeaf(unittest.TestCase):
             self.checked_explicit(github=self.pinned(corrupt=True))
         self.assertFalse(self.dest.exists())
 
+    def moving_scope(self, changes=None, *, reported=None, pulls=None, source=None):
+        from types import MethodType
+        from lts_research.public_github import PublicGitHub
+        g=self.pinned(source=source);before=g.tree(MAIN)
+        changes={"proofs/unrelated.lean":"d"*40} if changes is None else changes
+        after=before | changes
+        goal="c"*40
+        g.revision=unittest.mock.Mock(side_effect=[MAIN,FC,goal])
+        g.tree=unittest.mock.Mock(side_effect=lambda rev: before.copy() if rev==MAIN else
+                                  after.copy() if rev==goal else self.fail("Wrong observed exact tree"))
+        rows=[dict(filename=p,status="modified" if p in before else "added") for p in changes] if reported is None else reported
+        g.exact_comparison=unittest.mock.Mock(return_value=rows)
+        g.authorize=lambda:None
+        g.problem_changes=MethodType(PublicGitHub.problem_changes,g)
+        g.pulls=unittest.mock.Mock(side_effect=[[],[] if pulls is None else pulls])
+        return g,goal
+
+    def test_desk_scope_keeps_exact_p_and_records_final_observed_q(self):
+        from lts_research import dot_mode,desk_only_mode
+        from time import time
+        g,goal=self.moving_scope();public=self.explicit_desk()
+        result=self.checked_explicit(public,g,stage=False)
+        self.assertEqual(result["status"],"prepared")
+        packet,context=result["packet"],result["publicEvidence"]
+        receipt=packet["scopeReceipt"]
+        self.assertEqual((packet["main"],packet["snapshot"]["revision"],packet["observedMain"]),
+                         (MAIN,MAIN,goal))
+        self.assertEqual(receipt,context["scopeReceipt"])
+        self.assertEqual((receipt["pinnedMain"],receipt["observedMain"],receipt["startedAt"]),
+                         (MAIN,goal,packet["observedAt"]))
+        self.assertEqual(packet["desk"][self.key]["revision"],MAIN)
+        self.assertEqual(packet["desk"][self.key]["rootBoard"]["revision"],MAIN)
+        self.assertEqual(packet["inventories"][self.key]["revision"],MAIN)
+        self.assertTrue(packet["researchOnly"]);self.assertTrue(context["researchOnly"])
+        self.assertEqual(g.revision.call_count,3)
+        g.exact_comparison.assert_called_once_with(MAIN,goal)
+        self.assertEqual(g.pulls.call_count,2)
+        self.assertEqual(desk_only_mode.public_marker(context,self.key),self.key)
+        self.assertIsNotNone(managed.choose(self.root,self.run_data,self.key,packet)[0])
+        self.dest.write_bytes(canonical(packet))
+        decision=dot_mode.select(self.root,self.run_data,"workspace/current.json",[self.key],time())
+        self.assertEqual(decision["scopeReceipt"],receipt);self.assertEqual(decision["revision"],MAIN)
+
+    def test_legacy_unchanged_pin_packet_without_observed_main_is_private(self):
+        from lts_research import dot_mode
+        from time import time
+        packet=self.checked_explicit(stage=False)["packet"]
+        packet.pop("observedMain")
+        self.assertNotIn("scopeReceipt",packet)
+        self.assertIsNotNone(managed.choose(self.root,self.run_data,self.key,packet)[0])
+        self.dest.write_bytes(canonical(packet))
+        decision=dot_mode.select(self.root,self.run_data,"workspace/current.json",[self.key],time())
+        self.assertEqual(decision["observedMain"],MAIN)
+        self.assertTrue(decision["researchOnly"])
+
+    def test_desk_scope_rejects_root_dependency_alias_shared_and_missing_diff(self):
+        cases=[{"proofs/sample.lean":"d"*40},{"proofs/sample.R1.H2.lean":"d"*40},
+               {"statements/sample.lean":"d"*40},{self.reduction:"d"*40},
+               {"reductions/sample-R1.lean":"d"*40},{"reductions/sample_R1.lean":"d"*40},
+               {"lean-toolchain":"d"*40},{"docs/protocol.md":"d"*40}]
+        for changes in cases:
+            with self.subTest(changes=changes),self.assertRaises(ConfigError):
+                self.checked_explicit(github=self.moving_scope(changes)[0])
+            self.assertFalse(self.dest.exists())
+        with self.assertRaisesRegex(ConfigError,"changed paths"):
+            self.checked_explicit(github=self.moving_scope(reported=[])[0])
+        self.assertFalse(self.dest.exists())
+
+    def test_desk_scope_rejects_textual_references_and_aggregate_imports(self):
+        referenced=self.source.replace("theorem main","-- references R_unrelated\ntheorem main")
+        with self.assertRaisesRegex(ConfigError,"Changed problem"):
+            self.checked_explicit(github=self.moving_scope({"reductions/unrelated.R1.lean":"d"*40},source=referenced)[0])
+        for bare in ("OMAReductions","OMAStatements","OMAReductionsOther"):
+            source="import "+bare+"\n"+self.source
+            # Aggregate imports are not forbidden for existing strict pinned
+            # capture; only the new scoped-drift proof needs explicit closure.
+            strict=self.checked_explicit(github=self.pinned(source=source),stage=False)
+            self.assertFalse(strict["publicEvidence"]["declarationBinding"]["scopeComplete"])
+            with self.subTest(bare=bare),self.assertRaisesRegex(ConfigError,"dependency closure"):
+                self.checked_explicit(github=self.moving_scope(source=source)[0])
+        self.assertFalse(self.dest.exists())
+
+    def test_desk_scope_rejects_fresh_pr_status_or_stopped_board(self):
+        with self.assertRaisesRegex(ConfigError,"PR inventory changed"):
+            self.checked_explicit(github=self.moving_scope(pulls=[{"number":999}])[0])
+        public=self.explicit_desk();old=public.problem.side_effect
+        seen=0
+        def problem(node):
+            nonlocal seen
+            out=old(node)
+            if node=="sample.R1.H2":
+                seen+=1
+                if seen>1:out=dict(out,liveAgents=1)
+            return out
+        public.problem.side_effect=problem
+        with self.assertRaisesRegex(ConfigError,"assignment or live status"):
+            self.checked_explicit(public,self.moving_scope()[0])
+        public=self.explicit_desk();old_board=public.board.side_effect
+        seen=0
+        def board(node,rev):
+            nonlocal seen
+            out=old_board(node,rev)
+            if node=="sample.R1.H2":
+                seen+=1
+                if seen>1:out=dict(out,matches=[{"note":"STOP"}])
+            return out
+        public.board.side_effect=board
+        with self.assertRaises(ConfigError):self.checked_explicit(public,self.moving_scope()[0])
+        self.assertFalse(self.dest.exists())
+
+    def test_desk_scope_recheck_rejects_bool_integer_coercion(self):
+        import copy
+        from lts_research import desk_scope
+        # Isolate exact equality boundary; the provider's own schema checks
+        # and end-to-end changed status/PR/board tests already exist.
+        captured=self.checked_explicit(stage=False)
+        for kind in ("agent-count","step-flag","positive-descendant","same-positive-descendant","target-board","ancestor-board","PR"):
+            packet,context=copy.deepcopy((captured["packet"],captured["publicEvidence"]))
+            public=self.explicit_desk();g=self.pinned()
+            if kind in ("agent-count","step-flag","positive-descendant","same-positive-descendant"):
+                original=public.problem.side_effect
+                if kind=="same-positive-descendant":
+                    context["problem"].update(stepsTotal=1,steps=[{"id":"sample.R1.H2.R2.H1"}],steps_next=None)
+                def problem(node):
+                    value=original(node)
+                    if node=="sample.R1.H2":
+                        value=dict(value,**({"liveAgents":False} if kind=="agent-count" else {"solved":0} if kind=="step-flag" else {"stepsTotal":1,"steps":[{"id":"sample.R1.H2.R2.H1"}],"steps_next":None}))
+                    return value
+                public.problem.side_effect=problem
+            elif kind in ("target-board","ancestor-board"):
+                board=packet["desk"][self.key]
+                target_node="sample.R1.H2" if kind=="target-board" else "sample"
+                if kind=="ancestor-board":board=board["rootBoard"]
+                board["board"]={"score":1}
+                original=public.board.side_effect
+                def changed_board(node,rev):
+                    value=original(node,rev)
+                    return dict(value,board={"score":True}) if node==target_node else value
+                public.board.side_effect=changed_board
+            else:
+                packet["inventories"][self.key]["pulls"]=[{"changed":1}]
+                g.pulls=lambda *a,**k:[{"changed":True}]
+            with self.subTest(kind=kind),self.assertRaises(ConfigError):
+                desk_scope.coordination(public,g,MAIN,self.key,packet,context)
+
+    def test_desk_scope_uses_original_deadline_and_sticky_refusal(self):
+        from time import time
+        with patch("lts_research.desk_scope.time",return_value=time()+400),self.assertRaisesRegex(ConfigError,"scoped research receipt"):
+            self.checked_explicit(github=self.moving_scope()[0])
+        g,_=self.moving_scope();g.exact_comparison.side_effect=ConfigError("Connector denied")
+        with self.assertRaisesRegex(ConfigError,"Connector denied"):self.checked_explicit(github=g)
+        self.assertEqual(g.exact_comparison.call_count,1);self.assertFalse(self.dest.exists())
+
+    def test_desk_scope_changed_guide_blocks_before_coordination_recheck(self):
+        from tests.test_automatic import GUIDE
+        public=self.explicit_desk()
+        public.guides.side_effect=[{"protocol":GUIDE,"wiki":"wiki"},{"protocol":GUIDE+"changed","wiki":"wiki"}]
+        g,_=self.moving_scope()
+        with self.assertRaises(ConfigError):self.checked_explicit(public,g)
+        self.assertEqual(public.guides.call_count,2)
+        self.assertEqual(g.pulls.call_count,1)
+        g.exact_comparison.assert_not_called()
+        self.assertFalse(self.dest.exists())
+
+    def test_desk_scope_receipt_cannot_be_dropped_or_relabelled(self):
+        import copy
+        from lts_research import desk_only_mode
+        result=self.checked_explicit(github=self.moving_scope()[0],stage=False)
+        for mutate in (lambda p:p.pop("scopeReceipt"),lambda p:p.pop("observedMain"),
+                       lambda p:p["desk"][self.key].update(notes=[{"note":"new"}]),
+                       lambda p:p["scopeReceipt"].update(checkedAt=p["observedAt"]+301),
+                       lambda p:p.update(researchOnly=False)):
+            packet=copy.deepcopy(result["packet"]);mutate(packet)
+            with self.assertRaises(ConfigError):managed.choose(self.root,self.run_data,self.key,packet)
+        for mutate in (lambda x:x.pop("scopeReceipt"),lambda x:x.pop("observedMain"),
+                       lambda x:x["scopeReceipt"].update(dependencyDigest="f"*64),
+                       lambda x:x["scopeReceipt"].update(rootDigest="f"*64),
+                       lambda x:x["scopeReceipt"].update(aliasDigest="f"*64)):
+            context=copy.deepcopy(result["publicEvidence"]);mutate(context)
+            with self.assertRaises(ConfigError):desk_only_mode.public_marker(context,self.key)
+
     def test_explicit_desk_only_keeps_claim_stop_and_duplicate_gates(self):
         for public,github in [(self.explicit_desk(solved=True),self.pinned()),
                               (self.explicit_desk(liveAgents=1),self.pinned()),
@@ -1028,6 +1209,46 @@ class ExactCatalogueLeaf(unittest.TestCase):
         self.assertEqual(result["packet"]["deskOnly"],self.key)
         self.assertTrue(result["publicEvidence"]["wikiUnpinned"])
         self.assertTrue(result["publicEvidence"]["wikiUnavailable"])
+
+    def catalogue_moving(self,changes):
+        from types import MethodType
+        from lts_research.public_github import PublicGitHub
+        g=self.pinned();before=g.tree(MAIN);after=before|changes;goal="c"*40
+        g.revision=unittest.mock.Mock(side_effect=[MAIN,FC,goal])
+        g.tree=lambda rev: before.copy() if rev==MAIN else after.copy()
+        g.exact_comparison=unittest.mock.Mock(return_value=[dict(filename=p,status="modified" if p in before else "added") for p in changes])
+        g.authorize=lambda:None
+        g.problem_changes=MethodType(PublicGitHub.problem_changes,g)
+        g.pulls=unittest.mock.Mock(side_effect=[[],[]])
+        return g,goal
+
+    def catalogue_drift(self,g):
+        from lts_research import automatic
+        from tests.test_automatic import GUIDE
+        public=self.desk();public.guides=unittest.mock.Mock(return_value={"protocol":GUIDE})
+        with patch.object(automatic,"GUIDES",dict(protocol=automatic.guide_digest("protocol",GUIDE),wiki="unused")):
+            return self.collect(public,g,target=self.key,stage=False,desk_only=True)
+
+    def test_catalogue_desk_scope_preserves_fc_and_omitted_lineage(self):
+        g,goal=self.catalogue_moving({"proofs/other.lean":"d"*40})
+        result=self.catalogue_drift(g)
+        self.assertEqual(result["status"],"prepared")
+        packet,public=result["packet"],result["publicEvidence"]
+        binding=public["declarationBinding"]
+        receipt=packet["scopeReceipt"]
+        self.assertEqual((packet["main"],packet["observedMain"],binding["catalogueRevision"]),(MAIN,goal,FC))
+        self.assertTrue(packet["researchOnly"]);self.assertEqual(len(binding["omitted"]),30)
+        self.assertEqual(len(binding["included"]),2)
+        self.assertEqual(receipt["bindingDigest"],collector.fingerprint(binding))
+        self.assertEqual(packet["desk"][self.key]["revision"],MAIN)
+        self.assertIsNotNone(managed.choose(self.root,self.run_data,self.key,packet)[0])
+        self.assertEqual(g.revision.call_count,3)
+
+    def test_catalogue_desk_scope_rejects_catalogue_or_omitted_lineage_change(self):
+        for changes in ({"data/catalog.json":"e"*40},{"reductions/example.R1.H2.R1.lean":"e"*40}):
+            with self.subTest(changes=changes),self.assertRaises(ConfigError):
+                self.catalogue_drift(self.catalogue_moving(changes)[0])
+            self.assertFalse(self.dest.exists())
 
     def test_catalogue_and_reduction_blob_integrity_and_leaf(self):
         for options in (dict(corruption="data/catalog.json"),

@@ -338,15 +338,28 @@ def exact_open_ancestor(detail, root, ancestor):
           "Live ancestor is closed, claimed or its identity is unconfirmed.")
 
 
-def registered_dependencies(revision, blobs, selected, read):
-    # Resolve every registered import reachable from the selected files. Reject
-    # ambiguous module aliases and cap the transitive source reads.
+def registered_module(name):
+    if re.fullmatch(r"(?:reductions|statements)/" + NAME + r"\.lean", name):
+        directory, stem = name[:-5].split("/")
+        return ("OMAReductions.R_" if directory == "reductions" else "OMAStatements.S_") + re.sub(r"[^A-Za-z0-9_]", "_", stem)
+    return None
+
+
+def registered_modules(blobs):
     modules = {}
     for name in blobs:
-        if re.fullmatch(r"(?:reductions|statements)/" + NAME + r"\.lean", name):
-            directory, stem = name[:-5].split("/")
-            module = ("OMAReductions.R_" if directory == "reductions" else "OMAStatements.S_") + re.sub(r"[^A-Za-z0-9_]", "_", stem)
+        module = registered_module(name)
+        if module is not None:
             modules.setdefault(module, []).append(name)
+    return modules
+
+
+def registered_dependencies(revision, blobs, selected, read, *, scope_metadata=None):
+    # Resolve every registered import reachable from the selected files. Reject
+    # ambiguous module aliases and cap the transitive source reads.
+    modules = registered_modules(blobs)
+    if scope_metadata is not None:
+        scope_metadata['scopeComplete']=True
     dependencies = set(selected)
     todo = sorted(selected)
     while todo:
@@ -363,6 +376,11 @@ def registered_dependencies(revision, blobs, selected, read):
         imported.update(re.findall(r"\b(?:OMAReductions|OMAStatements)\.[A-Za-z0-9_'.]+", code))
         for module in sorted(imported):
             if not module.startswith(("OMAReductions.", "OMAStatements.")):
+                # Bare aggregate or unsupported registered-prefixed module
+                # can hide a dependency outside the explicit closure. Keep
+                # strict same-pin research available, but not scoped drift.
+                if scope_metadata is not None and module.startswith(("OMAReductions","OMAStatements")):
+                    scope_metadata['scopeComplete']=False
                 continue
             hits = modules.get(module, [])
             check(len(hits) == 1, "Missing or ambiguous registered import: " + module)
@@ -416,8 +434,9 @@ def desk_bound_extra(github, revision, blobs, known, root, node, problem, *, pub
                 check(re.fullmatch(r"proofs/" + prefix + STEP + r"\.lean", name),
                       "Malformed root proof path.")
                 inventory[name] = blob
-        result.update(scope="complete-extra-lineage", rootInventory=inventory,
-                      dependencies=registered_dependencies(revision, blobs, set(sources), read))
+        metadata={}
+        dependencies=registered_dependencies(revision,blobs,set(sources),read,scope_metadata=metadata)
+        result.update(scope="complete-extra-lineage",rootInventory=inventory,dependencies=dependencies,**metadata)
     return rows, contexts, result
 
 
@@ -498,14 +517,16 @@ def desk_bound_catalogue(github, revision, blobs, known, root, node, problem, pu
     key = key_for(root, node, known)
     check(key in rows and rows[key]["declaration"] == declaration and rows[key]["statement"] == statement,
           "Exact hypothesis missing from the pinned catalogue lineage.")
-    dependencies = registered_dependencies(revision, blobs, selected, read)
+    metadata={}
+    dependencies=registered_dependencies(revision,blobs,selected,read,scope_metadata=metadata)
     return rows, contexts, dict(source="lts-desk-and-pinned-git", revision=revision, path=path,
                                blob=blobs[path], declaration=declaration, node=node,
                                scope="exact-catalogue-lineage", researchOnly=True,
                                catalogueBlob=blobs["data/catalog.json"], catalogueRevision=fc_commit,
                                included=sorted(selected), omitted=sorted(omitted),
                                dependencies=dependencies,
-                               rootInventory={p: blobs[p] for p in sorted(set(reductions.values()) | set(proofs.values()))})
+                               rootInventory={p: blobs[p] for p in sorted(set(reductions.values()) | set(proofs.values()))},
+                               **metadata)
 
 def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit, atlas_nodes, *, read=None):
     expected = {path for path in blobs if re.fullmatch(

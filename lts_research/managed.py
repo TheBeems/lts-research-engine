@@ -69,7 +69,7 @@ def pool_for(graph, run, assigned, packet):
 
 def choose(root, run, assigned, packet):
     fields(packet, ("snapshot", "inventories", "assumptions", "main", "desk", "observedAt"),
-           ("context", "candidateOrder", "poolSize", "researchOnly", "deskOnly", "wikiAdvisory", "protocolReporting"))
+           ("context", "candidateOrder", "poolSize", "researchOnly", "deskOnly", "wikiAdvisory", "protocolReporting", "observedMain", "scopeReceipt"))
     check(type(packet.get("researchOnly", False)) is bool, "Invalid private evidence marker.")
     from .desk_only_mode import packet_marker
     packet_marker(packet, assigned)

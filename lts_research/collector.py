@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from time import time
 
-from . import scope, intake, managed, onboarding, project, screen, statements, desk_only_mode
+from . import scope, intake, managed, onboarding, project, screen, statements, desk_only_mode, desk_scope
 from .collection_targets import catalogue, desk_bound_catalogue, desk_bound_extra, exact_extra_catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
 from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
@@ -52,7 +52,9 @@ class _Capture:
     def confirm(self, result):
         self.require_current()
         current = self.github.revision()
-        if self.desk_only and current != self.revision:
+        drift = self.desk_only and current != self.revision
+        if drift and (result.get("status") != "prepared" or not result.get("target","").startswith(("extra/","catalogue/"))
+                      or not callable(getattr(self.github,"exact_comparison",None))):
             raise scope.Refresh("Exact pinned main changed during desk-only capture.")
         if current != self.revision and not hasattr(self.github, "problem_changes"):
             raise scope.Refresh("Public evidence changed during capture.")
@@ -71,7 +73,8 @@ class _Capture:
             paths = scope.dependencies(context)
             source = Graph(item["packet"]["snapshot"]).open(key)["definitions"]
             try:
-                scope.validate(self.github, self.revision, current, root, paths, source)
+                if not drift:
+                    scope.validate(self.github, self.revision, current, root, paths, source)
                 if wiki and not context.get("researchOnly") and wiki[0] != self.wiki[0]:
                     scope.validate(self.github, self.wiki[0], wiki[0], root, paths, source)
             except scope.Refresh as exc:
@@ -80,12 +83,7 @@ class _Capture:
                 item.pop("packet")
                 item.pop("publicEvidence")
                 continue
-            if self.desk_only:
-                check(desk_only_mode.public_marker(context, key) == key
-                      and desk_only_mode.packet_marker(item["packet"], key) == key
-                      and item["packet"]["wikiAdvisory"] == context["wikiAdvisory"],
-                      "Desk-only evidence mode changed.")
-            else:
+            if not self.desk_only:
                 if not wiki or context.get("researchOnly"):
                     context["wikiUnavailable"] = True
                 if "wiki" not in self.guides and isinstance(self.public, PublicEvidence):
@@ -109,6 +107,26 @@ class _Capture:
                     if self.desk_only:
                         raise
                     context["coordination"]["priorWork"] = None
+            if self.desk_only:
+                packet=item["packet"]
+                if drift:
+                    # All history/coordination work above precedes the final
+                    # immutable observed Q. Keep the original source P packet,
+                    # time and evidence labels unchanged. No further live
+                    # coordination reads after the scoped capture.
+                    receipt=desk_scope.capture(self.github,self.public,self.revision,
+                                               self.blobs,key,packet,context,self.started,self.require_current)
+                    current=receipt["observedMain"]
+                    packet["observedMain"]=current
+                    context["scopeReceipt"]=packet["scopeReceipt"]=receipt
+                    item["public"]["scopeReceipt"]=receipt
+                context["observedMain"]=current
+                check(desk_only_mode.public_marker(context,key)==key
+                      and desk_only_mode.packet_marker(packet,key)==key
+                      and packet["wikiAdvisory"]==context["wikiAdvisory"]
+                      and packet.get("scopeReceipt")==context.get("scopeReceipt")
+                      and packet["observedMain"]==context["observedMain"],
+                      "Desk-only evidence mode changed.")
         self.require_current()
         getattr(self.github, "require_untainted", lambda: None)()
         return _options(**options) if "options" in result else result
@@ -554,7 +572,7 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
             context["researchOnly"] = packet["researchOnly"] = True
             wiki = None
     if capture.desk_only:
-        packet.update(deskOnly=selected, researchOnly=True, protocolReporting="review-required",
+        packet.update(deskOnly=selected, observedMain=revision, researchOnly=True, protocolReporting="review-required",
                       wikiAdvisory=context["wikiAdvisory"])
         desk_only_mode.packet_marker(packet, selected)
     packet["candidateOrder"] = list(records)

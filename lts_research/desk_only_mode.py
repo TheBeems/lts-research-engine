@@ -27,7 +27,7 @@ def selection(enabled, value, *, subject="math", origin="original", discovery=Fa
 def packet_marker(packet, assigned):
     """The exact preselection is part of the screened packet, not a default."""
     if "deskOnly" not in packet:
-        check("wikiAdvisory" not in packet and "protocolReporting" not in packet,
+        check(not any(k in packet for k in ("wikiAdvisory","protocolReporting","observedMain","scopeReceipt")),
               "Missing explicit desk-only packet marker.")
         return None
     marker = target(packet["deskOnly"])
@@ -40,6 +40,17 @@ def packet_marker(packet, assigned):
     rev = packet.get("main")
     check(isinstance(rev, str) and re.fullmatch("[0-9a-f]{40}", rev),
           "Missing exact desk-only board revision.")
+    observed=packet.get("observedMain",rev) if "scopeReceipt" not in packet else packet.get("observedMain")
+    check(isinstance(observed,str) and re.fullmatch("[0-9a-f]{40}",observed),
+          "Missing observed main for desk-only packet.")
+    if observed!=rev:
+        from .desk_scope import validate
+        receipt=packet.get("scopeReceipt")
+        check(isinstance(receipt,dict) and receipt.get("observedMain")==observed,
+              "Missing exact scoped research receipt.")
+        validate(receipt,marker,rev,packet.get("observedAt"),packet=packet)
+    else:
+        check("scopeReceipt" not in packet,"Unexpected scope receipt at unchanged main.")
     desk = packet["desk"][marker]
     exact_board(desk, rev, clear=True)
     root = marker.split("/")[1]
@@ -98,7 +109,7 @@ def advisory_marker(record, marker):
 
 def public_marker(public, assigned=None):
     if "deskOnly" not in public:
-        check(not public.get("wikiOmitted") and not public.get("wikiUnpinned"),
+        check(not public.get("wikiOmitted") and not public.get("wikiUnpinned") and "scopeReceipt" not in public,
               "Missing explicit desk-only evidence marker.")
         return None
     marker = target(public["deskOnly"])
@@ -112,6 +123,21 @@ def public_marker(public, assigned=None):
           and public.get("lemmaCoverage") == "advisory-unpinned"
           and public.get("lemmas") == [] and isinstance(public.get("previousAttempts"), dict),
           "Inconsistent unpinned Wiki advisory evidence.")
+    binding=public.get("declarationBinding",{})
+    check(isinstance(binding,dict),"Invalid desk-only declaration binding.")
+    rev=binding.get("revision")
+    observed=public.get("observedMain")
+    if "scopeReceipt" in public or observed is not None or rev is not None:
+        check(isinstance(rev,str) and re.fullmatch("[0-9a-f]{40}",rev)
+              and isinstance(observed,str) and re.fullmatch("[0-9a-f]{40}",observed),
+              "Missing pinned and observed main for desk-only evidence.")
+    if observed!=rev:
+        from .desk_scope import validate
+        scoped=public.get("scopeReceipt")
+        check(isinstance(scoped,dict),"Missing public scoped research receipt.")
+        validate(scoped,marker,rev,scoped.get("startedAt"),public=public)
+    else:
+        check("scopeReceipt" not in public,"Unexpected scope receipt at unchanged main.")
     receipt = advisory_marker(public.get("wikiAdvisory"), marker)
     check(public.get("wikiUnavailable") is (bool(public.get("wikiGuideOffline")) or any(
           x["status"] in ("unavailable", "skipped-after-outage") for x in receipt.values())),
