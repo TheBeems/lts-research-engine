@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Accept the independently reviewed exact join.txt catalogue-count explanation digest only in explicit private desk-only research intake; leave default, prospective and public delivery gates unchanged.
+
 - Separate operational core, secondary offline evaluation and archival test layers with unfiltered full release discovery; make tests assert configured behavior rather than mutable defaults, and share equivalent synthetic source-reconstruction setups without dropping refusal cases.
 
 - Document behavior-focused test review, remove duplicate offline benchmark invocations and example-only policy simulations, and consolidate identical integration scenarios while retaining historical migration and safety checks.

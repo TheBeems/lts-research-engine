@@ -1,6 +1,6 @@
 """Synthetic offline evidence only. No remote receipt or real model assertion."""
 import unittest
-from lts_research import prospective_attempt as p
+from lts_research import prospective_attempt as p, automatic
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical,digest
 
@@ -118,7 +118,8 @@ class Prospective(unittest.TestCase):
         with self.assertRaises(ConfigError):p.close_request(s,now=110,reporting=report(110))
     def test_invalid_identity_forecast_or_source(self):
         for kw in (dict(expected_model='guessed'),dict(expected_agent='other'),dict(forecast_bp=True),dict(forecast_bp=10001),
-                   dict(forecast_minutes=0),dict(forecast_at=101),dict(guides=guide(protocolDigest='0'*64)),dict(key='extra/sample'),
+                   dict(forecast_minutes=0),dict(forecast_at=101),dict(guides=guide(protocolDigest='0'*64)),
+                   dict(guides=guide(protocolDigest=automatic.DESK_ONLY_PROTOCOL_CATALOGUE_NOTE)),dict(key='extra/sample'),
                    dict(current=current(stop=True)),dict(current=current(leaseUntil=100)),dict(current=current(main='0'*40)),
                    dict(identity=dict(agent='codex',model='gpt-6.2-sol',holder=OWNER,author=AUTHOR,verified=True,metadataAuthorized=False,observedAt=100))):
             with self.subTest(kw=kw),self.assertRaises(ConfigError):fresh(**kw)
