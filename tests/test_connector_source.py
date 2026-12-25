@@ -28,7 +28,31 @@ def compared(old,new,files,pivot=None,ahead=1):
     return dict(url='https://api.github.com/repos/lefttosolve2/open-math-agents/compare/'+old+'...'+new,
                 status='ahead',behind_by=0,ahead_by=ahead,total_commits=ahead,base_commit={'sha':old},merge_base_commit={'sha':old},files=files,commits=[{'sha':pivot or new}])
 
-def route(old,new,page=1): return f'compare/{old}...{new}?per_page=1&page={page}'
+def route(old,new,page=1,size=1): return f'compare/{old}...{new}?per_page={size}&page={page}'
+
+
+def plan_page(comparison,rows):
+    return dict(comparison,commits=[{'sha':c,'parents':[{'sha':p} for p in ps]} for c,ps in rows])
+
+
+def cap_files():
+    return [{'filename':f'proofs/f{i}.lean','status':'added','sha':'a'*40} for i in range(300)]
+
+
+def signed_with_parents(f,root,parents):
+    _,commit=f.signed_fixture(root)
+    ver=commit['verification']
+    head,_,body=ver['payload'].partition('\n\n')
+    lines=head.split('\n')
+    lines[1:2]=['parent '+p for p in parents]
+    head='\n'.join(lines)
+    ver['payload']=head+'\n\n'+body
+    # Use exactly the fixture format authenticated_commit reconstructs.
+    raw=(head+'\ngpgsig '+ver['signature'].replace('\n','\n ')+'\n\n'+body).encode()
+    revision=git_hash(b'commit',raw)
+    commit['sha']=revision
+    commit['parents']=[{'sha':p} for p in parents]
+    return revision,commit
 
 class Integration(unittest.TestCase):
     def setUp(self):
@@ -50,15 +74,247 @@ class Integration(unittest.TestCase):
         gh=Fake(self.cache,{route(self.old,self.new):ConfigError('Connector unavailable')}); source=CompareSource(gh); source.allow_main(self.new)
         self.assertRaises(ConfigError,source.regular,self.new); self.assertTrue(source.failed); self.assertEqual(len(gh.calls),1)
     def test_cap_single_commit_stops(self):
-        c=compared(self.old,self.new,[{'filename':f'proofs/file{i}.lean'} for i in range(300)]); gh=Fake(self.cache,{route(self.old,self.new):c}); source=CompareSource(gh); source.allow_main(self.new)
+        c=compared(self.old,self.new,cap_files()); gh=Fake(self.cache,{route(self.old,self.new):c}); source=CompareSource(gh); source.allow_main(self.new)
         self.assertRaises(ConfigError,source.regular,self.new); self.assertEqual(len(gh.calls),1)
     def test_capped_chain_and_wiki(self):
         f=self.f; pivot=self.new; firstcomp=self.comp; nextroot=f.tree([('040000','tree',f.tree([('100644','blob',f.c,'new.lean')]),'nested'),('100755','blob',f.a,'exec'),('120000','blob',f.symlink,'link')]); old=f.old; f.old=pivot; new,newcommit=f.signed_fixture(nextroot); f.old=old
-        capped=compared(old,new,[{'filename':f'proofs/f{i}.lean'} for i in range(300)],pivot=pivot,ahead=2)
-        routes={route(old,new):capped,route(old,pivot):firstcomp,'git/commits/'+pivot:f.commit,route(pivot,new):compared(pivot,new,[{'filename':'exec','status':'modified','sha':f.a}]),'git/commits/'+new:newcommit}
+        capped=compared(old,new,cap_files(),pivot=pivot,ahead=2)
+        routes={route(old,new):capped,route(old,new,size=100):plan_page(capped,[(pivot,[old]),(new,[pivot])]),
+                route(old,pivot):firstcomp,'git/commits/'+pivot:f.commit,route(pivot,new):compared(pivot,new,[{'filename':'exec','status':'modified','sha':f.a}]),'git/commits/'+new:newcommit}
         gh=Fake(self.cache,routes); source=CompareSource(gh); source.allow_main(new)
-        self.assertEqual(source.regular(new)['exec'],f.a); self.assertEqual(len(gh.calls),5)
-        self.assertEqual(source.changed(pivot,new),[{'filename':'exec','status':'modified'}]); self.assertEqual(len(gh.calls),5)
+        self.assertEqual(source.regular(new)['exec'],f.a); self.assertEqual(len(gh.calls),6)
+        self.assertEqual(source.changed(pivot,new),[{'filename':'exec','status':'modified'}]); self.assertEqual(len(gh.calls),6)
+    def test_branching_cap_uses_parent_path_and_reuses_subpath(self):
+        f=self.f; old=self.old
+        # 301 actually added paths across a branched commit DAG, with the
+        # chosen O -> Y2 subsegment itself exactly at the ambiguous cap.
+        # Trees are real synthetic Git objects; no new commits are stored.
+        batch_a=[('100644','blob',f.c,f'{i:03}.lean') for i in range(150)]
+        batch_b=[('100644','blob',f.b,f'{i:03}.lean') for i in range(150)]
+        tree_a,tree_b=f.tree(batch_a),f.tree(batch_b)
+        nested=f.tree([('100644','blob',f.a,'proof.lean')])
+        base_rows=[('040000','tree',nested,'nested'),('100755','blob',f.a,'exec'),
+                   ('120000','blob',f.symlink,'link')]
+        a_row=('040000','tree',tree_a,'batch-a')
+        b_row=('040000','tree',tree_b,'batch-b')
+        x_row=('100644','blob',f.b,'branch-x.lean')
+        y1root=f.tree(base_rows+[a_row])
+        y2root=f.tree(base_rows+[a_row,b_row])
+        xroot=f.tree(base_rows+[x_row])
+        mergeroot=f.tree(base_rows+[a_row,b_row,x_row])
+        y1,y1commit=signed_with_parents(f,y1root,[old])
+        x,_=signed_with_parents(f,xroot,[old])
+        y2,y2commit=signed_with_parents(f,y2root,[y1])
+        merge,mergecommit=signed_with_parents(f,mergeroot,[x,y2])
+        files_a=[{'filename':f'batch-a/{name}','status':'added','sha':oid}
+                 for _,_,oid,name in batch_a]
+        files_b=[{'filename':f'batch-b/{name}','status':'added','sha':oid}
+                 for _,_,oid,name in batch_b]
+        files_x=[{'filename':'branch-x.lean','status':'added','sha':f.b}]
+        all_changes=files_a+files_b+files_x
+        self.assertEqual(len(all_changes),301)
+        capped=compared(old,merge,all_changes[:300],pivot=y1,ahead=4)
+        # Compare returns chronological order Y1,X,Y2,M. X is not an
+        # ancestor of Y2; choosing list midpoints recursively is unsafe.
+        full=plan_page(capped,[(y1,[old]),(x,[old]),(y2,[y1]),(merge,[x,y2])])
+        subcap=compared(old,y2,files_a+files_b,pivot=y1,ahead=2)
+        routes={route(old,merge):capped,route(old,merge,size=100):full,
+                route(old,y2):subcap,
+                route(old,y1):compared(old,y1,files_a),'git/commits/'+y1:y1commit,
+                route(y1,y2):compared(y1,y2,files_b),'git/commits/'+y2:y2commit,
+                route(y2,merge):compared(y2,merge,files_x,ahead=2,pivot=x),
+                'git/commits/'+merge:mergecommit}
+        before=f.object_names()
+        gh=Fake(self.cache,routes); source=CompareSource(gh); source.allow_main(merge)
+        snapshot=source.snapshot(merge)
+        self.assertEqual(snapshot.root,mergeroot)
+        expected={'nested/proof.lean':f.a,'exec':f.a}
+        expected.update({row['filename']:row['sha'] for row in all_changes})
+        self.assertEqual(snapshot.regular_blobs(),expected)
+        self.assertEqual(gh.calls,[route(old,merge),route(old,merge,size=100),route(old,y2),
+            route(old,y1),'git/commits/'+y1,route(y1,y2),'git/commits/'+y2,
+            route(y2,merge),'git/commits/'+merge])
+        self.assertEqual(f.object_names(),before)
+        self.assertFalse(source.failed)
+
+    def test_cap_plan_multi_page_history_boundary_success(self):
+        f=self.f; old=self.old; pivot=self.new
+        side=[f'{i:040x}' for i in range(1,100)]
+        boundary='e'*40
+        new,commit=signed_with_parents(f,f.newroot,[pivot,side[-1]])
+        cap=compared(old,new,cap_files(),pivot=side[0],ahead=101)
+        rows=[(c,[side[i-1] if i else boundary]) for i,c in enumerate(side)]
+        rows.append((pivot,[old]))
+        # All side commits are ancestors of new but no explicit side parent
+        # path reaches old. The selected path is old,pivot,new across pages.
+        first=plan_page(cap,rows)
+        first['files']=copy.deepcopy(cap['files'])
+        first['files'][0]['patch']='ignored metadata-page patch body'
+        first['files'].reverse()
+        last=plan_page(cap,[(new,[pivot,side[-1]])])
+        routes={route(old,new):cap,route(old,new,size=100):first,route(old,new,2,100):last,
+                route(old,pivot):self.comp,'git/commits/'+pivot:f.commit,
+                route(pivot,new):compared(pivot,new,[],pivot=side[0],ahead=100),
+                'git/commits/'+new:commit}
+        gh=Fake(self.cache,routes); source=CompareSource(gh); source.allow_main(new)
+        self.assertEqual(source.snapshot(new).root,f.newroot)
+        self.assertEqual(len(gh.calls),7)
+        self.assertEqual(f.object_names(),f.oldobjects)
+
+    def test_cap_plan_malformed_and_incomplete_fail_closed(self):
+        old,new=self.old,self.new; mid='f'*40; outside='e'*40
+        cap=compared(old,new,cap_files(),pivot=mid,ahead=2)
+        valid=plan_page(cap,[(mid,[old]),(new,[mid])])
+        cases=[]
+        def case(name,edit):
+            row=copy.deepcopy(valid); edit(row); cases.append((name,row))
+        case('exact commit page length',lambda r:r['commits'].pop())
+        case('ordered parent SHA array',lambda r:r['commits'][0].update(parents=[{'sha':'bad'}]))
+        case('ordered parent SHA array',lambda r:r['commits'][0].pop('parents'))
+        case('unique parent SHAs',lambda r:r['commits'][1].update(parents=[{'sha':mid},{'sha':mid}]))
+        case('unique ahead commit SHAs',lambda r:r['commits'][1].update(sha=mid))
+        case('acyclic parent graph',lambda r:r['commits'][0].update(parents=[{'sha':new}]))
+        case('explicit old-to-new parent path',lambda r:r['commits'][0].update(parents=[{'sha':outside}]))
+        case('all commits reachable backward from new',lambda r:r['commits'][1].update(parents=[{'sha':old}]))
+        case('new present in ahead set',lambda r:r['commits'][1].update(sha=outside))
+        case('old absent from ahead set',lambda r:r['commits'][1].update(sha=old))
+        case('consistent first commit',lambda r:r['commits'].reverse())
+        case('consistent ahead_by',lambda r:r.update(ahead_by=3,total_commits=3))
+        case('base commit',lambda r:r['base_commit'].update(sha=outside))
+        case('forward merge base',lambda r:r['merge_base_commit'].update(sha=outside))
+        case('behind_by zero',lambda r:r.update(behind_by=1))
+        case('total_commits equals',lambda r:r.update(total_commits=1))
+        case('forward status',lambda r:r.update(status='diverged'))
+        for name,row in cases:
+            with self.subTest(reason=name):
+                gh=Fake(self.cache,{route(old,new):cap,route(old,new,size=100):row})
+                source=CompareSource(gh); source.allow_main(new)
+                with self.assertRaisesRegex(ConfigError,name): source.regular(new)
+                self.assertTrue(source.failed)
+                self.assertRaises(ConfigError,source.regular,new)
+                self.assertEqual(gh.calls,[route(old,new),route(old,new,size=100)])
+                self.assertEqual(self.f.object_names(),self.f.oldobjects)
+
+    def test_cap_plan_changed_or_omitted_path_metadata_refused(self):
+        old,new=self.old,self.new; mid='f'*40
+        files=cap_files()
+        files[0].update(status='renamed',previous_filename='proofs/old.lean')
+        cap=compared(old,new,files,pivot=mid,ahead=2)
+        full=plan_page(cap,[(mid,[old]),(new,[mid])])
+        cases=[]
+        def case(name,edit):
+            row=copy.deepcopy(full); edit(row); cases.append((name,row))
+        case('comparison paths shape',lambda r:r.pop('files'))
+        case('capped path count',lambda r:r['files'].pop())
+        case('consistent capped path metadata',lambda r:r['files'][0].update(filename='different.lean'))
+        case('consistent capped path metadata',lambda r:r['files'][0].update(status='modified'))
+        case('consistent capped path metadata',lambda r:r['files'][0].update(sha='b'*40))
+        case('consistent capped path metadata',lambda r:r['files'][0].update(previous_filename='else.lean'))
+        case('consistent capped path metadata',lambda r:r['files'][0].pop('previous_filename'))
+        case('capped path status/SHA',lambda r:r['files'][0].pop('status'))
+        case('capped path status/SHA',lambda r:r['files'][0].pop('sha'))
+        case('capped previous filename',lambda r:r['files'][0].update(previous_filename=None))
+        for reason,row in cases:
+            with self.subTest(reason=reason):
+                gh=Fake(self.cache,{route(old,new):cap,route(old,new,size=100):row})
+                source=CompareSource(gh); source.allow_main(new)
+                with self.assertRaisesRegex(ConfigError,reason): source.regular(new)
+                self.assertTrue(source.failed)
+                self.assertEqual(gh.calls,[route(old,new),route(old,new,size=100)])
+                self.assertEqual(self.f.object_names(),self.f.oldobjects)
+
+    def test_cap_plan_original_missing_path_metadata_refused_before_paging(self):
+        old,new=self.old,self.new
+        files=cap_files()
+        files[0].pop('sha')
+        cap=compared(old,new,files,pivot='f'*40,ahead=2)
+        gh=Fake(self.cache,{route(old,new):cap})
+        source=CompareSource(gh); source.allow_main(new)
+        with self.assertRaisesRegex(ConfigError,'capped path status/SHA'): source.regular(new)
+        self.assertTrue(source.failed)
+        self.assertEqual(gh.calls,[route(old,new)])
+        self.assertEqual(self.f.object_names(),self.f.oldobjects)
+
+    def test_cap_plan_path_order_and_patch_bodies_do_not_affect_plan(self):
+        from lts_research.connector_source import capped_path_metadata
+        rows=cap_files()
+        rows[0]['patch']='first body'
+        other=copy.deepcopy(rows)
+        other[0]['patch']='different body'
+        other.reverse()
+        self.assertEqual(capped_path_metadata(rows),capped_path_metadata(other))
+
+    def test_cap_plan_cross_page_duplicate_and_truncated_last_page(self):
+        old,new=self.old,self.new
+        ids=[f'{i:040x}' for i in range(1,101)]
+        cap=compared(old,new,cap_files(),pivot=ids[0],ahead=101)
+        first=plan_page(cap,[(c,[old]) for c in ids])
+        cases=[('unique ahead commit SHAs',plan_page(cap,[(ids[-1],[old])])),
+               ('exact commit page length',plan_page(cap,[])),
+               ('consistent ahead_by',dict(plan_page(cap,[(new,[ids[-1]])]),ahead_by=102,total_commits=102))]
+        for reason,last in cases:
+            with self.subTest(reason=reason):
+                gh=Fake(self.cache,{route(old,new):cap,route(old,new,size=100):first,
+                                    route(old,new,2,100):last})
+                source=CompareSource(gh); source.allow_main(new)
+                with self.assertRaisesRegex(ConfigError,reason): source.regular(new)
+                self.assertTrue(source.failed)
+                self.assertEqual(len(gh.calls),3)
+                self.assertEqual(self.f.object_names(),self.f.oldobjects)
+
+    def test_cap_plan_adjacent_edge_refused(self):
+        old,new=self.old,self.new; side='f'*40; outside='e'*40
+        cap=compared(old,new,cap_files(),pivot=side,ahead=2)
+        # Side branch starts at a historical boundary other than old;
+        # longest explicit path old -> new is one edge.
+        full=plan_page(cap,[(side,[outside]),(new,[old,side])])
+        gh=Fake(self.cache,{route(old,new):cap,route(old,new,size=100):full})
+        source=CompareSource(gh); source.allow_main(new)
+        with self.assertRaisesRegex(ConfigError,'Adjacent parent segment'): source.regular(new)
+        self.assertTrue(source.failed); self.assertEqual(len(gh.calls),2)
+        self.assertEqual(self.f.object_names(),self.f.oldobjects)
+
+    def test_cap_plan_budget_precheck(self):
+        old,new=self.old,self.new
+        for ahead,limit in [(2,5),(1400,18)]:
+            with self.subTest(ahead=ahead,limit=limit):
+                cap=compared(old,new,cap_files(),pivot='f'*40,ahead=ahead)
+                gh=Fake(self.cache,{route(old,new):cap})
+                source=CompareSource(gh,limit=limit); source.allow_main(new)
+                with self.assertRaisesRegex(ConfigError,'remaining read budget'): source.regular(new)
+                self.assertTrue(source.failed); self.assertEqual(len(gh.calls),1)
+
+    def test_cap_plan_endpoint_parent_order_mismatch_refused(self):
+        f=self.f; old=self.old; pivot=self.new
+        new,commit=signed_with_parents(f,f.newroot,[pivot,old])
+        cap=compared(old,new,cap_files(),pivot=pivot,ahead=2)
+        # Plan can describe the same path with parent order tampered;
+        # exact endpoint commit comparison must not accept that metadata.
+        plan=plan_page(cap,[(pivot,[old]),(new,[old,pivot])])
+        gh=Fake(self.cache,{route(old,new):cap,route(old,new,size=100):plan,
+            route(old,pivot):self.comp,'git/commits/'+pivot:f.commit,
+            route(pivot,new):compared(pivot,new,[]),'git/commits/'+new:commit})
+        source=CompareSource(gh); source.allow_main(new)
+        with self.assertRaisesRegex(ConfigError,'planned endpoint parent order'): source.regular(new)
+        self.assertTrue(source.failed)
+        self.assertEqual(len(gh.calls),6)
+        self.assertEqual(f.object_names(),f.oldobjects)
+
+    def test_cap_plan_endpoint_hash_mismatch_refused(self):
+        f=self.f; old=self.old; pivot=self.new
+        new,commit=signed_with_parents(f,f.newroot,[pivot])
+        cap=compared(old,new,cap_files(),pivot=pivot,ahead=2)
+        plan=plan_page(cap,[(pivot,[old]),(new,[pivot])])
+        commit['verification']['signature']=commit['verification']['signature'].replace('TEST','FAKE')
+        gh=Fake(self.cache,{route(old,new):cap,route(old,new,size=100):plan,
+            route(old,pivot):self.comp,'git/commits/'+pivot:f.commit,
+            route(pivot,new):compared(pivot,new,[]),'git/commits/'+new:commit})
+        source=CompareSource(gh); source.allow_main(new)
+        with self.assertRaisesRegex(ConfigError,'commit object hash mismatch'): source.regular(new)
+        self.assertTrue(source.failed)
+        self.assertEqual(len(gh.calls),6)
+        self.assertEqual(f.object_names(),f.oldobjects)
+
     def test_read_budget(self):
         gh=Fake(self.cache,self.routes); source=CompareSource(gh,limit=1); source.allow_main(self.new); self.assertRaises(ConfigError,source.regular,self.new); self.assertEqual(len(gh.calls),1)
     def test_source_gate_existing_scope_validation(self):
