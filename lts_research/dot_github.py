@@ -4,7 +4,7 @@ from threading import Lock
 from time import monotonic, sleep
 import json
 import re
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 from uuid import uuid4
 
 from .config import ConfigError, check, fields, parse
@@ -163,15 +163,33 @@ def client(root, permissions, directory, *, use_git_cache=False, use_compare_cac
         from .source_reconstruction import git_hash
         from . import project
         from .public_anchors import PublicAnchors
+        from .public_blobs import PublicBlobs
+        blobs = PublicBlobs(project.local(root, "workspace/connector-blobs-v1.sqlite"))
         anchor_store = PublicAnchors(project.local(root, "workspace/connector-source-v1.sqlite"))
         compare_source = CompareSource(github, anchor_store=anchor_store)
         prior_authorize, prior_source = github.authorize, github.source
         prior_read, prior_metadata, prior_files, prior_pulls = github.read, github.metadata, github.files, github.pulls
         def checked_source(revision, path):
+            github.authorize()
             expected = compare_source.blob(revision, path)
             check(expected, "Source absent from exact reconstructed tree.")
+            # A cache hit cannot broaden the connector's approved raw route.
+            cacheable = (isinstance(path, str) and all(p not in ("", ".", "..") for p in path.split("/"))
+                         and approved(RAW+f"{UPSTREAM}/{sha(revision)}/{quote(path)}"))
+            if cacheable:
+                # Keep permission, deadline and shared cooldown gates even
+                # though an immutable verified-object hit needs no remote GET.
+                cached = github.remote(blobs.read, expected)
+                if cached is not None:
+                    raw = cached.decode("utf-8")
+                    github.authorize()
+                    return raw
             raw = prior_source(revision, path)
-            check(git_hash(b"blob", raw.encode("utf-8")) == expected, "Pinned source blob bytes differ.")
+            body = raw.encode("utf-8")
+            check(git_hash(b"blob", body) == expected, "Pinned source blob bytes differ.")
+            if cacheable:
+                github.remote(blobs.remember, expected, body)
+            github.authorize()
             return raw
         def guarded(operation):
             return lambda *a, **kw: compare_source.guard(operation, *a, **kw)

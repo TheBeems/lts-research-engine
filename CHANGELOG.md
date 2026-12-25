@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Reuse bounded project-local public source blobs by exact authenticated Git object ID in explicit connector comparison mode. Rehash every hit after fresh tree/permission/cooldown checks, retain strict refusal and historical PR-head separation, and skip oversized valid objects without caching.
+
 - Accept the independently reviewed exact join.txt site-first delivery and optional PR-receipt wording for private desk-only research intake only. Keep default, prospective and public delivery gates unchanged; no SSH key, site submission or attempt-writing route is enabled.
 
 - Allow an explicitly null Wiki problem metadata record only as a partial preview in private desk-only preparation when rooted file/declaration identities and the closure flag are coherent. Preserve exact proof and closure conflict gates; continue other advisory checks without treating missing metadata as an outage.
