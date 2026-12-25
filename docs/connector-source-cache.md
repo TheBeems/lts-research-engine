@@ -19,3 +19,12 @@ Offline synthetic tests cover exact trees, capped chains, corruption, durable ro
 
 
 For an operator-preselected registered mathematics leaf, the explicit `--desk-only` option keeps bounded Wiki guide, problem/frontier, failure and public ID lookups as unpinned advisory evidence without the expensive Wiki-to-Git comparison or importing unpinned declarations. It never activates as a fallback after a connector error. Exact desk/source checks remain mandatory; this mode is research-only pending truthful protocol reporting. See [explicit desk-only preparation](decisions/0015-problem-screening.md#explicit-desk-only-leaf-preparation). The default route remains unchanged.
+
+
+### Historical main acquisition progress
+
+An authenticated capped comparison can exhaust its unchanged 18-read budget after completing exact internal segments. When a verified main anchor is already retained, the explicit source-comparison route can checkpoint **one** historical intermediate, only after a verified segment of an authenticated explicit parent path towards the newly observed live main. The validated exact commit/tree and bounded compressed inventory are saved transactionally in a separate singleton progress table; main, previous and Wiki slots remain unchanged. The recognized v1 cache schema migrates to v2 only on a successful progress write. Historical progress is not an official anchor slot, current source, or Wiki pin.
+
+A later separately authorized main acquisition verifies the retained base and stored intermediate, fresh base→progress ancestry and fresh progress→current main comparison, counting both requests within the original budget. A genuine authenticated behind relation may reject a newer checkpoint; divergence, denial, malformed metadata or hash disagreement ends acquisition without another route. A pin equal to the intermediate follows the ordinary exact retained-anchor route, not a shortcut. Only a fully reconstructed exact live revision can rotate main; progress is retired in the same transaction. Scope/Wiki comparisons never seed from the durable progress record. No new source fetch, retry loop, private proof, raw diff/patch, lease or publication authority is created.
+
+This cache is still historical until live pin and all screening gates pass. Existing v1 public-anchor bundles recover the official three slots only. A progress-containing recovery bundle requires a separately verified progress-aware exporter/importer; do not label a three-slot bundle as complete progress recovery.

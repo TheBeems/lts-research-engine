@@ -6,7 +6,7 @@ from lts_research.public_anchors import PublicAnchors, bounded_unpack, digest
 from lts_research.source_reconstruction import reconstruct, reconstruct_next, git_hash
 from lts_research.connector_source import CompareSource
 import test_source_reconstruction as fixtures
-from test_connector_source import Fake,FakeCache,compared,route
+from test_connector_source import Fake,FakeCache,compared,route,plan_page,signed_with_parents
 
 class Anchors(unittest.TestCase):
     def setUp(self):
@@ -119,5 +119,153 @@ class Anchors(unittest.TestCase):
         with sqlite3.connect(self.path) as db: db.execute('UPDATE anchors SET packed=?',(b'bad',))
         gh=Fake(FakeCache(self.f.repo,self.f.old),{}); src=CompareSource(gh,anchor_store=self.store); src.allow_main(self.two.revision)
         self.assertRaises(ConfigError,src.regular,self.two.revision); self.assertTrue(src.failed); self.assertEqual(gh.calls,[])
+
+    def waves(self):
+        """Four exact synthetic 150-file waves; 600 additions overall."""
+        f=self.f;base=self.one.revision
+        rows=[('040000','tree',f.tree([('100644','blob',f.c,'new.lean')]),'nested'),
+              ('100755','blob',f.b,'exec'),('120000','blob',f.symlink,'link')]
+        revisions=[base]; commits={};changes=[]
+        for i in range(4):
+            files=[('100644','blob',f.a,f'{j:03}.lean') for j in range(150)]
+            rows.append(('040000','tree',f.tree(files),f'wave-{i}'))
+            rev,commit=signed_with_parents(f,f.tree(rows),[revisions[-1]])
+            revisions.append(rev);commits[rev]=commit
+            changes.append([dict(filename=f'wave-{i}/{name}',status='added',sha=oid) for _,_,oid,name in files])
+        routes={}
+        for i in range(4):
+            for j in range(i+1,5):
+                old,new=revisions[i],revisions[j]
+                all_files=[f for wave in changes[i:j] for f in wave]
+                comp=compared(old,new,all_files[:300],pivot=revisions[i+1],ahead=j-i)
+                routes[route(old,new)]=comp
+                if len(all_files)>=300:
+                    routes[route(old,new,size=100)]=plan_page(comp,[(revisions[k],[revisions[k-1]]) for k in range(i+1,j+1)])
+                routes['git/commits/'+new]=commits[new]
+        return revisions,routes,commits
+
+    def test_budget_checkpoint_exact_resume_without_rotating_official_slots(self):
+        # Start with all three distinct official slots.
+        self.store.save('main',self.four);self.store.save('wiki',self.two)
+        self.store.save('main',self.one,expected_current=self.four.revision)
+        original=self.store.slots()
+        revs,routes,commits=self.waves();p0,p1,p2,p3,goal=revs
+        gh=Fake(FakeCache(self.f.repo,None),routes)
+        source=CompareSource(gh,anchor_store=self.store,limit=9);source.allow_main(goal)
+        with self.assertRaisesRegex(ConfigError,'remaining read budget'):source.snapshot(goal)
+        self.assertTrue(source.failed);self.assertEqual(len(gh.calls),8)
+        self.assertEqual(self.store.slots(),original)
+        self.assertIsNone(self.store.load(p2))
+        progress=self.store.load_progress(p0)
+        self.assertEqual(progress.identity[:3],(p0,goal,p2))
+        self.assertEqual(progress.snapshot.root,commits[p2]['tree']['sha'])
+        with self.assertRaises(ConfigError):source.snapshot(p2)
+        self.assertEqual(len(gh.calls),8)
+        # New host run, same observed pin and both fresh ancestry comparisons.
+        gh2=Fake(FakeCache(self.f.repo,None),routes)
+        resumed=CompareSource(gh2,anchor_store=PublicAnchors(self.path),limit=9);resumed.allow_main(goal)
+        out=resumed.snapshot(goal)
+        self.assertEqual(out.root,commits[goal]['tree']['sha'])
+        self.assertEqual(gh2.calls[:2],[route(p0,p2),route(p2,goal)])
+        self.assertLessEqual(len(gh2.calls),9)
+        self.assertNotIn(route(p0,goal),gh2.calls)
+        self.assertEqual(self.store.slots(),dict(main=goal,previous=p0,wiki=self.two.revision))
+        self.assertIsNone(self.store.load_progress(goal))
+        self.assertIsNone(self.store.load(p2))
+
+    def test_progress_integrity_and_cas(self):
+        self.store.save('main',self.one)
+        key=self.store.save_progress(self.one.revision,self.four.revision,self.two)
+        self.assertEqual(self.store.load_progress(self.one.revision).identity,key)
+        self.assertRaises(ConfigError,self.store.save_progress,self.one.revision,self.four.revision,self.three)
+        self.assertRaises(ConfigError,self.store.save_progress,self.one.revision,self.four.revision,self.two,expected=key)
+        key2=self.store.save_progress(self.one.revision,self.four.revision,self.three,expected=key)
+        self.assertNotEqual(key,key2)
+        self.assertEqual(self.store.slots(),{'main':self.one.revision})
+        with sqlite3.connect(self.path) as db: db.execute('UPDATE progress SET packed=?',(b'bad',))
+        gh=Fake(FakeCache(self.f.repo,None),{})
+        src=CompareSource(gh,anchor_store=self.store);src.allow_main(self.four.revision)
+        self.assertRaises(ConfigError,src.snapshot,self.four.revision);self.assertTrue(src.failed);self.assertEqual(gh.calls,[])
+        self.assertEqual(self.store.slots(),{'main':self.one.revision})
+
+    def test_progress_fresh_ancestry_refusal_cannot_fallback(self):
+        self.store.save('main',self.one);self.store.save_progress(self.one.revision,self.four.revision,self.two)
+        base,advance,goal=self.one.revision,self.two.revision,self.four.revision
+        invalid=dict(self.c2,status='diverged')
+        for routes in [{route(base,advance):invalid},{route(base,advance):self.c2,route(advance,goal):ConfigError('Connector denied')}]:
+            gh=Fake(FakeCache(self.f.repo,None),routes);src=CompareSource(gh,anchor_store=self.store);src.allow_main(goal)
+            self.assertRaises(ConfigError,src.snapshot,goal);self.assertTrue(src.failed)
+            self.assertNotIn(route(base,goal),gh.calls)
+            self.assertEqual(self.store.slots(),{'main':base})
+            self.assertEqual(self.store.load_progress(base).snapshot.revision,advance)
+
+    def test_progress_is_not_authorized_for_wiki_or_rollback_promotion(self):
+        self.store.save('main',self.one);self.store.save_progress(self.one.revision,self.four.revision,self.two)
+        base,advance=self.one.revision,self.two.revision
+        # New live main actually equals the historical intermediate: bypass
+        # progress preselection and reconstruct from retained official anchor.
+        gh=Fake(FakeCache(self.f.repo,None),{route(base,advance):self.c2,'git/commits/'+advance:self.k2})
+        src=CompareSource(gh,anchor_store=self.store);src.allow_main(advance)
+        self.assertEqual(src.snapshot(advance).root,self.two.root)
+        self.assertEqual(gh.calls,[route(base,advance),'git/commits/'+advance])
+        self.assertIsNone(self.store.load_progress(advance))
+        # Recreate a distinct progress and show it cannot seed older Wiki acquisition.
+        self.store.save_progress(advance,self.four.revision,self.three)
+        middle=self.three.revision
+        routes={route(middle,advance):dict(compared(middle,advance,[]),status='behind',
+                ahead_by=0,behind_by=1,total_commits=0,commits=[],merge_base_commit={'sha':advance})}
+        gh=Fake(FakeCache(self.f.repo,None),routes);src=CompareSource(gh,anchor_store=self.store);src.allow_main(advance)
+        with self.assertRaises(ConfigError):src.snapshot(middle)
+        self.assertEqual(gh.calls,[])
+        self.assertIsNone(self.store.load(middle))
+
+    def test_authenticated_behind_excludes_progress_before_ordinary_anchor(self):
+        self.store.save('main',self.one)
+        revs,routes,commits=self.waves();base,p1,p2,p3,goal=revs
+        first=CompareSource(Fake(FakeCache(self.f.repo,None),routes),anchor_store=self.store,limit=9)
+        first.allow_main(goal);self.assertRaises(ConfigError,first.snapshot,goal)
+        self.assertEqual(self.store.load_progress(base).snapshot.revision,p2)
+        routes[route(p2,p1)]=dict(compared(p2,p1,[]),status='behind',ahead_by=0,behind_by=1,
+                                   total_commits=0,commits=[],merge_base_commit={'sha':p1})
+        gh=Fake(FakeCache(self.f.repo,None),routes);src=CompareSource(gh,anchor_store=self.store)
+        src.allow_main(p1);self.assertEqual(src.snapshot(p1).root,commits[p1]['tree']['sha'])
+        self.assertEqual(gh.calls,[route(base,p2),route(p2,p1),route(base,p1),'git/commits/'+p1])
+        self.assertEqual(self.store.slots()['main'],p1);self.assertIsNone(self.store.load_progress(p1))
+
+    def test_corrupt_base_anchor_is_terminal_even_with_valid_progress(self):
+        self.store.save('main',self.one);self.store.save_progress(self.one.revision,self.four.revision,self.two)
+        with sqlite3.connect(self.path) as db:db.execute('UPDATE anchors SET packed=?',(b'bad',))
+        gh=Fake(FakeCache(self.f.repo,None),{});src=CompareSource(gh,anchor_store=self.store)
+        src.allow_main(self.four.revision);self.assertRaises(ConfigError,src.snapshot,self.four.revision)
+        self.assertTrue(src.failed);self.assertEqual(gh.calls,[])
+
+    def test_budget_failure_acquiring_wiki_never_creates_progress(self):
+        self.store.save('main',self.one);revs,routes,_=self.waves();wiki=revs[-1];live='f'*40
+        routes[route(wiki,live)]=compared(wiki,live,[])
+        gh=Fake(FakeCache(self.f.repo,None),routes);src=CompareSource(gh,anchor_store=self.store,limit=10)
+        src.allow_main(live)
+        with self.assertRaisesRegex(ConfigError,'remaining read budget'):src.changed(wiki,live)
+        self.assertTrue(src.failed)
+        self.assertEqual(self.store.slots(),{'main':self.one.revision})
+        self.assertIsNone(self.store.load_progress(self.one.revision))
+
+    def test_progress_base_metadata_mismatch_fails_closed(self):
+        self.store.save('main',self.one);self.store.save_progress(self.one.revision,self.four.revision,self.two)
+        with sqlite3.connect(self.path) as db:db.execute('UPDATE progress SET base=?',(self.three.revision,))
+        gh=Fake(FakeCache(self.f.repo,None),{})
+        with self.assertRaises(ConfigError):CompareSource(gh,anchor_store=self.store)
+        self.assertEqual(gh.calls,[])
+
+
+    def test_progress_v1_migration_failure_is_atomic(self):
+        self.store.save('main',self.one)
+        before=self.path.read_bytes()
+        self.assertRaises(ConfigError,self.store.save_progress,self.one.revision,self.four.revision,self.three)
+        with sqlite3.connect(self.path) as db:
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],1)
+            self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='progress'").fetchone())
+        self.assertEqual(self.path.read_bytes(),before)
+        self.assertIsNone(self.store.load_progress(self.one.revision))
+
 
 if __name__=='__main__': unittest.main()
