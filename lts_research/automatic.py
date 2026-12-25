@@ -90,12 +90,16 @@ DESK_ONLY_PROTOCOL_NEXT = "13c6f1e5f923e94d2ccae1231533001bf9a5f109212a449131abe
 # Same normalized guide plus independently reviewed catalogue-count explanation.
 # Do not reuse this private-intake digest for the separate prospective/public gates.
 DESK_ONLY_PROTOCOL_CATALOGUE_NOTE = "2b54b1c8e67f37842702401cc7087355917866ab8e7a9669079ad6256d37065e"
+# Reviewed site-first receipt wording and optional PR URL: private intake only.
+# No change to claim, reporting, SSH, or publication authority.
+DESK_ONLY_PROTOCOL_SITE_RECEIPTS = "febe99e87acc036e7039b39f59e5ba629b7e09ef3fb4f5128b66a6373832d16c"
 
 
 def desk_only_guide_check(guides):
     check(isinstance(guides, dict) and set(guides) in ({"protocol"}, {"protocol", "wiki"})
           and guide_digest("protocol", guides["protocol"], updated_catalogue=True) in
-              (GUIDES["protocol"], DESK_ONLY_PROTOCOL, DESK_ONLY_PROTOCOL_NEXT, DESK_ONLY_PROTOCOL_CATALOGUE_NOTE)
+              (GUIDES["protocol"], DESK_ONLY_PROTOCOL, DESK_ONLY_PROTOCOL_NEXT,
+               DESK_ONLY_PROTOCOL_CATALOGUE_NOTE, DESK_ONLY_PROTOCOL_SITE_RECEIPTS)
           and ("wiki" not in guides or guide_digest("wiki", guides["wiki"]) in (GUIDES["wiki"], DESK_ONLY_WIKI)),
           "Review changed LTS or Wiki protocol before desk-only research.")
 
