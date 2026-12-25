@@ -12,7 +12,7 @@ from .verification import UPSTREAM
 NAME = r"[A-Za-z0-9_][A-Za-z0-9_.-]*"
 STEP = r"(?:\.R[1-9][0-9]*\.H[1-9][0-9]*)*"
 HYP = re.compile(r"^def\s+(H[1-9][0-9]*)\s*:\s*Prop\s*:=", re.M)
-MAIN = re.compile(r"^theorem\s+main\b", re.M)
+MAIN = re.compile(r"^theorem\s+main(?=[ \t\n:(\[{])", re.M)
 
 
 HELPER = re.compile(
@@ -154,22 +154,127 @@ def pinned_url(revision, path):
     return f"https://github.com/{UPSTREAM}/blob/{revision}/{path}"
 
 
-def _registry_namespace(path, node, code):
-    """Accept only the registered namespace convention, not arbitrary Lean syntax."""
+# This is deliberately a small lexical subset, not a Lean parser.  Accept
+# ordinary named blocks and plain helper declarations, never syntax extensions.
+IDENT = r"[A-Za-z_][A-Za-z0-9_']*"
+QUALIFIED = IDENT + r"(?:\." + IDENT + r")*"
+SCOPE = re.compile(r"^[ \t]*(?:namespace|end)\b[^\n]*$", re.M)
+SCOPE_LINE = re.compile(r"(namespace|end)[ \t]+(" + QUALIFIED + r")[ \t]*")
+# Scope-changing commands are unsupported even after an attribute/modifier,
+# on a continuation line, or after another command on the same line. Match
+# whole unqualified tokens in string-masked code; qualified identifiers and
+# vector literals (#[]) do not introduce these command forms.
+UNSUPPORTED_SCOPE = re.compile(
+    r"(?<![A-Za-z0-9_'.])(?:mutual|section|macro(?:_rules)?|elab(?:_rules)?|syntax|"
+    r"declare_syntax_cat|notation|infix[lr]?|prefix|postfix|export|alias|run_cmd|run_tac|"
+    r"variable|universe|universes|include|omit|attribute|initialize|builtin_initialize|"
+    r"register_option|register_builtin_option|register_trace_class)(?![A-Za-z0-9_'])|"
+    r"#[ \t]*[A-Za-z_]|@\[")
+
+PRELUDE = re.compile(r"(?:import|open)(?:[ \t]+(?:scoped|" + QUALIFIED + r"))+")
+HELPER_LINE = re.compile(
+    r"(?:private[ \t]+)?(?:theorem|lemma)[ \t]+(" + IDENT + r")(?=[ \t:(\[{]|$)")
+RESERVED = re.compile(r"main|H[0-9]+")
+RESERVED_HEADER = re.compile(
+    r"(?<![A-Za-z0-9_'.])(?:(?:private|protected|noncomputable|unsafe|partial|local|scoped|public)[ \t\n]+)*"
+    r"(?:theorem|lemma|def|abbrev|instance|example|structure|class|axiom|opaque|inductive)"
+    r"[ \t\n]+(«[^»]*»|[^ \t\n:([{]+)", re.M)
+
+
+def _plain_helpers(body):
+    """A helper block cannot define, alias or change the scope of a registered name."""
+    lexical = re.sub(r'"(?:\\.|[^"\\])*"', lambda m: " " * len(m[0]), body)
+    # In a helper block even references to exact registered names are outside
+    # the supported subset, including qualified and quoted identifier forms.
+    check(not re.search(r"(?<![A-Za-z0-9_'])(?:main|H[0-9]+)(?![A-Za-z0-9_'])", lexical),
+          "Reserved declaration identifier in the pinned helper namespace.")
+    # No second declaration hidden on the same line or indented in a proof.
+    commands = re.finditer(
+        r"(?<![A-Za-z0-9_'.])(?:theorem|lemma|def|abbrev|instance|example|structure|class|"
+        r"axiom|opaque|inductive|attribute|set_option|open)(?![A-Za-z0-9_'])", lexical)
+    starts = {m.start(1) for m in re.finditer(
+        r"^(?:private[ \t]+)?(theorem|lemma|open)\b", lexical, re.M)}
+    check(all(m.start() in starts for m in commands),
+          "Unsupported declaration scope in the pinned helper namespace.")
+    seen, continuation = set(), False
+    for line in body.splitlines():
+        if not line.strip():
+            continue
+        if line[0].isspace():
+            check(continuation and not DECLARATION.match(line) and not RESERVED_HEADER.match(line),
+                  "Unsupported declaration scope in the pinned helper namespace.")
+            continue
+        helper = HELPER_LINE.match(line)
+        check((helper and not RESERVED.fullmatch(helper[1]) and helper[1] not in seen)
+              or (line.startswith("open ") and PRELUDE.fullmatch(line.strip())),
+              "Unsupported declaration scope in the pinned helper namespace.")
+        continuation = helper is not None
+        if helper:
+            seen.add(helper[1])
+
+
+def _registry_scope(path, node, source):
+    """Return the exact registered name and body, checking every preceding scope."""
+    code = uncomment(source, preserve_separators=True)
     kind = "R" if path.startswith("reductions/") else "S"
     name = "OMA." + kind + "_" + re.sub(r"[^A-Za-z0-9_]", "_", node)
-    names = list(re.finditer(r"^namespace[ \t]+([^\n]+)", code, re.M))
-    ends = list(re.finditer(r"^end(?:[ \t]+([^\n]*))?[ \t]*$", code, re.M))
-    signatures = [*MAIN.finditer(code), *HYP.finditer(code)]
-    check(len(names) == len(ends) == 1 and names[0][1].strip() == name
-          and (ends[0][1] or "").strip() == name and signatures
-          and all(names[0].end() < m.start() < ends[0].start() for m in signatures),
-          "Unsupported or ambiguous namespace in the pinned registry.")
-    check(not re.search(r"^[ \t]+(?:namespace|end)[ \t]", code, re.M)
-          and not re.search(r"^[ \t]*(?:mutual|section|macro|elab|syntax)\b", code, re.M)
+    lexical = re.sub(r'"(?:\\.|[^"\\])*"', lambda m: " " * len(m[0]), code)
+    check(not UNSUPPORTED_SCOPE.search(lexical)
           and not any("\n" in m[0] for m in re.finditer(r'"(?:\\.|[^"\\])*"|«[^»]*»', code, re.S)),
           "Unsupported declaration scope in the pinned registry.")
-    return name
+    marks = tuple(SCOPE.finditer(code))
+    # A command appearing on the same line as another command cannot be
+    # established as a separate scope by this line-oriented subset.
+    scope_tokens = re.finditer(r"(?<![A-Za-z0-9_'.])(?:namespace|end)(?![A-Za-z0-9_'])", lexical)
+    check({m.start() for m in scope_tokens} == {
+        m.start()+len(m[0])-len(m[0].lstrip()) for m in marks},
+          "Unsupported or ambiguous namespace in the pinned registry.")
+    check(marks and len(marks) % 2 == 0,
+          "Unsupported or ambiguous namespace in the pinned registry.")
+    seen, official, previous = set(), None, 0
+    for start, end in zip(marks[::2], marks[1::2]):
+        opening, closing = SCOPE_LINE.fullmatch(start[0]), SCOPE_LINE.fullmatch(end[0])
+        check(opening and closing and opening[1] == "namespace" and closing[1] == "end"
+              and opening[2] == closing[2] and opening[2] not in seen
+              and official is None and not opening[2].startswith("_root_"),
+              "Unsupported or ambiguous namespace in the pinned registry.")
+        scope = opening[2]
+        seen.add(scope)
+        # Only imports/opens may precede the first block when a helper is
+        # present. Between blocks (and after the official block) only
+        # whitespace is supported; no root declarations or scope switches.
+        gap = code[previous:start.start()]
+        if len(marks) > 2:
+            check(not gap.strip() if previous else all(
+                not line.strip() or PRELUDE.fullmatch(line.strip()) for line in gap.splitlines()),
+                  "Unsupported declaration scope outside the pinned namespaces.")
+        body = code[start.end():end.start()]
+        if scope == name:
+            official = (start.end(), end.start(), body)
+        else:
+            check(not name.startswith(scope + ".") and not scope.startswith(name + "."),
+                  "Unsupported helper namespace in the pinned registry.")
+            _plain_helpers(body)
+        previous = end.end()
+    check(official and (len(marks) == 2 or not code[previous:].strip()),
+          "Unsupported or ambiguous namespace in the pinned registry.")
+    begin, finish, body = official
+    signatures = [*MAIN.finditer(code), *HYP.finditer(code)]
+    check(signatures and all(begin < m.start() < finish for m in signatures),
+          "Unsupported or ambiguous namespace in the pinned registry.")
+    # Catch a reserved declaration disguised by a modifier, qualification,
+    # quotation, indentation or an unsupported declaration kind.
+    recognized = {m.start() for m in signatures}
+    for header in RESERVED_HEADER.finditer(lexical):
+        suffix = header[1].rsplit(".", 1)[-1].strip("«»")
+        if RESERVED.fullmatch(suffix):
+            check(header.start() in recognized,
+                  "Unsupported or ambiguous registered declaration in the pinned namespace.")
+    return name, body
+
+
+def _registry_namespace(path, node, source):
+    return _registry_scope(path, node, source)[0]
 
 
 def _layout(value):
@@ -189,7 +294,7 @@ def checked_registry_blob(source, expected):
     return source
 
 
-def verify_desk_declaration(problem, node, path, code):
+def verify_desk_declaration(problem, node, path, source):
     """Cross-check registration, qualified declaration and source text."""
     reduction, hyp = node.rsplit(".", 1)
     parent = reduction.rsplit(".", 1)[0]
@@ -200,11 +305,12 @@ def verify_desk_declaration(problem, node, path, code):
           and problem.get("module") == module and problem.get("proofFile") == f"proofs/{node}.lean"
           and all(type(problem.get(k)) is bool for k in ("solved", "refuted", "blocked")),
           "Live LTS step does not match the pinned reduction identity.")
-    declaration = _registry_namespace(path, reduction, code) + "." + hyp
-    statements = pinned_statements(code)
+    namespace, body = _registry_scope(path, reduction, source)
+    declaration = namespace + "." + hyp
+    statements = pinned_statements(body)
     check(hyp in statements, "Exact hypothesis missing from the pinned reduction.")
     statement = statements[hyp]
-    source = uncomment(text(problem.get("skeleton")))
+    source = uncomment(text(problem.get("skeleton")), preserve_separators=True)
     bindings = re.findall(r"(?m)^theorem OMA\.solution[ \t]*:[ \t]*(?:type_of%[ \t]+@)?(\S+)[ \t]*:=", source)
     imports = re.findall(r"(?m)^import[ \t]+(\S+)[ \t]*$", source)
     check(bindings == [declaration] and imports == [module]
@@ -226,7 +332,7 @@ def desk_bound_extra(github, revision, blobs, known, root, node, problem):
             sources[p] = checked_registry_blob(github.source(rev, p), blobs[p])
         return sources[p]
 
-    declaration, statement = verify_desk_declaration(problem, node, path, uncomment(read(revision, path)))
+    declaration, statement = verify_desk_declaration(problem, node, path, read(revision, path))
     # Use the same complete pinned tree and proof-file status checks as Wiki-backed collection.
     rows, contexts = tree_rows(github, revision, blobs, known, root, None, None, None, set(),
                                read=read)
@@ -297,7 +403,7 @@ def desk_bound_catalogue(github, revision, blobs, known, root, node, problem, pu
         if name not in sources:
             sources[name] = checked_registry_blob(github.source(rev, name), blobs[name])
         return sources[name]
-    declaration, statement = verify_desk_declaration(problem, node, path, uncomment(read(revision, path)))
+    declaration, statement = verify_desk_declaration(problem, node, path, read(revision, path))
     scoped = {name: blobs[name] for name in selected | set(proofs.values())}
     rows, contexts = tree_rows(github, revision, scoped, known, root, None, None, fc_commit, set(), read=read)
     original = rows[key_for(root, root, known)]
@@ -326,7 +432,7 @@ def desk_bound_catalogue(github, revision, blobs, known, root, node, problem, pu
     todo = sorted(selected)
     while todo:
         file = todo.pop()
-        code = uncomment(read(revision, file))
+        code = uncomment(read(revision, file), preserve_separators=True)
         imported = set()
         for command in re.findall(r"(?m)^[ \t]*(?:(?:public|private|meta)[ \t]+)*import\b([^\n]*)", code):
             names = command.split()
@@ -372,11 +478,13 @@ def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit
         for decl in dossier["decls"]:
             decls.setdefault(decl["file"], []).append(decl)
 
-    def declaration(path, suffix, node, code):
+    def declaration(path, suffix, namespace):
+        expected_name = namespace + "." + suffix
         if registered:
-            return _registry_namespace(path, node, code) + "." + suffix
+            return expected_name
         hits = [d for d in decls.get(path, []) if d["name"].rsplit(".", 1)[-1] == suffix]
-        check(len(hits) == 1, "Missing or ambiguous declaration in pinned file.")
+        check(len(hits) == 1 and hits[0]["name"] == expected_name,
+              "Missing or ambiguous declaration in pinned file.")
         return hits[0]["name"]
 
     rows, contexts = {}, {}
@@ -401,9 +509,9 @@ def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit
         path = f"statements/{root}.lean"
         check(path in expected, "Original statement absent from pinned main.")
         source = read(revision, path)
-        code = uncomment(source)
-        decl = declaration(path, "main", root, code)
-        statement = pinned_statements(code)["main"]
+        namespace, body = _registry_scope(path, root, source)
+        decl = declaration(path, "main", namespace)
+        statement = pinned_statements(body)["main"]
         add(root, decl, statement, source, pinned_url(revision, path), "open", dict(path=path))
 
     for path in sorted(p for p in expected if p.startswith("reductions/")):
@@ -411,15 +519,15 @@ def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit
         check((registered or files[path]["node"] == node) and re.fullmatch(re.escape(root) + STEP + r"\.R[1-9][0-9]*", node),
               "Malformed reduction path.")
         source = read(revision, path)
-        code = uncomment(source)
-        hypotheses = HYP.findall(code)
+        namespace, body = _registry_scope(path, node, source)
+        hypotheses = HYP.findall(body)
         check(hypotheses == ["H"+str(i) for i in range(1, len(hypotheses)+1)] and 2 <= len(hypotheses) <= 4
-              and re.search(r"^theorem\s+main\b", code, re.M), "Unexpected registered reduction shape.")
-        conclusion = declaration(path, "main", node, code)
-        statements = pinned_statements(code)
+              and MAIN.search(body), "Unexpected registered reduction shape.")
+        conclusion = declaration(path, "main", namespace)
+        statements = pinned_statements(body)
         add(node, conclusion, statements["main"], source, pinned_url(revision, path), "reduced")
         for hyp in hypotheses:
-            decl = declaration(path, hyp, node, code)
+            decl = declaration(path, hyp, namespace)
             add(node+"."+hyp, decl, statements[hyp], source, pinned_url(revision, path), "open")
 
     for key, row in rows.items():

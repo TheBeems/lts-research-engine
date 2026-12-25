@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Recognize balanced named helper namespaces preceding the exact registered namespace in pinned Lean reductions; bind statements to the registered body and reject ambiguous scope or declaration aliases.
+
 - Reconstruct ordinary genuinely unsigned connector commit objects from bounded authenticated Git metadata and accept only the exact pinned Git object hash; retain strict signed-object and whole-tree validation.
 
 - Add an explicit connector-only exact public source reconstruction route using bounded authenticated comparisons, complete Git tree/object hash verification, transactional bounded public anchors, and terminal refusal checks before staging. Keep the current source and duplicate gates; no automatic transport fallback.
