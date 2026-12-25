@@ -70,7 +70,7 @@ def select(root, run, packet_path, targets, now):
     check(path.is_file() and path.stat().st_size <= MAX_PACKET, "Missing or oversized private evidence packet.")
     packet = parse(path.read_bytes())
     fields(packet, ("snapshot", "inventories", "assumptions", "main", "desk", "observedAt"),
-           ("context", "candidateOrder", "poolSize", "researchOnly", "deskOnly"))
+           ("context", "candidateOrder", "poolSize", "researchOnly", "deskOnly", "wikiAdvisory", "protocolReporting"))
     check(type(packet.get("researchOnly", False)) is bool, "Invalid private evidence marker.")
     from .desk_only_mode import packet_marker
     selected_mode = packet_marker(packet, targets[0] if len(targets) == 1 else None)
@@ -95,7 +95,9 @@ def select(root, run, packet_path, targets, now):
                         screen=verdict["evidence"], desk=fingerprint(desk),
                         assumptions=text(packet["assumptions"].get(key)),
                         firstTest=managed.tree_test(graph, key)["nextTest"], strategy=run["searchStrategy"],
-                        **({"deskOnly": selected_mode} if selected_mode else {}))
+                        **({"deskOnly": selected_mode, "researchOnly": True,
+                            "protocolReporting": packet["protocolReporting"], "wikiAdvisory": packet["wikiAdvisory"]}
+                           if selected_mode else {}))
     check(False, "No cleared candidate passed rank, duplicate and desk checks.")
 
 

@@ -68,10 +68,22 @@ def guide_digest(name, body):
     return digest(body.encode())
 
 
+DESK_ONLY_PROTOCOL = "1a5b27f7c4d065c50150ca5b1dda281429aa1782cb1f0358f70fa1b40c52db91"
+
+
+def desk_only_guide_check(guides):
+    check(isinstance(guides, dict) and set(guides) in ({"protocol"}, {"protocol", "wiki"})
+          and guide_digest("protocol", guides["protocol"]) in (GUIDES["protocol"], DESK_ONLY_PROTOCOL)
+          and ("wiki" not in guides or guide_digest("wiki", guides["wiki"]) == GUIDES["wiki"]),
+          "Review changed LTS or Wiki protocol before desk-only research.")
+
+
 def guide_check(public):
     expected = GUIDES
     marker = desk_only_mode.public_marker(public)
-    if marker or public.get("wikiGuideOffline") and "wiki" not in public["guides"]:
+    if marker:
+        return desk_only_guide_check(public["guides"])
+    if public.get("wikiGuideOffline") and "wiki" not in public["guides"]:
         expected = {"protocol": GUIDES["protocol"]}
     check({k: guide_digest(k, v) for k, v in public["guides"].items()} == expected,
           "Review changed LTS or Wiki protocol before automatic delivery.")
@@ -135,7 +147,7 @@ class Automatic:
               and state["periodic"] and not state["closed"] and state["target"] == row["id"],
               "Only original individual assignments are supported.")
         with preconditions():
-            check(not public.get("researchOnly"), "Exact catalogue fallback is private research only. Refresh full evidence before publishing.")
+            check(not public.get("researchOnly"), "Private research only. Resolve reporting and refresh full evidence before publishing.")
             check(not public.get("wikiConflict"), "Resolve contradictory Wiki evidence for this target.")
             context = public.get("coordination", {})
             check(not context.get("history") or context.get("priorWork"),
@@ -144,9 +156,7 @@ class Automatic:
                   "Review complete teammate notes before publishing.")
             self.desk_only = desk_only_mode.public_marker(public, row["id"])
             check(self.desk_only == desk_only, "Require the explicitly selected desk-only packet mode.")
-            if self.desk_only:
-                check(self.desk_only.startswith("extra/") and public.get("declarationBinding", {}).get("scope") == "complete-extra-lineage",
-                      "Desk-only publication requires the complete extra lineage.")
+            check(not self.desk_only, "Desk-only reporting review required before public delivery.")
             guide_check(public)
             check("forecast_success" not in public["guides"]["protocol"] or public.get("forecast"),
                   "Missing attempt forecast. Keep this attempt private.")
@@ -183,9 +193,7 @@ class Automatic:
         forecast = public.get("forecast", {})
         version = next((line.removeprefix("Prompt version: ") for line in public["guides"]["protocol"].splitlines()
                         if re.fullmatch(r"Prompt version: join\.txt [0-9.-]+", line)), "join.txt 2026-12-20.2")
-        if self.desk_only:
-            self.save(stage="research", wiki="omitted", deskOnly=self.desk_only)
-        elif public.get("wikiGuideOffline"):
+        if public.get("wikiGuideOffline"):
             self.save(stage="research", wiki="offline")
         else:
             individual.request(WIKI, "attempt", attempt=dict(self.attempt, plan_before=plan,
@@ -342,7 +350,7 @@ class Automatic:
         with preconditions():
             fresh = self.fresh_capture(key)
             public, packet = fresh["publicEvidence"], fresh["packet"]
-            check(not public.get("researchOnly"), "Exact catalogue fallback is private research only. Refresh full evidence before publishing.")
+            check(not public.get("researchOnly"), "Private research only. Resolve reporting and refresh full evidence before publishing.")
             check(not public.get("wikiConflict"), "Resolve contradictory Wiki evidence for this target.")
             guide_check(public)
             for field in ("notes", "rootNotes", "history", "priorWork", "rootBoard", "ancestorBoards"):

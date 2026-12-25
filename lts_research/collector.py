@@ -82,7 +82,8 @@ class _Capture:
                 continue
             if self.desk_only:
                 check(desk_only_mode.public_marker(context, key) == key
-                      and desk_only_mode.packet_marker(item["packet"], key) == key,
+                      and desk_only_mode.packet_marker(item["packet"], key) == key
+                      and item["packet"]["wikiAdvisory"] == context["wikiAdvisory"],
                       "Desk-only evidence mode changed.")
             else:
                 if not wiki or context.get("researchOnly"):
@@ -225,10 +226,8 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     guides = public.guides(subject, desk_only=True) if marker else public.guides(subject)
     if marker:
         # Explicit desk-only preparation is not a changed-guide fallback.
-        from .automatic import guide_check
-        guide_check(dict(deskOnly=marker, wikiOmitted=True, wiki=None, guides=guides,
-                         previousAttempts={}, lemmas=[], lemmaCoverage="not-requested",
-                         lemmaSearchHasMore=None))
+        from .automatic import desk_only_guide_check
+        desk_only_guide_check(guides)
     listing_issue = None
     if mixed or statements.requested(target):
         from .statement_sources import listing, rank_statements
@@ -537,8 +536,7 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
         return dict(status="blocked", target=target, revision=revision, rejected=rejected, pool=len(ranked),
                     reason="No screened proof candidate was eligible.")
     try:
-        context = (dict(deskOnly=selected, wikiOmitted=True, previousAttempts={}, lemmas=[],
-                        lemmaSearchHasMore=None, lemmaCoverage="not-requested") if capture.desk_only else
+        context = (desk_only_mode.advisory(public, selected, guides) if capture.desk_only else
                    _without_wiki() if selected.split("/")[1] in desk_only else
                    public_context(public, selected, graph, revision, github, blobs, capture.changed))
     except WikiOffline:
@@ -556,7 +554,8 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
             context["researchOnly"] = packet["researchOnly"] = True
             wiki = None
     if capture.desk_only:
-        packet["deskOnly"] = selected
+        packet.update(deskOnly=selected, researchOnly=True, protocolReporting="review-required",
+                      wikiAdvisory=context["wikiAdvisory"])
         desk_only_mode.packet_marker(packet, selected)
     packet["candidateOrder"] = list(records)
     packet["poolSize"] = len(ranked)
@@ -570,7 +569,8 @@ def _proof(capture, root, run, target, exclude, limit, mixed):
                   public=dict(priorAttemptCoverage={key: item["coverage"]
                                                     for key, item in context["previousAttempts"].items()},
                               lemmaCount=None if capture.desk_only else len(context["lemmas"]),
-                              **({"wikiOmitted": True} if capture.desk_only else {})))
+                              **({"wikiUnpinned": True, "wikiAdvisory": context["wikiAdvisory"],
+                                  "researchOnly": True, "protocolReporting": "review-required"} if capture.desk_only else {})))
     result.update(packet=packet, publicEvidence=dict(context, guides=guides, wiki=wiki))
     if capture.desk_only:
         result["deskOnly"] = selected
@@ -583,7 +583,7 @@ def commands(groups):
     choice.add_argument("--target", help="exact upstream ID or target path")
     choice.add_argument("--from-queue", action="store_true", help="recheck the short live-discovered list first")
     cmd.add_argument("--desk-only", action="store_true",
-                     help="explicit exact registered leaf; omit Wiki reads, retain desk and source gates")
+                     help="explicit exact registered leaf; unpinned Wiki advisory, private research while reporting is reviewed")
     cmd.add_argument("--github-connector", help="private workspace mailbox for the Dot GitHub connector")
     cmd.add_argument("--git-source-cache", action="store_true",
                      help="fetch the connector-pinned public revision with Git, without checkout")

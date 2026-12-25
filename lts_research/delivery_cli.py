@@ -150,9 +150,10 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
     fields(evidence, ("revision", "observedAt", "leaseUntil", "target", "review", "screen",
                       "deskClear", "workflowSafe", "protocolCurrent", "authorized", "stop"),
            ("archive", "reductionInventory", "deskOnly"))
-    check(not evidence["screen"].get("researchOnly"), "Exact catalogue fallback is private research only. Refresh full evidence before publishing.")
+    check(not evidence["screen"].get("researchOnly"), "Private research only. Resolve reporting and refresh full evidence before publishing.")
     from .desk_only_mode import packet_marker
     selected = packet_marker(evidence["screen"], evidence["target"])
+    check(selected is None, "Desk-only reporting review required before public delivery.")
     check(("deskOnly" in evidence) == (selected is not None)
           and evidence.get("deskOnly") == selected,
           "Explicitly preserve the screened desk-only target in delivery evidence.")

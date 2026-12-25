@@ -199,9 +199,6 @@ class PublicEvidence:
         check(type(desk_only) is bool and (not desk_only or subject == "math"),
               "Desk-only guides require explicit mathematics.")
         result = {"protocol": self.request(DESK, "/join.txt").decode("utf-8")}
-        if desk_only:
-            text(result["protocol"])
-            return result
         try:
             result["wiki"] = self.request(WIKI, "/agents.txt").decode("utf-8")
         except WikiOffline:
@@ -233,7 +230,8 @@ class PublicEvidence:
                 rows.append(row)
         return rows
 
-    def dossier(self, problem):
+    def dossier(self, problem, *, preview_only=False):
+        check(type(preview_only) is bool, "Invalid Wiki dossier mode.")
         self.permit("wiki-http", "atlas.list", "scout")
         path = "/api/problem/" + quote(problem, safe="")
         value = self.json(WIKI, path)
@@ -270,7 +268,7 @@ class PublicEvidence:
         limit = 200
         pages_needed = sum((value[total] + limit - 1) // limit for rows, total in sections
                            if len(value[rows]) < value[total])
-        if pages_needed:
+        if pages_needed and not preview_only:
             if (any(value[total] > 50_000 for _, total in sections)
                     or self.deadline is not None and self.last is not None
                     and self.last + pages_needed * self.interval >= self.deadline):
@@ -279,7 +277,7 @@ class PublicEvidence:
             preview, total = value[kind], value[total_key]
             keys = [identity(kind, row) for row in preview]
             check(len(set(keys)) == len(keys), "Duplicate Wiki dossier preview identity.")
-            if len(preview) == total:
+            if preview_only or len(preview) == total:
                 continue
             gathered, seen = [], set()
             while len(gathered) < total:
