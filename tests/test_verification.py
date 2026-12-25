@@ -6,7 +6,7 @@ from lts_research.config import ConfigError, TEMPLATES, resolve_profile
 from lts_research.github_evidence import GitHub
 from lts_research.ledger import canonical, digest
 from lts_research.verification import Outcomes, UPSTREAM
-from lts_research.verification_bench import proof, SCOPE, ROLES, verify
+from lts_research.verification_bench import proof, SCOPE, ROLES
 
 
 class Replay(unittest.TestCase):
@@ -73,7 +73,6 @@ class Replay(unittest.TestCase):
         self.assertEqual(state.explain()["verdict"], "conflict")
         state.observe(proof(attempt=3))
         self.assertEqual(state.explain()["acceptedFiles"], 1)
-        self.assertEqual(verify()["duplicateCalls"], 0)
 
 
 class Adapter(unittest.TestCase):

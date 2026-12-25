@@ -172,10 +172,12 @@ class Settings(unittest.TestCase):
         self.cli("run", "select", "--team", "unknown", fail=True)
         self.assertEqual(self.cli("run", "preview")["teamId"], "balanced")
 
-    def test_comparison_decisions_and_schema_fingerprints(self):
-        from lts_research.config_bench import LIMITS_MS, decision, verify_settings
-        result = verify_settings()
-        self.assertEqual(result["o200k_base"], {"all": 550, "scout": 188})
+    def test_comparison_repeat_decisions_and_audited_schema_costs(self):
+        from lts_research.config import fingerprint
+        from lts_research.config_bench import LIMITS_MS, SCHEMA_TOKENS, decision, payloads
+        # Keep the exact audited token contract without rerunning the 324-run benchmark.
+        self.assertEqual({key: SCHEMA_TOKENS[fingerprint(value)] for key, value in payloads().items()},
+                         {"all": 550, "scout": 188})
         sample = dict(n=100, median_ns=1, p95_ns=2, max_ns=3)
         cases = {name: [dict(sample, n=20 if name == "cold" else 100)] for name in LIMITS_MS}
         self.assertTrue(decision(cases))
@@ -194,9 +196,25 @@ class Settings(unittest.TestCase):
                 plan = resolve_profile(profile)
                 for role in plan["roles"]:
                     self.assertNotIn(provider, [s["provider"] for s in schemas(plan, role)])
-            plan = resolve_profile(dict(profile, network=False))
-            self.assertEqual(plan["providers"]["wiki-http"], "denied")
-            self.assertEqual(schemas(plan, "reviewer"), [])
+            offline = resolve_profile(dict(TEMPLATES["profile"]["deep-research"], network=False))
+            self.assertEqual(offline["providers"]["wiki-http"], "denied")
+            self.assertEqual(offline["roles"]["scout"]["operations"]["atlas.list"]["primary"], "snapshot")
+            self.assertIsNone(offline["roles"]["researcher"]["operations"]["lemma.read"]["primary"])
+            self.assertNotIn("atlas.list", offline["roles"]["reviewer"]["operations"])
+            self.assertEqual(schemas(offline, "reviewer"), [])
+            # Actual profile resolver, not a second implementation of its grants.
+            preview = deepcopy(TEMPLATES["profile"]["formalization"])
+            preview["providers"].append("lts-cli")
+            for op in PROVIDERS["lts-cli"]:
+                preview["routes"][op] = ["lts-cli"]
+                self.assertNotIn(op, resolve_profile(preview)["roles"]["lead"]["operations"])
+                preview["roles"]["lead"]["operations"].append(op)
+                resolved = resolve_profile(preview)["roles"]
+                self.assertEqual(resolved["lead"]["operations"][op]["primary"], "lts-cli")
+                self.assertNotIn(op, resolved["formalizer"]["operations"])
+            self.assertEqual(resolved["lead"]["operations"]["verification.read"]["primary"], "github-evidence")
+            self.assertNotIn("verification.read", resolved["formalizer"]["operations"])
+            self.assertIn("lean4/draft", resolved["formalizer"]["skills"])
             self.cli("profile", "new", "Offline")
             self.cli("team", "new", "Lead only")
             self.cli("run", "select", "--team", "solo")

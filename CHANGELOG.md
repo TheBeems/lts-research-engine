@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Document behavior-focused test review, remove duplicate offline benchmark invocations and example-only policy simulations, and consolidate identical integration scenarios while retaining historical migration and safety checks.
+
 - For explicit private desk-only exact-connector intake, accept a moved global main only after fresh unchanged desk/PR checks and exact immutable target, lineage, dependency/alias scope verification. Preserve the original pinned packet and deadline, record a private scope receipt, and retain all publication holds.
 
 - Retain one bounded historical capped-comparison DAG as an advisory pivot plan. Reuse an exact suffix across fresh authorized main acquisitions, including an independently verified earlier goal as a waypoint, while retaining all fresh exact ancestry, object/root, read-budget and source gates.

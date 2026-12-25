@@ -42,11 +42,6 @@ class Controller(unittest.TestCase):
         data = guided.describe(self.root, self.db, "math", target)
         return controller._run(self.root, self.db, data, self.events.append, collect or self.collect, self.connect)
 
-    def test_repeated_turns_pass_only_the_remaining_gross_allowance(self):
-        with patch.object(self.hosts[0], "turn", wraps=self.hosts[0].turn) as turns:
-            self.assertEqual(self.simulate(), 0)
-        self.assertEqual([call.args[-1] for call in turns.call_args_list], [45000, 44840, 44680])
-
     def test_embedding_requires_authority_and_enforcement(self):
         from lts_research import runtime, preferences, trial
         from types import SimpleNamespace
@@ -99,7 +94,9 @@ class Controller(unittest.TestCase):
         self.assertIn("Next action", out.getvalue())
 
     def test_discovery_review_and_report(self):
-        self.assertEqual(self.simulate(), 0)
+        with patch.object(self.hosts[0], "turn", wraps=self.hosts[0].turn) as turns:
+            self.assertEqual(self.simulate(), 0)
+        self.assertEqual([call.args[-1] for call in turns.call_args_list], [45000, 44840, 44680])
         lead, reviewer = self.hosts
         self.assertEqual((len(lead.prompts), len(reviewer.prompts)), (3, 2))
         self.assertNotIn("private marker", str(lead.prompts))

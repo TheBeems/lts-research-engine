@@ -33,6 +33,14 @@ For experiments, state the hypothesis, prediction, cheapest falsifying test and 
 
 Compare methods on equivalent workloads and budgets. Validate proposed improvements on unseen problems. Keep learned recommendations versioned, reversible and advisory. They cannot change permissions, verification or spending limits.
 
+## Tests: protect core behavior
+
+- Test the observable contract, not the current implementation or a copied model of it. Start with the cheapest layer that can expose the failure; add a higher-level test only for a distinct adapter, persistence, orchestration or end-to-end risk.
+- Prioritize permissions, private-data isolation, exact evidence, freshness, duplicate/replay prevention, STOP, budgets, recovery and failure paths. Preserve independently derived scientific checks.
+- Reuse fixtures and combine the assertions of genuinely identical scenarios. Do not repeat an offline benchmark inside a unit test when the full verification gate already runs it. Avoid arbitrary counts, prose snapshots and private implementation details unless they are a deliberate contract.
+- Review both missing and excessive tests. Before deleting or moving a test, identify the behavior retained elsewhere and any unique assertion; overlapping line coverage is only a clue. Never delete to meet a count target or to make a check pass.
+- When uncertain, show that a representative regression still fails on a separate disposable copy; keep fault-injected changes out of the candidate. Report before/after evidence and timings honestly. The full verification gate remains mandatory.
+
 ## Verify and deliver
 
 1. Run `node --test` with Node.js 24 and `git diff --check`. Add regression tests for changed behavior and relevant failure paths. Exercise changed integration boundaries separately. Label simulations and unavailable checks.

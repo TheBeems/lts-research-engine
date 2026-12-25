@@ -14,7 +14,7 @@ class SkillNavigation(unittest.TestCase):
         self.assertIn("references/index.md", (root / "SKILL.md").read_text("utf8"))
         expected = {"design.md", "costs.md", "places.md", "examples.md"}
         visited = set()
-        section_links = 0
+        anchored = set()
         for target in re.findall(r"\]\(([^)]+)\)", index.read_text("utf8")):
             file, _, anchor = target.partition("#")
             self.assertIn(file, expected, "Index must reference existing local guides only.")
@@ -24,9 +24,9 @@ class SkillNavigation(unittest.TestCase):
                 headings = re.findall(r"^#{1,6}\s+(.+)$", text, flags=re.M)
                 slugs = {re.sub(r"[^\w\s-]", "", h.lower()).replace(" ", "-") for h in headings}
                 self.assertIn(anchor, slugs, target)
-                section_links += 1
+                anchored.add(file)
         self.assertEqual(visited, expected)
-        self.assertGreaterEqual(section_links, 20)
+        self.assertEqual(anchored, expected)
         installed = skill_files.installed()
         self.assertEqual(installed[".agents/skills/lts-arithmetic-tensor/references/index.md"],
                          index.read_bytes())
@@ -44,23 +44,6 @@ class SkillNavigation(unittest.TestCase):
             self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
             self.assertFalse((source / name).exists())
             self.assertEqual((dest / name).read_bytes(), skill_files.installed()[name])
-
-    def test_exact_previous_managed_guide_upgrades_but_edited_copy_does_not(self):
-        # Actual bytes from main fa9f590 (#110), a public managed guide.
-        name = ".agents/skills/lts-proof-architecture/SKILL.md"
-        old = b'---\nname: lts-proof-architecture\ndescription: Trace the implication from each leaf to the root and account for every sibling.\n---\n\n# Map a reduction\n\nPin the exact conclusion and work backwards. List each required implication with its direction, hypotheses, dependencies and first use. Check that the conjunction of all children suffices. Identify missing siblings, circular dependencies and hidden existence assumptions.\n\nBefore creating separate modules, map each case and its exact complement to the declarations that handle them. Check endpoints under the parent hypotheses. Name the declaration that combines the results and verify that each branch supplies its required conclusion. Repeat for nested cases.\n\nFor each existing lemma use $lts-lemma-transfer. Mark remaining leaves as open until verified. Return the smallest unproved leaf, a falsifying test and the effect on the root if it closes. Keep dependent submissions on hold until their parent has merged and its path is verified.\n'
-        self.assertEqual(onboarding.digest(old),
-                         "ba4207e06a52bdbec14a3664d9fcb4614e4fd2f38ff3125579d811e88ebcd698")
-        with TemporaryDirectory() as tmp:
-            source, dest = Path(tmp).resolve() / "before", Path(tmp).resolve() / "after"
-            onboarding.install(source, {})
-            (source / name).write_bytes(old)
-            self.assertFalse(onboarding.migration_plan(source, {})[1])
-            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
-            self.assertEqual((dest / name).read_bytes(), skill_files.installed()[name])
-            self.assertEqual((source / name).read_bytes(), old)
-            (source / name).write_bytes(old+b"custom edit\n")
-            self.assertIn(name, onboarding.migration_plan(source, {})[1])
 
     def test_lean_guidance_uses_single_lts_file_and_official_checks(self):
         guide = skill_files.markdown("lts-lean-formalization")

@@ -309,7 +309,6 @@ class Guided(unittest.TestCase):
         setup.install(self.root, self.opts)
         names = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
         self.assertEqual(set(NAMES), names)
-        self.assertEqual(len(names), 18)
         for name in names:
             path = self.root / ".agents/skills" / name / "SKILL.md"
             self.assertTrue(path.read_text("utf8").startswith("---\nname: " + name + "\ndescription: "))
