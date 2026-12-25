@@ -68,13 +68,16 @@ def guide_digest(name, body):
     return digest(body.encode())
 
 
+# Independently reviewed only for explicit research-only, unpinned advisory intake.
+# This is not approval for a named claim or an official research/delivery attempt.
 DESK_ONLY_PROTOCOL = "1a5b27f7c4d065c50150ca5b1dda281429aa1782cb1f0358f70fa1b40c52db91"
+DESK_ONLY_WIKI = "12e5b32a52621039f24d24ba17a22cd7c4f01117d0cce8c82671581a856ad6fd"
 
 
 def desk_only_guide_check(guides):
     check(isinstance(guides, dict) and set(guides) in ({"protocol"}, {"protocol", "wiki"})
           and guide_digest("protocol", guides["protocol"]) in (GUIDES["protocol"], DESK_ONLY_PROTOCOL)
-          and ("wiki" not in guides or guide_digest("wiki", guides["wiki"]) == GUIDES["wiki"]),
+          and ("wiki" not in guides or guide_digest("wiki", guides["wiki"]) in (GUIDES["wiki"], DESK_ONLY_WIKI)),
           "Review changed LTS or Wiki protocol before desk-only research.")
 
 

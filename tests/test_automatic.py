@@ -97,6 +97,22 @@ class Transport(unittest.TestCase):
             with self.assertRaises(ConfigError):automatic.guide_check(dict(guides=dict(protocol=changed,wiki="wiki")))
             with self.assertRaises(ConfigError):automatic.desk_only_guide_check(dict(protocol=changed,wiki="bad"))
 
+    def test_reviewed_wiki_digest_only_for_explicit_private_intake(self):
+        newer_wiki="New reviewed Wiki guidance"
+        with patch.object(automatic,"GUIDES",dict(protocol=automatic.guide_digest("protocol",GUIDE),wiki=digest(b"wiki"))), \
+             patch.object(automatic,"DESK_ONLY_WIKI",automatic.guide_digest("wiki",newer_wiki)):
+            automatic.desk_only_guide_check(dict(protocol=GUIDE,wiki=newer_wiki))
+            automatic.desk_only_guide_check(dict(protocol=GUIDE,wiki="wiki"))
+            automatic.desk_only_guide_check(dict(protocol=GUIDE))
+            with self.assertRaises(ConfigError):
+                automatic.guide_check(dict(guides=dict(protocol=GUIDE,wiki=newer_wiki)))
+            with self.assertRaises(ConfigError):
+                automatic.desk_only_guide_check(dict(protocol=GUIDE,wiki=newer_wiki+" changed"))
+            public=ExplicitDeskOnly().public()
+            public["guides"]={"protocol":GUIDE,"wiki":newer_wiki}
+            with self.assertRaises(ConfigError):
+                automatic.guide_check(public)  # cannot attach a reachable guide to an outage receipt
+
     def test_errors_and_redirects_do_not_replay_or_disclose_lease(self):
         for code in (302, 409, 410, 429, 503):
             with patch.object(individual, "HTTPSConnection") as factory:
