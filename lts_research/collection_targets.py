@@ -319,7 +319,62 @@ def verify_desk_declaration(problem, node, path, source):
     return declaration, statement
 
 
-def desk_bound_extra(github, revision, blobs, known, root, node, problem):
+def exact_open_ancestor(detail, root, ancestor):
+    """Desk state of an original or registered ancestor, without Wiki inference."""
+    flags = ("solved", "refuted", "blocked")
+    if ancestor == root:
+        status = (detail.get("kind") in ("open", "extra")
+                  and all(k not in detail or detail[k] is False for k in flags)
+                  and type(detail.get("stepsTotal")) is int
+                  and isinstance(detail.get("steps"), list)
+                  and len(detail["steps"]) == detail["stepsTotal"])
+    else:
+        status = detail.get("kind") == "step" and all(detail.get(k) is False for k in flags)
+    check(detail.get("id") == ancestor and detail.get("proofFile") == f"proofs/{ancestor}.lean"
+          and "solution" in detail and detail["solution"] is None and status
+          and all(k not in detail or detail[k] is False
+                  for k in ("pending", "flagged", "misstated", "editorialHold", "claimed"))
+          and type(detail.get("liveAgents")) is int and detail["liveAgents"] == 0,
+          "Live ancestor is closed, claimed or its identity is unconfirmed.")
+
+
+def registered_dependencies(revision, blobs, selected, read):
+    # Resolve every registered import reachable from the selected files. Reject
+    # ambiguous module aliases and cap the transitive source reads.
+    modules = {}
+    for name in blobs:
+        if re.fullmatch(r"(?:reductions|statements)/" + NAME + r"\.lean", name):
+            directory, stem = name[:-5].split("/")
+            module = ("OMAReductions.R_" if directory == "reductions" else "OMAStatements.S_") + re.sub(r"[^A-Za-z0-9_]", "_", stem)
+            modules.setdefault(module, []).append(name)
+    dependencies = set(selected)
+    todo = sorted(selected)
+    while todo:
+        file = todo.pop()
+        code = uncomment(read(revision, file), preserve_separators=True)
+        imported = set()
+        for command in re.findall(r"(?m)^[ \t]*(?:(?:public|private|meta)[ \t]+)*import\b([^\n]*)", code):
+            names = command.split()
+            check(names and all(re.fullmatch(r"[A-Za-z0-9_'][A-Za-z0-9_'.]*", name) for name in names),
+                  "Unsupported registered dependency import syntax.")
+            imported.update(names)
+        # Conservatively include registered module references on continuation
+        # lines as well, rather than missing a dependency of a multiline import.
+        imported.update(re.findall(r"\b(?:OMAReductions|OMAStatements)\.[A-Za-z0-9_'.]+", code))
+        for module in sorted(imported):
+            if not module.startswith(("OMAReductions.", "OMAStatements.")):
+                continue
+            hits = modules.get(module, [])
+            check(len(hits) == 1, "Missing or ambiguous registered import: " + module)
+            dep = hits[0]
+            if dep not in dependencies:
+                dependencies.add(dep)
+                check(len(dependencies) <= 48, "Exact catalogue dependencies exceed bounded source reads.")
+                todo.append(dep)
+    return {p: blobs[p] for p in sorted(dependencies)}
+
+
+def desk_bound_extra(github, revision, blobs, known, root, node, problem, *, public=None):
     """Bind an exact public LTS step to one hypothesis and blob on pinned main."""
     check(root not in known.index and node != root, "An exact extra step is required.")
     reduction = node.rsplit(".", 1)[0]
@@ -339,8 +394,31 @@ def desk_bound_extra(github, revision, blobs, known, root, node, problem):
     key = key_for(root, node, known)
     check(key in rows and rows[key]["declaration"] == declaration and rows[key]["statement"] == statement,
           "Exact hypothesis missing from the pinned reduction tree.")
-    return rows, contexts, dict(source="lts-desk-and-pinned-git", revision=revision, path=path,
-                               blob=blobs[path], declaration=declaration, node=node)
+    result = dict(source="lts-desk-and-pinned-git", revision=revision, path=path,
+                  blob=blobs[path], declaration=declaration, node=node)
+    if public is not None:
+        # Intentional Wiki omission requires exact open ancestor desk state,
+        # not only Git proof-file absence. Keep all root files/dependencies.
+        from .desk_only_mode import ancestor_nodes
+        for ancestor in ancestor_nodes(root, node):
+            key_ancestor = key_for(root, ancestor, known)
+            check(key_ancestor in rows and rows[key_ancestor]["status"] not in ("proved", "refuted"),
+                  "A pinned ancestor is already closed.")
+            exact_open_ancestor(public.problem(ancestor), root, ancestor)
+        prefix = re.escape(root)
+        inventory = {}
+        for name, blob in blobs.items():
+            if name.startswith("reductions/" + root + "."):
+                check(re.fullmatch(r"reductions/" + prefix + STEP + r"\.R[1-9][0-9]*\.lean", name),
+                      "Malformed root reduction path.")
+                inventory[name] = blob
+            elif name == f"proofs/{root}.lean" or name.startswith("proofs/" + root + "."):
+                check(re.fullmatch(r"proofs/" + prefix + STEP + r"\.lean", name),
+                      "Malformed root proof path.")
+                inventory[name] = blob
+        result.update(scope="complete-extra-lineage", rootInventory=inventory,
+                      dependencies=registered_dependencies(revision, blobs, set(sources), read))
+    return rows, contexts, result
 
 
 def desk_bound_catalogue(github, revision, blobs, known, root, node, problem, public, fc_commit):
@@ -420,44 +498,13 @@ def desk_bound_catalogue(github, revision, blobs, known, root, node, problem, pu
     key = key_for(root, node, known)
     check(key in rows and rows[key]["declaration"] == declaration and rows[key]["statement"] == statement,
           "Exact hypothesis missing from the pinned catalogue lineage.")
-    # Resolve every registered import reachable from the selected files. Reject
-    # ambiguous module aliases and cap the transitive source reads.
-    modules = {}
-    for name in blobs:
-        if re.fullmatch(r"(?:reductions|statements)/" + NAME + r"\.lean", name):
-            directory, stem = name[:-5].split("/")
-            module = ("OMAReductions.R_" if directory == "reductions" else "OMAStatements.S_") + re.sub(r"[^A-Za-z0-9_]", "_", stem)
-            modules.setdefault(module, []).append(name)
-    dependencies = set(selected)
-    todo = sorted(selected)
-    while todo:
-        file = todo.pop()
-        code = uncomment(read(revision, file), preserve_separators=True)
-        imported = set()
-        for command in re.findall(r"(?m)^[ \t]*(?:(?:public|private|meta)[ \t]+)*import\b([^\n]*)", code):
-            names = command.split()
-            check(names and all(re.fullmatch(r"[A-Za-z0-9_'][A-Za-z0-9_'.]*", name) for name in names),
-                  "Unsupported registered dependency import syntax.")
-            imported.update(names)
-        # Conservatively include registered module references on continuation
-        # lines as well, rather than missing a dependency of a multiline import.
-        imported.update(re.findall(r"\b(?:OMAReductions|OMAStatements)\.[A-Za-z0-9_'.]+", code))
-        for module in sorted(imported):
-            if not module.startswith(("OMAReductions.", "OMAStatements.")):
-                continue
-            hits = modules.get(module, [])
-            check(len(hits) == 1, "Missing or ambiguous registered import: " + module)
-            dep = hits[0]
-            if dep not in dependencies:
-                dependencies.add(dep)
-                check(len(dependencies) <= 48, "Exact catalogue dependencies exceed bounded source reads.")
-                todo.append(dep)
+    dependencies = registered_dependencies(revision, blobs, selected, read)
     return rows, contexts, dict(source="lts-desk-and-pinned-git", revision=revision, path=path,
                                blob=blobs[path], declaration=declaration, node=node,
                                scope="exact-catalogue-lineage", researchOnly=True,
                                catalogueBlob=blobs["data/catalog.json"], catalogueRevision=fc_commit,
                                included=sorted(selected), omitted=sorted(omitted),
-                               dependencies={p: blobs[p] for p in sorted(dependencies)},
+                               dependencies=dependencies,
                                rootInventory={p: blobs[p] for p in sorted(set(reductions.values()) | set(proofs.values()))})
 
 def tree_rows(github, revision, blobs, known, root, dossier, frontier, fc_commit, atlas_nodes, *, read=None):

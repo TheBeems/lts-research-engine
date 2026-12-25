@@ -6,7 +6,7 @@ import sqlite3
 from time import time
 from uuid import uuid4
 
-from . import scope, collector, delivery_cli, individual, managed, onboarding, preflight, screen, statements, submission
+from . import scope, collector, delivery_cli, individual, managed, onboarding, preflight, screen, statements, submission, desk_only_mode
 from .config import ConfigError, check, parse
 from .ledger import canonical, digest
 from .problem_inventory import REVIEW_BYTES, history_matches, prior_work
@@ -70,7 +70,8 @@ def guide_digest(name, body):
 
 def guide_check(public):
     expected = GUIDES
-    if public.get("wikiGuideOffline") and "wiki" not in public["guides"]:
+    marker = desk_only_mode.public_marker(public)
+    if marker or public.get("wikiGuideOffline") and "wiki" not in public["guides"]:
         expected = {"protocol": GUIDES["protocol"]}
     check({k: guide_digest(k, v) for k, v in public["guides"].items()} == expected,
           "Review changed LTS or Wiki protocol before automatic delivery.")
@@ -116,7 +117,7 @@ class Automatic:
     def __init__(self, root, run):
         self.root, self.run = root, run
         self.summary = {}
-        self.lease = self.result = None
+        self.lease = self.result = self.desk_only = None
 
     def save(self, **changes):
         self.summary.update(changes)
@@ -125,7 +126,7 @@ class Automatic:
             db.execute("INSERT OR REPLACE INTO individual VALUES(?,?,?)",
                        (self.sid, canonical(self.summary), self.lease))
 
-    def begin(self, sid, row, public, guard):
+    def begin(self, sid, row, public, guard, *, desk_only=None):
         from .github_evidence import authorize_read
         authorize_read(self.run["permissions"])
         guard()
@@ -141,6 +142,11 @@ class Automatic:
                   "Historical contribution unavailable. Review attribution before publishing.")
             check(len(canonical(context)) <= REVIEW_BYTES,
                   "Review complete teammate notes before publishing.")
+            self.desk_only = desk_only_mode.public_marker(public, row["id"])
+            check(self.desk_only == desk_only, "Require the explicitly selected desk-only packet mode.")
+            if self.desk_only:
+                check(self.desk_only.startswith("extra/") and public.get("declarationBinding", {}).get("scope") == "complete-extra-lineage",
+                      "Desk-only publication requires the complete extra lineage.")
             guide_check(public)
             check("forecast_success" not in public["guides"]["protocol"] or public.get("forecast"),
                   "Missing attempt forecast. Keep this attempt private.")
@@ -177,7 +183,9 @@ class Automatic:
         forecast = public.get("forecast", {})
         version = next((line.removeprefix("Prompt version: ") for line in public["guides"]["protocol"].splitlines()
                         if re.fullmatch(r"Prompt version: join\.txt [0-9.-]+", line)), "join.txt 2026-12-20.2")
-        if public.get("wikiGuideOffline"):
+        if self.desk_only:
+            self.save(stage="research", wiki="omitted", deskOnly=self.desk_only)
+        elif public.get("wikiGuideOffline"):
             self.save(stage="research", wiki="offline")
         else:
             individual.request(WIKI, "attempt", attempt=dict(self.attempt, plan_before=plan,
@@ -190,11 +198,13 @@ class Automatic:
 
     def verify_main(self, current):
         with preconditions():
+            if self.desk_only:
+                check(current == self.fork.revision, "Exact pinned desk-only main changed. Refresh the review.")
             scope.validate(PublicGitHub.for_project(self.run["permissions"], self.root), self.fork.revision, current,
                            self.row["id"].split("/")[1], self.paths, self.row["definitions"])
 
     def finish(self):
-        if self.summary.get("wiki") == "offline" and self.summary.get("stage") == "research":
+        if self.summary.get("wiki") in ("offline", "omitted") and self.summary.get("stage") == "research":
             self.save(stage="released")
         if self.summary.get("wiki") != "open" or self.summary["submitted"] is None:
             return  # Do not publish a guessed outcome after a lost response.
@@ -267,12 +277,38 @@ class Automatic:
                   and source_material(desk, github, self.node, current) == self.row["definitions"],
                   "Original or statement changed before submission.")
         board = desk.board(self.node, rev)
+        if self.desk_only:
+            desk_only_mode.exact_board(board, rev, clear=True)
         check(not board["matches"] and board["notes"] == packet["desk"][key]["notes"],
               "Desk notes or board changed.")
         if "rootNotes" in packet["desk"][key]:
             root = desk.board(key.split("/")[1], rev)
             check(root["notes"] == packet["desk"][key]["rootNotes"], "Root notes changed.")
+            if self.desk_only:
+                desk_only_mode.exact_board(root, rev, clear=True)
+                check(root == packet["desk"][key]["rootBoard"], "Root desk board changed.")
+        if self.desk_only:
+            from .collection_targets import exact_open_ancestor
+            root_id = key.split("/")[1]
+            for ancestor in desk_only_mode.ancestor_nodes(root_id, self.node):
+                exact_open_ancestor(desk.problem(ancestor), root_id, ancestor)
+                if ancestor != root_id:
+                    latest = desk.board(ancestor, rev)
+                    desk_only_mode.exact_board(latest, rev, clear=True)
+                    check(latest == packet["desk"][key]["ancestorBoards"][ancestor] and not latest["matches"],
+                          "Ancestor desk board changed before submission.")
         check(managed.choose(self.root, self.run, key, packet)[0], "Updated inventory blocks submission.")
+
+    def fresh_capture(self, key):
+        fresh = collector.prepare(self.root, self.run, target=key, stage=False, public=self.public,
+                                  **({"desk_only": True} if self.desk_only else {}))
+        check(fresh["status"] == "prepared" and fresh["target"] == key,
+              "Recheck the exact assignment before claiming.")
+        public, packet = fresh["publicEvidence"], fresh["packet"]
+        check(desk_only_mode.public_marker(public, key) == self.desk_only
+              and desk_only_mode.packet_marker(packet, key) == self.desk_only,
+              "Fresh delivery evidence changed the explicit capture mode.")
+        return fresh
 
     def __call__(self, record, guard):
         key, rev = self.row["id"], self.row["revision"]
@@ -292,6 +328,8 @@ class Automatic:
         review = dict(path=self.path, sha256=checksum, revision=rev, author=state["lead"],
                       reviewer=record["review"]["reviewer"], review="approved", scope="exact", verification="static")
         self.evidence = dict(target=key, revision=rev, review=review)
+        if self.desk_only:
+            self.evidence["deskOnly"] = self.desk_only
         submission.authority(self.root, self.sid, self.spec, self.evidence)
         from . import shared, vault_seal
         binding = shared.config(self.root)
@@ -302,16 +340,17 @@ class Automatic:
         guard()
         self.public = PublicEvidence(self.run["permissions"], attempt=self.attempt)
         with preconditions():
-            fresh = collector.prepare(self.root, self.run, target=key, stage=False, public=self.public)
-            check(fresh["status"] == "prepared" and fresh["target"] == key,
-                  "Recheck the exact assignment before claiming.")
+            fresh = self.fresh_capture(key)
             public, packet = fresh["publicEvidence"], fresh["packet"]
             check(not public.get("researchOnly"), "Exact catalogue fallback is private research only. Refresh full evidence before publishing.")
             check(not public.get("wikiConflict"), "Resolve contradictory Wiki evidence for this target.")
             guide_check(public)
-            for field in ("notes", "rootNotes", "history", "priorWork"):
+            for field in ("notes", "rootNotes", "history", "priorWork", "rootBoard", "ancestorBoards"):
                 check(self.coordination.get(field, []) == public.get("coordination", {}).get(field, []),
                       "Prior work changed since independent review.")
+            if self.desk_only:
+                check(self.coordination.get("board") == public.get("coordination", {}).get("board"),
+                      "Target desk board changed since independent review.")
             self.paths.update(scope.dependencies(public))
             self.verify_main(fresh["revision"])
             updated = Graph(packet["snapshot"]).open(key)

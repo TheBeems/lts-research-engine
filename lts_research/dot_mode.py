@@ -70,8 +70,10 @@ def select(root, run, packet_path, targets, now):
     check(path.is_file() and path.stat().st_size <= MAX_PACKET, "Missing or oversized private evidence packet.")
     packet = parse(path.read_bytes())
     fields(packet, ("snapshot", "inventories", "assumptions", "main", "desk", "observedAt"),
-           ("context", "candidateOrder", "poolSize", "researchOnly"))
+           ("context", "candidateOrder", "poolSize", "researchOnly", "deskOnly"))
     check(type(packet.get("researchOnly", False)) is bool, "Invalid private evidence marker.")
+    from .desk_only_mode import packet_marker
+    selected_mode = packet_marker(packet, targets[0] if len(targets) == 1 else None)
     graph = Graph(packet["snapshot"])
     pin = fingerprint(packet["snapshot"])
     check(graph.complete and screen.sha(packet["main"]) == graph.revision, "Use complete evidence at one main revision.")
@@ -92,7 +94,8 @@ def select(root, run, packet_path, targets, now):
             return dict(target=key, revision=graph.revision, pin=row["pin"], snapshot=pin,
                         screen=verdict["evidence"], desk=fingerprint(desk),
                         assumptions=text(packet["assumptions"].get(key)),
-                        firstTest=managed.tree_test(graph, key)["nextTest"], strategy=run["searchStrategy"])
+                        firstTest=managed.tree_test(graph, key)["nextTest"], strategy=run["searchStrategy"],
+                        **({"deskOnly": selected_mode} if selected_mode else {}))
     check(False, "No cleared candidate passed rank, duplicate and desk checks.")
 
 

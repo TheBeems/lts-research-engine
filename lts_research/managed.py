@@ -69,8 +69,10 @@ def pool_for(graph, run, assigned, packet):
 
 def choose(root, run, assigned, packet):
     fields(packet, ("snapshot", "inventories", "assumptions", "main", "desk", "observedAt"),
-           ("context", "candidateOrder", "poolSize", "researchOnly"))
+           ("context", "candidateOrder", "poolSize", "researchOnly", "deskOnly"))
     check(type(packet.get("researchOnly", False)) is bool, "Invalid private evidence marker.")
+    from .desk_only_mode import packet_marker
+    packet_marker(packet, assigned)
     graph = Graph(packet["snapshot"])
     pin = fingerprint(packet["snapshot"])
     check(graph.complete and screen.sha(packet["main"]) == graph.revision,

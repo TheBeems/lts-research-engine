@@ -1,6 +1,7 @@
 """Exercise the actual periodic controller with fake Codex, desk, Wiki and GitHub endpoints."""
 from base64 import b64decode
 from hashlib import sha1
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -20,6 +21,55 @@ MAIN, HEAD = "a"*40, "b"*40
 SKELETON = "import Examples.Catalogue\ntheorem OMA.solution : type_of% @Examples.demo := by\n  sorry\n"
 RAW = SKELETON.replace("sorry", "exact fun n h => Nat.ne_of_gt h").encode()
 BLOB = sha1(b"blob " + str(len(RAW)).encode() + b"\0" + RAW, usedforsecurity=False).hexdigest()
+
+
+class ExplicitDeskOnly(unittest.TestCase):
+    KEY = "extra/sample/R1/H2"
+
+    def public(self):
+        return dict(deskOnly=self.KEY, wikiOmitted=True, wiki=None, guides={"protocol":GUIDE},
+                    previousAttempts={}, lemmas=[], lemmaCoverage="not-requested",lemmaSearchHasMore=None,
+                    declarationBinding={"scope":"complete-extra-lineage"}, coordination={},
+                    problem={"id":"sample.R1.H2","proofFile":"proofs/sample.R1.H2.lean",
+                             "skeleton":"import Example\ntheorem OMA.solution : True := by sorry"})
+
+    def test_explicit_begin_requires_selected_mode_and_omits_wiki_attempt(self):
+        a=automatic.Automatic(Path("."),dict(permissions={}))
+        row=dict(id=self.KEY,pin="pin",origin="original",revision=MAIN,definitions="source")
+        state=dict(id="session",pin="pin",periodic=True,closed=False,target=self.KEY,model="test")
+        from unittest.mock import Mock
+        with patch("lts_research.github_evidence.authorize_read"), \
+             patch.object(automatic.onboarding,"last",return_value=state), \
+             patch.object(automatic,"GUIDES",{"protocol":automatic.guide_digest("protocol",GUIDE),"wiki":"unused"}), \
+             patch.object(automatic,"status",return_value=[]), \
+             patch.object(automatic.delivery_cli,"journal",return_value=[]), \
+             patch.object(automatic.individual,"Fork"), \
+             patch.object(automatic.individual,"request",side_effect=AssertionError("Unexpected Wiki attempt")), \
+             patch.object(a,"save") as saved:
+            with self.assertRaises(automatic.DeliveryHold):
+                a.begin("session",row,self.public(),lambda:None)
+            a.begin("session",row,self.public(),lambda:None,desk_only=self.KEY)
+            self.assertEqual(a.desk_only,self.KEY)
+            saved.assert_any_call(stage="research",wiki="omitted",deskOnly=self.KEY)
+
+    def test_fresh_capture_keeps_exact_mode_and_rejects_downgrade(self):
+        a=automatic.Automatic(Path("."),{});a.public=object();a.desk_only=self.KEY
+        board=dict(revision=MAIN,complete=True,notes=[],matches=[],board=None)
+        packet=dict(deskOnly=self.KEY,main=MAIN,inventories={self.KEY:{}},
+                    desk={self.KEY:dict(board,rootNotes=[],rootBoard=board,ancestorBoards={})})
+        result=dict(status="prepared",target=self.KEY,publicEvidence=self.public(),packet=packet)
+        with patch.object(collector,"prepare",return_value=result) as prepare:
+            self.assertIs(a.fresh_capture(self.KEY),result)
+            prepare.assert_called_once_with(a.root,a.run,target=self.KEY,stage=False,public=a.public,desk_only=True)
+        for bad in (dict(result,packet={"inventories":{self.KEY:{}},"desk":{self.KEY:{}}}),
+                    dict(result,publicEvidence={"guides":{"protocol":GUIDE}}),
+                    dict(result,packet=packet | {"deskOnly":"extra/other/R1/H2"})):
+            with patch.object(collector,"prepare",return_value=bad),self.assertRaises(ConfigError):
+                a.fresh_capture(self.KEY)
+        a.desk_only=None
+        with patch.object(collector,"prepare",return_value=result) as prepare,self.assertRaises(ConfigError):
+            a.fresh_capture(self.KEY)
+        prepare.assert_called_once_with(a.root,a.run,target=self.KEY,stage=False,public=a.public)
 
 
 class Transport(unittest.TestCase):
