@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lts_research.codex_preview import CONFIG, assess, changes, generate, stage, validate
-from lts_research.config import ConfigError, MODELS, TEMPLATES, parse
+from lts_research.config import ConfigError, MODELS, TEMPLATES, WORKERS, parse
 from lts_research.discovery import Discovery, Evidence, PublicWiki, page_check
 from lts_research.discovery_bench import DETAIL, Fixture, HITS, burst
 from lts_research.ledger import canonical
@@ -123,13 +123,32 @@ class DiscoveryTests(unittest.TestCase):
 
 class HostTests(unittest.TestCase):
     def test_staged_variants_and_overrides(self):
+        # The published examples should agree with real generated settings,
+        # not a separate model-name table or literal TOML line layout.
+        root = Path(__file__).resolve().parents[1]
+        agents = root/"lts_research/templates/codex/agents"
+        self.assertEqual({p.stem for p in agents.glob("*.toml")}, {"lts_"+role for role in WORKERS})
         for key, slots in (("solo", 0), ("balanced", 2), ("advanced", 4)):
             team = TEMPLATES["team"][key]
             files = generate(team)
             cfg = tomllib.loads(files[CONFIG])
             self.assertEqual(cfg["agents"].get("max_concurrent_threads_per_session", 0), slots)
-            self.assertEqual(len(files), 9 if slots else 2)
+            self.assertEqual(set(team["specialists"]), set(WORKERS) if slots else set())
+            example = root/"examples/codex"/(".codex" if key=="advanced" else "variants/"+key)
+            static = {CONFIG: (example/"config.toml").read_text("utf8"), "AGENTS.md": files["AGENTS.md"]}
+            self.assertEqual(tomllib.loads(static[CONFIG]), cfg)
+            for name in files.keys()-{CONFIG, "AGENTS.md"}:
+                filename = Path(name).name
+                override = example/filename
+                static[name] = (override if override.is_file() else agents/filename).read_text("utf8")
+                worker = tomllib.loads(static[name])
+                self.assertTrue(worker["description"].strip())
+                self.assertIn("Never delegate", worker["developer_instructions"])
+            # Actual validator checks named model/effort, concurrency and isolation
+            # on the examples as well as on the generated variant.
+            validate(static, team)
             if slots:
+                self.assertEqual(team["specialists"]["strategist"]["allowOpeningPlan"], key=="advanced")
                 reviewer = tomllib.loads(files[".codex/agents/lts_proof_reviewer.toml"])
                 self.assertEqual(reviewer["model_reasoning_effort"], "max" if slots == 4 else "high")
             self.assertTrue(assess(files, team, cfg, MODELS, [])["settingsMatch"])

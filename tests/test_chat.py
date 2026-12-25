@@ -332,54 +332,53 @@ class Chat(TestCase):
         self.assertEqual(chat.statistics(self.root, ACCESS)["mcp"], data["mcp"])
         self.assertEqual(desk_observer.breakdown([(SKIP, {})], [])["mcp"], [])
 
-    def test_skill_upgrade_requires_exact_content_at_the_right_path(self):
-        source = self.root/"before"
+    def test_upgrade_exact_historical_guides_preserves_custom_edit_guards(self):
+        # Two actual shipped public guides: pre-#108 (84affc2) and pre-#111 (fa9f590).
+        # One side-by-side migration exercises both real digest entries and the
+        # separate template-coverage table. Its older proof-progress bytes are
+        # not available here; preserve the prior synthetic table/path case.
+        fixtures = {
+            ".agents/skills/lts-research/SKILL.md": (
+                Path(__file__).with_name("pre_dot_round_research_skill.md").read_bytes(),
+                "ab97908b9900d83071bf48e7a12d1db7d1a097583e87c09997e8e10a9ca3cb49"),
+            ".agents/skills/lts-proof-architecture/SKILL.md": (
+                b'---\nname: lts-proof-architecture\ndescription: Trace the implication from each leaf to the root and account for every sibling.\n---\n\n# Map a reduction\n\nPin the exact conclusion and work backwards. List each required implication with its direction, hypotheses, dependencies and first use. Check that the conjunction of all children suffices. Identify missing siblings, circular dependencies and hidden existence assumptions.\n\nBefore creating separate modules, map each case and its exact complement to the declarations that handle them. Check endpoints under the parent hypotheses. Name the declaration that combines the results and verify that each branch supplies its required conclusion. Repeat for nested cases.\n\nFor each existing lemma use $lts-lemma-transfer. Mark remaining leaves as open until verified. Return the smallest unproved leaf, a falsifying test and the effect on the root if it closes. Keep dependent submissions on hold until their parent has merged and its path is verified.\n',
+                "ba4207e06a52bdbec14a3664d9fcb4614e4fd2f38ff3125579d811e88ebcd698"),
+        }
+        progress = ".agents/skills/lts-proof-progress/SKILL.md"
+        synthetic = b"previous guide\n"
+        synthetic_hash = onboarding.digest(synthetic)
+        self.enterContext(patch.dict(onboarding.BEFORE_TEMPLATE_COVERAGE, {progress: synthetic_hash}))
+        fixtures[progress] = synthetic, synthetic_hash
+        source, dest = self.root/"before", self.root/"after"
         onboarding.install(source, {})
-        name = ".agents/skills/lts-proof-progress/SKILL.md"
-        path = source/name
-        target = path.read_bytes()
-        old = b"previous guide\n"
-        path.write_bytes(old)
-        with patch.dict(onboarding.BEFORE_TEMPLATE_COVERAGE, {name: onboarding.digest(old)}):
-            dest = self.root/"after"
-            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
-            self.assertEqual((dest/name).read_bytes(), target)
-            self.assertEqual(path.read_bytes(), old)
-            path.write_bytes(old + b"custom note\n")
-            other = ".agents/skills/lts-research-triage/SKILL.md"
-            (source/other).write_bytes(old)
-            conflicts = onboarding.migration_plan(source, {})[1]
-            self.assertIn(name, conflicts)
-            self.assertIn(other, conflicts)
-
-    def test_upgrade_exact_shipped_pre_dot_round_research_skill(self):
-        # Public pre-#108 guide from exact main 84affc2, also shipped in v7.
-        # This exercises the real allowlist, not a patched test-only digest.
-        name = ".agents/skills/lts-research/SKILL.md"
-        old = Path(__file__).with_name("pre_dot_round_research_skill.md").read_bytes()
-        self.assertEqual(onboarding.digest(old),
-                         "ab97908b9900d83071bf48e7a12d1db7d1a097583e87c09997e8e10a9ca3cb49")
-        source, dest = self.root/"before-dot", self.root/"after-dot"
-        onboarding.install(source, {})
-        path = source/name
-        managed = path.read_bytes()
-        self.assertNotEqual(old, managed)
-        path.write_bytes(old)
+        managed = {}
+        for name, (old, expected) in fixtures.items():
+            self.assertEqual(onboarding.digest(old), expected)
+            path = source/name
+            managed[name] = path.read_bytes()
+            self.assertNotEqual(old, managed[name])
+            path.write_bytes(old)
         _, conflicts, preview = onboarding.migration_plan(source, {})
         self.assertFalse(conflicts)
-        self.assertTrue(preview["generated"][name]["changed"])
+        for name in fixtures:
+            self.assertTrue(preview["generated"][name]["changed"])
         self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
-        self.assertEqual((dest/name).read_bytes(), managed)
-        self.assertEqual(path.read_bytes(), old)
-        # No custom edits, or a known hash at another managed path, are allowed.
-        path.write_bytes(old + b"custom note\n")
+        for name, (old, _) in fixtures.items():
+            path = source/name
+            self.assertEqual((dest/name).read_bytes(), managed[name])
+            self.assertEqual(path.read_bytes(), old)
+            path.write_bytes(old + b"custom note\n")
+        # A known hash at another managed path is not an authorization.
         other = ".agents/skills/lts-research-triage/SKILL.md"
-        (source/other).write_bytes(old)
+        (source/other).write_bytes(fixtures[".agents/skills/lts-research/SKILL.md"][0])
+        wrong_progress = ".agents/skills/lts-countercheck/SKILL.md"
+        (source/wrong_progress).write_bytes(synthetic)
         blocked = self.root/"blocked"
         result = onboarding.upgrade(source, blocked, {}, True)
         self.assertFalse(result["applied"])
-        self.assertIn(name, result["conflicts"])
-        self.assertIn(other, result["conflicts"])
+        for name in (*fixtures, other, wrong_progress):
+            self.assertIn(name, result["conflicts"])
         self.assertFalse(blocked.exists())
 
     def test_exact_full_migrates_to_core_and_preserves_customizations(self):

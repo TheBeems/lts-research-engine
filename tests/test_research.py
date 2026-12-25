@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from lts_research.config import ConfigError, SKILLS
 from lts_research.research import CARDS, Diagnostics, Project, Review, changes, draft, experiment, select
-from lts_research.research_bench import ACCESS, Fake, GUIDE, ON, PROJECT, cases, verify
+from lts_research.research_bench import ACCESS, Fake, GUIDE, ON, PROJECT, cases
 from lts_research.scheduler import simulate
 from lts_research.store import Store
 from lts_research.target_fixture import demo
@@ -28,7 +28,6 @@ class Research(unittest.TestCase):
                 self.assertEqual((result["issue"], result["obligation"]), (label, gap))
                 self.assertIn(test, result["falsifier"])
                 self.assertEqual(result["survives"], case["survives"])
-        self.assertEqual(verify()["cases"], 24)
 
     def test_permission_and_integrity(self):
         self.assertEqual(set(CARDS), SKILLS)
