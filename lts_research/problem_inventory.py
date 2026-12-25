@@ -33,7 +33,7 @@ def prior_work(client, path, matches):
         check(row["number"] == number and row["state"] == "closed" and row["head"]["sha"] == head
               and row["base"]["repo"]["full_name"] == UPSTREAM, "Changed historical PR.")
         item = dict(number=number, head=head, author=text(row["user"]["login"]), path=path,
-                    proposedFile=text(client.source(head, path)), description=row["body"], discussion=[])
+                    proposedFile=text(getattr(client, "historical_source", client.source)(head, path)), description=row["body"], discussion=[])
         work.append(item)
         check(len(canonical(work)) <= REVIEW_BYTES, "Historical files exceed the review window.")
         for route in (f"issues/{number}/comments", pull+"/reviews", pull+"/comments"):

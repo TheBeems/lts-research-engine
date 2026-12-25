@@ -90,10 +90,13 @@ class _Capture:
                                            history=matches)
             if matches:
                 try:
-                    context["coordination"]["priorWork"] = prior_work(self.github, inventory["path"], matches)
+                    guard = getattr(self.github, "integrity_guard", None)
+                    context["coordination"]["priorWork"] = (guard(prior_work, self.github, inventory["path"], matches)
+                        if guard is not None else prior_work(self.github, inventory["path"], matches))
                 except UNAVAILABLE:
                     context["coordination"]["priorWork"] = None
         self.require_current()
+        getattr(self.github, "require_untainted", lambda: None)()
         return _options(**options) if "options" in result else result
 
 
@@ -243,6 +246,9 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
         try:
             changed = set() if not wiki or wiki[0] == revision else github.problem_changes(wiki[0], revision)
         except ConfigError:
+            # Scope incompatibility may disqualify Wiki as before, but terminal
+            # connector/integrity failure may not become an optional-Wiki downgrade.
+            getattr(github, "require_untainted", lambda: None)()
             # Never mix unverifiable Wiki declarations with current sources.
             wiki, changed = None, set()
         check(changed <= blobs.keys(), "Wiki comparison disagrees with pinned tree.")
@@ -261,6 +267,7 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
             else:
                 result = proof
         result = capture.confirm(result)
+    getattr(github, "require_untainted", lambda: None)()
     if stage and result["status"] == "prepared":
         onboarding.require_closed(root)
         result["public"]["evidence"] = managed.save_input(root, "public", result.pop("publicEvidence"))
@@ -509,6 +516,8 @@ def commands(groups):
     cmd.add_argument("--github-connector", help="private workspace mailbox for the Dot GitHub connector")
     cmd.add_argument("--git-source-cache", action="store_true",
                      help="fetch the connector-pinned public revision with Git, without checkout")
+    cmd.add_argument("--compare-source-cache", action="store_true",
+                     help="reconstruct an exact public tree through bounded authenticated connector comparisons")
     cmd.add_argument("--connector-check-prs", action="store_true",
                      help="verify matching PR identities and all changed paths only; do not stage")
     cmd.add_argument("--subject", choices=("math", "physics", "biology"))
@@ -527,6 +536,9 @@ def execute(args):
         run = db.bind({})
     github = None
     use_git_cache = getattr(args, "git_source_cache", False)
+    use_compare_cache = getattr(args, "compare_source_cache", False)
+    check(not use_compare_cache or (getattr(args, "github_connector", None) and not use_git_cache
+          and not getattr(args, "connector_check_prs", False)), "Choose one exact connector source route.")
     check(not use_git_cache or (getattr(args, "github_connector", None)
           and not getattr(args, "connector_check_prs", False)), "Choose connector preparation for the Git source cache.")
     if getattr(args, "github_connector", None):
@@ -536,7 +548,7 @@ def execute(args):
         check(re.fullmatch(r"workspace/github-connector-[a-z0-9]{8,40}", args.github_connector),
               "Select a new private connector mailbox inside the project workspace.")
         github = client(root, run["permissions"], project.local(root, args.github_connector),
-                        use_git_cache=use_git_cache)
+                        use_git_cache=use_git_cache, use_compare_cache=use_compare_cache)
     if getattr(args, "connector_check_prs", False):
         from .problem_inventory import coverage, scoped_pairs
         check(github is not None and args.target and not args.from_queue,

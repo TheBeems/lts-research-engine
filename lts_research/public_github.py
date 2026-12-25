@@ -92,37 +92,40 @@ class PublicGitHub:
     def problem_changes(self, older, revision):
         """Return a complete forward diff confined to individual problem files."""
         self.authorize()
-        diff = self.metadata("--method", "GET",
-                             f"repos/{UPSTREAM}/compare/{sha(older)}...{sha(revision)}?per_page=1")
-        files = diff["files"]
-        # The first page has at most 300 files. At the boundary truncation is ambiguous.
-        check(diff["status"] == "ahead" and diff["behind_by"] == 0
-              and diff["base_commit"]["sha"] == diff["merge_base_commit"]["sha"] == older
-              and isinstance(files, list) and 0 < len(files) <= 300
-              and len({f["filename"] for f in files}) == len(files),
-              "Wiki comparison missing, divergent or possibly truncated.")
-        if len(files) == 300:
-            # GitHub caps comparison output. Only two complete trees can establish
-            # absence of shared or target changes at that boundary.
-            if self.cache_comparison_trees:
-                check(self.source_cache is not None, "Missing exact comparison source cache.")
-                # Only the validated forward comparison above authorizes these
-                # exact SHA reads. Fetch before any large tree API request,
-                # never after a refusal, and retain the active source pin.
-                def complete(pin):
-                    self.remote(self.source_cache.sync_comparison, pin)
-                    return self.source_cache.comparison_tree(pin)
-                before, after = complete(older), complete(revision)
-                changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
-                for p in changed:
-                    a, b = before.get(p), after.get(p)
-                    check(all(row is None or row[:2] in (("100644", "blob"), ("100755", "blob"))
-                              for row in (a, b)) and (a is None or b is None or a[:2] == b[:2]),
-                          "Nonregular or mode-changing comparison path.")
-            else:
-                before, after = self.tree(older), self.tree(revision)
-                changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
-            files = [dict(filename=p, status="modified" if p in after else "removed") for p in changed]
+        if hasattr(self, "exact_comparison"):
+            files = self.exact_comparison(sha(older), sha(revision))
+        else:
+            diff = self.metadata("--method", "GET",
+                                 f"repos/{UPSTREAM}/compare/{sha(older)}...{sha(revision)}?per_page=1")
+            files = diff["files"]
+            # The first page has at most 300 files. At the boundary truncation is ambiguous.
+            check(diff["status"] == "ahead" and diff["behind_by"] == 0
+                  and diff["base_commit"]["sha"] == diff["merge_base_commit"]["sha"] == older
+                  and isinstance(files, list) and 0 < len(files) <= 300
+                  and len({f["filename"] for f in files}) == len(files),
+                  "Wiki comparison missing, divergent or possibly truncated.")
+            if len(files) == 300:
+                # GitHub caps comparison output. Only two complete trees can establish
+                # absence of shared or target changes at that boundary.
+                if self.cache_comparison_trees:
+                    check(self.source_cache is not None, "Missing exact comparison source cache.")
+                    # Only the validated forward comparison above authorizes these
+                    # exact SHA reads. Fetch before any large tree API request,
+                    # never after a refusal, and retain the active source pin.
+                    def complete(pin):
+                        self.remote(self.source_cache.sync_comparison, pin)
+                        return self.source_cache.comparison_tree(pin)
+                    before, after = complete(older), complete(revision)
+                    changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
+                    for p in changed:
+                        a, b = before.get(p), after.get(p)
+                        check(all(row is None or row[:2] in (("100644", "blob"), ("100755", "blob"))
+                                  for row in (a, b)) and (a is None or b is None or a[:2] == b[:2]),
+                              "Nonregular or mode-changing comparison path.")
+                else:
+                    before, after = self.tree(older), self.tree(revision)
+                    changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
+                files = [dict(filename=p, status="modified" if p in after else "removed") for p in changed]
         files = [f for f in files if not ((f["filename"] == "README.md" or
                  re.fullmatch(r"docs/[\w./-]+\.md", f["filename"])) and ".." not in f["filename"]
                  and "previous_filename" not in f and f["status"] in ("added", "modified", "removed"))]
