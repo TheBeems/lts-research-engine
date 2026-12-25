@@ -4,6 +4,8 @@ been obtained by the authorized coordinator, after its cooldown and source check
 No proof/PR/eligibility decision is made here.
 """
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from itertools import product
 import hashlib
 import os
 import re
@@ -82,15 +84,93 @@ def baseline(repo,old):
     require(tree_root(node)==official,'Old complete tree hash mismatch')
     return node,official
 
+# GitHub's ordinary Git-data date strings may be normalized to UTC. Git
+# object headers retain the original numeric offset. Search only a small,
+# documented modern offset grid; exact authenticated SHA equality, not an
+# offset guess, is the acceptance criterion. Unsupported variants fail closed.
+UNSIGNED_MESSAGE_BYTES=16_384
+UNSIGNED_IDENTITY_BYTES=1_024
+UNSIGNED_PARENT_CAP=32
+UNSIGNED_CANDIDATE_CAP=30_000
+DATE=re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})")
+
+
+def _offsets(explicit):
+    def offset(minutes):
+        sign='-' if minutes<0 else '+'; value=abs(minutes)
+        return f'{sign}{value//60:02d}{value%60:02d}'
+    # Includes UTC, half-hour and quarter-hour modern zones. Preserve / test
+    # an explicit valid unusual offset returned by the authenticated metadata.
+    return list(dict.fromkeys((explicit,'+0000','-0000',*(offset(n) for n in range(-14*60,14*60+1,15)))))
+
+
+def _identity(row):
+    require(isinstance(row,dict),'Missing unsigned commit identity')
+    name,email,date=row.get('name'),row.get('email'),row.get('date')
+    require(all(isinstance(v,str) and v and v==v.strip() and not any(c in v for c in '<>\r\n\0')
+                for v in (name,email)),'Invalid unsigned commit identity')
+    try: ident=(name+' <'+email+'> ').encode('utf-8')
+    except UnicodeError as exc: raise Refusal('Invalid unsigned identity encoding') from exc
+    require(len(ident)<=UNSIGNED_IDENTITY_BYTES,'Unsigned identity exceeds byte budget')
+    match=DATE.fullmatch(date) if isinstance(date,str) else None
+    require(match is not None,'Unsupported unsigned commit timestamp')
+    zone=match[1]; explicit='+0000' if zone=='Z' else zone.replace(':','')
+    if zone!='Z':
+        hour,minute=int(zone[1:3]),int(zone[4:6])
+        require(hour<=14 and minute<60 and hour*60+minute<=14*60,'Unsupported unsigned commit timezone')
+    try:
+        parsed=datetime.fromisoformat(date.replace('Z','+00:00')).astimezone(timezone.utc)
+        delta=parsed-datetime(1970,1,1,tzinfo=timezone.utc)
+        epoch=delta.days*86400+delta.seconds
+    except (ValueError,OverflowError) as exc: raise Refusal('Invalid unsigned commit timestamp') from exc
+    require(epoch>=0,'Unsupported pre-epoch unsigned commit')
+    return ident+str(epoch).encode('ascii')+b' ',_offsets(explicit)
+
+
+def _unsigned_object(commit,root,new):
+    ver=commit.get('verification',{})
+    require(ver.get('verified') is False and ver.get('reason')=='unsigned'
+            and 'signature' in ver and ver['signature'] is None
+            and 'payload' in ver and ver['payload'] is None,'No verified signed or ordinary unsigned commit metadata')
+    parents=commit.get('parents')
+    require(isinstance(parents,list) and len(parents)<=UNSIGNED_PARENT_CAP and all(isinstance(p,dict) for p in parents),'Invalid unsigned commit parents')
+    parents=[oid(p.get('sha')) for p in parents]
+    require(len(parents)==len(set(parents)),'Duplicate unsigned commit parent')
+    message=commit.get('message')
+    require(isinstance(message,str) and '\0' not in message,'Missing or invalid unsigned commit message')
+    try: message=message.encode('utf-8')
+    except UnicodeError as exc: raise Refusal('Invalid unsigned commit message encoding') from exc
+    require(len(message)<UNSIGNED_MESSAGE_BYTES,'Unsigned commit message exceeds byte budget')
+    author,az=_identity(commit.get('author')); committer,cz=_identity(commit.get('committer'))
+    prefix=b'tree '+root.encode()+b'\n'+b''.join(b'parent '+parent.encode()+b'\n' for parent in parents)+b'author '+author
+    # These are the only two supported message representations: exact API
+    # bytes, and the same bytes with a single terminal LF. Do not trim or
+    # normalize anything, reconstruct extra headers, or invent signatures.
+    bodies=(message,message+b'\n')
+    require(len(az)*len(cz)*len(bodies)<=UNSIGNED_CANDIDATE_CAP,'Unsigned reconstruction candidate budget exceeded')
+    matches=set()
+    for a,c in product(az,cz):
+        header=prefix+a.encode()+b'\ncommitter '+committer+c.encode()+b'\n\n'
+        for body in bodies:
+            obj=header+body
+            if git_hash(b'commit',obj)==new: matches.add(obj)
+    require(len(matches)==1,'Exact ordinary unsigned commit object hash mismatch or ambiguity')
+    return matches.pop()
+
+
 def authenticated_commit(commit,new):
-    """Reassemble exact GitHub-signed object. No signature forgery or timezone guessing.
-    Signature validity is reported by authenticated connector; we independently hash
-    exact object bytes. Other signature formats or unsigned objects are refused.
+    """Reassemble exact signed or ordinary unsigned Git data.
+    For signed objects signature validity is reported by the authenticated
+    connector; for genuinely unsigned objects only bounded ordinary metadata
+    variants are supported. Both require the exact independent object hash.
     """
     new=oid(new)
     require(commit.get('sha')==new,'Commit did not match exact live pin')
     root=oid(commit.get('tree',{}).get('sha'))
     ver=commit.get('verification',{})
+    require(isinstance(ver,dict),'Missing commit verification metadata')
+    if ver.get('verified') is False and ver.get('reason')=='unsigned':
+        return root,_unsigned_object(commit,root,new)
     require(ver.get('verified') is True and ver.get('reason')=='valid','No verified signed commit payload')
     payload,signature=ver.get('payload'),ver.get('signature')
     require(isinstance(payload,str) and isinstance(signature,str) and '\r' not in payload+signature and '\0' not in payload+signature,'Invalid signed payload')
