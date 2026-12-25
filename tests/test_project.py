@@ -15,12 +15,17 @@ class Project(unittest.TestCase):
 
     def test_isolated_settings(self):
         first = initialize(self.root)
-        self.assertEqual(first["profile"], "quick-research")
         self.assertEqual(first["history"], "absent")
         self.assertFalse(first["localLean"] or first["dispatch"] or first["paidCredits"])
         self.assertFalse((self.root/".codex").exists())
         self.assertTrue((self.root/"proofs").is_dir())
         with Store(settings(self.root)) as db:
+            saved = db.bind({})
+            self.assertEqual(first["profile"], saved["profileId"])
+            self.assertEqual(first["team"], saved["teamId"])
+            # Minimal initialization must not start writable learning.
+            self.assertEqual(saved["permissions"]["storage"], "vault-read")
+            self.assertEqual(saved["permissions"]["learning"], "off")
             db.bind(dict(teamId="solo"), action="select")
         self.assertEqual(doctor(self.root)["team"], "solo")
         with self.assertRaises(ConfigError):
@@ -29,9 +34,15 @@ class Project(unittest.TestCase):
 
     def test_pilot(self):
         data = initialize(self.root, True)
-        self.assertEqual((data["profile"], data["team"], data["learning"], data["history"]),
-                         ("deep-research", "balanced", "observe", "ready"))
-        self.assertEqual((data["mode"], data["strategy"]), ("focused", "one-proof-away"))
+        self.assertEqual(data["history"], "ready")
+        self.assertEqual(data["learning"], "observe")  # Advisory pilot, not automatic evolution.
+        self.assertEqual(data["profile"], "deep-research")  # Explicit pilot option.
+        with Store(settings(self.root)) as db:
+            run = db.bind({})
+            self.assertEqual((data["team"], data["mode"], data["strategy"], data["learning"]),
+                             (run["teamId"], run["researchMode"], run["searchStrategy"],
+                              run["permissions"]["learning"]))
+        self.assertFalse(data["localLean"] or data["dispatch"] or data["publication"] or data["paidCredits"])
         (self.root/"AGENTS.md").write_bytes(b"edited")
         with self.assertRaises(ConfigError):
             settings(self.root)

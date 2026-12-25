@@ -30,7 +30,7 @@ class Native(unittest.TestCase):
         self.screen.write_bytes(canonical(self.inventory))
         self.now = 100
         self.host = dict(models={k: list(v) for k, v in MODELS.items()}, limit=3, thread="lead-1",
-                         model="gpt-6.3-astra", effort="high", isolated=True, cancellation=True,
+                         model=self.team["lead"]["model"], effort=self.team["lead"]["reasoningEffort"], isolated=True, cancellation=True,
                          extraCreditsDisabled=True)
         self.start = dict(host=self.host, inventory=str(self.screen), snapshot=str(self.snapshot), target="catalogue/alpha", seconds=600,
                           tokens=65000, leadTokens=2000, balance=75, reserve=35, limit=4, authorized=True)
@@ -149,11 +149,12 @@ class Native(unittest.TestCase):
 
     def test_real_host_evidence_required(self):
         install(self.root, self.team)
-        for host in [dict(models={}), dict(isolated=False), dict(effort="max"),
+        other = next(e for e in ("max", "high", "medium", "low") if e != self.host["effort"])
+        for host in [dict(models={}), dict(isolated=False), dict(effort=other),
                      dict(cancellation=False), dict(extraCreditsDisabled=False)]:
             with self.assertRaises(ConfigError):
                 self.call("start", **(self.start | dict(host=self.host | host)))
-        self.host["models"].pop("gpt-6.2-sol")
+        self.host["models"].pop(self.team["specialists"]["wiki_scout"]["model"])
         self.begin()
         with self.assertRaises(ConfigError):
             self.worker(role="wiki_scout")

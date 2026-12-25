@@ -2,10 +2,12 @@ from pathlib import Path
 import unittest
 
 from lts_research.config import fingerprint, parse
-from lts_research.evaluation_bench import LIMITS
 from lts_research.trials import decision
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
+# Frozen historical targets documented in docs/sprint-10d.md; do not
+# reinterpret archived runs against future performance targets.
+SPRINT_10D_LIMITS = {"cold": (2000, 20), "warm": (100, 100)}
 SPRINT_10D_PAYLOAD = "01db396d564d2621cd302306f268a66a53a0ab6341658521cf5e6bb87554cc09"
 
 
@@ -17,7 +19,7 @@ class Evidence(unittest.TestCase):
             result = envelope["result"]
             self.assertEqual(envelope["sha256"], fingerprint(result))
             self.assertEqual(result["environment"]["os"], system)
-            self.assertTrue(result["passed"] and decision(result["cases"], LIMITS))
+            self.assertTrue(result["passed"] and decision(result["cases"], SPRINT_10D_LIMITS))
             self.assertEqual(result["suite"], "S10")
             self.assertEqual(result["checks"]["auditedPayload"], SPRINT_10D_PAYLOAD)
             self.assertIsNone(result["checks"]["officialOutcomes"])

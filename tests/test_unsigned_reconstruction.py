@@ -30,15 +30,20 @@ def fixture(*,aoff='+0000',coff='+0000',message='Merge two synthetic public comm
 class Unsigned(unittest.TestCase):
     def verify(self,**kwargs):
         rev,meta,raw=fixture(**kwargs); self.assertEqual(authenticated_commit(meta,rev),(meta['tree']['sha'],raw)); return rev,meta,raw
-    def test_actual_shape_unsigned_merge_utc(self):
-        self.verify()
-    def test_normalized_distinct_offsets_and_terminal_lf(self):
-        self.verify(aoff='+0545',coff='-0330',message='UTF-8 façade',body='UTF-8 façade\n')
+    def test_ordinary_unsigned_merge_variants(self):
+        cases = (
+            ("UTC merge", {}),
+            ("normalized offsets and terminal LF", dict(aoff="+0545", coff="-0330",
+                 message="UTF-8 façade", body="UTF-8 façade\n")),
+            ("negative zero and existing LF", dict(aoff="-0000", message="message already ends with LF\n")),
+        )
+        for name, options in cases:
+            with self.subTest(case=name):
+                self.verify(**options)
+
     def test_explicit_non_grid_offsets(self):
         dates=(datetime.fromtimestamp(EPOCH,timezone(timedelta(minutes=20))).isoformat(),datetime.fromtimestamp(EPOCH+1,timezone(timedelta(minutes=-13))).isoformat())
         self.verify(aoff='+0020',coff='-0013',dates=dates)
-    def test_negative_zero_and_existing_lf(self):
-        self.verify(aoff='-0000',message='message already ends with LF\n')
     def test_tampered_metadata_reject(self):
         rev,meta,_=fixture()
         for key,value in [('message','tampered'),('tree',{'sha':'4'*40}),('parents',[{'sha':PARENTS[1]},{'sha':PARENTS[0]}]),('author',{'name':'wrong','email':EMAIL,'date':meta['author']['date']})]:

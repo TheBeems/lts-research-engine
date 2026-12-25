@@ -41,6 +41,18 @@ Compare methods on equivalent workloads and budgets. Validate proposed improveme
 - Review both missing and excessive tests. Before deleting or moving a test, identify the behavior retained elsewhere and any unique assertion; overlapping line coverage is only a clue. Never delete to meet a count target or to make a check pass.
 - When uncertain, show that a representative regression still fails on a separate disposable copy; keep fault-injected changes out of the candidate. Report before/after evidence and timings honestly. The full verification gate remains mandatory.
 
+## Local test layers
+
+Run `python -B tools/test_tiers.py core` during ordinary edits. Core includes
+operational security, mathematical integrity, persistence and representative
+integration paths. The extended layer adds orchestration variants, secondary
+evaluation workflows and benchmark corpora, and archival checks validate recorded evidence rather than
+current engine performance. Run either with `extended` or `archival`. Use
+`python -B tools/test_tiers.py full` for every discovered Python test. Unclassified files
+default to core; tests in explicitly extended modules/classes stay extended
+unless selected as core representatives. Classify by purpose, not score. The release gate remains `tools/verify-pr.sh`, including
+all Python layers, Node 24 and S01–S10; core alone never authorizes a merge.
+
 ## Verify and deliver
 
 1. Run `node --test` with Node.js 24 and `git diff --check`. Add regression tests for changed behavior and relevant failure paths. Exercise changed integration boundaries separately. Label simulations and unavailable checks.

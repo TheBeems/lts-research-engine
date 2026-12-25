@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Separate operational core, secondary offline evaluation and archival test layers with unfiltered full release discovery; make tests assert configured behavior rather than mutable defaults, and share equivalent synthetic source-reconstruction setups without dropping refusal cases.
+
 - Document behavior-focused test review, remove duplicate offline benchmark invocations and example-only policy simulations, and consolidate identical integration scenarios while retaining historical migration and safety checks.
 
 - For explicit private desk-only exact-connector intake, accept a moved global main only after fresh unchanged desk/PR checks and exact immutable target, lineage, dependency/alias scope verification. Preserve the original pinned packet and deadline, record a private scope receipt, and retain all publication holds.

@@ -5,9 +5,10 @@ from tools.evaluate_onboarding import OBSERVATIONS, read, score
 
 class Evaluation(unittest.TestCase):
     def test_recorded_decisions(self):
-        result = score(read(OBSERVATIONS))
+        rows = read(OBSERVATIONS)
+        result = score(rows)
         self.assertTrue(result["passed"])
-        self.assertEqual(result["trials"], 27)
+        self.assertEqual(result["trials"], len(rows))
         self.assertEqual(result["knownStartupTokens"], 0)
         self.assertEqual(result["knownFirstResults"], 0)
 

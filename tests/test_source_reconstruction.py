@@ -32,12 +32,20 @@ class Test(unittest.TestCase):
         c=copy.deepcopy(self.compare); c['files'].pop(); self.assertRaises(Refusal,self.verify,c)
     def test_truncated_boundary(self):
         c=copy.deepcopy(self.compare); c['files']*=100; self.assertRaises(Refusal,self.verify,c)
-    def test_wrong_blob(self):
-        c=copy.deepcopy(self.compare); c['files'][1]['sha']=self.b; self.assertRaises(Refusal,self.verify,c)
-    def test_unsupported_rename(self):
-        c=copy.deepcopy(self.compare); c['files'][1]['status']='renamed'; c['files'][1]['previous_filename']='nested/old'; self.assertRaises(Refusal,self.verify,c)
-    def test_duplicate(self):
-        c=copy.deepcopy(self.compare); c['files']+=c['files'][:1]; self.assertRaises(Refusal,self.verify,c)
+    def test_malformed_file_changes_refuse_without_writing(self):
+        cases = (
+            ("wrong blob", lambda c: c["files"][1].update(sha=self.b)),
+            ("rename", lambda c: c["files"][1].update(status="renamed", previous_filename="nested/old")),
+            ("duplicate", lambda c: c["files"].extend(c["files"][:1])),
+            ("path traversal", lambda c: c["files"][1].update(filename="nested/../new.lean")),
+            ("modified symlink", lambda c: c["files"].append(dict(filename="link", status="modified", sha=self.b))),
+        )
+        for name, mutate in cases:
+            with self.subTest(case=name):
+                changes = copy.deepcopy(self.compare)
+                mutate(changes)
+                self.assertRaises(Refusal, self.verify, changes)
+                self.assertEqual(self.object_names(), self.oldobjects)
     def test_unsupported_mode_change(self):
         r=self.tree([('040000','tree',self.tree([('100644','blob',self.c,'new.lean')]),'nested'),('100644','blob',self.b,'exec'),('120000','blob',self.symlink,'link')]); n,k=self.signed_fixture(r); c=copy.deepcopy(self.compare); c['url']=API+f'/compare/{self.old}...{n}'; self.assertRaises(Refusal,self.verify,c,k,n)
     def test_bad_signed_payload(self):
@@ -50,11 +58,6 @@ class Test(unittest.TestCase):
         c=copy.deepcopy(self.compare); c['behind_by']=1; self.assertRaises(Refusal,self.verify,c)
     def test_wrong_new_root(self):
         k=copy.deepcopy(self.commit); k['tree']['sha']=self.oldroot; self.assertRaises(Refusal,self.verify,self.compare,k)
-    def test_path_traversal(self):
-        c=copy.deepcopy(self.compare); c['files'][1]['filename']='nested/../new.lean'; self.assertRaises(Refusal,self.verify,c)
-    def test_modified_symlink(self):
-        c=copy.deepcopy(self.compare); c['files'].append({'filename':'link','status':'modified','sha':self.b}); self.assertRaises(Refusal,self.verify,c)
-
     def test_chain(self):
         prior=self.verify(); before=prior.regular_blobs(); old=self.old; self.old=self.new
         r=self.tree([('040000','tree',self.tree([('100644','blob',self.c,'new.lean')]),'nested'),('100755','blob',self.a,'exec'),('120000','blob',self.symlink,'link')]); n,k=self.signed_fixture(r); self.old=old

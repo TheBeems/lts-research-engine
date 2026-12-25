@@ -12,7 +12,8 @@ class SkillNavigation(unittest.TestCase):
         root = skill_files.SKILLS / "lts-arithmetic-tensor"
         index = root / "references/index.md"
         self.assertIn("references/index.md", (root / "SKILL.md").read_text("utf8"))
-        expected = {"design.md", "costs.md", "places.md", "examples.md"}
+        expected = {file.name for file in index.parent.glob("*.md") if file != index}
+        self.assertTrue(expected)
         visited = set()
         anchored = set()
         for target in re.findall(r"\]\(([^)]+)\)", index.read_text("utf8")):
@@ -46,12 +47,20 @@ class SkillNavigation(unittest.TestCase):
             self.assertEqual((dest / name).read_bytes(), skill_files.installed()[name])
 
     def test_lean_guidance_uses_single_lts_file_and_official_checks(self):
-        guide = skill_files.markdown("lts-lean-formalization")
-        self.assertIn("one exact LTS file", guide)
-        self.assertIn("Only official upstream LTS Actions establishes an official verdict", guide)
-        self.assertIn("By default do not execute Lean locally", guide)
-        self.assertIn("explicitly enabled, host-permitted isolated CLI", guide)
-        self.assertIn("not a proof or reduction", guide)
+        guide = " ".join(skill_files.markdown("lts-lean-formalization").lower().split())
+        # Ordinary copy edits/line wrapping need not preserve entire prose.
+        # These three normalized clauses are safety contracts: testing vague
+        # keywords would also accept inverted instructions. Runtime gates live
+        # in local Lean, source, delivery and verification tests.
+        self.assertRegex(guide, r"\b(?:one|single)\b[^.]{0,60}\blts\b[^.]{0,30}\bfile\b")
+        clauses = set(re.split(r"(?<=[.!?;])\s+", guide))
+        for clause in (
+            "only official upstream lts actions establishes an official verdict.",
+            "by default do not execute lean locally.",
+            "an explicitly enabled, host-permitted isolated cli may supply local compiler diagnostics or the exact lts checker result;",
+        ):
+            self.assertIn(clause, clauses)
+        self.assertRegex(guide, r"\bnot\b[^.]{0,20}\bproof\b[^.]{0,20}\breduction\b")
         for name in skill_files.NAMES:
             text = skill_files.markdown(name)
             for unused in ("Palomar", "MATHLIB_PORTING.md", "Challenge.lean", "Solution.lean", "candidate facade"):
