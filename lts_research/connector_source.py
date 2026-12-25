@@ -241,7 +241,7 @@ class CompareSource:
         path=ancestor_path(old,new,parents)
         return path,parents
 
-    def _chain(self,prior,new,depth=0,*,path=None,parents=None):
+    def _chain(self,prior,new,depth=0,*,path=None,parents=None,progress=None):
         check(depth<=MAX_DEPTH,'Bounded exact compare chain exhausted.')
         if prior.revision==new: return prior
         old=prior.revision; comparison=self.compare(old,new)
@@ -258,8 +258,8 @@ class CompareSource:
             check(self.limit-self.reads>=4,'Exact compare split exceeds remaining read budget.')
             pivot_index=len(path)//2
             pivot=path[pivot_index]
-            first=self._chain(prior,pivot,depth+1,path=path[:pivot_index+1],parents=parents)
-            return self._chain(first,new,depth+1,path=path[pivot_index:],parents=parents)
+            first=self._chain(prior,pivot,depth+1,path=path[:pivot_index+1],parents=parents,progress=progress)
+            return self._chain(first,new,depth+1,path=path[pivot_index:],parents=parents,progress=progress)
         commit=self.read('git/commits/'+new)
         if parents is not None:
             _metadata(ordered_parents(commit)==parents[new],'planned endpoint parent order')
@@ -272,6 +272,12 @@ class CompareSource:
                 result=VerifiedTree(old,new,root,prior.entries,obj)
             else: result=reconstruct_next(prior,new,comparison,commit)
         except Refusal as exc: raise ConfigError(str(exc)) from exc
+        # Save only a verified internal segment on an explicit authenticated
+        # ancestor path towards the fresh live main. This never authorizes
+        # the intermediate as a current source/Wiki pin.
+        if progress is not None and parents is not None and path is not None and new!=progress["goal"]:
+            progress["expected"]=self.anchor_store.save_progress(progress["base"],progress["goal"],result,
+                                                                expected=progress["expected"])
         return self._remember(result)
 
     def _persist(self,slot,result,expected):
@@ -303,19 +309,37 @@ class CompareSource:
                 self._persist('main',result,expected)
             return result
         stored=self.anchor_store.slots() if self.anchor_store is not None else {}
+        progress=(self.anchor_store.load_progress(stored['main'])
+                  if rev==self.latest_main and self.anchor_store is not None and stored.get('main') else None)
         result=self._load(rev,stored)
         if result is None:
             # Deterministic bounded selection. A successful authenticated
             # 'behind' relation can exclude a too-new anchor. Any remote
             # refusal, malformed response or hash mismatch aborts immediately.
             # Original public Git cache anchors are never overwritten.
+            # Progress exists only outside official slots. Verify the stored
+            # exact snapshot and its retained-main ancestry afresh before a
+            # subsequent main attempt. Never use it to acquire a Wiki pin.
+            if progress is not None and progress.snapshot.revision!=rev:
+                check(self._load(progress.base,stored) is not None,
+                      "Missing exact retained main for historical progress.")
+                # This additional read is counted in the unchanged limit.
+                self.compare(progress.base,progress.snapshot.revision)
+                try: self.compare(progress.snapshot.revision,rev,allow_behind=True)
+                except AnchorTooNew: pass
+                else:
+                    result=self._chain(progress.snapshot,rev,progress=dict(
+                        base=progress.base,goal=rev,expected=progress.identity))
             candidates=list(dict.fromkeys(x for x in (stored.get('main'),stored.get('previous'),stored.get('wiki'),self.initial,self.cache.comparison_ref()) if x is not None))
-            for candidate in candidates:
+            for candidate in candidates if result is None else ():
                 prior=self._load(candidate,stored)
                 check(prior is not None,'Missing selected public anchor.')
                 try: self.compare(prior.revision,rev,allow_behind=True)
                 except AnchorTooNew: continue
-                result=self._chain(prior,rev)
+                checkpoint=(dict(base=stored['main'],goal=rev,expected=None)
+                    if rev==self.latest_main and candidate==stored.get('main')
+                    and self.anchor_store is not None and progress is None else None)
+                result=self._chain(prior,rev,progress=checkpoint)
                 break
             check(result is not None,'Requested Wiki/source pin predates all valid retained anchors.')
         if rev==self.latest_main: self._persist('main',result,stored.get('main'))

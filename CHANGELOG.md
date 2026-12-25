@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Preserve one bounded exact historical intermediate main comparison checkpoint across fresh runs when a split exhausts its unchanged connector budget. Keep three official anchor slots distinct, re-check retained-base and forward ancestry, and retire the checkpoint only on a successful main advance.
+
 - Accept the independently reviewed Wiki 2026-12-22.1 guide digest only for explicit unpinned private intake. Keep default/public delivery protocol checks unchanged; official attempt, claim and reporting requirements remain unresolved.
 
 - Keep explicit desk-only leaf preparation Wiki-unpinned rather than Wiki-omitted: bounded advisory lookups and honest partial/outage receipts, no global Wiki Git comparison or unpinned imports. Hold public delivery pending truthful attempt and failure reporting.
