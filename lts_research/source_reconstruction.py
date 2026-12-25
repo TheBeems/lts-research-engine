@@ -89,6 +89,11 @@ def baseline(repo,old):
 # documented modern offset grid; exact authenticated SHA equality, not an
 # offset guess, is the acceptance criterion. Unsupported variants fail closed.
 UNSIGNED_MESSAGE_BYTES=16_384
+# Long batch merge messages are supported only on the authenticated explicit
+# offset / canonical UTC grid, with a much smaller hashing cost than the
+# original short-message grid. This stays below PublicAnchors.MAX_COMMIT.
+UNSIGNED_LONG_MESSAGE_BYTES=262_144
+UNSIGNED_LONG_CANDIDATE_CAP=18
 UNSIGNED_IDENTITY_BYTES=1_024
 UNSIGNED_PARENT_CAP=32
 UNSIGNED_CANDIDATE_CAP=30_000
@@ -140,14 +145,21 @@ def _unsigned_object(commit,root,new):
     require(isinstance(message,str) and '\0' not in message,'Missing or invalid unsigned commit message')
     try: message=message.encode('utf-8')
     except UnicodeError as exc: raise Refusal('Invalid unsigned commit message encoding') from exc
-    require(len(message)<UNSIGNED_MESSAGE_BYTES,'Unsigned commit message exceeds byte budget')
+    require(len(message)<UNSIGNED_LONG_MESSAGE_BYTES,'Unsigned commit message exceeds byte budget')
+    long_message=len(message)>=UNSIGNED_MESSAGE_BYTES
     author,az=_identity(commit.get('author')); committer,cz=_identity(commit.get('committer'))
+    if long_message:
+        # _offsets starts with authenticated explicit offset, then +0000
+        # and -0000 (deduplicated). Restrict the long-body search to those
+        # exact possibilities: no wider timezone enumeration or guessing.
+        az=list(dict.fromkeys((az[0],'+0000','-0000')))
+        cz=list(dict.fromkeys((cz[0],'+0000','-0000')))
     prefix=b'tree '+root.encode()+b'\n'+b''.join(b'parent '+parent.encode()+b'\n' for parent in parents)+b'author '+author
     # These are the only two supported message representations: exact API
     # bytes, and the same bytes with a single terminal LF. Do not trim or
     # normalize anything, reconstruct extra headers, or invent signatures.
     bodies=(message,message+b'\n')
-    require(len(az)*len(cz)*len(bodies)<=UNSIGNED_CANDIDATE_CAP,'Unsigned reconstruction candidate budget exceeded')
+    require(len(az)*len(cz)*len(bodies)<=(UNSIGNED_LONG_CANDIDATE_CAP if long_message else UNSIGNED_CANDIDATE_CAP),'Unsigned reconstruction candidate budget exceeded')
     matches=set()
     for a,c in product(az,cz):
         header=prefix+a.encode()+b'\ncommitter '+committer+c.encode()+b'\n\n'
