@@ -72,3 +72,48 @@ replanning on a later authorized run, not weaker checks. Synthetic tests cover
 same-goal and moved-goal reuse, fewer metadata reads, corrupt or coherently
 rewritten plans, changed comparison metadata, CAS and strict authorization.
 Live availability and official verification remain separate.
+
+### Exact source scope under a moving main (private research only)
+
+For the already explicit `--desk-only --compare-source-cache` original
+registered leaf route, a changed global main may be irrelevant to the exact
+mathematical target. This is not a new source route or a public delivery
+option. The original captured revision P, Graph, complete inventory, desk
+board labels and capture timestamp remain unchanged. Strict same-pin captures
+and older strict private packets without an observed-main field remain valid
+under their original freshness checks.
+
+If main changed, the engine rechecks the same reviewed guide identity
+(including actual prompt labels), exact target registration and clear live
+status, all ancestor open status and exact boards, and the complete scoped PR
+inventory once. Any change, positive conflict, failure or timeout stops;
+nothing is treated as empty or retried by this path. The engine then observes
+the final immutable Q and verifies a complete authenticated forward P→Q
+comparison and both exact Git trees using the selected connector. No second
+tip equality is asserted after this immutable scope check and no further live
+coordination reads occur. The original 300-second capture deadline is never
+reset. The source and all checks are historical observations through Q, not
+claims that a globally moving main is still current.
+
+The full root file inventory and transitive registered dependency blob IDs
+must agree, including exact unique normalized Lean module names at both pins.
+New dash/underscore aliases, changed references named in the original definitions,
+bare aggregate or unsupported registered imports without explicit closure,
+positive descendant evidence, target/ancestor proof files, changed relevant
+source, shared files (including documentation), nonregular/mode-changing
+paths, malformed or incomplete comparisons fail closed. Catalogue leaves
+additionally require the unchanged exact catalogue blob and immutable
+formal-conjectures revision, complete included/omitted root reduction partition
+and exact dependency binding. No omitted branch becomes proved. Unrelated
+ordinary problem changes alone may qualify.
+
+The packet and public context share a bounded `scopeReceipt` binding P, Q,
+observation/check times, root/dependency/alias and declaration-binding
+digests, exact guide identity, unchanged pinned duplicate inventory and desk
+evidence. The complete diff digest is a trusted exact-capture attestation,
+not independent remote authentication reproducible from packet fields alone.
+This private provenance never grants source-currentness, lease/attempt,
+checker or publication authority. Existing `researchOnly` and desk-only
+delivery holds remain; a real submission requires separately fresh complete
+exact-current source and all existing authorized delivery checks. No new
+claim, report or public effect is performed by this scope check.

@@ -66,7 +66,8 @@ def _investigation_context(public):
                 submission=public.get("submission"), coordination=bounded(public.get("coordination", {}), REVIEW_BYTES),
                 wikiUnavailable=public.get("wikiUnavailable", False),
                 **({"wikiUnpinned": True, "wikiAdvisory": bounded(public["wikiAdvisory"])} if public.get("wikiUnpinned") is True else {}),
-                lemmaSearchHasMore=public["lemmaSearchHasMore"])
+                lemmaSearchHasMore=public["lemmaSearchHasMore"],
+                **({"scopeReceipt":bounded(public["scopeReceipt"])} if "scopeReceipt" in public else {}))
 
 
 def comparison_prompt(candidates, strategy, seconds, tokens):

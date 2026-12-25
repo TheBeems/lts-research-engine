@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- For explicit private desk-only exact-connector intake, accept a moved global main only after fresh unchanged desk/PR checks and exact immutable target, lineage, dependency/alias scope verification. Preserve the original pinned packet and deadline, record a private scope receipt, and retain all publication holds.
+
 - Retain one bounded historical capped-comparison DAG as an advisory pivot plan. Reuse an exact suffix across fresh authorized main acquisitions, including an independently verified earlier goal as a waypoint, while retaining all fresh exact ancestry, object/root, read-budget and source gates.
 
 - Support longer ordinary unsigned connector commit messages below 256 KiB through a strict explicit-offset/UTC search of at most 18 exact hash candidates. Preserve the existing short-message search, source budget and whole-tree gates.
