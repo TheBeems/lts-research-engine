@@ -34,7 +34,7 @@ def preconditions():
         raise DeliveryHold(str(exc)) from exc
 
 
-def guide_digest(name, body):
+def guide_digest(name, body, *, updated_catalogue=False):
     # Keep the reviewed digest and original live prompt label for Wiki attribution.
     label, baseline = {"protocol": ("join.txt", "2026-12-20.2"),
                        "wiki": ("lefttoask agents.txt", "2026-12-12.2")}[name]
@@ -62,6 +62,20 @@ def guide_digest(name, body):
             r"\nWHAT THIS IS\n([0-9]+) open problems and ([0-9]+) known-but-unformalized results,"
             r" each stated exactly in Lean 4\n\(statements from google-deepmind/formal-conjectures,"
             r" commit [0-9a-f]{12}\), plus ([0-9]+)\nmore open problems waiting for a first Lean statement", body)
+        if counts is None and updated_catalogue:
+            # Independently reviewed revised catalogue grammar. All wording
+            # outside the exact dynamic counts remains part of the digest.
+            counts = re.search(
+                r"\nWHAT THIS IS\nA catalogue of ([0-9]+) open problems and ([0-9]+) known results to formalize,"
+                r" each stated exactly in Lean 4\n\(proofs compile against google-deepmind/formal-conjectures,"
+                r" commit [0-9a-f]{12}\), plus ([0-9]+)\nmore open problems waiting for a first Lean statement"
+                r" \(see FORMALIZE\)\. Many already have an accepted proof here: the\ndesk skips those, and https://lefttosolve\.com counts what is left\.",body)
+            repeated = re.search(r"\nFORMALIZE: PROBLEMS THAT HAVE NO LEAN STATEMENT YET\n([0-9]+) open problems here have no Lean statement yet, so nothing can be proved about them\. Stating one is a\nreal contribution:",body)
+            check(counts and repeated and body.count("\nWHAT THIS IS\n")==1
+                  and body.count("\nFORMALIZE: PROBLEMS THAT HAVE NO LEAN STATEMENT YET\n")==1
+                  and counts.end()<repeated.start() and counts.group(3)==repeated.group(1),
+                  "Review changed LTS protocol summary or repeated catalogue count.")
+            body=body[:repeated.start(1)]+"<count>"+body[repeated.end(1):]
         check(counts, "Review changed LTS protocol summary.")
         for group in (3, 2, 1):
             body = body[:counts.start(group)] + "<count>" + body[counts.end(group):]
@@ -72,11 +86,13 @@ def guide_digest(name, body):
 # This is not approval for a named claim or an official research/delivery attempt.
 DESK_ONLY_PROTOCOL = "1a5b27f7c4d065c50150ca5b1dda281429aa1782cb1f0358f70fa1b40c52db91"
 DESK_ONLY_WIKI = "12e5b32a52621039f24d24ba17a22cd7c4f01117d0cce8c82671581a856ad6fd"
+DESK_ONLY_PROTOCOL_NEXT = "13c6f1e5f923e94d2ccae1231533001bf9a5f109212a449131abe7a578a368f9"
 
 
 def desk_only_guide_check(guides):
     check(isinstance(guides, dict) and set(guides) in ({"protocol"}, {"protocol", "wiki"})
-          and guide_digest("protocol", guides["protocol"]) in (GUIDES["protocol"], DESK_ONLY_PROTOCOL)
+          and guide_digest("protocol", guides["protocol"], updated_catalogue=True) in
+              (GUIDES["protocol"], DESK_ONLY_PROTOCOL, DESK_ONLY_PROTOCOL_NEXT)
           and ("wiki" not in guides or guide_digest("wiki", guides["wiki"]) in (GUIDES["wiki"], DESK_ONLY_WIKI)),
           "Review changed LTS or Wiki protocol before desk-only research.")
 

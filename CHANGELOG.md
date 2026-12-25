@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Recognize the independently reviewed revised join.txt catalogue wording and consistent repeated count only for explicit research-only intake. Add a separate offline prospective original named-leaf evidence model and CAS journal for dual claims, truthful reporting and exact one-file delivery receipts; no transport, CLI, or public delivery permission is added.
+
 - Preserve one bounded exact historical intermediate main comparison checkpoint across fresh runs when a split exhausts its unchanged connector budget. Keep three official anchor slots distinct, re-check retained-base and forward ancestry, and retire the checkpoint only on a successful main advance.
 
 - Accept the independently reviewed Wiki 2026-12-22.1 guide digest only for explicit unpinned private intake. Keep default/public delivery protocol checks unchanged; official attempt, claim and reporting requirements remain unresolved.
