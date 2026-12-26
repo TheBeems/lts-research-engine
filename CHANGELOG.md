@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Default to 30% step, 30% open and 40% formalize for authorized rounds without a specified route or assignment. `chat route ROUND` counts empty requests and respects explicit `--allow` restrictions.
+
 - Add the optional `lts-differential-reconstruction` skill for recovering hidden quantities and deriving identities or recurrences. Worked examples cover domain restrictions, indistinguishable states and false converses.
 
 - Let the official desk assign work before advisory MCP checks. Recheck only relevant paths when main moves. Keep available specialists working, tolerate TOML formatting changes and measure verified lead overrides separately in Evolve. Connected projects can migrate the stock MCP registration with a side-by-side upgrade.

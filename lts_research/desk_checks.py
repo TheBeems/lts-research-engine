@@ -7,7 +7,9 @@ from .config import check, parse
 from .ledger import canonical, digest
 from .verification import UPSTREAM
 
-WEIGHTS = dict(open=5, step=3, formalize=1, other=1)
+DEFAULT_WEIGHTS = dict(step=3, open=3, formalize=4)
+# Only explicit mixes can include next or warmup routes. They share one weight.
+WEIGHTS = dict(DEFAULT_WEIGHTS, other=1)
 STEP = re.compile(r"\.R[1-9][0-9]*\.H[1-9][0-9]*$")
 
 
