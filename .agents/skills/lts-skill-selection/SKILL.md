@@ -1,0 +1,30 @@
+---
+name: lts-skill-selection
+description: Choose research methods by the first missing implication, relevant evidence and cost. Use only when method selection is enabled for this assignment.
+---
+
+# Choose the smallest useful set
+
+1. Pin the assigned target, hypotheses, domain and requested contribution.
+2. Work backwards to the first unsupported implication. Name its caller,
+   available evidence and what would falsify the proposed step.
+3. Identify structure and feasible operations. Check the field, resources,
+   permissions, time and actual observations. A subject label alone cannot
+   establish suitability.
+4. Inspect the compact catalogue. Use `chat skills --details --role reducer`
+   or the relevant role on demand. Include conflicting evidence. Reject any
+   candidate whose required inputs are unavailable, however popular.
+5. After independent analysis, inspect relevant earlier failures and local
+   comparisons when allowed. Prefer comparable roots and distinguish
+   associations from tested changes. Use a broader group only as advice.
+6. Pick one primary method per participant and up to two extras with distinct
+   contributions. Allow no match. Explain a different choice or changed
+   premise before repeating a failed route. Preserve mandatory checks,
+   independent review, permissions and the assigned experimental arm.
+7. Give a prediction, cheapest discriminating test, scope and stop condition.
+   Reconsider only with new evidence. Record actual use separately. Never
+   infer use from this selection or charge whole role costs to each method.
+
+Return a compact role plan, method names in priority order and one reason per
+choice. The lead decides. Use the [examples](references/examples.md) when
+a method fits the subject but misses the actual gap.

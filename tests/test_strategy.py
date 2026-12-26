@@ -18,3 +18,13 @@ class Registry(TestCase):
             bad["lts-symmetry-analysis"][field] = value
             with self.assertRaises(ConfigError):
                 methods.validate(bad)
+
+    def test_fit_before_cost_and_abstention(self):
+        def choices(*tags, failed=()):
+            return [r["name"] for r in methods.select(list(tags), ["reducer"], failed=failed)["reducer"]]
+        self.assertEqual(choices("quotient"), ["lts-witness-preservation"])
+        self.assertFalse(choices("unknown"))
+        self.assertFalse(choices("symmetry", "syntax"))
+        self.assertFalse(choices("symmetry", failed=["lts-symmetry-analysis"]))
+        self.assertEqual(len(choices("pattern", "quotient", "recurrence", "invariant")), 3)
+        self.assertFalse(choices("coverage", "method-choice", "delivery"))

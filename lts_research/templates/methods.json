@@ -197,6 +197,17 @@
     "stop": ["source-missing"],
     "cost": "medium"
   },
+  "lts-skill-selection": {
+    "category": "selection",
+    "when": ["method-choice"],
+    "avoid": ["delivery"],
+    "roles": ["lead", "strategist"],
+    "capabilities": ["compare-fit"],
+    "complements": [],
+    "outcomes": ["plan"],
+    "stop": ["no-fit"],
+    "cost": "low"
+  },
   "lts-structural-obstruction": {
     "category": "refutation",
     "when": ["impossibility", "necessary-condition"],
