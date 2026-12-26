@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Add opt-in adaptive Evolve route advice, parallel statement and PR screening, separate incident timings and a standalone Linux receipt guard for the official client. See [Evolve intake](docs/evolve-intake.md).
 
+- Add an offline durable CAS preclaim journal and a bound prospective evidence handoff for the original named manual route. Review its exact current guide pair separately and preserve prior journals for read-only replay. No actual transport, publication grant, raw lease storage or changed default delivery policy.
+
 - Default to 30% step, 30% open and 40% formalize for authorized rounds without a specified route or assignment. `chat route ROUND` counts empty requests and respects explicit `--allow` restrictions.
 
 - Add the optional `lts-differential-reconstruction` skill for recovering hidden quantities and deriving identities or recurrences. Worked examples cover domain restrictions, indistinguishable states and false converses.
