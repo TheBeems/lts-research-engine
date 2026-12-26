@@ -155,7 +155,10 @@ Record the verified interpreter and an isolated official open-math-agents checko
 Use the [research skill](.agents/skills/lts-research/SKILL.md) in a new trusted project chat. Check
 `chat status`, lts_status and index_info. Never test installation by taking an assignment.
 Install lts-mcp 0.3.0 alongside the engine before activating a connected upgrade. The local MCP
-registration uses `--packs core`. Check the six tools and skill lookup after restarting Codex.
+registration uses `-I -B -m lts_research.desk_mcp --packs core`. This project-local adapter
+keeps upstream tools and responses intact and aligns assignment guidance with the official desk.
+Use a side-by-side upgrade for the older direct registration. Verify the initialization instructions
+and available tools after opening a fresh chat. See [recovery](docs/decisions/0031-official-desk.md).
 See [migration and rollback](docs/decisions/0027-mcp-core.md). Networking, local indexing, teamwork state and
 submission permissions are separate. Existing projects must preview the configuration change.
 

@@ -67,8 +67,10 @@ class Models(TestCase):
                                   reasoning_effort=spec["reasoningEffort"]))
         self.assertEqual(plan["agents"]["observer"]["spawn"]["reasoning_effort"], "medium")
         self.team["specialists"]["wiki_scout"]["reasoningEffort"] = "high"
-        with self.assertRaises(ConfigError):
-            models.command(self.root, self.team, None)
+        remaining = models.command(self.root, self.team, None)
+        self.assertEqual(remaining["unavailable"], ["wiki_scout"])
+        self.assertNotIn("wiki_scout", remaining["agents"])
+        self.assertIn("proof_reviewer", remaining["agents"])
         file = plan["agents"]["wiki_scout"]["roleFile"]
         (self.root/file).write_bytes(native.files_for(self.team)[file].encode())
         changed = models.command(self.root, self.team, None)
@@ -90,6 +92,50 @@ class Models(TestCase):
         self.assertEqual(check(), "unverified")
         self.path.unlink()
         self.assertEqual(check(), "unverified")
+
+    def test_manual_lead_effort_keeps_usage_and_separate_observations(self):
+        parent = models.session(PARENT)
+        self.turn(parent, dict(self.selected["lead"], reasoningEffort="medium"))
+        self.add_readings(parent, [60, 88])
+        plan = models.command(self.root, self.team, None)
+        self.assertEqual(plan["lead"]["status"], "override")
+        self.assertEqual(plan["lead"]["expected"]["reasoningEffort"], "high")
+        self.assertIn("proof_reviewer", plan["agents"])
+        roles = dict(lead=dict(effect="continue", skill="lts-proof-progress", value="helped"))
+        item = dict(TRY, stage="incomplete", tokens=None, observation=dict(roles=roles))
+        item.pop("receipt")
+        report = self.record("record", item, measure_from=SINCE)
+        self.assertTrue(report["measurement"]["usable"])
+        self.assertFalse(report["attention"])
+        self.assertEqual(report["tokens"], 28)
+        summary = chat.execute(Namespace(project=self.root, action="summary", round="20000101-test"))
+        lead, = summary["byLead"]
+        self.assertEqual((lead["reasoningEffort"], lead["measuredTokens"]), ("medium", 28))
+        with self.assertRaises(ConfigError):
+            models.validate(plan["lead"])  # a worker cannot inherit the lead exception
+
+    def test_runtime_toml_ignores_layout_but_preserves_permissions(self):
+        config = self.root/native.CONFIG
+        original = config.read_bytes()
+        config.write_bytes(b"# personal note\r\n" + original.replace(b"\n", b"\r\n"))
+        self.assertTrue(models.command(self.root, self.team, None)["agents"])
+        self.assertEqual(config.read_bytes()[:15], b"# personal note")
+        config.write_bytes(original.replace(b"enabled = true", b"enabled = 1"))
+        with self.assertRaises(ConfigError):
+            models.command(self.root, self.team, None)
+
+    def test_offline_screen_survives_unavailable_optional_history(self):
+        (self.root/"vault/chat").mkdir(exist_ok=True)
+        (self.root/"vault/chat/20000101-test.json").write_bytes(b"{")
+        args = Namespace(project=self.root, action="screen", round="20000101-test", route="step",
+                         target="sample.R1.H2", revision="c"*40, verify=False)
+        with patch("lts_research.dossier.find", side_effect=OSError), patch(
+                "subprocess.Popen", side_effect=AssertionError):
+            reply = chat.execute(args)
+        self.assertIsNone(reply["prior"])
+        self.assertEqual(reply["status"], "unknown")
+        self.assertIn("proofs/sample.lean", reply["query"])
+        self.assertIn("warning", reply)
 
     def test_visible_mismatch_and_sanitized_archive_replay(self):
         self.turn(self.path, self.selected["lead"])

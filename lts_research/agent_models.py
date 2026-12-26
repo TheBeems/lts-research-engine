@@ -14,14 +14,17 @@ THREAD = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-
 UNAVAILABLE = (ValueError, TypeError, OSError, KeyError, AttributeError, OverflowError, RuntimeError)
 
 
-def roster(root, team):
-    """Fail visibly on a changed installation. Never replace a specialist with the project default."""
+def roster(root, team, *, unavailable=None):
+    """Only dispatch unchanged roles. Never substitute the project default."""
     files = native.files_for(team)
-    native.inspect(root, files)
+    blocked = native.inspect(root, files, isolate_roles=unavailable is not None)
+    if unavailable is not None:
+        unavailable.extend(blocked)
     selected = {"lead": team["lead"]}
     if team["maxActiveAgents"] > 1:
         for role, spec in team["specialists"].items():
-            selected[role] = {k: spec[k] for k in UNKNOWN}
+            if role not in blocked:
+                selected[role] = {k: spec[k] for k in UNKNOWN}
         defaults = tomllib.loads(files[native.CONFIG])["agents"]
         selected["observer"] = dict(model=defaults["default_subagent_model"],
                                     reasoningEffort=defaults["default_subagent_reasoning_effort"])
@@ -148,7 +151,7 @@ def measure(item, references, start):
           "Do not mix manual and host counters.")
     for role, turn in roles.items():
         try:
-            check(turn["runtime"]["status"] == "matched", "Unverified role.")
+            check(turn["runtime"]["status"] in ("matched", "override", "mismatch"), "Unverified role.")
             ref = references.get(role, {})
             if role != "lead":
                 check(ref["since"] >= start, "Worker predates attempt.")
@@ -168,17 +171,28 @@ def validate_pair(pair):
               "Unsupported model metadata.")
 
 
-def status(expected, actual):
+def status(expected, actual, *, lead=False):
     if expected == UNKNOWN or actual == UNKNOWN:
         return "unverified"
-    return "matched" if actual == expected else "mismatch"
+    return "matched" if actual == expected else ("override" if lead else "mismatch")
 
 
-def validate(runtime):
+def comparable(roles):
+    for role, turn in roles.items():
+        state = turn.get("runtime", {}).get("status")
+        if state != "matched" and not (role == "lead" and state == "override"):
+            return False
+    return bool(roles)
+
+
+def validate(runtime, *, lead=False):
     fields(runtime, ("expected", "actual", "status"))
     for pair in ("expected", "actual"):
         validate_pair(runtime[pair])
-    check(runtime["status"] == status(runtime["expected"], runtime["actual"]), "Inconsistent runtime.")
+    # Historical lead records predate the explicit override label.
+    override = lead and runtime["status"] == "override"
+    check(runtime["status"] == status(runtime["expected"], runtime["actual"], lead=override),
+          "Inconsistent runtime.")
 
 
 def verify(selected, role, reference=None):
@@ -194,28 +208,32 @@ def verify(selected, role, reference=None):
         validate_pair(actual)
     except UNAVAILABLE:
         actual = UNKNOWN
-    return dict(expected=expected, actual=actual, status=status(expected, actual))
+    return dict(expected=expected, actual=actual, status=status(expected, actual, lead=role == "lead"))
 
 
 def command(root, team, checks):
-    selected = roster(root, team)
+    unavailable = []
+    selected = roster(root, team, unavailable=unavailable)
     if checks:
         results = {}
         for role, thread, since in checks:
-            check(role in selected and role != "lead" and role not in results, "Select one thread per worker.")
+            check((role in selected or role in unavailable) and role != "lead" and role not in results,
+                  "Select one thread per worker.")
             results[role] = verify(selected, role, dict(id=thread, since=int(since)))
         return report(results)
-    return dict(since=time.time_ns()//1_000_000, lead=verify(selected, "lead"), agents=dispatch(selected))
+    return dict(since=time.time_ns()//1_000_000, lead=verify(selected, "lead"), agents=dispatch(selected),
+                unavailable=unavailable)
 
 
 def report(results):
-    return dict(models=results, attention=[role for role, r in results.items() if r["status"] != "matched"])
+    return dict(models=results, attention=[role for role, r in results.items()
+                                           if r["status"] not in ("matched", "override")])
 
 
 def capture(root, team, roles, references):
     """Re-read host evidence on record. No caller-supplied verdicts or persistent thread IDs."""
     try:
-        selected = roster(root, team) if team else {}
+        selected = roster(root, team, unavailable=[]) if team else {}
     except UNAVAILABLE:
         selected = {}
     results = {role: verify(selected, role, references.get(role)) for role in roles}

@@ -79,7 +79,7 @@ def validate(obs):
     for role, turn in obs["roles"].items():
         fields(turn, ("effect",), ("seconds", "tokens", "skill", "value", "runtime", "skills"))
         if "runtime" in turn:
-            agent_models.validate(turn["runtime"])
+            agent_models.validate(turn["runtime"], lead=role == "lead")
         check(turn["effect"] in (*EFFECTS[role], "unknown"), "Unknown role outcome.")
         for key in ("seconds", "tokens"):
             value = turn.get(key)
@@ -99,12 +99,15 @@ def check_review(item):
               and digest(work["candidate"].encode("utf8")) == approval, "Final review does not match candidate.")
 
 
-def context(root, route, kind, skill):
+def context(root, route, kind, skill, *, lead=None):
     with Store(project.settings(root), readonly=True) as db:
         run = db.bind({})
+        if lead is None:
+            team = db.get("team", run["teamId"])["settings"]
+            lead = agent_models.verify({"lead": team["lead"]}, "lead")["actual"]
     access = {k: v for k, v in run["permissions"].items() if k != "learning"}
     skills = {k: digest(v) for k, v in skill_files.installed().items()}
-    return fingerprint(["desk-v1", "lts-mcp-0.3.0", route, kind, skill, run["teamDigest"], access, skills])
+    return fingerprint(["desk-v2", route, kind, skill, run["teamDigest"], lead, access, skills])
 
 
 def plan(root, access, route, kind, target, skill, fit=()):
@@ -131,12 +134,13 @@ def record(root, access, key, number, item):
     if not obs or item["stage"] == "skip":
         return {}
     roles = obs["roles"]
-    if not roles or any(turn.get("runtime", {}).get("status") != "matched" for turn in roles.values()):
+    if not agent_models.comparable(roles):
         return dict(usable=False, reason="Unverified or mismatched model settings.")
     uses = {role: desk_skills.uses(turn) for role, turn in roles.items()}
     skills = {role: next(iter(methods), None) for role, methods in uses.items()}
     route, kind = item["route"], item["kind"]
-    scope = context(root, route, kind, skills.get("lead"))
+    lead = roles.get("lead", {}).get("runtime", {}).get("actual", agent_models.UNKNOWN)
+    scope = context(root, route, kind, skills.get("lead"), lead=lead)
     version, arm = (observer_store.schedule(root, scope, shared.problem(item["target"]))
                     if access["learning"] == "evolve" else (None, None))
     planned = instructions(version, arm)
@@ -305,6 +309,7 @@ def breakdown(pairs, waits):
     groups = defaultdict(lambda: defaultdict(list))
     roles, skills, empty = defaultdict(list), defaultdict(list), defaultdict(list)
     models = defaultdict(list)
+    leads = defaultdict(list)
     signals = defaultdict(list)
     for wait in waits:
         empty[wait["route"]].append(wait)
@@ -314,6 +319,9 @@ def breakdown(pairs, waits):
             value = row[dimension]
             groups[dimension][str(value) if value is not None else "unknown"].append((row, verdict))
         obs = row.get("observation", {})
+        lead = obs.get("roles", {}).get("lead", {}).get("runtime", {}).get("actual", {})
+        if lead.get("model"):
+            leads[row["route"], row["kind"], lead["model"], lead["reasoningEffort"]].append((row, verdict))
         for name, value in obs.get("mcp", {}).items():
             signals[row["route"], row["kind"], name, value].append(row)
         for role, turn in obs.get("roles", {}).items():
@@ -339,6 +347,9 @@ def breakdown(pairs, waits):
              outcomes=Counter(t["effect"] for t in turns), **totals(turns))
         for (role, kind, model, effort, target, level, status), turns in models.items()]
     result["total"] = stats(pairs, waits)
+    result["byLead"] = [
+        dict(route=route, kind=kind, model=model, reasoningEffort=effort, **stats(group))
+        for (route, kind, model, effort), group in sorted(leads.items())]
     result["mcp"] = [
         dict(route=route, kind=kind, signal=name, value=value, count=len(rows),
              distinct=len({shared.problem(r["target"]) for r in rows}),

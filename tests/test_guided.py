@@ -364,7 +364,7 @@ class Guided(unittest.TestCase):
             self.assertFalse(self.cli(*args, "--preview")["conflicts"])
         servers = tomllib.loads(path.read_text("utf8"))["mcp_servers"]
         self.assertEqual(servers["lts-mcp"], dict(command=sys.executable,
-                                                 args=["-I","-B","-m","lts_mcp.server","--packs","core"]))
+                                                 args=["-I","-B","-m","lts_research.desk_mcp","--packs","core"]))
         self.assertEqual(servers["wiki-mcp"]["url"], "https://wiki.lefttosolve.com/mcp")
         from lts_research.discovery import TOOLS
         self.assertEqual(set(servers["wiki-mcp"]["enabled_tools"]), {"index_info", *TOOLS.values()})
@@ -436,7 +436,10 @@ class Guided(unittest.TestCase):
         with patch("sys.executable", "old-python"):
             setup.interpreter(self.root)
             self.cli("--project", self.root, "setup", "codex", "--connect-mcp")
+        config = self.root/".codex/config.toml"
+        config.write_bytes(config.read_bytes().replace(b"lts_research.desk_mcp", b"lts_mcp.server"))
         plan = setup.upgrade(self.root, self.other, {}, True)["preview"]
+        self.assertIn(b"lts_research.desk_mcp", (self.other/".codex/config.toml").read_bytes())
         self.assertEqual(plan["before"]["interpreter"], "old-python")
         self.assertTrue(plan["generated"][".codex/config.toml"]["changed"])
         self.assertEqual(plan["after"]["interpreter"], sys.executable)

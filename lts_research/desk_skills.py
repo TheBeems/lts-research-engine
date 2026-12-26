@@ -1,7 +1,7 @@
 """Native skill catalogue, role observations and optional local paired comparisons."""
 from collections import Counter, defaultdict
 
-from . import evolution, observer_store, skill_files
+from . import agent_models, evolution, observer_store, skill_files
 from .config import check, fields, fingerprint
 
 VALUES = ("helped", "neutral", "blocked", "prevented-error", "unknown")
@@ -118,14 +118,15 @@ def combinations(pairs, outcome):
         recorded = {role: names for role, names in recorded.items() if names}
         if not recorded or item["stage"] == "skip":
             continue
-        verified = all(t.get("runtime", {}).get("status") == "matched" for t in roles.values())
-        key = (item["route"], item["kind"], verified)
+        lead = roles.get("lead", {}).get("runtime", {}).get("actual", {})
+        key = (item["route"], item["kind"], agent_models.comparable(roles),
+               lead.get("model") or "", lead.get("reasoningEffort") or "")
         for role, names in recorded.items():
             groups[key + (((role, names),), "role")].append((item, verdict))
         if len(recorded) > 1:
             groups[key + (tuple(sorted(recorded.items())), "team")].append((item, verdict))
     result = []
-    for (route, kind, matched, methods, level), group in sorted(groups.items()):
+    for (route, kind, matched, model, effort, methods, level), group in sorted(groups.items()):
         rows = [r for r, _ in group]
         delivered = [outcome(r, v) for r, v in group if r["stage"] == "submitted"]
         accepted = sum(v.get("verdict") in ("accepted", "merged") for v in delivered)
@@ -136,7 +137,7 @@ def combinations(pairs, outcome):
         values = {role: {name: Counter(uses(r["observation"]["roles"][role])[name] for r in rows)
                          for name in names} for role, names in methods}
         result.append(dict(level=level, route=route, kind=kind, matched=matched, skills=dict(methods),
-                           values=values,
+                           leadModel=model or None, leadEffort=effort or None, values=values,
                            attempts=len(rows), stages=Counter(r["stage"] for r in rows),
                            submitted=len(delivered), verdicts=counts, lean=Counter(v["lean"] for v in delivered),
                            seconds=seconds, tokens=tokens, unknownUsage=sum(r["tokens"] is None for r in rows),
