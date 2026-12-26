@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Recognize the exact previous stock submission skill during side-by-side upgrades to the streamlined delivery workflow; custom edits still require reconciliation.
+
 - Allow the same bounded problem-scoped PR inventory for an exact reduction as for a proof. Keep current target, dependency, duplicate, historical review and one-file safeguards; a stable candidate PR's older base no longer forces an unrelated forward-main comparison. Keep engine development tests separate from contribution delivery. Add a local exact-file disclosure manifest for a recovered, independently reviewed candidate without starting a new metered session or authorizing publication.
 
 - Reuse bounded project-local public source blobs by exact authenticated Git object ID in explicit connector comparison mode. Rehash every hit after fresh tree/permission/cooldown checks, retain strict refusal and historical PR-head separation, and skip oversized valid objects without caching.
