@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add the optional `lts-witness-preservation` skill to audit reductions for lost distinctions, test one-way implications and repair witness recovery. It is available in the offline catalogue and eligible for Evolve comparisons when nominated.
+
 - Accept a coherent declaration attributed to the exact problem in its immediate rooted reduction as the identity witness for an explicitly null Wiki metadata preview. Keep descendant-only evidence, malformed identities, affirmative conflicts and private desk-only restrictions unchanged.
 
 - Recognize the exact previous stock submission skill during side-by-side upgrades to the streamlined delivery workflow; custom edits still require reconciliation.

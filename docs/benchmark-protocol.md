@@ -28,6 +28,27 @@ Build fixtures with a recorded seed and SHA-256 manifest. Store synthetic inputs
 2. **Before closing a sprint.** Run the relevant fixed workloads, including the previous sprint's critical regression cases. Keep network time separate. Where a live integration is involved, perform a small read-only smoke test recording the observed revision and exact operation. Report unavailable services as unverified. Use a fake adapter for local Lean in this workspace. No paid extra credits, public assignments or submissions.
 3. **At a research milestone.** Use paired agent sessions only when authorized within the available allowance. Use fresh contexts, the same model, effort, role limits, snapshots and time cap. Randomize baseline-first versus candidate-first. Isolate Vault copies and caches between arms. Keep both versions blind to later outcomes. If only replay is available, mark model behaviour and realized cost unmeasured.
 
+### Witness preservation
+
+For a blind pass, supply only the [synthetic requests](../tests/witness_cases.json)
+and the [skill](../.agents/skills/lts-witness-preservation/SKILL.md) including its
+optional examples to an independent reader. Ask which requests fit. Return
+`SKIP` for unrelated work and the skill's scoped verdict otherwise. Request
+one JSON object keyed A through T, then separate evidence for each decision.
+Keep the scoring key and other runs out of the reader's context.
+
+Pipe the JSON object alone to `python -B tools/check_witness.py`. The five
+groups each have four cases. Review evidence separately, especially a rejected
+valid implication, a counterexample outside the domain, a repair treated as
+proved, or finite observations extrapolated to a theorem. A correct label with
+invalid evidence fails review. Unit tests exercise the scorer and integration.
+Only a fresh pass measures agent decisions on this fixed set.
+
+In an eligible Evolve round, nominate `--fit lts-witness-preservation` when
+a reduction might discard a required distinction. Follow the [existing comparison
+rules](decisions/0030-skill-selection.md). Record only actual use. A change in
+the installed skill set starts a fresh comparison context.
+
 <a name="offline-runner"></a>
 ### Offline runner
 
