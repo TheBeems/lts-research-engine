@@ -91,3 +91,45 @@ class StrategyProject(TestCase):
         row, = log.reports(self.root, ACCESS)
         self.assertTrue(row["agreement"] and row["reviewed"])
         self.assertNotIn("synthetic", str(row))
+
+    def series(self, mode="lead", test="AB", consult=None):
+        from unittest.mock import patch
+        from lts_research import desk_observer, strategy_trials, strategy_log as log, strategy_policy as policy
+        from tests.test_desk_skills import TRY, EVOLVE, MATCH, PRIMARY, turn
+        policy.configure(self.root, dict(mode=mode))
+        pick = dict(methods={"lead": [PRIMARY]}, prediction="lemma")
+        arms = ""
+        for i in range(13):
+            key = f"20261226-test{i}"
+            sid = log.session(key, 1)
+            ctx = {k: TRY[k] for k in ("kind", "route", "revision")}
+            ctx.update(target=f"case{i}", gap="invariant", domain="algebra", phase="blocker", budget=900, mix="fixed")
+            args = self.root, EVOLVE, sid, ctx, pick, ["lead", "strategist"]
+            model = policy.specialist(self.root, self.team)
+            with patch("lts_research.agent_models.verify", return_value=MATCH):
+                if i < 5:
+                    with self.assertRaises(ConfigError):
+                        log.start(*args, model=model, test=test)
+                result = log.start(*args, model=model, test=test if i >= 5 else None)
+            arm = result["arm"] or ""
+            arms += arm
+            names = [PRIMARY] + (["lts-skill-selection"] if arm in ("B", "C") else [])
+            roles = dict(lead=turn(*names), proof_reviewer=dict(effect="clean", runtime=MATCH))
+            if arm == "C":
+                consult(sid, pick, result)
+                roles.update(strategist=dict(effect="useful", runtime=MATCH))
+            log.update(self.root, EVOLVE, self.team, sid, "choose", pick)
+            item = dict(TRY, target=ctx["target"], tokens=None, observation=dict(roles=roles))
+            self.assertTrue(desk_observer.record(self.root, EVOLVE, key, 1, item)["usable"])
+        self.assertEqual(arms, (test+test[::-1])*2)
+        rows = log.reports(self.root, EVOLVE)
+        group, = strategy_trials.summary(rows)
+        self.assertTrue(group["readyForReview"])
+        self.assertFalse(group["promoted"])
+        self.assertIsNone(group["arms"]["B"]["perMillion"])
+        for domain, level in (("algebra", "ESTABLISHED"), ("other", "PROMISING")):
+            hints = strategy_trials.evidence(rows, "invariant", domain)
+            self.assertEqual(hints["lead"][PRIMARY]["level"], level)
+
+    def test_evolve_ab(self):
+        self.series()

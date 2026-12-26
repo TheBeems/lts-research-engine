@@ -2,7 +2,7 @@
 import re
 import time
 
-from . import agent_models, desk_skills, observer_store, project, shared, strategy_policy
+from . import agent_models, desk_skills, observer_store, project, shared, strategy_policy, strategy_trials
 from .config import check, fields, fingerprint, parse
 from .ledger import canonical
 
@@ -54,7 +54,7 @@ def save(db, plan):
     db.execute("UPDATE method_plans SET data=? WHERE id=?", (canonical(plan), plan["session"]))
 
 
-def start(root, access, sid, context, proposal, roles, *, model=None):
+def start(root, access, sid, context, proposal, roles, *, model=None, test=None):
     from .chat import DESK
     policy = strategy_policy.settings(root)
     check(enabled(access) and policy["mode"] != "off", "Enable selection and private observation first.")
@@ -72,13 +72,17 @@ def start(root, access, sid, context, proposal, roles, *, model=None):
     plan = dict(session=sid, context=context, policy=policy, roles=roles, initial=initial,
                 mode=policy["mode"], model=model, root=shared.problem(context["target"]),
                 created=time.time_ns()//1_000_000)
+    plan["scope"] = strategy_trials.scope(root, plan)
     with observer_store.database(root, write=True) as db:
         data = current(root, key)
         check(not data["closed"] and len(data["items"])+1 == int(number) and not get(db, sid),
               "Freeze once, before the assignment result.")
+        if test:
+            check(access["learning"] == "evolve", "Evolve required for selection trials.")
+            strategy_trials.schedule(db, root, plan, test, plans(db))
         db.execute("CREATE TABLE IF NOT EXISTS method_plans(id TEXT PRIMARY KEY, data BLOB)")
         db.execute("INSERT INTO method_plans VALUES(?,?)", (sid, canonical(plan)))
-    return dict(session=sid, mode=plan["mode"], frozen=fingerprint(context), applied=False)
+    return dict(session=sid, mode=plan["mode"], arm=plan.get("arm"), frozen=fingerprint(context), applied=False)
 
 
 def update(root, access, team, sid, action, payload=None):
@@ -132,6 +136,9 @@ def bind(root, access, item, row):
           and all(ctx[k] == item.get(k) for k in ("target", "route", "kind", "revision")),
           "Selection drift. Exclude this attempt from method comparisons.")
     row["methodPlan"] = fingerprint(ctx)
+    if plan.get("test"):
+        check(access["learning"] == "evolve", "Evolve required.")
+        strategy_trials.bind(root, plan, row, item["observation"]["roles"])
 
 
 def reports(root, access, *, key=None, target=None):
@@ -139,7 +146,7 @@ def reports(root, access, *, key=None, target=None):
     with observer_store.database(root) as db:
         samples = {r["session"]: r for r in observer_store.load(db, "samples")}
         frozen = plans(db)
-    out = []
+    out, outcomes = [], {}
     for plan in frozen:
         ctx = plan["context"]
         if (key and plan["session"].split("/")[1] != key) or (target and ctx["target"] != target):
@@ -147,7 +154,11 @@ def reports(root, access, *, key=None, target=None):
         row = samples.get(plan["session"], {})
         if row.get("methodPlan") != fingerprint(ctx):
             row = {}
-        out.append(dict(plan, actual=row.get("skillUses"), reviewed=row.get("lesson") == "reviewed" if row else None,
+        _, round_id, number = plan["session"].split("/")
+        if round_id not in outcomes:
+            outcomes[round_id] = current(root, round_id).get("outcomes", {})
+        official = outcomes[round_id].get(number, {}) if row else {}
+        out.append(dict(plan, official={k: v for k, v in official.items() if k != "evidence"}, actual=row.get("skillUses"), reviewed=row.get("lesson") == "reviewed" if row else None,
                         usable=row.get("usable", False), seconds=row.get("seconds"), tokens=row.get("gross"),
                         exit=row.get("routeExit"), agreement=plan["initial"] == plan["advice"]
                         if "advice" in plan else None))

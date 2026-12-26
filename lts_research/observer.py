@@ -168,9 +168,15 @@ def command(root, action, version=None):
     from . import campaign, onboarding, project
     from .store import Store
     check(action == "rollback" or version is None, "Specify a version only for rollback.")
-    if action in ("status", "advice"):
+    if action in ("status", "advice", "strategy"):
         with Store(project.settings(root), readonly=True) as db:
             run = db.bind({})
+        if action == "strategy":
+            from . import strategy_log, strategy_trials
+            rows = strategy_log.reports(root, run["permissions"])
+            return dict(comparisons=strategy_trials.summary(rows), selections=len(rows),
+                        usable=sum(r["usable"] for r in rows), shadow=sum(
+                            r["mode"] == "shadow" and r["agreement"] is not None for r in rows))
         if action == "advice":
             check(run["permissions"]["learning"] != "off", "Observer off.")
             from .research_notes import methods

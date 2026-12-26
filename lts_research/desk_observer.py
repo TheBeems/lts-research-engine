@@ -205,7 +205,7 @@ def record(root, access, key, number, item):
         row.update(skillTest=test, version=test["version"], arm=test["arm"])
     from . import strategy_log
     strategy_log.bind(root, access, item, row)
-    version = observer_store.record(root, row, access["learning"])
+    version = observer_store.record(root, row, "observe" if row.get("selectionTest") else access["learning"])
     return dict(usable=row["usable"], status=version["status"] if version else None)
 
 

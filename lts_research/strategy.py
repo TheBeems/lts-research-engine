@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 from .config import check, fields, parse
-from . import strategy_log as log
+from . import strategy_log as log, strategy_trials
 
 from . import methods, project, strategy_policy as policy
 from .store import Store
@@ -15,6 +15,8 @@ def commands(groups):
     actions.add_parser("status")
     for name in ("start", "choose", "replay", "advise"):
         action = actions.add_parser(name)
+        if name == "start":
+            action.add_argument("--test", choices=("AB", "BC"))
         action.add_argument("round")
         action.add_argument("number", type=int)
     actions.add_parser("history").add_argument("target")
@@ -26,6 +28,7 @@ def commands(groups):
         config.add_argument("--"+name, type=int)
     preview = actions.add_parser("preview")
     preview.add_argument("target")
+    preview.add_argument("--domain")
     preview.add_argument("--gap", nargs="+", required=True)
     preview.add_argument("--failed", nargs="*", default=[])
     preview.add_argument("--role", choices=methods.ROLES)
@@ -59,10 +62,13 @@ def execute(args):
             payload = parse(raw)
         if args.action == "start":
             fields(payload, ("context", "initial"))
-            return log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra)
+            return log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra, test=args.test)
         return log.update(root, access, team, sid, args.action, payload)
     if args.role:
         roles = [args.role] if args.role in roles else []
-    picks = methods.select(args.gap, roles, failed=args.failed)
+    evidence = {}
+    if settings["mode"] in ("lead", "adaptive") and log.enabled(access):
+        evidence = strategy_trials.evidence(log.reports(root, access), args.gap[0], args.domain)
+    picks = methods.select(args.gap, roles, failed=args.failed, evidence=evidence)
     return dict(target=args.target, advice={r: p[:1+settings["extras"]] for r, p in picks.items()},
                 applied=False, reviewRequired=True)
