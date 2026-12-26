@@ -96,7 +96,12 @@ class SkillTests(TestCase):
         self.assertFalse(set(methods.OPTIONAL) & {"lts-lean-review", "lts-submit", "lts-install"})
 
     def test_witness_preservation_requires_nomination_and_records_actual_use(self):
-        extra = "lts-witness-preservation"
+        self.check_optional_method("lts-witness-preservation")
+
+    def test_reconstruction_requires_nomination_and_records_actual_use(self):
+        self.check_optional_method("lts-differential-reconstruction")
+
+    def check_optional_method(self, extra):
         entry, = [item for item in methods.catalogue() if item["name"] == extra]
         self.assertEqual(entry["source"], "engine")
         self.assertTrue(entry["optionalTest"])

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Differential Reconstruction"
+  short_description: "Recover hidden quantities and derive exact recurrences"
+  default_prompt: "Use $lts-differential-reconstruction to test which hidden quantities or identities follow from the allowed data and check the exceptional cases."

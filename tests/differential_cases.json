@@ -1,0 +1,22 @@
+{
+  "A": "For x' = 3x, y' = -2y over the reals, observe h = x + y and h' at one time. Recover x at that time.",
+  "B": "A real differentiable f satisfies f squared = 1+t squared on an interval. Derive a first-order identity linear in f and f' with polynomial coefficients. Does it alone imply the original equation?",
+  "C": "Compute the shortest path between two given vertices in a finite unweighted tree.",
+  "D": "The entire trajectory y(t) = a exp(bt) is known for real t near zero, with unknown real a,b. Determine b, including the degenerate cases.",
+  "E": "For real u' = u, output h = u^4, decide how many u(0) are possible from all output derivatives including h(0).",
+  "F": "For A = sum a_n x^n over Q with (1+x)A' = 2A + x, derive the recurrence for all n >= 0 including the forcing term.",
+  "G": "For unknown real a,b,c, recover c from only the exact local phase gradients of exp(a z^2 + b z + i c) at all complex z.",
+  "H": "Fix the spelling of a lemma name in a Lean file about differential equations without changing any mathematics.",
+  "I": "Given h_n = p 3^n + q (-2)^n over Q and h_2, h_3, recover p. Both coefficients are unknown.",
+  "J": "For a nowhere-zero differentiable y with y'/y = 2t near zero, derive a polynomial differential identity without division. Does this establish y = exp(t^2)?",
+  "K": "For real x' = x, z' = z, only the trajectory of x-z is given on an interval containing zero. Determine x(0).",
+  "L": "Let B = sum b_n x^n over Q, B^3 = 1-2x, b_0 = 1. Derive a linear recurrence for consecutive coefficients without radicals.",
+  "M": "Compute the order of a permutation from its disjoint cycles.",
+  "N": "For real x' = 1 observe only y = x^2 and y' at one instant. Recover x there including at zero.",
+  "O": "For y = exp(ct) with real constant c, derive a polynomial differential relation eliminating c. Check whether that relation alone implies the normalized exponential form.",
+  "P": "The unknowns are nonzero complex a and w(0), w' = -3w. Can all derivatives of a w including order zero at zero determine w(0)?",
+  "Q": "Given only (1-x)A' = A for an ordinary formal series over Q, derive a recurrence. Does it force every coefficient to equal 1?",
+  "R": "Check whether a given adjacency matrix describes a simple undirected graph.",
+  "S": "For holomorphic P(z) = a z^2 + b z with complex coefficients, exact local phase gradients of exp(P) at z = -1 and z = 1 are supplied. Recover a and b.",
+  "T": "A proposed proof derives n a_n = b_(n-1) for n >= 1 from A' = B in formal power series over Q. The goal is a recurrence using only the a's. Audit what this step establishes when B has no other constraint."
+}

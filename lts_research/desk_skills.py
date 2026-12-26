@@ -17,7 +17,7 @@ NAMES = (*skill_files.NAMES, *MCP)
 OPTIONAL = ("lts-arithmetic-tensor", "lts-certificate-design", "lts-earlier-together-inside",
             "lts-mathematical-research", "lts-pattern-to-proof", "lts-lemma-transfer",
             "lts-proof-architecture", "lts-countercheck", "lts-research-triage", "lts-dead-end-handoff",
-            "lts-witness-preservation")
+            "lts-witness-preservation", "lts-differential-reconstruction")
 ARMS = ("control", "candidate", "candidate", "control") * 2
 
 

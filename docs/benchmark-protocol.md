@@ -49,6 +49,23 @@ a reduction might discard a required distinction. Follow the [existing compariso
 rules](decisions/0030-skill-selection.md). Record only actual use. A change in
 the installed skill set starts a fresh comparison context.
 
+### Differential reconstruction
+
+Give a fresh reader only the [20 requests](../tests/differential_cases.json)
+and the [skill](../.agents/skills/lts-differential-reconstruction/SKILL.md)
+with its references. Keep the key, tests and earlier responses hidden.
+Request one verdict per case A through T in a JSON object, using `SKIP`
+for unrelated tasks. Ask for a separate derivation or counterexample
+for each decision. Pipe just the object into
+`python -B tools/check_witness.py --differential`.
+
+Review the reasoning separately. Check data availability, branch and
+parameter ambiguity, exceptional inputs, initial values, forcing terms
+and whether the recurrence uses only the requested coefficients. Reject a
+right label with invalid evidence. This measures a fixed synthetic pass.
+To compare research outcomes, nominate `--fit lts-differential-reconstruction`
+only on suitable assignments under the [Evolve rules](decisions/0030-skill-selection.md).
+
 <a name="offline-runner"></a>
 ### Offline runner
 
