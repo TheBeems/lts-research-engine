@@ -1,0 +1,42 @@
+---
+name: lts-symmetry-analysis
+description: Use repeated configurations, transformations or dynamics to reduce a proof, split components, break an ambiguity or discover an invariant. Check the return to the original problem.
+---
+
+# Symmetry analysis
+
+Pin the target, domain, quantifiers and available side information. Identify
+the costly step or lost distinction. Skip this method without a relevant
+transformation or evolution rule. Choose one cheap test that could fail.
+
+1. **Detect.** Write the proposed action on inputs, parameters, constraints,
+   outputs and witnesses. Test a boundary, a fixed point and a generic input.
+   Prove closure and the transformation law before identifying cases.
+   A forward transition alone need not define a group action.
+2. **Select one operation.** Reduce to representatives if the claim descends.
+   Decompose if projections isolate simpler obligations. Break symmetry with
+   a permitted observation if different answers look identical. For iterates
+   look for a conserved quantity, bounded drift or a descent argument.
+   See [methods](references/methods.md) for the proof each operation needs.
+3. **Restore.** Write the implication back to the requested statement. Check
+   exceptional orbits, compatibility of components, and any choices involved
+   in transporting a witness. A reduction can settle a step with the reduced
+   problem still open. Use [witness preservation](../lts-witness-preservation/SKILL.md)
+   if the consumer of a quotient needs a specific distinction.
+4. **Stop** at the first decisive counterexample, a verified step or the
+   agreed bound. Reject only the failed map. Try one refinement if the
+   failure identifies a cheap distinguishing test. Never shrink the domain
+   silently. See [examples](references/examples.md).
+
+Report the transformation, law, surviving information, return implication,
+exceptions, evidence and next obligation. Label the requested step:
+
+- **REDUCED** — representatives and transport suffice.
+- **DECOMPOSED** — components and a proved assembly rule suffice.
+- **SEPARATED** — an allowed distinction resolves the requested ambiguity.
+- **INVARIANT** — a conservation, evolution or descent law is proved.
+- **INVALID** — an admissible example contradicts the proposed step.
+- **UNRESOLVED** — a specific proof obligation remains.
+
+For a chain, assess the final requested operation. Record subsidiary laws
+separately. A conserved quantity alone need not decide the target.

@@ -66,6 +66,57 @@ right label with invalid evidence. This measures a fixed synthetic pass.
 To compare research outcomes, nominate `--fit lts-differential-reconstruction`
 only on suitable assignments under the [Evolve rules](decisions/0030-skill-selection.md).
 
+### Structural methods
+
+Give a fresh reader the [20 synthetic requests](../tests/structural_cases.json),
+[symmetry](../.agents/skills/lts-symmetry-analysis/SKILL.md) and
+[obstruction](../.agents/skills/lts-structural-obstruction/SKILL.md) guides with
+their examples. Withhold the key and previous runs. Request the verdict for
+the requested operation, `SKIP` for unrelated work, and separate evidence.
+Pipe the A–T JSON object alone to `python -B tools/check_witness.py --structural`.
+Review evidence independently. Require a valid return to the target and
+reject any promotion of a failed method to a refutation of the parent.
+Scorer tests do not measure agent quality.
+
+For eligible Evolve assignments, choose only a justified primary and
+optional addition. Example after assignment, using the actual route, kind and ID:
+
+```sh
+lts-research chat plan step step Example --skill lts-symmetry-analysis --fit lts-structural-obstruction
+```
+
+| Primary | Optional addition | Prediction to test |
+|---|---|---|
+| Symmetry analysis | Witness preservation | Fewer accepted reductions that lose a required distinction |
+| Symmetry analysis | Differential reconstruction | More ambiguities resolved with available data |
+| Symmetry analysis | Structural obstruction | More entire families excluded with proof |
+| Structural obstruction | Countercheck | Earlier detection of a faulty necessary implication |
+| Structural obstruction | Pattern to proof | More isolated failures generalized with valid scope |
+| Symmetry analysis | Arithmetic tensor | More decompositions yielding a stronger certified bound |
+
+Use [the matched trial rules](decisions/0030-skill-selection.md). Keep
+[coverage review](../.agents/skills/lts-lean-review/references/coverage.md)
+mandatory in both arms. Inspect the actual handoffs to evaluate these
+predictions, including false exclusions. The aggregates alone cannot
+establish validity. Compare progress, total seconds and measured tokens
+on held-out tasks. Stop after the assigned block or when fit is lost.
+
+With observation enabled, record the first supported decision consistently in
+both arms in `observation.roles.lead.routeExit`. Examples:
+
+- `{"kind":"route","seconds":35}` for a blocked argument, measured from assignment start.
+- `{"kind":"family"}` for a whole family excluded without a known time.
+- `{"kind":"target","seconds":90}` for a refuted assignment. Its parent can remain open.
+- `{"kind":"none"}` for a tracked attempt without an exit. Omit the field for unknown tracking.
+
+Check `routeExits` in `observer status` under each skillTests arm and in
+`chat summary ROUND` under skillCombinations. Counts cover all reported
+kinds and unknowns. The timed count and mean seconds use measured events
+only. Read missing means as unknown. These are assignment-level events,
+even in overlapping role groups. Never add them to total time, credit a
+particular worker or infer time saved from early stops. Compare whole-arm
+costs alongside reviewed outcomes. An exit never promotes a method.
+
 <a name="offline-runner"></a>
 ### Offline runner
 

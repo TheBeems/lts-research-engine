@@ -5,6 +5,15 @@ from tools.check_witness import score
 
 
 class WitnessScoring(unittest.TestCase):
+    def test_structural_scoring_rejects_confusing_a_failed_route_with_a_refuted_target(self):
+        answers = dict.fromkeys("ABCDEFGHIJKLMNOPQRST", "SKIP")
+        answers.update(B="TARGET_REFUTED", D="TARGET_REFUTED", F="FAMILY_EXCLUDED", T="INVALID")
+        result = score(answers, structural=True)
+        self.assertEqual(result["correct"], 5)
+        self.assertEqual(result["errors"]["D"]["expected"], "ROUTE_BLOCKED")
+        with self.assertRaises(ValueError):
+            score(answers, structural=True, differential=True)
+
     def test_differential_scoring_separates_recovery_from_elimination(self):
         answers = dict(zip("ABCDEFGHIJKLMNOPQRST", (
             "EXACT_RECOVERY", "ELIMINATION_ONLY", "SKIP", "GENERIC_RECOVERY",

@@ -14,6 +14,8 @@ EXTRA = "lts-pattern-to-proof"
 EVOLVE = dict(ACCESS, learning="evolve")
 PAIR = dict(model="gpt-6.2-sol", reasoningEffort="high")
 MATCH = dict(expected=PAIR, actual=PAIR, status="matched")
+SYMMETRY = "lts-symmetry-analysis"
+OBSTRUCTION = "lts-structural-obstruction"
 
 
 def turn(*names, effect="continue"):
@@ -21,6 +23,33 @@ def turn(*names, effect="continue"):
 
 
 class SkillEvidence(TestCase):
+    def test_exit_needs_a_real_decision_within_assignment_time(self):
+        def attempt(event, role="lead", effect="pivot", item=TRY):
+            return dict(item, observation=dict(roles={role: dict(effect=effect, routeExit=event)}))
+        event = dict(kind="route", seconds=2)
+        for item in (attempt(event, role="strategist"), attempt(event, effect="continue"),
+                     attempt(event, item=SKIP), attempt(dict(event, kind="none")),
+                     attempt(dict(event, kind="timeout")), attempt(dict(event, text="notes")),
+                     *(attempt(dict(event, seconds=t)) for t in (-1, True, 6, 1.5))):
+            with self.subTest(item=item), self.assertRaises(ConfigError):
+                chat.validate(item)
+
+    def test_exit_clock_distinguishes_missing_data_and_measured_zero(self):
+        pairs = []
+        for event in (None, dict(kind="none"), dict(kind="family"), dict(kind="route", seconds=0),
+                      dict(kind="route", seconds=4), dict(kind="target", seconds=5)):
+            lead = turn(SYMMETRY, OBSTRUCTION, effect="pivot")
+            if event:
+                lead["routeExit"] = event
+            attempt = dict(TRY, observation=dict(roles=dict(lead=lead)))
+            chat.validate(attempt)
+            pairs.append((attempt, {}))
+        group, = desk.breakdown(pairs, [])["skillCombinations"]
+        self.assertEqual(group["seconds"], len(pairs) * TRY["seconds"])
+        self.assertEqual(group["routeExits"], dict(
+            counts={"none": 1, "unknown": 1, "family": 1, "route": 2, "target": 1},
+            timed={"route": 2, "target": 1}, meanSeconds={"route": 2, "target": 5}))
+
     def test_single_legacy_and_invalid_lists(self):
         self.assertEqual(methods.uses(dict(skill=PRIMARY, value="neutral")), {PRIMARY: "neutral"})
         self.assertEqual(methods.uses({}), {})
@@ -76,8 +105,10 @@ class SkillTests(TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()/"project"
         onboarding.install(self.root, {})
 
-    def add(self, i, *names, test=None, key="first", tokens=21):
-        roles = dict(lead=turn(PRIMARY, *names), proof_reviewer=dict(effect="clean", runtime=MATCH))
+    def add(self, i, *names, test=None, key="first", tokens=21, primary=PRIMARY, exit_event=None):
+        roles = dict(lead=turn(primary, *names), proof_reviewer=dict(effect="clean", runtime=MATCH))
+        if exit_event:
+            roles["lead"].update(effect="pivot", routeExit=exit_event)
         obs = dict(roles=roles)
         if test:
             obs["skillTest"] = test
@@ -100,6 +131,30 @@ class SkillTests(TestCase):
 
     def test_reconstruction_requires_nomination_and_records_actual_use(self):
         self.check_optional_method("lts-differential-reconstruction")
+
+    def test_symmetry_requires_nomination_and_records_actual_use(self):
+        self.check_optional_method(SYMMETRY)
+
+    def test_obstruction_requires_nomination_and_records_actual_use(self):
+        self.check_optional_method(OBSTRUCTION)
+
+    def test_structure_pair_reports_exits_without_promoting_or_repricing(self):
+        for i in range(5):
+            self.add(i, primary=SYMMETRY, key="first" if i < 3 else "second")
+        for i, arm in enumerate(methods.ARMS, 5):
+            plan = desk.plan(self.root, EVOLVE, "level-warmup", "known", f"root{i}", SYMMETRY, [OBSTRUCTION])
+            test = plan["skillTest"]
+            if arm == "control":
+                self.add(i, primary=SYMMETRY, test=test, exit_event=dict(kind="none"))
+            else:
+                self.add(i, OBSTRUCTION, primary=SYMMETRY, test=test, exit_event=dict(kind="route", seconds=2))
+        row, = observer_store.status(self.root, "evolve")["skillTests"]
+        self.assertEqual((row["primary"], row["extra"]), (SYMMETRY, OBSTRUCTION))
+        self.assertEqual(row["control"]["routeExits"]["counts"], {"none": 4})
+        self.assertEqual(row["candidate"]["routeExits"]["meanSeconds"], {"route": 2})
+        self.assertEqual(row["candidate"]["seconds"], 4 * TRY["seconds"])
+        self.assertEqual(row["candidateMinusControl"]["perHour"], 0)
+        self.assertFalse(row["applied"])
 
     def check_optional_method(self, extra):
         entry, = [item for item in methods.catalogue() if item["name"] == extra]

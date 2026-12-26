@@ -1,4 +1,4 @@
-"""Score a blind witness preservation or differential reconstruction pass."""
+"""Score a blind pass on a synthetic research skill benchmark."""
 import argparse
 import json
 from pathlib import Path
@@ -24,10 +24,21 @@ DIFFERENTIAL = {
 }
 
 
-def score(answers, *, differential=False):
+STRUCTURAL = {
+    "REDUCED": "AM", "SEPARATED": "CO", "DECOMPOSED": "E", "INVARIANT": "K",
+    "INVALID": "IT", "TARGET_REFUTED": "BL", "FAMILY_EXCLUDED": "FP",
+    "ROUTE_BLOCKED": "DQ", "NECESSARY_CONDITION": "HS", "UNRESOLVED": "GN", "SKIP": "JR",
+}
+
+
+def score(answers, *, differential=False, structural=False):
+    if structural and differential:
+        raise ValueError("Choose one benchmark.")
     path = CASES.with_name("differential_cases.json") if differential else CASES
-    cases = json.loads(path.read_text("utf8"))
     groups = DIFFERENTIAL if differential else GROUPS
+    if structural:
+        path, groups = CASES.with_name("structural_cases.json"), STRUCTURAL
+    cases = json.loads(path.read_text("utf8"))
     expected = {key: label for label, keys in groups.items() for key in keys}
     if set(cases) != set(expected) or len(expected) != 20:
         raise ValueError("The benchmark must cover exactly 20 synthetic cases.")
@@ -40,8 +51,10 @@ def score(answers, *, differential=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--differential", action="store_true", help="Score differential reconstruction")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--structural", action="store_true", help="Score symmetry and obstruction decisions")
+    mode.add_argument("--differential", action="store_true", help="Score differential reconstruction")
     args = parser.parse_args()
-    report = score(json.load(sys.stdin), differential=args.differential)
+    report = score(json.load(sys.stdin), differential=args.differential, structural=args.structural)
     print(json.dumps(report, sort_keys=True))
     sys.exit(int(bool(report["errors"])))

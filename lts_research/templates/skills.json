@@ -20,7 +20,9 @@
     "lts-lemma-transfer",
     "lts-pattern-to-proof",
     "lts-research",
+    "lts-structural-obstruction",
     "lts-submit",
+    "lts-symmetry-analysis",
     "lts-witness-preservation"
   ]
 }

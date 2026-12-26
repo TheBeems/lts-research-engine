@@ -49,6 +49,13 @@ BEFORE_SKILL_REFRESH = {
 BEFORE_DOT_ROUND_HISTORY = {
     ".agents/skills/lts-research/SKILL.md": "ab97908b9900d83071bf48e7a12d1db7d1a097583e87c09997e8e10a9ca3cb49",
 }
+BEFORE_STRUCTURAL_METHODS = {
+    ".agents/skills/lts-countercheck/SKILL.md": "1c7fefa840bf3a8b7eb3d2dd7271797d99e97c25d026c5c19cafd25aa45baeaa",
+    ".agents/skills/lts-lean-review/SKILL.md": "5b8d662b8cdf5c1cf28d8d47265e54d833a95ed4066aeaef88d48aa6eb6e77b9",
+    ".agents/skills/lts-mathematical-research/SKILL.md": "7ce82fc11a60562fd8d134c7fc0ec407887204b557cf4ec36582b5e44f430988",
+    ".agents/skills/lts-proof-progress/SKILL.md": "29883e0a74ff7ba3c8b0e4edeb76fbfdf0800c2e3a1840ec322ef2a86a43ee9e",
+    ".agents/skills/lts-research/SKILL.md": "a4b84d80b8a0726a4f5d322367707a2e3de349281e0bec88665d6e4126db5681",
+}
 BEFORE_TEMPLATE_COVERAGE = {
     ".agents/skills/lts-mathematical-research/SKILL.md": "164355c3717aec6dcd7962db69b7660b6f9b454911c1403845d6750d2a18a3e9",
     ".agents/skills/lts-research/SKILL.md": "c35bed8beb52928db56a7c8350748556c4938096bf37ba00846191631fd945d9",
@@ -329,7 +336,7 @@ def migration_plan(source, changes):
             name in table and before == table[name] for table in (
                 BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
-                BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
+                BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,

@@ -47,3 +47,18 @@ These comparisons cannot establish causality. Never promote a method automatical
 Automatic rotation risks irrelevant work. Imported observations can describe history but
 cannot schedule or train trials. No database migration or external service is needed.
 Keep the previous project with its interpreter for rollback. Reconcile newer work first.
+
+## Structural comparisons (Sprint 11AA follow-up)
+
+Use the same optional method selection and versioned contexts for symmetry
+and obstruction. Invariant discovery stays within symmetry analysis. Keep
+the four independent [coverage judgments](../../.agents/skills/lts-lean-review/references/coverage.md)
+in the existing review handoff in both arms. No new agent or approval path.
+
+An optional lead observation records the [first supported exit](../benchmark-protocol.md#structural-methods)
+and elapsed seconds when known. This avoids attributing speculative savings
+to a method. Historical attempts retain unknown tracking. Local and archived
+attempts share the same validation. Only eligible local samples enter trials.
+No schema migration is needed. Old readers can reject newer observations or
+skill names. Keep the earlier project for rollback and use a compatible reader
+to reconcile newer records before resuming.

@@ -39,8 +39,7 @@ def archive(root, cfg, coverage, seen, pairs, waits, observers):
                                   and all(isinstance(entry[k], str) for k in COLUMNS if k not in
                                           ("tokens", "seconds", "lemma")), "Invalid assignment.")
                             if "observation" in entry:
-                                desk_observer.validate(entry["observation"])
-                                desk_observer.validate_overlap(entry)
+                                desk_observer.validate_assignment(entry)
                             if "counterexample" in entry:
                                 research_notes.validate_counterexample(entry["counterexample"], entry["target"],
                                                                       entry["stage"])
