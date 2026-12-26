@@ -18,7 +18,7 @@ def commands(groups):
     from .preferences import MODES_SUBMISSION
     from .config import LEARNING
     monitor = groups.add_parser("observer", help="inspect local findings or change the active profile")
-    monitor.add_argument("action", choices=("status", "advice", "strategy", "rollback", *LEARNING), nargs="?", default="status")
+    monitor.add_argument("action", choices=("status", "advice", "strategy", "skill-gaps", "rollback", *LEARNING), nargs="?", default="status")
     monitor.add_argument("--version", help="proposal ID to retire")
     groups.add_parser("settings", help="show current choices and examples").add_argument("--text", action="store_true")
     confirmation = groups.add_parser("confirm", help="record explicit post-trial preferences")

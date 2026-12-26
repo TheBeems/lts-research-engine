@@ -176,3 +176,26 @@ class StrategyProject(TestCase):
         self.assertEqual(policy.monitor(plan, event, 12)["decision"], "ESCALATE")
         self.assertEqual(policy.monitor(plan, dict(event, remaining=0, evidence="b"*64), 13)["decision"],
                          "STOP_ROUTE")
+
+    def test_discovery(self):
+        from lts_research import strategy_discovery as gaps, strategy_log as log, journey
+        from tests.test_desk_skills import EVOLVE, PRIMARY
+        self.series()
+        for i in range(3):
+            key = f"20261226-test{i}"
+            sid = log.session(key, 1)
+            entry = dict(kind="unrecorded-method", skills=[])
+            with self.assertRaises(ConfigError):
+                gaps.signal(self.root, EVOLVE, sid, entry)
+            (self.root/"vault/chat").mkdir(exist_ok=True)
+            journey.write(self.root, f"vault/chat/{key}.json", dict(items=[{}], closed=True))
+            gaps.signal(self.root, EVOLVE, sid, entry)
+            with self.assertRaises(ConfigError):
+                gaps.signal(self.root, EVOLVE, sid, entry)
+        rows = log.reports(self.root, EVOLVE)
+        self.assertEqual(gaps.proposals(rows[:2]*3)["proposals"], [])
+        candidate, = gaps.proposals(rows)["proposals"]
+        self.assertEqual(candidate["independentRoots"], 3)
+        self.assertFalse(candidate["applied"])
+        gaps.signal(self.root, EVOLVE, sid, dict(kind="harm", skills=[PRIMARY]))
+        self.assertEqual(len(gaps.proposals(log.reports(self.root, EVOLVE))["proposals"]), 2)

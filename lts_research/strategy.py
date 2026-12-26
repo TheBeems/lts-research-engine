@@ -13,7 +13,7 @@ def commands(groups):
     actions = groups.add_parser("strategy", help="local method selection").add_subparsers(
         dest="action", required=True)
     actions.add_parser("status")
-    for name in ("start", "choose", "monitor", "replay", "advise"):
+    for name in ("start", "choose", "monitor", "signal", "replay", "advise"):
         action = actions.add_parser(name)
         if name == "start":
             action.add_argument("--trigger", choices=policy.TRIGGERS)
@@ -61,6 +61,9 @@ def execute(args):
             raw = sys.stdin.buffer.read(16385)
             check(len(raw) <= 16384, "Selection input too large.")
             payload = parse(raw)
+        if args.action == "signal":
+            from .strategy_discovery import signal
+            return signal(root, access, sid, payload)
         if args.action == "start":
             fields(payload, ("context", "initial"))
             return log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra,
