@@ -56,7 +56,7 @@ Run `archive sync` and then `archive lookup TARGET` for compact unverified leads
 [Tool and Python inventory](docs/chat-inventory.md)
 
 - [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents).
-- [18 native Markdown skills](.agents/skills) cover installation, research, independent review, delegation and delivery. Invoke one by name, for example `$lts-lemma-transfer`.
+- [19 native Markdown skills](.agents/skills) cover installation, research, independent review, delegation and delivery. Before relying on a reduced representation, use [`$lts-witness-preservation`](.agents/skills/lts-witness-preservation/SKILL.md) to test the exact implication and look for a repair.
 - [Install the two external MCP connections](.agents/skills/lts-install/SKILL.md#connect-the-official-servers). The [project registration](lts_research/templates/codex/mcp.toml) uses Hawktalktech's core pack and the hosted LTS Wiki.
 
 

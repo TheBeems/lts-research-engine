@@ -16,7 +16,8 @@ NAMES = (*skill_files.NAMES, *MCP)
 # Never vary a required safety check, review, delivery process or service permission.
 OPTIONAL = ("lts-arithmetic-tensor", "lts-certificate-design", "lts-earlier-together-inside",
             "lts-mathematical-research", "lts-pattern-to-proof", "lts-lemma-transfer",
-            "lts-proof-architecture", "lts-countercheck", "lts-research-triage", "lts-dead-end-handoff")
+            "lts-proof-architecture", "lts-countercheck", "lts-research-triage", "lts-dead-end-handoff",
+            "lts-witness-preservation")
 ARMS = ("control", "candidate", "candidate", "control") * 2
 
 

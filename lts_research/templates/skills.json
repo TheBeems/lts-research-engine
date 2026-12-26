@@ -19,6 +19,7 @@
     "lts-lemma-transfer",
     "lts-pattern-to-proof",
     "lts-research",
-    "lts-submit"
+    "lts-submit",
+    "lts-witness-preservation"
   ]
 }
