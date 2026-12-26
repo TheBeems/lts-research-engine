@@ -18,7 +18,7 @@ Check prior exact-path closed/merged work for attribution and equivalence; unrel
 or sibling work is not a blocker. A failed or incomplete search is not clearance. Recheck the
 exact file and ancestors if main advances; unrelated merges do not invalidate stable PR file
 lists. Resolve any uncertain prior dispatch before retrying.
- 
+
 A proof delivery is not an engine release. Do not run the engine's full development test
 suite, require hosted engine CI, or wait for an unrelated engine PR to merge. After exact
 approval and the applicable official LTS checks, use the documented individual submission
