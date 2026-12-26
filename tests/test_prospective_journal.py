@@ -8,7 +8,7 @@ import unittest
 from lts_research import prospective_journal as j
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical, digest
-from tests.test_prospective_attempt import ID, current, fresh_args, receipt
+from tests.test_prospective_attempt import ID, current, fresh_args, receipt, guide
 
 
 class Journal(unittest.TestCase):
@@ -37,6 +37,27 @@ class Journal(unittest.TestCase):
         accepted=self.step(read,'observe_open',observation=receipt(read.state)).cursor
         self.assertEqual(j.load(self.root,ID),accepted)
         self.assertEqual(accepted.revision,3)
+
+
+    def test_legacy_journal_replays_read_only_and_cannot_initialize(self):
+        from lts_research import prospective_attempt as p
+        legacy_args=fresh_args(guides=guide(protocolDigest=p.DESK_ONLY_PROTOCOL_NEXT))
+        # Legacy state and event serialization matches the pre-update format.
+        old=p._prepare_legacy_replay(**legacy_args)
+        self.path.unlink()
+        with self.assertRaises(ConfigError):
+            j.initialize(self.root,ID,legacy_args)
+        self.assertFalse(self.path.exists())
+        self.path.touch(mode=0o600)
+        raw,event_hash,state_hash=j._event(ID,1,j.ZERO,'prepare',legacy_args,old,None)
+        with j._database(self.path,write=True,initialize=True) as db:
+            db.execute("INSERT INTO events VALUES(?,?,?,?,?)",(1,ID,j.ZERO,event_hash,raw))
+            db.execute("INSERT INTO head VALUES(1,?,?,?,?)",(ID,1,event_hash,state_hash))
+        cursor=j.load(self.root,ID)
+        self.assertTrue(cursor.legacy)
+        self.assertEqual(cursor.state,old)
+        with self.assertRaisesRegex(ConfigError,'Legacy prospective journal is read-only'):
+            self.step(cursor,'open_request',current=current(101),now=101)
 
     def test_two_concurrent_cas_only_one_commits(self):
         def attempt(_):

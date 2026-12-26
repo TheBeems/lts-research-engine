@@ -25,7 +25,7 @@ def forecast(**kw):
                 recordedAt=100,verified=True,prospective=True)|kw
 
 def guide(**kw):
-    return dict(protocolDigest=p.DESK_ONLY_PROTOCOL_NEXT,wikiDigest=p.DESK_ONLY_WIKI,protocolPrompt=p.PROMPT,
+    return dict(protocolDigest=p.PROSPECTIVE_ORIGINAL_PROTOCOL,wikiDigest=p.DESK_ONLY_WIKI,protocolPrompt=p.PROMPT,
                 wikiPrompt=p.WIKI_PROMPT,observedAt=90,verified=True,routeReviewed=True)|kw
 
 
@@ -120,7 +120,7 @@ class Prospective(unittest.TestCase):
         for kw in (dict(expected_model='guessed'),dict(expected_agent='other'),dict(forecast_bp=True),dict(forecast_bp=10001),
                    dict(forecast_minutes=0),dict(forecast_at=101),dict(guides=guide(protocolDigest='0'*64)),
                    dict(guides=guide(protocolDigest=automatic.DESK_ONLY_PROTOCOL_CATALOGUE_NOTE)),
-                   dict(guides=guide(protocolDigest=automatic.DESK_ONLY_PROTOCOL_SITE_RECEIPTS)),dict(key='extra/sample'),
+                   dict(guides=guide(protocolDigest=p.DESK_ONLY_PROTOCOL_NEXT)),dict(key='extra/sample'),
                    dict(current=current(stop=True)),dict(current=current(leaseUntil=100)),dict(current=current(main='0'*40)),
                    dict(identity=dict(agent='codex',model='gpt-6.2-sol',holder=OWNER,author=AUTHOR,verified=True,metadataAuthorized=False,observedAt=100))):
             with self.subTest(kw=kw),self.assertRaises(ConfigError):fresh(**kw)

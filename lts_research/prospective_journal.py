@@ -34,6 +34,8 @@ class Cursor:
     revision: int
     event_hash: str
     state: machine.Attempt
+    legacy: bool = False
+    preclaim_binding: tuple | None = None
 
 
 @dataclass(frozen=True)
@@ -106,11 +108,16 @@ def _normalize(arguments):
     return value
 
 
-def _derive(prior,operation,arguments):
+def _derive(prior,operation,arguments,*,legacy_replay=False):
     try:
         if prior is None:
             check(operation=="prepare","Journal must start with preparation.")
-            result=machine.prepare(**arguments)
+            data=dict(arguments)
+            binding=data.pop("preclaimJournalBinding",None)
+            if binding is not None:
+                _binding(binding)
+                check(not legacy_replay,"Legacy attempts cannot attach new preclaim authority.")
+            result=(machine._prepare_legacy_replay if legacy_replay else machine.prepare)(**data)
         else:
             check(operation in OPS,"Unsupported prospective transition.")
             result=OPS[operation](prior,**arguments)
@@ -120,6 +127,20 @@ def _derive(prior,operation,arguments):
     else:state,payload=result,None
     check(isinstance(state,machine.Attempt) and (prior is None or state.id==prior.id),"Mixed prospective attempt identity.")
     return state,payload
+
+
+def _binding(value):
+    fields(value,("revision","eventHash"))
+    check(type(value["revision"]) is int and 1 <= value["revision"] <= 16,
+          "Invalid preclaim journal revision.")
+    return value["revision"],machine._hex(value["eventHash"],64)
+
+
+def _public_policy(root):
+    from . import onboarding
+    check(project.local(project.project_root(Path(root)),onboarding.POLICY).is_file()
+          and onboarding.policy(project.project_root(Path(root)))["publicSubmission"] is True,
+          "Explicit public submission policy required; keep this attempt private.")
 
 
 def _event(attempt_id,revision,previous,operation,args,state,payload):
@@ -137,7 +158,7 @@ def _replay(db,attempt_id):
     check(type(revision) is int and 1<=revision<=MAX_EVENTS,"Invalid prospective journal revision.")
     rows=db.execute("SELECT revision,attempt_id,previous_hash,event_hash,body FROM events ORDER BY revision LIMIT ?",(MAX_EVENTS+1,)).fetchall()
     check(len(rows)==revision,"Missing or extra prospective journal events.")
-    previous=ZERO; state=None; final_state_hash=None
+    previous=ZERO; state=None; final_state_hash=None; legacy=False; binding=None
     for i,row in enumerate(rows,1):
         number,identity,prev,event_hash,raw=row
         check(number==i and identity==attempt_id and prev==previous and isinstance(raw,bytes) and len(raw)<=MAX_EVENT
@@ -147,17 +168,49 @@ def _replay(db,attempt_id):
         check(event["attemptId"]==identity and type(event["revision"]) is int and event["revision"]==number
               and event["previous"]==prev and isinstance(event["operation"],str),"Prospective event identity changed.")
         args=_normalize(event["arguments"])
-        state,payload=_derive(state,event["operation"],args)
+        if number==1:
+            legacy=(args.get("guides",{}).get("protocolDigest")==machine.DESK_ONLY_PROTOCOL_NEXT)
+            if "preclaimJournalBinding" in args: binding=_binding(args["preclaimJournalBinding"])
+        state,payload=_derive(state,event["operation"],args,legacy_replay=legacy and number==1)
         check(state.id==attempt_id,"Mixed derived prospective attempt identity.")
         expected,expected_hash,final_state_hash=_event(identity,number,prev,event["operation"],args,state,payload)
         check(expected==raw and expected_hash==event_hash,"Prospective event does not derive the recorded state/payload.")
         previous=event_hash
     check(previous==head_hash and final_state_hash==state_hash,"Prospective head digest differs from replay.")
-    return Cursor(attempt_id,revision,head_hash,state)
+    return Cursor(attempt_id,revision,head_hash,state,legacy,binding)
 
 
 def initialize(root,attempt_id,arguments):
-    """Explicit new journal only; never repair/reset an existing or partial DB."""
+    """Offline evidence prototype only; never dispatches or authenticates receipts."""
+    check(isinstance(arguments,dict) and "preclaimJournalBinding" not in arguments,
+          "Use the explicit bound preclaim handoff.")
+    return _initialize(root,attempt_id,arguments)
+
+
+def initialize_from_preclaim(root,attempt_id,arguments,*,expected_revision,expected_hash,now):
+    """Bind an accepted preclaim CAS journal before preparing a prospective attempt.
+
+    This local boundary is not a transport: it cannot verify external responses or
+    real model identity. A separately trusted host must supply the remaining
+    fresh actual attestations and must recheck authorization before each write.
+    """
+    from . import prospective_preclaim as preclaim
+    _public_policy(root)
+    check(isinstance(arguments,dict) and not any(key in arguments for key in
+          ("preclaim","wiki_claim","desk_lease","preclaimJournalBinding","now")),
+          "Only the durable accepted journal may supply claim receipts.")
+    binding=dict(revision=expected_revision,eventHash=expected_hash)
+    expected=_binding(binding)
+    with preclaim.locked_cursor(root,attempt_id) as cursor:
+        check((cursor.revision,cursor.event_hash)==expected,"Stale preclaim handoff.")
+        claims=preclaim.accepted_from_cursor(cursor,now=now)
+        # Hold the read lock through the local commit. No dispatch token or
+        # authority is returned and no external request occurs under the lock.
+        return _initialize(root,attempt_id,dict(arguments,**claims,now=now,preclaimJournalBinding=binding))
+
+
+def _initialize(root,attempt_id,arguments):
+    """Exclusive local journal creation; no reset of existing/partial DB."""
     path=_path(root,attempt_id)
     args=_normalize(arguments)
     state,payload=_derive(None,"prepare",args)
@@ -172,7 +225,8 @@ def initialize(root,attempt_id,arguments):
     with _database(path,write=True,initialize=True) as db:
         db.execute("INSERT INTO events VALUES(?,?,?,?,?)",(1,attempt_id,ZERO,event_hash,raw))
         db.execute("INSERT INTO head VALUES(1,?,?,?,?)",(attempt_id,1,event_hash,state_hash))
-    return Cursor(attempt_id,1,event_hash,state)
+    binding=_binding(args["preclaimJournalBinding"]) if "preclaimJournalBinding" in args else None
+    return Cursor(attempt_id,1,event_hash,state,False,binding)
 
 
 def load(root,attempt_id):
@@ -186,9 +240,28 @@ def advance(root,attempt_id,*,expected_revision,expected_hash,operation,argument
     check(type(expected_revision) is int and isinstance(expected_hash,str) and bool(re.fullmatch(r"[0-9a-f]{64}",expected_hash))
           and isinstance(operation,str) and operation in OPS,"Invalid prospective CAS or operation.")
     args=_normalize(arguments)
+    # Inspect the binding first, then acquire locks in one order: preclaim read,
+    # prospective write. Recheck the immutable cursor in the write transaction.
+    with _database(_path(root,attempt_id)) as db:
+        snapshot=_replay(db,attempt_id)
+    check((snapshot.revision,snapshot.event_hash)==(expected_revision,expected_hash),"Stale prospective journal CAS.")
+    if snapshot.preclaim_binding is not None:
+        from . import prospective_preclaim as preclaim
+        with preclaim.locked_cursor(root,attempt_id) as bound:
+            check((bound.revision,bound.event_hash)==snapshot.preclaim_binding,
+                  "Bound preclaim journal changed; reconcile without dispatch.")
+            return _advance(root,attempt_id,snapshot,operation,args)
+    return _advance(root,attempt_id,snapshot,operation,args)
+
+
+def _advance(root,attempt_id,snapshot,operation,args):
     with _database(_path(root,attempt_id),write=True) as db:
         cursor=_replay(db,attempt_id)
-        check((cursor.revision,cursor.event_hash)==(expected_revision,expected_hash),"Stale prospective journal CAS.")
+        check(not cursor.legacy,"Legacy prospective journal is read-only; reconcile the original attempt before any new operation.")
+        check(cursor==snapshot,"Stale prospective journal CAS.")
+        if cursor.preclaim_binding is not None and operation in (
+                "open_request","begin_work","record_review","bind_staged_head","bind_pr_dispatch"):
+            _public_policy(root)
         check(cursor.revision<MAX_EVENTS,"Prospective journal event cap reached.")
         state,payload=_derive(cursor.state,operation,args)
         check(state.id==attempt_id,"Mixed prospective attempt transition.")
@@ -196,6 +269,6 @@ def advance(root,attempt_id,*,expected_revision,expected_hash,operation,argument
         raw,event_hash,state_hash=_event(attempt_id,revision,cursor.event_hash,operation,args,state,payload)
         db.execute("INSERT INTO events VALUES(?,?,?,?,?)",(revision,attempt_id,cursor.event_hash,event_hash,raw))
         changed=db.execute("UPDATE head SET revision=?,event_hash=?,state_hash=? WHERE singleton=1 AND attempt_id=? AND revision=? AND event_hash=?",
-                           (revision,event_hash,state_hash,attempt_id,expected_revision,expected_hash))
+                           (revision,event_hash,state_hash,attempt_id,cursor.revision,cursor.event_hash))
         check(changed.rowcount==1,"Concurrent prospective journal change.")
-    return Transition(Cursor(attempt_id,revision,event_hash,state),payload)
+    return Transition(Cursor(attempt_id,revision,event_hash,state,False,cursor.preclaim_binding),payload)
