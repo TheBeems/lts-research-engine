@@ -1,0 +1,243 @@
+"""Private selection receipts. Only the lead invokes native workers, outside this module."""
+import re
+import time
+
+from . import agent_models, desk_skills, observer_store, project, shared, strategy_policy, strategy_trials
+from .config import check, fields, fingerprint, parse
+from .ledger import canonical
+
+
+RESULTS = ("lemma", "proof", "reduction", "counterexample", "bound", "statement", "obstruction", "unknown")
+
+
+def enabled(access):
+    return access["storage"] == "vault" and access["learning"] in ("observe", "evolve")
+
+
+def session(key, number):
+    check(re.fullmatch(r"[0-9]{8}-[a-z0-9]{1,24}", key) and type(number) is int and number > 0,
+          "Use a chat round and positive assignment number.")
+    return f"chat/{key}/{number}"
+
+
+def current(root, key):
+    path = project.local(root, f"vault/chat/{key}.json")
+    return parse(path.read_bytes()) if path.is_file() else dict(items=[], closed=False)
+
+
+def selection(value, roles, extras):
+    fields(value, ("methods", "prediction"), ("explore",))
+    fields(value["methods"], (), roles)
+    for names in value["methods"].values():
+        check(isinstance(names, list) and len(names) <= 1+extras and
+              all(n in desk_skills.NAMES for n in names) and len(set(names)) == len(names),
+              "Supply distinct, available methods within the configured limit.")
+    if "explore" in value:
+        name = value["explore"]
+        check(name in desk_skills.OPTIONAL and any(name in names[1:] for names in value["methods"].values()),
+              "Explore only a supporting optional method.")
+    check(value["prediction"] in RESULTS, "Unknown predicted result.")
+    return value
+
+
+def table(db):
+    return db is not None and db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='method_plans'").fetchone()
+
+
+def get(db, sid):
+    if table(db):
+        row = db.execute("SELECT data FROM method_plans WHERE id=?", (sid,)).fetchone()
+        if row:
+            return parse(row[0])
+
+
+def plans(db):
+    return [parse(row[0]) for row in db.execute("SELECT data FROM method_plans ORDER BY rowid")] if table(db) else []
+
+
+def save(db, plan):
+    db.execute("UPDATE method_plans SET data=? WHERE id=?", (canonical(plan), plan["session"]))
+
+
+def start(root, access, sid, context, proposal, roles, *, model=None, test=None, trigger=None, capacity=5, extended=False):
+    from .chat import DESK
+    policy = strategy_policy.settings(root)
+    check(enabled(access) and policy["mode"] != "off", "Enable selection and private observation first.")
+    _, key, number = sid.split("/")
+    check(session(key, int(number)) == sid, "Invalid selection ID.")
+    fields(context, ("route", "kind", "target", "revision", "domain", "gap", "phase", "budget", "mix"))
+    check(context["route"] in DESK and context["phase"] in ("opening", "blocker")
+          and context["mix"] in ("fixed", "adaptive") and type(context["budget"]) is int
+          and 0 < context["budget"] <= 31536000, "Invalid assignment context.")
+    for field, pattern in (("target", r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}"), ("revision", "[0-9a-f]{40}"),
+                           ("kind", "[a-z0-9_-]{1,48}"), ("domain", "[a-z0-9-]{1,48}"),
+                           ("gap", "[a-z0-9-]{1,48}")):
+        check(isinstance(context[field], str) and re.fullmatch(pattern, context[field]), "Invalid "+field)
+    check(trigger is None or trigger in strategy_policy.TRIGGERS, "Invalid consultation trigger.")
+    check(not extended or test, "Choose a trial to extend.")
+    initial = selection(proposal, roles, policy["extras"])
+    plan = dict(session=sid, context=context, trigger=trigger, capacity=capacity, extended=extended,
+                policy=policy, roles=roles, initial=initial,
+                mode=policy["mode"], model=model, root=shared.problem(context["target"]),
+                created=time.time_ns()//1_000_000)
+    plan["scope"] = strategy_trials.scope(root, plan)
+    with observer_store.database(root, write=True) as db:
+        data = current(root, key)
+        check(not data["closed"] and len(data["items"])+1 == int(number) and not get(db, sid),
+              "Freeze once, before the assignment result.")
+        if test:
+            check(access["learning"] == "evolve", "Evolve required for selection trials.")
+            strategy_trials.schedule(db, root, plan, test, plans(db))
+        if strategy_policy.eligible(plan) and plan.get("arm") in (None, "C"):
+            plan["pending"] = plan["created"]
+        db.execute("CREATE TABLE IF NOT EXISTS method_plans(id TEXT PRIMARY KEY, data BLOB)")
+        db.execute("INSERT INTO method_plans VALUES(?,?)", (sid, canonical(plan)))
+    return dict(session=sid, mode=plan["mode"], arm=plan.get("arm"),
+                since=plan.get("pending"), seconds=strategy_policy.allowance(context["budget"])
+                if plan.get("pending") else 0, frozen=fingerprint(context), applied=False)
+
+
+def update(root, access, team, sid, action, payload=None):
+    check(enabled(access), "Private observation unavailable.")
+    _, key, number = sid.split("/")
+    with observer_store.database(root, write=True) as db:
+        plan = get(db, sid)
+        check(plan and plan["policy"] == strategy_policy.settings(root), "Missing or stale method plan.")
+        data = current(root, key)
+        before = not data["closed"] and len(data["items"])+1 == int(number)
+        shadow = plan["mode"] == "shadow"
+        if action == "result":
+            fields(payload, ("result", "overclaim", "repeated"))
+            check(data["closed"] and "assessment" not in plan and payload["result"] in RESULTS
+                  and all(payload[k] is None or type(payload[k]) is bool for k in ("repeated", "overclaim")),
+                  "Record a categorical assessment once after close.")
+            sample = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
+            check(sample and parse(sample[0]).get("methodPlan") == fingerprint(plan["context"]),
+                  "Missing method observation.")
+            plan["assessment"] = payload
+            save(db, plan)
+            return dict(recorded=action)
+        if action == "monitor":
+            check(before and not shadow and "chosen" in plan, "Monitor only an ongoing selection.")
+            decision = strategy_policy.monitor(plan, payload, time.time_ns()//1_000_000)
+            save(db, plan)
+            return decision
+        if action == "choose":
+            check(before and "chosen" not in plan, "Freeze the decision once before recording.")
+            plan.pop("pending", None)
+            plan["chosen"] = selection(payload, plan["roles"], plan["policy"]["extras"])
+            if "explore" in payload:
+                check(access["learning"] == "evolve" and not plan.get("test") and not shadow,
+                      "Exploration requires independent Evolve assignments.")
+                previous = [r["chosen"] for r in plans(db) if r["scope"] == plan["scope"]
+                            and "chosen" in r and not r.get("test")]
+                used = 1 + sum("explore" in p for p in previous)
+                slots = 1 + sum(any(n in desk_skills.OPTIONAL for names in p["methods"].values()
+                                    for n in names[1:]) for p in previous)
+                check(100 * used <= plan["policy"]["exploration"] * slots, "Exploration quota exhausted.")
+        else:
+            if shadow:
+                sample = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
+                check(data["closed"] and "chosen" in plan and sample and "advice" not in plan
+                      and parse(sample[0]).get("methodPlan") == fingerprint(plan["context"]),
+                      "Shadow replay requires a recorded assignment in a closed round.")
+                if action == "replay":
+                    plan.setdefault("pending", time.time_ns()//1_000_000)
+                    save(db, plan)
+                    return dict(context=plan["context"], roles=plan["roles"], since=plan["pending"])
+            else:
+                check(before and plan["mode"] == "adaptive", "No live consultation available.")
+            check(action == "advise" and "pending" in plan, "Invalid advice stage.")
+            fields(payload, ("selection", "thread", "seconds", "tokens"), () if shadow else ("revised",))
+            ref = payload["thread"]
+            fields(ref, ("id", "since"))
+            check(type(ref["since"]) is int and ref["since"] >= plan.pop("pending"), "Stale handoff.")
+            runtime = agent_models.verify(agent_models.roster(root, team, unavailable=[]), "strategist", ref)
+            check(runtime["status"] == "matched", "Unverified strategist.")
+            check(type(payload["seconds"]) is int and 0 <= payload["seconds"] <= 31536000 and
+                  (payload["tokens"] is None or type(payload["tokens"]) is int and payload["tokens"] >= 0),
+                  "Invalid advice cost.")
+            cost = dict(runtime=runtime["actual"], seconds=payload["seconds"], tokens=payload["tokens"])
+            pick = selection(payload["selection"], plan["roles"], plan["policy"]["extras"])
+            call = dict(cost, independent=pick)
+            if "revised" in payload:
+                call["revised"] = selection(payload["revised"], plan["roles"], plan["policy"]["extras"])
+            plan.setdefault("calls", []).append(call)
+            check(shadow or sum(c["seconds"] for c in plan["calls"]) <=
+                  strategy_policy.allowance(plan["context"]["budget"]), "Consultation budget exceeded.")
+            plan.setdefault("advice", pick)
+            plan.setdefault("advisor", cost)
+        save(db, plan)
+        return dict(session=sid, recorded=action)
+
+
+def bind(root, access, item, row):
+    """Join only a matching pre-work receipt to the ordinary local observer sample."""
+    if root is None or not enabled(access) or strategy_policy.settings(root)["mode"] == "off":
+        return
+    with observer_store.database(root) as db:
+        plan = get(db, row["session"])
+    if not plan:
+        return
+    ctx = plan["context"]
+    check(plan["policy"] == strategy_policy.settings(root) and "chosen" in plan
+          and all(ctx[k] == item.get(k) for k in ("target", "route", "kind", "revision")),
+          "Selection drift. Exclude this attempt from method comparisons.")
+    row["methodPlan"] = fingerprint(ctx)
+    row["methodResult"] = item["observation"].get("contribution", "unknown")
+    lead = item["observation"]["roles"].get("lead", {}).get("runtime", {}).get("actual")
+    row["methodScopeMatched"] = bool(lead and strategy_trials.scope(root, plan, lead) == plan["scope"])
+    if "explore" in plan["chosen"]:
+        check(not row["version"], "Cannot explore during another experiment.")
+    if plan.get("test"):
+        check(access["learning"] == "evolve" and lead, "Evolve and a verified lead required.")
+        strategy_trials.bind(plan, row, item["observation"]["roles"])
+
+
+def pending(root, route, kind, target):
+    """Do not stack an optional skill comparison on an assigned policy arm."""
+    if strategy_policy.settings(root)["mode"] not in ("lead", "adaptive"):
+        return None
+    with observer_store.database(root) as db:
+        for plan in reversed(plans(db)):
+            ctx = plan["context"]
+            if (ctx["route"], ctx["kind"], ctx["target"]) != (route, kind, target) or not plan.get("test"):
+                continue
+            _, key, number = plan["session"].split("/")
+            data = current(root, key)
+            if not data["closed"] and len(data["items"])+1 == int(number):
+                return dict(selectionTest=plan["test"], arm=plan["arm"])
+    return None
+
+
+def usable_sample(row):
+    """The ordinary observer accepts lead overrides. Method evidence also needs the frozen scope."""
+    return row.get("usable") is True and row.get("methodScopeMatched") is True
+
+
+def reports(root, access, *, key=None, target=None):
+    check(enabled(access), "Private observation unavailable.")
+    with observer_store.database(root) as db:
+        samples = {r["session"]: r for r in observer_store.load(db, "samples")}
+        frozen = plans(db)
+    out, outcomes = [], {}
+    for plan in frozen:
+        ctx = plan["context"]
+        if (key and plan["session"].split("/")[1] != key) or (target and ctx["target"] != target):
+            continue
+        row = samples.get(plan["session"], {})
+        if row.get("methodPlan") != fingerprint(ctx):
+            row = {}
+        _, round_id, number = plan["session"].split("/")
+        if row and round_id not in outcomes:
+            outcomes[round_id] = current(root, round_id).get("outcomes", {})
+        official = outcomes[round_id].get(number, {}) if row else {}
+        out.append(dict(plan, official={k: v for k, v in official.items() if k != "evidence"}, actual=row.get("skillUses"),
+                        result=plan.get("assessment", {}).get("result", row.get("methodResult", "unknown")),
+                        reviewed=row.get("lesson") == "reviewed" if row else None,
+                        experiment=bool(row.get("version")),
+                        usable=usable_sample(row), seconds=row.get("seconds"), tokens=row.get("gross"),
+                        exit=row.get("routeExit"), agreement=plan["initial"] == plan["advice"]
+                        if "advice" in plan else None))
+    return out

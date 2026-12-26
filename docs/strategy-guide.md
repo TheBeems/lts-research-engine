@@ -1,0 +1,127 @@
+# Method Strategist
+
+Implementation of the [proposal](method-strategist.md) for the native chat
+workflow. See [the decision](decisions/0032-method-strategist.md) and the
+[installed instructions and JSON shapes](../.agents/skills/lts-skill-selection/references/workflow.md).
+Use the verified project interpreter from INSTALLATION.md. Commands below
+follow the standard lts-research project CLI convention.
+
+## Installation and controls
+
+New installs include 23 native skills and the offline method registry.
+Use the normal side-by-side upgrade for an existing project. Resolve local
+edits explicitly. No global configuration, credentials or agent files change.
+Check delivery settings separately if changing observer mode.
+
+```sh
+lts-research strategy status
+lts-research chat skills --details --role reducer
+lts-research strategy preview example --domain algebra --gap quotient
+lts-research strategy configure lead --extras 2 --exploration 15 --retries 2
+```
+
+Preview is read-only even when selection is off. Omitting --gap uses a
+prior usable local gap for this exact target in lead or adaptive mode when
+available. Confirm the premise again. A missing match returns no methods.
+The registry separates required workflows from optional methods. The CLI
+ranks by uncovered tags, complementarity, established support, cost class
+and stable name after role and exclusion checks. These are suggestions.
+The lead verifies necessary inputs, mathematical fit and stop criteria.
+
+| Mode | Lead | Independent input |
+|---|---|---|
+| off | Existing procedure | No added role |
+| lead | Apply selection | None |
+| shadow | Existing procedure | Replay only after close |
+| adaptive | Apply selection | Eligible opening or blocker and changed evidence |
+
+Use `strategy configure MODE` between rounds. The private settings file is
+.lts/method-strategy.json. An explicitly configured strategist keeps the
+selected model, effort and opening permission. Stock Research Five uses
+the project worker model and --effort light, standard or deep (medium,
+high or max when supported). Solo and unavailable roles fall back to lead.
+Recheck chat models and actual host capacity at each handoff. A reserve
+role is an option, never a sixth slot.
+
+Live advice receives zero seconds up to five minutes, 5% through fifteen,
+8% through thirty and 10% thereafter, rounded down. One initial window
+and up to two additional windows share that allowance. New milestones
+require a distinct evidence digest. A partial result with MCP refresh or
+reassign can trigger a rethink. The host and lead enforce actual time,
+capacity and cost. An overrun cannot be made free by rejecting the advice.
+Trials freeze their policy and do not allow extra consultations.
+
+## Local evidence
+
+Only private Vault projects with Observe or Evolve can journal. Use the
+workflow's start, choose, record and close sequence. The method_plans
+table in vault/observer.sqlite is local. Never export it. The journal
+does not save worker IDs, transcripts or free-form rationales. Standard
+chat records and archive policy are unchanged. The result is joined on
+the chat round, attempt, target, route, kind and revision. Missing or
+mismatched coverage remains outside usable comparisons.
+
+After close, optionally classify the reviewed work with
+`strategy result ROUND NUMBER` using a single JSON object on stdin
+`{"result":"bound","overclaim":false,"repeated":null}`. The result uses
+the prediction vocabulary. Unknown diagnostics are null. This annotation
+cannot grant independent review, official acceptance or credit. Late
+official verdicts are read from local chat outcomes when reporting.
+
+- `strategy history TARGET` shows recorded context, choices, use and results.
+- `strategy compare ROUND` separates the first decision, advice and deviations.
+- `observer strategy` reports coverage, agreement, contribution types,
+  diagnostics, route exit timing, consultation costs and trial differences.
+- `observer skill-gaps` groups findings by domain, gap and affected skills.
+
+Only Evolve feeds prior observed associations into preview. Prefer domain
+and gap, then gap, then broader evidence. Two supportive uses with no block
+can be promising. Five with a strict majority and no block in the same
+domain and gap can break a tie. Experimental rows are excluded. A lead
+may mark one optional supporting method with the explore field on choose.
+The default ceiling allows one marked choice by the seventh qualifying
+selection in a cohort. It is a ceiling on explicit nominations, never
+an automatic reason to add a method. Disable with --exploration 0.
+
+For discovery, pass kind and skills to `strategy signal ROUND NUMBER`.
+Use missing-method or unrecorded-method with no skill, conflict or overlap
+with two, and split, not-applied, narrow-fit or harm with one. Recurring
+co-use suggests testing a combination. A missing skill is never inferred
+from a single abstention. Three separate roots normally trigger review.
+A harm signal is flagged immediately. Review evidence and overlap, draft a
+separate proposal, add positive and negative tests and require a separate
+reviewed PR before changing a skill.
+
+## Evaluation
+
+1. Run the synthetic cases in tests/test_strategy.py. They include 72 fit
+   checks and a 60-root replay fixture. These check mechanics only.
+2. In an authorized private project run `strategy evaluate --limit 100`.
+   Aim for 50–100 distinct usable prior selections. Replay uses the
+   frozen gap and roles. It compares predicted names with actual use
+   afterwards. Older untagged chat records cannot be scored reliably.
+3. Collect about 50 eligible shadow cases with separately authorized time.
+   Inspect disagreement, unused suggestions and missing measurements.
+4. For an explicit Evolve comparison, keep intake fixed. Use lead mode for
+   AB or adaptive for BC. Collect five usable nonexperimental baseline
+   roots over two rounds without advice in the same conditions. Run
+   `strategy start ROUND NUMBER --test AB` or `--test BC` on new roots.
+   Keep the same trigger, budget, domain, phase, gap, route, kind, skill
+   bundle, model settings, role availability, policy and permissions.
+   A is ordinary selection, B enhanced lead, C enhanced lead plus one
+   verified independent consultation. Existing instruction trials have
+   priority. Do not combine policy trials with --fit or exploration.
+5. The schedule repeats control, candidate, candidate, control. Inspect
+   four usable observations per arm before explicitly continuing with
+   --extended on each subsequent start up to thirty per arm. Interpret
+   changes only at balanced checkpoints. Review missing evidence, result
+   mix, official verdicts and directional bias separately. A missing cost
+   suppresses the corresponding efficiency estimate. Review progress
+   per million tokens and per hour before comparing official acceptance.
+   No automatic promotion or policy change occurs.
+
+A changed model, incomplete handoff or failed receipt can remove a sample.
+Use the ordinary lead path when advice is unavailable. Disable with
+`strategy configure off`. Disabling preserves earlier observations. A
+missing local database, changed method bundle or loss of observation
+permission is never a reason to start a service or relax review.

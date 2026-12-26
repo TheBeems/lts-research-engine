@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Selection"
+  short_description: "Match methods to a specific missing proof step"
+  default_prompt: "Use $lts-skill-selection to choose a method per role, predict its result and set a stop condition."

@@ -8,6 +8,9 @@ from lts_research import onboarding, skill_files
 
 
 class SkillNavigation(unittest.TestCase):
+    def test_strategy_upgrade(self):
+        self.check_skill_upgrade("lts-skill-selection", "strategist.md", "workflow.md")
+
     def test_structural_upgrades_preserve_local_edits(self):
         for name in ("lts-symmetry-analysis", "lts-structural-obstruction"):
             with self.subTest(name=name):

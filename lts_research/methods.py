@@ -1,0 +1,71 @@
+"""Offline method hints. Static suitability is independent of usage and permissions."""
+from functools import lru_cache
+from pathlib import Path
+import re
+
+from . import desk_skills, skill_files
+from .config import WORKERS, check, fields, parse
+
+ROLES = ("lead", *WORKERS)
+FIXED = ("operation", "workflow", "review", "selection")
+CATEGORIES = (*FIXED, "structure", "proof", "reconstruction", "refutation", "formalization")
+TAGS = ("when", "avoid", "roles", "capabilities", "complements", "outcomes", "stop")
+
+
+def validate(data):
+    fields(data, skill_files.NAMES)
+    for name, rule in data.items():
+        fields(rule, (*TAGS, "category", "cost"))
+        check(rule["category"] in CATEGORIES and rule["cost"] in ("low", "medium", "high"),
+              "Unknown method category or cost class.")
+        for key in TAGS:
+            values = rule[key]
+            check(isinstance(values, list) and (values or key == "complements")
+                  and all(isinstance(v, str) and re.fullmatch("[a-z][a-z0-9_-]*", v) for v in values)
+                  and len(set(values)) == len(values), "Invalid method tags.")
+        check(set(rule["roles"]) <= set(ROLES) and not set(rule["when"]) & set(rule["avoid"]),
+              "Invalid role or contradictory fit.")
+        check(set(rule["complements"]) <= set(data) - {name}, "Invalid complement.")
+        check(rule["category"] not in FIXED or name not in desk_skills.OPTIONAL,
+              "Protected procedures cannot be optional trials.")
+    return data
+
+
+@lru_cache(maxsize=1)
+def registry():
+    return validate(parse((Path(__file__).with_name("templates") / "methods.json").read_bytes()))
+
+
+def catalogue(role=None, details=False):
+    return [dict(item, **({"metadata": registry()[item["name"]]} if details and item["source"] == "engine" else {}))
+            for item in desk_skills.catalogue()
+            if not role or role in registry().get(item["name"], {}).get("roles", ())]
+
+
+def select(tags, roles, *, failed=(), evidence=None):
+    """Hints for the lead to check. History can break ties only after fit."""
+    data = registry()
+    check(isinstance(tags, list) and 0 < len(tags) <= 12 and all(
+        isinstance(x, str) and re.fullmatch("[a-z][a-z0-9-]{0,47}", x) for x in tags), "Invalid gap tags.")
+    check(all(r in ROLES for r in roles) and all(n in data for n in failed), "Unknown role or method.")
+    signals = set(tags)
+    result = {}
+    for role in roles:
+        pool = {n: set(m["when"]) & signals for n, m in data.items()
+                if m["category"] not in FIXED and role in m["roles"] and n not in failed
+                and signals.intersection(m["when"]) and not signals.intersection(m["avoid"])}
+        picks = []
+        while pool and len(picks) < 3:
+            def priority(n):
+                supports = any(n in data[p["name"]]["complements"] for p in picks)
+                history = (evidence or {}).get(role, {}).get(n, {})
+                return (-len(pool[n]), -int(supports), -int(history.get("level") == "ESTABLISHED"),
+                        ("low", "medium", "high").index(data[n]["cost"]), n)
+            name = min(pool, key=priority)
+            rule = data[name]
+            covered = pool.pop(name)
+            picks.append(dict(name=name, fit=sorted(covered), predict=rule["outcomes"], stop=rule["stop"],
+                              evidence=(evidence or {}).get(role, {}).get(name, dict(level="EXPLORATORY"))))
+            pool = {n: v-covered for n, v in pool.items() if v-covered}
+        result[role] = picks
+    return result

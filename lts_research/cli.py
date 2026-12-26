@@ -23,6 +23,8 @@ def parser():
     guided.commands(groups)
     from . import chat
     chat.commands(groups)
+    from . import strategy
+    strategy.commands(groups)
     from . import dot_mode
     dot_mode.commands(groups)
     from . import work_queue
@@ -181,6 +183,10 @@ def main(argv=None):
         if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "observer", "campaign-status", "campaign-recover"):
             from .guided import execute
             return execute(args)
+        if args.group == "strategy":
+            from .strategy import execute
+            print(json.dumps(execute(args), ensure_ascii=False))
+            return 0
         if args.group == "chat":
             from .chat import execute
             print(json.dumps(execute(args), ensure_ascii=False))

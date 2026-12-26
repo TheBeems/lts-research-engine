@@ -72,6 +72,9 @@ def check(stage, launchers):
     install = [*entry("lts-research"), "install", "guided", "--tokens", "65000"]
     assert json.loads(call(*install))["created"] and not json.loads(call(*install))["created"]
     ready = json.loads(call(*guided, "ready"))
+    assert json.loads(call(*guided, "strategy", "status"))["settings"]["mode"] == "off"
+    hints = json.loads(call(*guided, "strategy", "preview", "demo", "--gap", "quotient"))
+    assert hints["advice"]["reducer"][0]["name"] == "lts-witness-preservation"
     assert not ready["policy"]["publicSubmission"] and not ready["publicAuthorized"]
     assert json.loads(call(*guided, "next"))["action"] == "trial"
     assert json.loads(call(*guided, "trial"))["simulation"]["ledgerClosed"]

@@ -25,6 +25,11 @@ def roster(root, team, *, unavailable=None):
         for role, spec in team["specialists"].items():
             if role not in blocked:
                 selected[role] = {k: spec[k] for k in UNKNOWN}
+        if "strategist" not in team["specialists"]:
+            from .strategy_policy import specialist
+            extra = specialist(root, team)
+            if extra:
+                selected["strategist"] = {k: extra[k] for k in UNKNOWN}
         defaults = tomllib.loads(files[native.CONFIG])["agents"]
         selected["observer"] = dict(model=defaults["default_subagent_model"],
                                     reasoningEffort=defaults["default_subagent_reasoning_effort"])
@@ -221,7 +226,11 @@ def command(root, team, checks):
                   "Select one thread per worker.")
             results[role] = verify(selected, role, dict(id=thread, since=int(since)))
         return report(results)
-    return dict(since=time.time_ns()//1_000_000, lead=verify(selected, "lead"), agents=dispatch(selected),
+    agents = dispatch(selected)
+    if "strategist" in agents and "strategist" not in team["specialists"]:
+        from .strategy_policy import GUIDE
+        agents["strategist"]["roleFile"] = GUIDE
+    return dict(since=time.time_ns()//1_000_000, lead=verify(selected, "lead"), agents=agents,
                 unavailable=unavailable)
 
 

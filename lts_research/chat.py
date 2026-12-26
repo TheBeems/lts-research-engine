@@ -46,7 +46,10 @@ def commands(groups):
     mode = screen.add_mutually_exclusive_group()
     mode.add_argument("--verify", action="store_true")
     mode.add_argument("--live", action="store_true", help="read exact public paths via GitHub with bounded refresh")
-    actions.add_parser("skills", help="list local and bundled MCP skill choices without loading services")
+    from .methods import ROLES
+    skills = actions.add_parser("skills", help="list local and bundled MCP skill choices without loading services")
+    skills.add_argument("--details", action="store_true")
+    skills.add_argument("--role", choices=ROLES)
     plan = actions.add_parser("plan")
     plan.add_argument("route", choices=DESK)
     plan.add_argument("kind")
@@ -336,7 +339,8 @@ def execute(args):
     if args.action == "models":
         return agent_models.command(root, team, args.check)
     if args.action == "skills":
-        return dict(skills=desk_skills.catalogue())
+        from .methods import catalogue
+        return dict(skills=catalogue(getattr(args, "role", None), getattr(args, "details", False)))
     if args.action == "status":
         state = journey.route(root)
         registered = native.connected(root, native.files_for(team))
