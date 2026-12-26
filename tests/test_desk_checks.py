@@ -12,6 +12,36 @@ from tests.test_chat import ACCESS, SKIP, TRY
 
 
 class DeskChecks(TestCase):
+    def test_adaptive_requires_exact_evidence_and_recovers(self):
+        routes = tuple(desk.DEFAULT_WEIGHTS)
+        skip = dict(SKIP, route="formalize", observation=dict(cause="duplicate", overlap=dict(kind="exact")))
+        legacy = dict(skip, observation=dict(cause="duplicate"))
+        def advice(rows):
+            return desk.recommend(dict(items=rows), routes, adaptive=True)
+        for n, expected in ((4, 40), (5, 20), (8, 20), (9, 10)):
+            self.assertEqual(advice([skip]*n+[legacy]*(10-n))["weights"]["formalize"], expected)
+        self.assertEqual(advice([skip]*4)["weights"]["formalize"], 40)
+        self.assertEqual(advice([skip]*10+[legacy]*10)["weights"]["formalize"], 40)
+        with self.assertRaises(ConfigError):
+            desk.recommend({}, ["open"], adaptive=True)
+        rows = []
+        for _ in range(120):
+            route = advice(rows)["route"]
+            rows.append(skip if route == "formalize" else dict(TRY, route=route))
+        self.assertEqual(Counter(r["route"] for r in rows[-100:]), dict(step=45, open=45, formalize=10))
+
+    def test_intake_seconds_are_parts_of_elapsed_time(self):
+        obs = dict(roles={}, screenSeconds=3, incidentSeconds=7, cause="duplicate",
+                   overlap=dict(kind="exact", path="proofs/"+SKIP["target"]+".lean", pr=2, head="a"*40))
+        item = dict(SKIP, seconds=10, observation=obs)
+        chat.validate(item)
+        stats = observer.stats([(item, {})])
+        self.assertEqual((stats["seconds"], stats["meanScreenSeconds"], stats["incidentSeconds"]), (10,3,7))
+        self.assertIsNone(observer.stats([(SKIP, {})])["incidentSeconds"])
+        for value in (True, -1, 8):
+            with self.assertRaises(ConfigError):
+                chat.validate(dict(item, observation=dict(obs, incidentSeconds=value)))
+
     def test_live_refresh_rechecks_only_returned_target_and_ancestors(self):
         target = "Example.R2.H1"
         client = Mock()

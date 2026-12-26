@@ -26,7 +26,27 @@ def history(root, access, key, *, optional=False):
         return None
 
 
-def recommend(data, allowed):
+def adaptive_goals(items, empty):
+    """Accrue percentage targets prospectively so a change never erases past demand."""
+    goals, sample = Counter(), []
+    mix = {route: 10*w for route, w in DEFAULT_WEIGHTS.items()}
+    for row in items:
+        if row["route"] not in mix:
+            continue
+        goals.update(mix)
+        if row["route"] == "formalize":
+            sample = (sample + [desk_observer.exact_skip(row)])[-10:]
+            if len(sample) >= 5:
+                hits = sum(sample)
+                share = 10 if hits*5 > len(sample)*4 else 20 if hits*2 >= len(sample) else 40
+                mix = dict(step=50-share//2, open=50-share//2, formalize=share)
+    # Empty records lack ordering relative to items. Count them at today's weights.
+    turns = 1 + sum(r["route"] in mix for r in empty)
+    goals.update({r: turns*w for r, w in mix.items()})
+    return goals, dict(weights=mix, sample=len(sample), exactSkips=sum(sample))
+
+
+def recommend(data, allowed, *, adaptive=False):
     """Largest weighted deficit over authorized groups. Empty requests count too."""
     def group(route):
         return route if route in WEIGHTS else "other"
@@ -45,11 +65,18 @@ def recommend(data, allowed):
     if repeated and len(options) > 1 and items[-1]["route"] == items[-2]["route"] in options:
         options.remove(items[-1]["route"])
 
+    detail = {}
+    if adaptive:
+        check(set(allowed) == set(DEFAULT_WEIGHTS), "Adaptive advice requires the default three routes.")
+        goals, detail = adaptive_goals(items, data.get("empty", []))
+
     def priority(route):
+        if adaptive:
+            return goals[route] - 100*counts[route], -counts[route]
         g = group(route)
         return turns * WEIGHTS[g] - loads[g] * weight, -counts[route]
 
-    return dict(route=max(options, key=priority), requests=turns-1, diverted=len(options) < len(set(allowed)))
+    return dict(route=max(options, key=priority), requests=turns-1, diverted=len(options) < len(set(allowed)), **detail)
 
 
 def duplicate(item):
@@ -111,6 +138,36 @@ def screen(data, route, target, revision, response=None):
         return dict(result, status="duplicate" if hits else "clear", hits=hits)
     except (ValueError, KeyError, TypeError):
         return result
+
+
+def statement_screen(data, target, revision, client, additional=()):
+    """Return independent evidence for the lead. Never decide ownership or release."""
+    from concurrent.futures import ThreadPoolExecutor
+    from time import monotonic
+    from .problem_inventory import scoped_pairs
+    from .screen import overlap, sha
+
+    start = monotonic()
+    sha(revision)
+    path = paths(target, True)[0]
+    check(".." not in target, "Invalid statement target.")
+    client.authorize()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(scoped_pairs, client, path, additional=additional)
+        result = live_screen(data, "formalize", target, revision, client)
+        pairs = pending.result()
+    hits, inspected = [], []
+    for row, files in pairs:
+        inspected.append(row["number"])
+        pull = dict(number=row["number"], state=row["state"].lower(), base=row["baseRefName"],
+                    head=row["headRefOid"], filesHead=row["headRefOid"],
+                    changed=row["changedFiles"], files=files)
+        hit = overlap(path, dict(repository=UPSTREAM, complete=True, pulls=[pull]))
+        check(hit["kind"] != "unknown", "Incomplete statement PR comparison.")
+        if hit["kind"] == "exact":
+            hits.append(hit)
+    return dict(result, shortlist=dict(inspected=inspected, matches=hits, exhaustive=False),
+                screenSeconds=int(monotonic()-start))
 
 
 def live_screen(data, route, target, revision, client):

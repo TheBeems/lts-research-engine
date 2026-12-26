@@ -50,6 +50,29 @@ class GitHubThrottle(unittest.TestCase):
             # Repaired credentials can be used immediately; no false throttle.
             self.assertEqual(cooldown.call(lambda: "ok"), "ok")
 
+    def test_late_parallel_refusal_preserves_longer_project_wait(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp)/"wait.sqlite"
+            now = [100]
+            client = Cooldown(path, lambda: now[0], parallel_reads=True)
+            other = Cooldown(path, lambda: now[0])
+
+            def refuse():
+                raise RateLimited(8000)
+
+            def late_refusal():
+                with self.assertRaises(RateLimited):
+                    other.call(refuse)
+                raise RateLimited(200)
+
+            with self.assertRaises(RateLimited):
+                client.call(late_refusal)
+            now[0] = 7999
+            with self.assertRaisesRegex(ConfigError, "cooldown"):
+                other.call(self.fail)
+            now[0] = 8000
+            self.assertTrue(client.call(lambda: True))
+
     def test_cooldown_survives_clients_and_never_retries_before_server_time(self):
         now = [100]
         with TemporaryDirectory() as directory:

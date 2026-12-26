@@ -88,12 +88,13 @@ def gh(args, *, invoke=subprocess.run):
 
 
 class Cooldown:
-    def __init__(self, path, clock=time):
+    def __init__(self, path, clock=time, *, parallel_reads=False):
         self.path, self.clock = path, clock
+        self.parallel_reads = parallel_reads
 
     def call(self, operation, *args, **kwargs):
-        # Serialize remote starts in this project; a second worker sees the same
-        # rate limit rather than continuing with other API endpoints.
+        # Serialize admission. Only the two-worker statement screen releases
+        # the write lock during I/O. Already admitted reads may finish.
         failure = None
         with closing(sqlite3.connect(self.path, timeout=95)) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -103,12 +104,18 @@ class Cooldown:
             if row and row[0] > now:
                 stamp = datetime.fromtimestamp(row[0], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
                 raise ConfigError(f"GitHub cooldown active until {stamp}. Evidence remains unconfirmed.")
+            if self.parallel_reads:
+                db.commit()
             try:
                 outcome = operation(*args, **kwargs)
             except RateLimited as exc:
+                if self.parallel_reads:
+                    # Another worker may have recorded a longer wait meanwhile.
+                    db.execute("BEGIN IMMEDIATE")
+                    row = db.execute("SELECT until, strikes FROM wait WHERE id=1").fetchone()
                 now = self.clock()
                 strikes = min(3, (row[1] if row and row[0]+3600 > now else 0)+1)
-                until = max(exc.until, now + 900*2**(strikes-1))
+                until = max(row[0] if row else 0, exc.until, now + 900*2**(strikes-1))
                 db.execute("INSERT OR REPLACE INTO wait VALUES (1,?,?)", (until, strikes))
                 failure = exc
         if failure:

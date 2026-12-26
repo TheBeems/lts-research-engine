@@ -59,12 +59,13 @@ class PublicGitHub:
         self.cache_comparison_trees = False
 
     @classmethod
-    def for_project(cls, permissions, root):
+    def for_project(cls, permissions, root, *, parallel_reads=False):
         from . import project
         from .source_cache import DIRECTORY, SourceCache
 
         return cls(permissions, cache_path=project.local(root, "workspace/public-pr-v1.sqlite"),
-                   cooldown=Cooldown(project.local(root, "workspace/github-wait-v1.sqlite")),
+                   cooldown=Cooldown(project.local(root, "workspace/github-wait-v1.sqlite"),
+                                     parallel_reads=parallel_reads),
                    source_cache=SourceCache(project.local(root, DIRECTORY)))
 
     def remote(self, operation, *args, **kwargs):
