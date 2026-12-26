@@ -133,3 +133,46 @@ class StrategyProject(TestCase):
 
     def test_evolve_ab(self):
         self.series()
+
+    def test_evolve_bc(self):
+        from unittest.mock import patch
+        from lts_research import strategy_log as log
+        from tests.test_desk_skills import EVOLVE, MATCH
+
+        def consult(sid, pick, result):
+            self.assertEqual(result["seconds"], 45)
+            advice = dict(selection=pick, revised=pick, seconds=46, tokens=100,
+                          thread=dict(id="synthetic", since=result["since"]))
+            with patch("lts_research.agent_models.verify", return_value=MATCH):
+                args = self.root, EVOLVE, self.team, sid, "advise"
+                with self.assertRaises(ConfigError):
+                    log.update(*args, advice)
+                log.update(*args, dict(advice, seconds=2))
+        self.series("adaptive", "BC", consult)
+
+    def test_milestones(self):
+        from lts_research import strategy_policy as policy
+        self.assertEqual(list(map(policy.allowance, (300, 900, 1800, 3600))), [0, 45, 144, 360])
+        plan = dict(model=True, context=dict(budget=900), policy=policy.DEFAULT, capacity=5, mode="adaptive")
+
+        def event(i, name="conflict", active=1):
+            return policy.monitor(plan, dict(evidence=str(i)*64, event=name, active=active, remaining=330), 123)
+        self.assertEqual(event(0, active=5)["decision"], "PIVOT")
+        self.assertEqual(event(1)["decision"], "ESCALATE")
+        with self.assertRaises(ConfigError):
+            event(1)
+        self.assertEqual(event(2)["decision"], "ESCALATE")
+        self.assertEqual(event(3)["decision"], "PIVOT")
+        self.assertEqual(event(4, "missing")["decision"], "SKILL_GAP")
+
+    def test_stall_and_opening_gate(self):
+        from lts_research import strategy_policy as policy
+        plan = dict(model=dict(allowOpeningPlan=False), context=dict(budget=900, phase="opening"),
+                    trigger="ambiguous", policy=policy.DEFAULT, capacity=5, mode="adaptive")
+        self.assertFalse(policy.eligible(plan))
+        plan["model"]["allowOpeningPlan"] = True
+        self.assertTrue(policy.eligible(plan))
+        event = dict(evidence="a"*64, event="partial", active=1, remaining=330, stall="refresh")
+        self.assertEqual(policy.monitor(plan, event, 12)["decision"], "ESCALATE")
+        self.assertEqual(policy.monitor(plan, dict(event, remaining=0, evidence="b"*64), 13)["decision"],
+                         "STOP_ROUTE")

@@ -54,3 +54,53 @@ def specialist(root, team):
     if effort not in MODELS.get(model, ()):
         return None
     return dict(model=model, reasoningEffort=effort, allowOpeningPlan=True)
+
+
+TRIGGERS = ("ambiguous", "conflict", "repeated-gap", "costly", "unfamiliar")
+EVENTS = {"progress": "CONTINUE", "partial": "REFINE", "complement": "COMBINE",
+          "refuted": "PIVOT", "exhausted": "STOP_ROUTE", "missing": "SKILL_GAP"}
+
+
+def allowance(seconds):
+    rate = 0 if seconds <= 300 else 5 if seconds <= 900 else 8 if seconds <= 1800 else 10
+    return seconds * rate // 100
+
+
+def eligible(plan):
+    return bool(plan["mode"] == "adaptive" and plan["model"] and allowance(plan["context"]["budget"])
+                and (plan["context"]["phase"] == "blocker" or plan["model"].get("allowOpeningPlan")
+                     and plan.get("trigger") in TRIGGERS))
+
+
+def monitor(plan, payload, now):
+    """Record an explicit milestone. Never poll transcripts or start a worker."""
+    import re
+    from .desk_observer import MCP
+    fields(payload, ("event", "evidence", "remaining", "active"), ("stall",))
+    stall = payload.get("stall", "unavailable")
+    check(stall in (*MCP["stall"], "unknown"), "Unknown MCP stall signal.")
+    event, stamp = payload["event"], payload["evidence"]
+    seconds, active = payload["remaining"], payload["active"]
+    history = plan.setdefault("milestones", [])
+    check(isinstance(event, str) and event in (*TRIGGERS, *EVENTS)
+          and isinstance(stamp, str) and re.fullmatch("[a-f0-9]{64}", stamp)
+          and not any(r["evidence"] == stamp for r in history) and len(history) < 32,
+          "Use a new evidence fingerprint and a supported milestone.")
+    check(type(seconds) is int and 0 <= seconds <= (history[-1]["remaining"] if history else plan["context"]["budget"])
+          and type(active) is int and 1 <= active <= plan["capacity"], "Invalid time or team occupancy.")
+    plan.pop("pending", None)
+    remaining = allowance(plan["context"]["budget"]) - sum(a["seconds"] for a in plan.get("calls", ()))
+    decision = EVENTS.get(event, "PIVOT")
+    if event == "partial" and stall in ("refresh", "reassign"):
+        event = "repeated-gap"
+        decision = "PIVOT"
+    if seconds == 0:
+        decision = "STOP_ROUTE"
+    elif (event in TRIGGERS and plan["mode"] == "adaptive" and plan["model"] and not plan.get("test")
+          and active < plan["capacity"] and remaining > 0 and seconds > remaining
+          and sum(r["decision"] == "ESCALATE" for r in history) < plan["policy"]["retries"]):
+        decision = "ESCALATE"
+        plan["pending"] = now
+    history.append(dict(payload, decision=decision))
+    return dict(decision=decision, since=plan.get("pending"), seconds=remaining if plan.get("pending") else 0,
+                started=False)

@@ -1,14 +1,14 @@
 """Selection-policy trials are isolated from prompt and optional-method experiments."""
 from collections import Counter, defaultdict
 
-from . import desk_observer, desk_skills, evolution, methods, observer_store
+from . import desk_observer, desk_skills, evolution, methods, observer_store, strategy_policy
 from .config import check, fingerprint
 
 
 def scope(root, plan, lead=None):
     ctx = plan["context"]
     desk = desk_observer.context(root, ctx["route"], ctx["kind"], None, lead=lead)
-    return fingerprint(["selection-v1", desk, methods.registry(), plan["policy"], plan["model"],
+    return fingerprint(["selection-v1", desk, methods.registry(), plan["policy"], plan["model"], plan["trigger"], plan["capacity"],
                         {k: v for k, v in ctx.items() if k not in ("target", "revision")}])
 
 
@@ -16,8 +16,7 @@ def schedule(db, root, plan, test, frozen):
     from .strategy_log import current
     check((test, plan["mode"]) in (("AB", "lead"), ("BC", "adaptive"))
           and plan["context"]["mix"] == "fixed", "Use AB in lead mode or BC in adaptive mode with fixed intake.")
-    check(test != "BC" or plan["model"] and (plan["model"].get("allowOpeningPlan")
-          or plan["context"]["phase"] == "blocker"), "Strategist unavailable for this phase.")
+    check(test != "BC" or strategy_policy.eligible(plan), "Strategist unavailable for this phase.")
     check(not observer_store.seen(db, plan["root"]), "Repeated problem.")
     check(not any(v["status"] in ("proposed", "testing", "active")
                   for v in observer_store.load(db, "versions")), "Give instruction trials priority.")

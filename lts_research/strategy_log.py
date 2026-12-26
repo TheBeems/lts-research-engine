@@ -23,12 +23,16 @@ def current(root, key):
 
 
 def selection(value, roles, extras):
-    fields(value, ("methods", "prediction"))
+    fields(value, ("methods", "prediction"), ("explore",))
     fields(value["methods"], (), roles)
     for names in value["methods"].values():
         check(isinstance(names, list) and len(names) <= 1+extras and
               all(n in desk_skills.NAMES for n in names) and len(set(names)) == len(names),
               "Supply distinct, available methods within the configured limit.")
+    if "explore" in value:
+        name = value["explore"]
+        check(name in desk_skills.OPTIONAL and any(name in names[1:] for names in value["methods"].values()),
+              "Explore only a supporting optional method.")
     check(value["prediction"] in ("lemma", "proof", "reduction", "counterexample", "bound",
                                   "statement", "obstruction", "unknown"), "Unknown predicted result.")
     return value
@@ -54,7 +58,7 @@ def save(db, plan):
     db.execute("UPDATE method_plans SET data=? WHERE id=?", (canonical(plan), plan["session"]))
 
 
-def start(root, access, sid, context, proposal, roles, *, model=None, test=None):
+def start(root, access, sid, context, proposal, roles, *, model=None, test=None, trigger=None, capacity=5):
     from .chat import DESK
     policy = strategy_policy.settings(root)
     check(enabled(access) and policy["mode"] != "off", "Enable selection and private observation first.")
@@ -68,8 +72,9 @@ def start(root, access, sid, context, proposal, roles, *, model=None, test=None)
                            ("kind", "[a-z0-9_-]{1,48}"), ("domain", "[a-z0-9-]{1,48}"),
                            ("gap", "[a-z0-9-]{1,48}")):
         check(isinstance(context[field], str) and re.fullmatch(pattern, context[field]), "Invalid "+field)
+    check(trigger is None or trigger in strategy_policy.TRIGGERS, "Invalid consultation trigger.")
     initial = selection(proposal, roles, policy["extras"])
-    plan = dict(session=sid, context=context, policy=policy, roles=roles, initial=initial,
+    plan = dict(session=sid, context=context, trigger=trigger, capacity=capacity, policy=policy, roles=roles, initial=initial,
                 mode=policy["mode"], model=model, root=shared.problem(context["target"]),
                 created=time.time_ns()//1_000_000)
     plan["scope"] = strategy_trials.scope(root, plan)
@@ -80,9 +85,13 @@ def start(root, access, sid, context, proposal, roles, *, model=None, test=None)
         if test:
             check(access["learning"] == "evolve", "Evolve required for selection trials.")
             strategy_trials.schedule(db, root, plan, test, plans(db))
+        if strategy_policy.eligible(plan) and plan.get("arm") in (None, "C"):
+            plan["pending"] = plan["created"]
         db.execute("CREATE TABLE IF NOT EXISTS method_plans(id TEXT PRIMARY KEY, data BLOB)")
         db.execute("INSERT INTO method_plans VALUES(?,?)", (sid, canonical(plan)))
-    return dict(session=sid, mode=plan["mode"], arm=plan.get("arm"), frozen=fingerprint(context), applied=False)
+    return dict(session=sid, mode=plan["mode"], arm=plan.get("arm"),
+                since=plan.get("pending"), seconds=strategy_policy.allowance(context["budget"])
+                if plan.get("pending") else 0, frozen=fingerprint(context), applied=False)
 
 
 def update(root, access, team, sid, action, payload=None):
@@ -94,31 +103,56 @@ def update(root, access, team, sid, action, payload=None):
         data = current(root, key)
         before = not data["closed"] and len(data["items"])+1 == int(number)
         shadow = plan["mode"] == "shadow"
+        if action == "monitor":
+            check(before and not shadow and "chosen" in plan, "Monitor only an ongoing selection.")
+            decision = strategy_policy.monitor(plan, payload, time.time_ns()//1_000_000)
+            save(db, plan)
+            return decision
         if action == "choose":
             check(before and "chosen" not in plan, "Freeze the decision once before recording.")
+            plan.pop("pending", None)
             plan["chosen"] = selection(payload, plan["roles"], plan["policy"]["extras"])
+            if "explore" in payload:
+                check(access["learning"] == "evolve" and not plan.get("test") and not shadow,
+                      "Exploration requires independent Evolve assignments.")
+                previous = [r["chosen"] for r in plans(db) if r["scope"] == plan["scope"]
+                            and "chosen" in r and not r.get("test")]
+                used = 1 + sum("explore" in p for p in previous)
+                slots = 1 + sum(any(n in desk_skills.OPTIONAL for names in p["methods"].values()
+                                    for n in names[1:]) for p in previous)
+                check(100 * used <= plan["policy"]["exploration"] * slots, "Exploration quota exhausted.")
         else:
-            sample = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
-            check(shadow and data["closed"] and "chosen" in plan and sample
-                  and parse(sample[0]).get("methodPlan") == fingerprint(plan["context"]),
-                  "Shadow replay requires a recorded assignment in a closed round.")
-            if action == "replay":
-                check("advice" not in plan, "Already advised.")
-                plan.setdefault("replaySince", time.time_ns()//1_000_000)
-                save(db, plan)
-                return dict(context=plan["context"], roles=plan["roles"], since=plan["replaySince"])
-            check(action == "advise" and "advice" not in plan and "replaySince" in plan, "Invalid advice stage.")
-            fields(payload, ("selection", "thread", "seconds", "tokens"))
+            if shadow:
+                sample = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
+                check(data["closed"] and "chosen" in plan and sample and "advice" not in plan
+                      and parse(sample[0]).get("methodPlan") == fingerprint(plan["context"]),
+                      "Shadow replay requires a recorded assignment in a closed round.")
+                if action == "replay":
+                    plan.setdefault("pending", time.time_ns()//1_000_000)
+                    save(db, plan)
+                    return dict(context=plan["context"], roles=plan["roles"], since=plan["pending"])
+            else:
+                check(before and plan["mode"] == "adaptive", "No live consultation available.")
+            check(action == "advise" and "pending" in plan, "Invalid advice stage.")
+            fields(payload, ("selection", "thread", "seconds", "tokens"), () if shadow else ("revised",))
             ref = payload["thread"]
             fields(ref, ("id", "since"))
-            check(type(ref["since"]) is int and ref["since"] >= plan["replaySince"], "Stale handoff.")
+            check(type(ref["since"]) is int and ref["since"] >= plan.pop("pending"), "Stale handoff.")
             runtime = agent_models.verify(agent_models.roster(root, team, unavailable=[]), "strategist", ref)
             check(runtime["status"] == "matched", "Unverified strategist.")
             check(type(payload["seconds"]) is int and 0 <= payload["seconds"] <= 31536000 and
                   (payload["tokens"] is None or type(payload["tokens"]) is int and payload["tokens"] >= 0),
                   "Invalid advice cost.")
-            plan["advice"] = selection(payload["selection"], plan["roles"], plan["policy"]["extras"])
-            plan["advisor"] = dict(runtime=runtime["actual"], seconds=payload["seconds"], tokens=payload["tokens"])
+            cost = dict(runtime=runtime["actual"], seconds=payload["seconds"], tokens=payload["tokens"])
+            pick = selection(payload["selection"], plan["roles"], plan["policy"]["extras"])
+            call = dict(cost, independent=pick)
+            if "revised" in payload:
+                call["revised"] = selection(payload["revised"], plan["roles"], plan["policy"]["extras"])
+            plan.setdefault("calls", []).append(call)
+            check(shadow or sum(c["seconds"] for c in plan["calls"]) <=
+                  strategy_policy.allowance(plan["context"]["budget"]), "Consultation budget exceeded.")
+            plan.setdefault("advice", pick)
+            plan.setdefault("advisor", cost)
         save(db, plan)
         return dict(session=sid, recorded=action)
 
@@ -136,6 +170,8 @@ def bind(root, access, item, row):
           and all(ctx[k] == item.get(k) for k in ("target", "route", "kind", "revision")),
           "Selection drift. Exclude this attempt from method comparisons.")
     row["methodPlan"] = fingerprint(ctx)
+    if "explore" in plan["chosen"]:
+        check(not row["version"], "Cannot explore during another experiment.")
     if plan.get("test"):
         check(access["learning"] == "evolve", "Evolve required.")
         strategy_trials.bind(root, plan, row, item["observation"]["roles"])

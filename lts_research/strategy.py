@@ -13,9 +13,10 @@ def commands(groups):
     actions = groups.add_parser("strategy", help="local method selection").add_subparsers(
         dest="action", required=True)
     actions.add_parser("status")
-    for name in ("start", "choose", "replay", "advise"):
+    for name in ("start", "choose", "monitor", "replay", "advise"):
         action = actions.add_parser(name)
         if name == "start":
+            action.add_argument("--trigger", choices=policy.TRIGGERS)
             action.add_argument("--test", choices=("AB", "BC"))
         action.add_argument("round")
         action.add_argument("number", type=int)
@@ -62,7 +63,8 @@ def execute(args):
             payload = parse(raw)
         if args.action == "start":
             fields(payload, ("context", "initial"))
-            return log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra, test=args.test)
+            return log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra,
+                             test=args.test, trigger=args.trigger, capacity=run["team"]["effectiveLimit"])
         return log.update(root, access, team, sid, args.action, payload)
     if args.role:
         roles = [args.role] if args.role in roles else []
