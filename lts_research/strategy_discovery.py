@@ -23,7 +23,7 @@ def signal(root, access, sid, payload):
         check(plan and strategy_log.current(root, sid.split("/")[1])["closed"], "Close the round first.")
         row = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
         sample = parse(row[0]) if row else {}
-        check(sample.get("usable") and sample.get("methodPlan") == fingerprint(plan["context"]),
+        check(strategy_log.usable_sample(sample) and sample.get("methodPlan") == fingerprint(plan["context"]),
               "Only usable, matched observations support discovery.")
         used = {n for uses in sample["skillUses"].values() for n in uses}
         chosen = {n for picks in plan["chosen"]["methods"].values() for n in picks}

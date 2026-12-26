@@ -211,6 +211,11 @@ def pending(root, route, kind, target):
     return None
 
 
+def usable_sample(row):
+    """The ordinary observer accepts lead overrides. Method evidence also needs the frozen scope."""
+    return row.get("usable") is True and row.get("methodScopeMatched") is True
+
+
 def reports(root, access, *, key=None, target=None):
     check(enabled(access), "Private observation unavailable.")
     with observer_store.database(root) as db:
@@ -232,7 +237,7 @@ def reports(root, access, *, key=None, target=None):
                         result=plan.get("assessment", {}).get("result", row.get("methodResult", "unknown")),
                         reviewed=row.get("lesson") == "reviewed" if row else None,
                         experiment=bool(row.get("version")),
-                        usable=row.get("usable", False), seconds=row.get("seconds"), tokens=row.get("gross"),
+                        usable=usable_sample(row), seconds=row.get("seconds"), tokens=row.get("gross"),
                         exit=row.get("routeExit"), agreement=plan["initial"] == plan["advice"]
                         if "advice" in plan else None))
     return out

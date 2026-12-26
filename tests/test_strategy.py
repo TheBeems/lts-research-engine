@@ -92,6 +92,40 @@ class StrategyProject(TestCase):
         self.assertTrue(row["agreement"] and row["reviewed"])
         self.assertNotIn("synthetic", str(row))
 
+    def test_changed_effort_keeps_observer_sample_out_of_method_evidence(self):
+        from unittest.mock import patch
+        from lts_research import desk_observer, journey, observer_store, strategy_discovery, strategy_trials
+        from lts_research import strategy_log as log, strategy_policy as policy
+        from tests.test_desk_skills import EVOLVE, MATCH, PAIR, PRIMARY, TRY, turn
+        policy.configure(self.root, dict(mode="lead"))
+        key = "20261226-drift"
+        sid = log.session(key, 1)
+        pick = dict(methods={"lead": [PRIMARY]}, prediction="lemma")
+        ctx = {k: TRY[k] for k in ("target", "kind", "route", "revision")}
+        ctx.update(gap="stall", domain="algebra", phase="opening", budget=900, mix="fixed")
+        with patch("lts_research.agent_models.verify", return_value=MATCH):
+            log.start(self.root, EVOLVE, sid, ctx, pick, ["lead"])
+        log.update(self.root, EVOLVE, self.team, sid, "choose", pick)
+        override = dict(expected=PAIR, actual=dict(PAIR, reasoningEffort="medium"), status="override")
+        roles = dict(lead=dict(turn(PRIMARY), runtime=override), proof_reviewer=dict(effect="clean", runtime=MATCH))
+        item = dict(TRY, observation=dict(roles=roles))
+        desk_observer.validate_assignment(item)
+        self.assertTrue(desk_observer.record(self.root, EVOLVE, key, 1, item)["usable"])
+        with observer_store.database(self.root) as db:
+            sample, = observer_store.load(db, "samples")
+        self.assertTrue(sample["usable"])
+        self.assertFalse(sample["methodScopeMatched"])
+        rows = log.reports(self.root, EVOLVE)
+        self.assertFalse(rows[0]["usable"])
+        self.assertTrue(rows[0]["reviewed"])
+        self.assertFalse(strategy_trials.evidence(rows, "stall", "algebra"))
+        self.assertEqual(strategy_trials.dashboard(rows)["usable"], 0)
+        self.assertEqual(strategy_trials.evaluate(rows, 100)["roots"], 0)
+        (self.root/"vault/chat").mkdir(exist_ok=True)
+        journey.write(self.root, f"vault/chat/{key}.json", dict(items=[item], closed=True))
+        with self.assertRaises(ConfigError):
+            strategy_discovery.signal(self.root, EVOLVE, sid, dict(kind="harm", skills=[PRIMARY]))
+
     def series(self, mode="lead", test="AB", consult=None):
         from unittest.mock import patch
         from lts_research import desk_observer, strategy_trials, strategy_log as log, strategy_policy as policy
