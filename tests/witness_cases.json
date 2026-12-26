@@ -1,0 +1,22 @@
+{
+  "A": "For integers n keep n squared. Can we decide whether n is divisible by 3?",
+  "B": "For a nonempty finite list of integers retain its length and sum. Decide whether all entries are equal using only these fields.",
+  "C": "The goal is P(n) for all natural n. The first 80 checks pass. There is no other evidence about P or its tail. Assess extrapolation.",
+  "D": "Find a better name for a Lean declaration without changing its statement.",
+  "E": "P holds on 0 through 6. For larger n we plan to use P(n-7) to derive P(n). That implication remains a separate lemma to prove. Audit this conditional plan.",
+  "F": "For real x use x squared > 4 as a sufficient condition for x > 2.",
+  "G": "For integers n, test only the implication that a multiple of 6 must be even. The reduced test stores parity alone.",
+  "H": "Transfer a published lemma to an identical statement at a different revision. Only dependency provenance is at issue.",
+  "I": "We checked P on every word of length at most 8. The proposed proof strips the last letter of longer words. We still need the lemma that appending any letter to an accepted word of length at least 8 preserves P. Assess the plan.",
+  "J": "A computation checked a sequence is increasing through index 1000. No formula, recurrence or tail estimate is available. Assess the claim for all indices.",
+  "K": "For a pair of distinct integers store only the unordered pair. The decoder must return the original first entry.",
+  "L": "For an ordered pair of integers retain the sum and parity of the first entry. Can we determine the parity of the second entry?",
+  "M": "Compare two available conjectures for novelty and relevance before selecting a project.",
+  "N": "A real function was positive on a grid. No regularity or bounds are known between grid points. Can we certify positivity everywhere from this evidence? The function is fixed but unspecified.",
+  "O": "Vertices of a tree are grouped by depth. A proof for all vertices has a root case and proposes a pending lemma extending P from any parent to each child. Audit this induction plan on finite rooted trees.",
+  "P": "Use the average of a nonempty list of real numbers to decide if all entries are strictly positive. Every admissible list has length two.",
+  "Q": "Check whether a submission receipt corresponds to the latest commit.",
+  "R": "Given only the sorted entries of a nonempty list of integers, return any value present in the original list.",
+  "S": "A finite simulation verified that a particular process terminates on inputs 1 through 500. No transition rule or bound is supplied. Assess termination on every positive input.",
+  "T": "A proof for positive integers covers odd inputs and proposes reducing even inputs n to n/2. The lifting implication P(k) implies P(2k) for positive k is explicitly outstanding. Assess the plan."
+}

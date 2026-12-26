@@ -95,6 +95,25 @@ class SkillTests(TestCase):
             self.assertFalse(self.plan(1, mode=dict(EVOLVE, storage="off")))
         self.assertFalse(set(methods.OPTIONAL) & {"lts-lean-review", "lts-submit", "lts-install"})
 
+    def test_witness_preservation_requires_nomination_and_records_actual_use(self):
+        extra = "lts-witness-preservation"
+        entry, = [item for item in methods.catalogue() if item["name"] == extra]
+        self.assertEqual(entry["source"], "engine")
+        self.assertTrue(entry["optionalTest"])
+        for i in range(5):
+            self.add(i, key="first" if i < 3 else "second")
+        self.assertFalse(self.plan(5, fit=[]))
+        control = self.plan(5, fit=[extra])
+        self.assertIsNone(control["adjustment"])
+        self.add(5, test=control["skillTest"])
+        candidate = self.plan(6, fit=[extra])
+        self.assertEqual(candidate["adjustment"], dict(kind="optional-skill", role="lead", skill=extra))
+        self.add(6, extra, test=candidate["skillTest"])
+        with observer_store.database(self.root) as db:
+            baseline, treatment = observer_store.load(db, "samples")[-2:]
+        self.assertNotIn(extra, baseline["skillUses"]["lead"])
+        self.assertEqual(treatment["skillUses"]["lead"][extra], "helped")
+
     def test_scoped_comparison_stops_and_suppresses_missing_costs(self):
         for i in range(5):
             self.add(i, "lts-countercheck")

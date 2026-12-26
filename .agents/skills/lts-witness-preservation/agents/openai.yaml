@@ -1,0 +1,4 @@
+interface:
+  display_name: "Witness Preservation"
+  short_description: "Test and repair information loss in a reduction"
+  default_prompt: "Use $lts-witness-preservation to check whether this reduction preserves the exact implication needed and propose a minimal repair if it fails."
