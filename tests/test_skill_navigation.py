@@ -9,8 +9,15 @@ from lts_research import onboarding, skill_files
 
 class SkillNavigation(unittest.TestCase):
     def test_witness_upgrade_adds_all_resources_and_respects_custom_files(self):
-        base = Path(".agents/skills/lts-witness-preservation")
-        files = [base / p for p in ("SKILL.md", "references/examples.md", "agents/openai.yaml")]
+        self.check_skill_upgrade("lts-witness-preservation")
+
+    def test_reconstruction_upgrade_adds_guides_and_respects_custom_files(self):
+        self.check_skill_upgrade("lts-differential-reconstruction", "operators.md", "failure-modes.md")
+
+    def check_skill_upgrade(self, name, *guides):
+        base = Path(".agents/skills") / name
+        files = [base / "SKILL.md", base / "agents/openai.yaml"]
+        files.extend(base / "references" / guide for guide in ("examples.md", *guides))
         with TemporaryDirectory() as tmp:
             source, dest = Path(tmp).resolve() / "before", Path(tmp).resolve() / "after"
             onboarding.install(source, {})
@@ -21,10 +28,10 @@ class SkillNavigation(unittest.TestCase):
             for path in files:
                 self.assertFalse((source / path).exists())
                 self.assertEqual((dest / path).read_bytes(), skill_files.installed()[path.as_posix()])
-            custom = source / files[1]
+            custom = source / files[-1]
             custom.write_bytes(b"local notes")
             other = dest.with_name("conflict")
-            self.assertIn(files[1].as_posix(), onboarding.upgrade(source, other, {}, True)["conflicts"])
+            self.assertIn(files[-1].as_posix(), onboarding.upgrade(source, other, {}, True)["conflicts"])
             self.assertFalse(other.exists())
             self.assertEqual(custom.read_bytes(), b"local notes")
 
