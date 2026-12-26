@@ -149,7 +149,7 @@ def metadata_missing_preview(value, problem):
     all_paths = set(paths)
     for row in value["decls"]:
         key, subject, path = row.get("id"), row.get("problemId"), row.get("file")
-        _, node = rooted_path(path)
+        directory, node = rooted_path(path)
         check((type(key) is int or isinstance(key, str))
               and bool(re.fullmatch(r"[1-9][0-9]{0,15}", str(key))) and str(key) not in ids
               and isinstance(subject, str) and node_pattern.fullmatch(subject)
@@ -157,7 +157,13 @@ def metadata_missing_preview(value, problem):
               "Incoherent metadata-missing Wiki declaration identity.")
         all_paths.add(path)
         ids.add(str(key))
-        witness = witness or node == problem
+        # A declaration attributed to this exact subject in its immediate
+        # reduction is a root witness even when the statement file was
+        # omitted from the bounded preview. Descendant proofs/reductions
+        # attributed to the root are not witnesses on their own.
+        witness = witness or node == problem or (
+            subject == problem and directory == "reductions"
+            and re.fullmatch(re.escape(problem) + r"\.R[1-9][0-9]*", node) is not None)
     check(len(all_paths) <= value["totalFiles"], "Incoherent metadata-missing Wiki file inventory.")
     check(witness, "Missing exact root witness in metadata-missing Wiki dossier.")
     return True
