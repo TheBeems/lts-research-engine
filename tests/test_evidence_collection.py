@@ -662,6 +662,40 @@ class ExactDeskLeaf(unittest.TestCase):
         self.assertEqual([c.args[0] for c in p.previous.call_args_list], ["sample", "sample.R1.H2"])
         p.lemmas.assert_called_once_with("sample.R1.H2")
 
+    def test_null_metadata_immediate_reduction_is_exact_subject_witness_only(self):
+        from copy import deepcopy
+        preview = self.null_metadata_preview()
+        # A bounded dossier may retain the immediate reduction while the
+        # root statement is missing from both preview lists.
+        preview["files"][0] = dict(path="reductions/sample.R1.lean", dir="reductions",
+                                   node="sample.R1")
+        preview["decls"][0] = dict(id=1, problemId="sample", file="reductions/sample.R1.lean")
+        provider = self.provider_for_preview(preview)
+        with self.assertRaisesRegex(ConfigError, "Wrong Wiki problem"):
+            provider.dossier("sample")
+        p = self.explicit_desk()
+        p.dossier = provider.dossier
+        result = self.checked_explicit(p, stage=False)
+        self.assertEqual(result["status"], "prepared")
+        self.assertTrue(result["packet"]["researchOnly"])
+        self.assertEqual(result["packet"]["protocolReporting"], "review-required")
+        self.assertEqual(result["publicEvidence"]["wikiAdvisory"]["problem"],
+                         dict(status="partial", files=2, declarations=2))
+        self.assertFalse(result["publicEvidence"]["wikiUnavailable"])
+        # A related but non-exact subject, or an exact subject attributed to
+        # only a deeper reduction, does not identify the immediate root.
+        for change in (
+            lambda d: d["decls"][0].update(problemId="sample.R1.H1"),
+            lambda d: (d["files"][0].update(path="reductions/sample.R1.H1.R1.lean",
+                                           node="sample.R1.H1.R1"),
+                       d["decls"][0].update(file="reductions/sample.R1.H1.R1.lean")),
+        ):
+            with self.subTest(change=change):
+                response = deepcopy(preview)
+                change(response)
+                with self.assertRaisesRegex(ConfigError, "Missing exact root witness"):
+                    self.provider_for_preview(response).dossier("sample", preview_only=True)
+
     def test_null_metadata_dossier_rejects_identity_and_positive_conflicts(self):
         from copy import deepcopy
         preview = self.null_metadata_preview()
