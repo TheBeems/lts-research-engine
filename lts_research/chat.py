@@ -86,11 +86,11 @@ def validate(item):
         check(len(value) <= 200 and value.isprintable(), "Use short printable fields.")
     check(item["route"] in DESK and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", item["target"]),
           "Use a desk route and bare problem ID.")
+    desk_observer.validate_assignment(item)
     check(item["lemma"] is None or type(item["lemma"]) is bool, "Invalid lemma signal.")
     check(type(item["seconds"]) is int and 0 <= item["seconds"] <= 31536000, "Invalid duration.")
     tokens = item["tokens"]
     check(tokens is None or type(tokens) is int and tokens >= 0, "Unknown usage must be null.")
-    desk_observer.validate_assignment(item)
     if item["stage"] == "skip":
         check(set(item)-{"observation"} == set(COLUMNS) and "reviewedSha256" not in item.get("observation", {}),
               "A skip only needs a reason.")

@@ -28,7 +28,8 @@ class SkillEvidence(TestCase):
             return dict(item, observation=dict(roles={role: dict(effect=effect, routeExit=event)}))
         event = dict(kind="route", seconds=2)
         for item in (attempt(event, role="strategist"), attempt(event, effect="continue"),
-                     attempt(event, item=SKIP), attempt(dict(event, kind="none")),
+                     attempt(event, item=SKIP), attempt(event, item=dict(TRY, seconds=None)),
+                     attempt(dict(event, kind="none")),
                      attempt(dict(event, kind="timeout")), attempt(dict(event, text="notes")),
                      *(attempt(dict(event, seconds=t)) for t in (-1, True, 6, 1.5))):
             with self.subTest(item=item), self.assertRaises(ConfigError):

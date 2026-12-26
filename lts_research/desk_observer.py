@@ -45,8 +45,10 @@ def validate_assignment(item):
     validate(obs)
     event = obs.get("roles", {}).get("lead", {}).get("routeExit")
     if event is not None:
-        check(item["stage"] != "skip" and ("seconds" not in event or event["seconds"] <= item["seconds"]),
-              "Route exit must be within a substantive attempt.")
+        check(item["stage"] != "skip", "A skip cannot record a mathematical route exit.")
+        if "seconds" in event:
+            check(type(item["seconds"]) is int and event["seconds"] <= item["seconds"],
+                  "Route exit exceeds the assignment duration.")
     if "overlap" not in obs:
         return
     hit = obs["overlap"]
