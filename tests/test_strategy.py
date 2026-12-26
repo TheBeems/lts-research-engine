@@ -28,3 +28,29 @@ class Registry(TestCase):
         self.assertFalse(choices("symmetry", failed=["lts-symmetry-analysis"]))
         self.assertEqual(len(choices("pattern", "quotient", "recurrence", "invariant")), 3)
         self.assertFalse(choices("coverage", "method-choice", "delivery"))
+
+
+class StrategyProject(TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from lts_research import onboarding, native
+        self.root = Path(self.enterContext(TemporaryDirectory())).resolve() / "project"
+        onboarding.install(self.root, {})
+        self.team = native.research_team()
+
+    def test_reserve_is_opt_in_and_leaves_cap_unchanged(self):
+        from lts_research import strategy_policy as policy, agent_models
+        roster = lambda: agent_models.command(self.root, self.team, [])["agents"]
+        self.assertNotIn("strategist", roster())
+        policy.configure(self.root, dict(mode="adaptive", effort="light"))
+        entry = roster()["strategist"]
+        self.assertEqual(entry["roleFile"], policy.GUIDE)
+        self.assertEqual(entry["spawn"]["fork_turns"], "none")
+        self.assertEqual(entry["spawn"]["reasoning_effort"], "medium")
+        self.assertEqual(self.team["maxActiveAgents"], 5)
+        self.assertIsNone(policy.specialist(self.root, dict(self.team, maxActiveAgents=1)))
+        (self.root/policy.GUIDE).write_text("custom")
+        self.assertNotIn("strategist", roster())
+        with self.assertRaises(ConfigError):
+            policy.configure(self.root, dict(retries=99))
