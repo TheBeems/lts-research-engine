@@ -119,7 +119,8 @@ class Scoped(unittest.TestCase):
             self.assertEqual(problem_inventory.search(api, "example"), [1, 2])
 
     def test_untrusted_path_cannot_inject_qualifiers(self):
-        for path in ('proofs/x" is:open.lean', "../proofs/foo.lean", "proofs/../x.lean"):
+        for path in ('proofs/x" is:open.lean', "../proofs/foo.lean", "proofs/../x.lean",
+                     "reductions/example.R0.lean", "reductions/example.lean"):
             with self.assertRaises(ConfigError):
                 screen.problem_coverage(path)
 
@@ -133,8 +134,21 @@ class Scoped(unittest.TestCase):
 
     def test_different_base_invalidates_cached_files(self):
         self.pulls()
-        with patch(__name__ + ".MAIN", CLOSED):
-            self.pulls()
+        request = self.remote.request
+        reduction = "reductions/example.R1.H2.R2.lean"
+        self.remote.paths = [dict(filename=reduction, status="added")]
+        def older_base(*args):
+            result = request(*args)
+            if args[0] == "graphql":
+                result["data"]["repository"]["p0"]["baseRefOid"] = CLOSED
+            return result
+        with patch.object(self.remote, "request", older_base):
+            row, = self.api().pulls(MAIN, path=reduction)
+            self.assertEqual(row["filesBase"], CLOSED)
+            self.assertEqual(row["files"], self.remote.paths)
+            self.assertEqual(self.api().pulls(MAIN, path=reduction), [row])
+        self.assertIn('in:title,body,comments "example.R1.H2"',
+                      next(x[2:] for x in self.remote.requests if x.startswith("q=") and "example.R1.H2" in x))
         self.assertEqual(self.remote.requests.count("pulls/7/files?per_page=100&page=1"), 2)
 
     def test_capped_comparison_uses_both_trees(self):
