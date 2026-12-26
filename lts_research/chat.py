@@ -32,13 +32,17 @@ def commands(groups):
     actions.add_parser("overlap", help="compare exact paths in a public PR shortlist from stdin").add_argument("path")
     route = actions.add_parser("route", help="suggest a desk route for this round")
     route.add_argument("round")
-    route.add_argument("--allow", nargs="+", choices=DESK, default=tuple(desk_checks.DEFAULT_WEIGHTS),
+    mix = route.add_mutually_exclusive_group()
+    mix.add_argument("--adaptive", action="store_true", help="adjust the default mix for exact statement skips")
+    mix.add_argument("--allow", nargs="+", choices=DESK, default=tuple(desk_checks.DEFAULT_WEIGHTS),
                        help="replace the default mix with only the permitted routes")
     screen = actions.add_parser("screen", help="prepare a pinned ancestor query or check its response on stdin")
     screen.add_argument("round")
     screen.add_argument("route", choices=DESK)
     screen.add_argument("target")
     screen.add_argument("--revision", required=True)
+    screen.add_argument("--with-prs", action="store_true", help="also inspect indexed statement PRs")
+    screen.add_argument("--pr", type=int, action="append", default=[], help="include a known relevant PR")
     mode = screen.add_mutually_exclusive_group()
     mode.add_argument("--verify", action="store_true")
     mode.add_argument("--live", action="store_true", help="read exact public paths via GitHub with bounded refresh")
@@ -91,6 +95,9 @@ def validate(item):
     desk_observer.validate_overlap(item)
     check(item["lemma"] is None or type(item["lemma"]) is bool, "Invalid lemma signal.")
     check(type(item["seconds"]) is int and 0 <= item["seconds"] <= 31536000, "Invalid duration.")
+    obs = item.get("observation", {})
+    check(sum(obs.get(key, 0) for key in desk_observer.TIMINGS) <= item["seconds"],
+          "Screening and incident durations must fit inside the assignment.")
     tokens = item["tokens"]
     check(tokens is None or type(tokens) is int and tokens >= 0, "Unknown usage must be null.")
     if item["stage"] == "skip":
@@ -302,14 +309,24 @@ def execute(args):
         team = db.get("team", run["teamId"])["settings"]
     access = run["permissions"]
     if args.action == "route":
-        return desk_checks.recommend(desk_checks.history(root, access, args.round), args.allow)
+        adaptive = getattr(args, "adaptive", False)
+        if adaptive:
+            check(access["storage"] == "vault" and access["learning"] == "evolve",
+                  "Adaptive advice requires Evolve and the Vault.")
+        return desk_checks.recommend(desk_checks.history(root, access, args.round), args.allow, adaptive=adaptive)
     if args.action == "screen":
         from .dossier import find
         data = desk_checks.history(root, access, args.round, optional=True)
+        combined = getattr(args, "with_prs", False)
+        check(not getattr(args, "pr", []) or combined, "Use --pr with --with-prs.")
+        check(not combined or (args.live and args.route == "formalize"), "Use --with-prs on live formalizations.")
         if getattr(args, "live", False):
             from .public_github import PublicGitHub
-            result = desk_checks.live_screen(data, args.route, args.target, args.revision,
-                                             PublicGitHub.for_project(access, root))
+            client = PublicGitHub.for_project(access, root)
+            if combined:
+                result = desk_checks.statement_screen(data, args.target, args.revision, client, args.pr)
+            else:
+                result = desk_checks.live_screen(data, args.route, args.target, args.revision, client)
         else:
             raw = sys.stdin.buffer.read(65537) if args.verify else None
             result = desk_checks.screen(data, args.route, args.target, args.revision,

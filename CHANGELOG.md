@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add opt-in adaptive Evolve route advice, parallel statement and PR screening, separate incident timings and a standalone Linux receipt guard for the official client. See [Evolve intake](docs/evolve-intake.md).
+
 - Default to 30% step, 30% open and 40% formalize for authorized rounds without a specified route or assignment. `chat route ROUND` counts empty requests and respects explicit `--allow` restrictions.
 
 - Add the optional `lts-differential-reconstruction` skill for recovering hidden quantities and deriving identities or recurrences. Worked examples cover domain restrictions, indistinguishable states and false converses.

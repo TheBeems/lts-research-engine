@@ -98,9 +98,10 @@ def _rows(client, numbers):
     return rows
 
 
-def scoped_pairs(client, path):
+def scoped_pairs(client, path, *, additional=()):
     node = coverage(path)["node"]
-    numbers = search(client, node)
+    check(len(additional) <= DETAILS and all(positive(n) for n in additional), "Invalid extra PR numbers.")
+    numbers = sorted(set(search(client, node)).union(additional))
     if not numbers:
         return []
     rows = _rows(client, numbers)

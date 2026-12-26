@@ -58,6 +58,32 @@ class Scoped(unittest.TestCase):
     def pulls(self):
         return self.api().pulls(MAIN, path=PATH)
 
+    def test_parallel_statement_screen_preserves_scope_and_rechecks_known_batch(self):
+        from threading import Barrier
+        from lts_research import desk_checks
+        self.remote.ids = []
+        self.remote.paths = [dict(filename="statements/example.lean", status="added")]
+        barrier = Barrier(2, timeout=5)
+        def live(*args):
+            barrier.wait()
+            return dict(status="clear")
+        original = problem_inventory.search
+        def search(*args):
+            barrier.wait()
+            return original(*args)
+        with patch.object(desk_checks, "live_screen", live), patch.object(problem_inventory, "search", search):
+            def compare():
+                return desk_checks.statement_screen({}, "example", MAIN, self.api(), [7])["shortlist"]
+            first = compare()
+            self.assertFalse(first["exhaustive"])
+            self.assertEqual(first["matches"][0]["pr"], 7)
+            self.remote.state = "CLOSED"
+            self.assertEqual(compare()["matches"], [])
+            self.assertEqual(sum(s.startswith("pulls/") for s in self.remote.requests), 1)
+            self.remote.incomplete = True
+            with self.assertRaises(ConfigError):
+                compare()
+
     def test_batch_second_page_rename_and_cache_across_sessions(self):
         self.remote.paths = [dict(filename=str(i), status="added") for i in range(100)] + [
             dict(filename=PATH, status="renamed", previous_filename="proofs/old.lean")]

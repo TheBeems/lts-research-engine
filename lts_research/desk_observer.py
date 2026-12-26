@@ -59,8 +59,14 @@ def validate_overlap(item):
               and obs.get("cause") != "duplicate", "Only an exact match can explain a duplicate.")
 
 
+TIMINGS = ("screenSeconds", "incidentSeconds")
+
+
 def validate(obs):
-    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256", "overlap", "skillTest"))
+    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256", "overlap", "skillTest", *TIMINGS))
+    for key in TIMINGS:
+        if key in obs:
+            check(type(obs[key]) is int and obs[key] >= 0, "Invalid intake duration.")
     fields(obs["roles"], (), EFFECTS)
     if "reviewedSha256" in obs:
         check(obs["roles"].get("proof_reviewer", {}).get("effect") == "caught"
@@ -212,6 +218,12 @@ def totals(rows):
     return result
 
 
+def exact_skip(row):
+    obs = row.get("observation", {})
+    return (row["stage"] == "skip" and obs.get("cause") == "duplicate"
+            and obs.get("overlap", {}).get("kind") == "exact")
+
+
 def stats(pairs, waits=()):
     rows = [r for r, _ in pairs]
     reasons = defaultdict(set)
@@ -221,7 +233,10 @@ def stats(pairs, waits=()):
     skipped = [r for r in rows if r["stage"] == "skip"]
     duplicates = [r for r in skipped if cause(r) == "duplicate"]
     overlaps = Counter(r["observation"]["overlap"]["kind"] for r in rows if "overlap" in r.get("observation", {}))
-    avoided = [r for r in duplicates if r.get("observation", {}).get("overlap", {}).get("kind") == "exact"]
+    avoided = [r for r in duplicates if exact_skip(r)]
+    screens = [r["observation"]["screenSeconds"] for r in avoided if "screenSeconds" in r["observation"]]
+    incidents = [r["observation"]["incidentSeconds"] for r in rows if "incidentSeconds" in r.get("observation", {})]
+    merged = sum(v.get("verdict") == "merged" for r, v in pairs if r["stage"] == "submitted")
     cases = [r.get("report", r)["counterexample"] for r in rows if "counterexample" in r.get("report", r)]
     refuted = {step for case in cases for step in case["steps"]}
     confirmed = {step for case in cases if case["confirmation"] == "lts" for step in case["steps"]}
@@ -237,6 +252,10 @@ def stats(pairs, waits=()):
                 skippedMeasuredTokens=lost["tokens"], skippedUnknownUsage=lost["tokensUnknown"],
                 correctedReviews=sum("reviewedSha256" in r.get("observation", {}) for r in rows),
                 duplicates=len(duplicates), duplicateSeconds=sum(r["seconds"] for r in duplicates),
+                exactSkipRate=len(avoided)/len(rows) if rows else None,
+                timedExactSkips=len(screens), meanScreenSeconds=sum(screens)/len(screens) if screens else None,
+                timedIncidents=len(incidents), incidentSeconds=sum(incidents) if incidents else None,
+                mergedPerHour=3600*merged/seconds if seconds and submitted else None,
                 overlap=overlaps, avoidedDuplicates=len(avoided), counterexamples=len(cases),
                 refutedSteps=len(refuted), ltsConfirmedSteps=len(confirmed),
                 ltsConfirmedFindings=sum(c["confirmation"] == "lts" for c in cases),
