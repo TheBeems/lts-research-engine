@@ -12,10 +12,10 @@ If the host lacks delegation, report the limitation before taking multi-agent wo
 
 ## Required model handoff
 
-Before each launch or follow-up, run `lts-research chat models` in the trusted private project.
-Keep its numeric `since` for this dispatch. Report the lead's expected and observed settings. The
-current lead cannot change its own model. If role files differ from the selected team, report the
-conflict and reconcile the configuration before using that role. Never guess a replacement.
+Run `lts-research chat models` once per dispatch wave in the trusted private project.
+Keep its numeric `since` for all roles in that wave. Report the lead settings and roster
+on first use and changes only. A verified lead override is valid. Keep that model and effort.
+Skip roles listed in unavailable and continue with eligible roles. Never guess a replacement.
 
 For every new specialist or closeout observer, explicitly pass the entire corresponding
 `agents[role].spawn` object to the native spawn tool. Add only the message. This skill requires
@@ -29,8 +29,8 @@ substitute or downgrade. Continue independent authorized work while resolving th
 After the first turn starts and after each follow-up, use the exact child thread UUID returned by
 the host with `lts-research chat models --check ROLE THREAD SINCE`. Repeat --check for parallel
 workers. Report each observed model and effort in chat, alongside the requested pair on differences.
-A mismatch must be disclosed immediately. Stop sending that worker new work and request approval
-before accepting a different pair. For unverified results retry once after the turn finishes and
+A worker mismatch affects only this worker. Disclose it, pause this role and continue independent
+work. Preserve explicit user model requirements. For unverified results retry once after the turn and
 report any missing evidence explicitly. A launch request or agent self-report is insufficient.
 Never use unknown or mismatched results as evidence of the configured model's performance.
 Keep UUIDs local and transient. Never send them to another agent, a report or a service.

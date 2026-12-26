@@ -38,7 +38,9 @@ def commands(groups):
     screen.add_argument("route", choices=DESK)
     screen.add_argument("target")
     screen.add_argument("--revision", required=True)
-    screen.add_argument("--verify", action="store_true")
+    mode = screen.add_mutually_exclusive_group()
+    mode.add_argument("--verify", action="store_true")
+    mode.add_argument("--live", action="store_true", help="read exact public paths via GitHub with bounded refresh")
     actions.add_parser("skills", help="list local and bundled MCP skill choices without loading services")
     plan = actions.add_parser("plan")
     plan.add_argument("route", choices=DESK)
@@ -298,15 +300,23 @@ def execute(args):
         run = db.bind({})
         team = db.get("team", run["teamId"])["settings"]
     access = run["permissions"]
-    if args.action in ("screen", "route"):
-        data = desk_checks.history(root, access, args.round)
-        if args.action == "route":
-            return desk_checks.recommend(data, args.allow)
-        raw = sys.stdin.buffer.read(65537) if args.verify else None
+    if args.action == "route":
+        return desk_checks.recommend(desk_checks.history(root, access, args.round), args.allow)
+    if args.action == "screen":
         from .dossier import find
-        return dict(desk_checks.screen(data, args.route, args.target, args.revision,
-                                  b"" if raw and len(raw) > 65536 else raw),
-                    dossier=find(root, access, args.target))
+        data = desk_checks.history(root, access, args.round, optional=True)
+        if getattr(args, "live", False):
+            from .public_github import PublicGitHub
+            result = desk_checks.live_screen(data, args.route, args.target, args.revision,
+                                             PublicGitHub.for_project(access, root))
+        else:
+            raw = sys.stdin.buffer.read(65537) if args.verify else None
+            result = desk_checks.screen(data, args.route, args.target, args.revision,
+                                       b"" if raw and len(raw) > 65536 else raw)
+        try:
+            return dict(result, dossier=find(root, access, args.target))
+        except shared.SAFE:
+            return dict(result, dossier=None, warning="Private history unavailable. Check official receipts.")
     if args.action == "models":
         return agent_models.command(root, team, args.check)
     if args.action == "skills":
@@ -314,7 +324,11 @@ def execute(args):
     if args.action == "status":
         state = journey.route(root)
         registered = native.connected(root, native.files_for(team))
+        # A status read never grants permission for an individual public operation.
+        state.pop("publicAuthorized", None)
         return dict(state, workflow="codex-chat", mcpRegistered=registered, learning=access["learning"],
+                    assignment="official-next-first", mcpRole="advisory",
+                    deliveryChecks="per-candidate" if state["projectApproved"] else "private-only",
                     policy=onboarding.policy(root), team=team, access=access["providers"],
                     limit=run["team"]["effectiveLimit"], storage=access["storage"], network=access["network"],
                     statementApproval=preferences.statement_approval(root, run, journey.receipt(root)),
@@ -325,7 +339,7 @@ def execute(args):
         data = parse(project.local(root, f"vault/chat/{args.round}.json").read_bytes())
         report = desk_observer.breakdown(desk_observer.observed(data), data.get("empty", []))
         report["observerModel"] = data.get("observerModel")
-        return {k: report[k] for k in ("total", "route", "roles", "skills", "models", "observerModel", "mcp",
+        return {k: report[k] for k in ("total", "route", "roles", "skills", "models", "byLead", "observerModel", "mcp",
                                        "byRouteAndKind", "skillCombinations") if k in report}
     if args.action == "plan":
         try:

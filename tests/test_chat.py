@@ -269,6 +269,7 @@ class Chat(TestCase):
         access = dict(ACCESS, learning="evolve")
         skill = "lts-proof-progress"
         pair = dict(model="gpt-6.2-sol", reasoningEffort="high")
+        self.enterContext(patch("lts_research.agent_models.observed", return_value=pair))
         runtime = dict(expected=pair, actual=pair, status="matched")
         roles = dict(lead=dict(effect="continue", skill=skill, value="neutral", runtime=runtime),
                      proof_reviewer=dict(effect="clean", runtime=runtime))
@@ -385,7 +386,8 @@ class Chat(TestCase):
         root = self.root/"full"
         onboarding.install(root, {})
         config = root/native.CONFIG
-        full = native.server_config().replace('"--packs", "core"', '"--role", "full"')
+        direct = native.server_config().replace('"lts_research.desk_mcp"', '"lts_mcp.server"')
+        full = direct.replace('"--packs", "core"', '"--role", "full"')
         original = config.read_bytes()+full.encode()
         config.write_bytes(original+b"# local edit\n")
         self.assertIn(native.CONFIG, onboarding.migration_plan(root, {})[1])
@@ -406,7 +408,8 @@ class Chat(TestCase):
         with Store(project.settings(root)) as db:
             team = db.get("team", db.bind({})["teamId"])["settings"]
         config = root/native.CONFIG
-        old = native.files_for(team, previous=True)[native.CONFIG] + native.server_config().replace(
+        direct = native.server_config().replace('"lts_research.desk_mcp"', '"lts_mcp.server"')
+        old = native.files_for(team, previous=True)[native.CONFIG] + direct.replace(
             '"--packs", "core"]', '"--role", "solver"]\nenabled_tools = ["lts_find_problems"]')
         config.write_bytes((old+"# user edit\n").encode())
         self.assertIn(native.CONFIG, onboarding.migration_plan(root, {})[1])
@@ -422,6 +425,9 @@ class Chat(TestCase):
         for tool in ("lts_status", "lts_problem_state", "lts_prior_art_check", "lts_wiki_dossier"):
             self.assertIn(tool, skill)
         self.assertTrue(status["mcpRegistered"])
+        self.assertEqual(status["mcpRole"], "advisory")
+        self.assertEqual(status["deliveryChecks"], "private-only")
+        self.assertFalse(status["projectApproved"])
         self.assertEqual(status["workflow"], "codex-chat")
         self.assertEqual(len(status["team"]["specialists"]), 4)
         self.assertEqual(list(status["desk"].values()), [["tools/oma.sh", "next", *args] for args in

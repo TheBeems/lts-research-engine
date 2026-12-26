@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Let the official desk assign work before advisory MCP checks. Recheck only relevant paths when main moves. Keep available specialists working, tolerate TOML formatting changes and measure verified lead overrides separately in Evolve. Connected projects can migrate the stock MCP registration with a side-by-side upgrade.
+
 - Add the optional `lts-witness-preservation` skill to audit reductions for lost distinctions, test one-way implications and repair witness recovery. It is available in the offline catalogue and eligible for Evolve comparisons when nominated.
 
 - Accept a coherent declaration attributed to the exact problem in its immediate rooted reduction as the identity witness for an explicitly null Wiki metadata preview. Keep descendant-only evidence, malformed identities, affirmative conflicts and private desk-only restrictions unchanged.

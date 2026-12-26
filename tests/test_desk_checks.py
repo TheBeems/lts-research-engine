@@ -2,7 +2,7 @@
 from collections import Counter
 import re
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lts_research import chat, desk_checks as desk, desk_observer as observer
 from lts_research.config import ConfigError
@@ -11,6 +11,30 @@ from tests.test_chat import ACCESS, SKIP, TRY
 
 
 class DeskChecks(TestCase):
+    def test_live_refresh_rechecks_only_returned_target_and_ancestors(self):
+        target = "Example.R2.H1"
+        client = Mock()
+        def answer(rev, head, present=False):
+            query = desk.screen({}, "step", target, rev)["query"]
+            keys = re.findall(r"(p[0-9a-f]+):object", query)
+            repo = dict.fromkeys(keys)
+            repo.update(nameWithOwner=desk.UPSTREAM, ref=dict(target=dict(oid=head)))
+            if present:
+                repo[keys[-1]] = dict(__typename="Blob", oid="e"*40)
+            return dict(data=dict(repository=repo))
+        a, b, c, d = (x*40 for x in "abcd")
+        for hit in (False, True):
+            client.metadata.side_effect = [answer(a, b), answer(b, b, hit)]
+            result = desk.live_screen({}, "step", target, a, client)
+            self.assertEqual(result["status"], "duplicate" if hit else "clear")
+            self.assertEqual((result["reads"], result["revision"]), (2, b))
+            self.assertIn(b+":proofs/Example.lean", client.metadata.call_args.args[-1])
+        client.metadata.side_effect = [answer(a, b), answer(b, c), answer(c, d)]
+        pending = desk.live_screen({}, "step", target, a, client)
+        self.assertEqual((pending["status"], pending["refresh"]["revision"]), ("unknown", d))
+        client.metadata.side_effect = [dict(answer(a, b), errors=[{}])]
+        self.assertEqual(desk.live_screen({}, "step", target, a, client)["status"], "unknown")
+
     def test_new_work_fields_still_reject_sensitive_content(self):
         for label in ("RSA ", ""):
             work = dict(strategist="-----BEGIN " + label + "PRIVATE KEY-----")

@@ -72,6 +72,7 @@ class SkillEvidence(TestCase):
 
 class SkillTests(TestCase):
     def setUp(self):
+        self.enterContext(patch("lts_research.agent_models.observed", return_value=PAIR))
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()/"project"
         onboarding.install(self.root, {})
 

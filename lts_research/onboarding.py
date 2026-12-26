@@ -18,6 +18,11 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_DESK_FIRST = {
+    ".agents/skills/lts-research/SKILL.md": "5ebe2ebada83724cea97970a3f969dfb838df4224a34a9397d2daf554d129bd8",
+    ".agents/skills/lts-delegation/SKILL.md": "6355a30921f8357a934eb6284568cc60a6c78a5643fd31752110775bc610443b",
+    ".agents/skills/lts-install/SKILL.md": "97f221857f9b82ffa8a5c5c1a0eb5fc7851fa0f16e3a6481d915d151f8f58f66",
+}
 # Exact unedited stock submission skill shipped before delivery streamline #132.
 BEFORE_DELIVERY_STREAMLINE = {
     ".agents/skills/lts-submit/SKILL.md": "3e2feaa3e2372548a831d67baf6a42a566608da388c8a8913f0bb458bf26a6be",
@@ -299,9 +304,11 @@ def migration_plan(source, changes):
     previous = native.files_for(team["settings"], previous=True)[native.CONFIG].encode()
     before_config = config.read_bytes() if config.is_file() else None
     block = native.server_config(old)
-    full = block.replace('"--packs", "core"', '"--role", "full"')
+    direct = block.replace('"lts_research.desk_mcp"', '"lts_mcp.server"')
+    full = direct.replace('"--packs", "core"', '"--role", "full"')
     restricted = full.replace('"full"]', '"solver"]\nenabled_tools = ["lts_find_problems"]')
     connected = bool(old and before_config in (files[native.CONFIG] + block.encode(),
+                                               files[native.CONFIG] + direct.encode(),
                                                files[native.CONFIG] + full.encode(), previous + restricted.encode()))
     if connected:
         check(native.compatible(run["permissions"]), "Incompatible MCP grants.")
@@ -317,7 +324,8 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_DELIVERY_STREAMLINE, BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
+                BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE, BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
+                BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,

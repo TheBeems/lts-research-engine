@@ -9,6 +9,13 @@ Open the private project in a fresh trusted Codex chat. Say **Start LTS research
 Use `chat models` in the private project to preview explicit launch settings. The lead reports
 the [observed model and reasoning effort](docs/decisions/0026-agent-models.md) for each worker.
 Missing host evidence stays unverified. Use `chat summary ROUND` for comparisons after an observed round.
+The configured lead is a default. A verified session override such as medium gets its own
+`byLead` results and Evolve comparisons. An unavailable specialist affects only that role.
+
+For authorized automatic work the official desk assigns the ID first. MCP adds context and
+flags possible conflicts, including activity that may be your own. Check ownership with the
+official client. Missing optional evidence can be recovered from authorized official sources.
+See [desk allocation, fallback and migration](docs/decisions/0031-official-desk.md).
 
 ## New computer
 
