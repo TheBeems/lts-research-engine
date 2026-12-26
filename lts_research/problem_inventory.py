@@ -47,7 +47,13 @@ def prior_work(client, path, matches):
 
 
 def coverage(path):
-    match = re.fullmatch(r"(?:proofs|statements)/([A-Za-z0-9_][A-Za-z0-9_.-]{0,199})\.lean", path)
+    # A reduction is a contribution to the parent leaf, not a new proof target.
+    # Search that full leaf ID (including its existing suffixes); inspect the
+    # exact proposed reduction filename in all returned PRs, including batches.
+    pattern = (r"reductions/([A-Za-z0-9_][A-Za-z0-9_.-]{0,199})\.R[1-9][0-9]*\.lean"
+               if isinstance(path, str) and path.startswith("reductions/") else
+               r"(?:proofs|statements)/([A-Za-z0-9_][A-Za-z0-9_.-]{0,199})\.lean")
+    match = re.fullmatch(pattern, path) if isinstance(path, str) else None
     check(match and ".." not in path, "Invalid problem search path.")
     return dict(scope="problem-v1", node=match[1], states="all", batches="indexed-mentions",
                 completeSearch=True, exhaustive=False)

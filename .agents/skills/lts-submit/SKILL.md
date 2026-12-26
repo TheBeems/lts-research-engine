@@ -11,7 +11,24 @@ Research only forbids public writes. Saved Autonomous approval applies across ro
 
 For native desk work repeat the [full ancestor check](../lts-research/SKILL.md#ancestor-check)
 on fresh upstream main immediately before delivery. Stop on any hit, changed source or unknown result.
-Check the live lease, heartbeat and STOP signals, exact upstream path, desk, open, closed and merged submissions and historical batches. Compare real file paths and heads. Resolve incomplete evidence and uncertain prior dispatches before any retry.
+Check the live lease, heartbeat and STOP signals, current exact upstream target and prerequisites,
+desk and competing open PRs (including relevant batches). Search the full leaf ID and inspect
+every changed path in returned candidates, not the entire repository's PR history.
+Check prior exact-path closed/merged work for attribution and equivalence; unrelated historic
+or sibling work is not a blocker. A failed or incomplete search is not clearance. Recheck the
+exact file and ancestors if main advances; unrelated merges do not invalidate stable PR file
+lists. Resolve any uncertain prior dispatch before retrying.
+
+A proof delivery is not an engine release. Do not run the engine's full development test
+suite, require hosted engine CI, or wait for an unrelated engine PR to merge. After exact
+approval and the applicable official LTS checks, use the documented individual submission
+route promptly. Reuse an already checked exact proof without repeating unrelated research or
+metering. For a recovered proof the lead can run
+`delivery candidate UPSTREAM_PATH PROJECT_FILE REVIEW_JSON` to identify the
+single reviewed file and exact hash to approve/submit; this does not start
+a session, transmit the proof or authorize publication. Obey host/publication restrictions and obtain any required exact private-to-public
+approval before transferring that one file. Do not claim a private-only intake authorizes
+publication. Use the native official client or documented manual path only on an authorized host.
 Repeat the [exact file comparison](../lts-research/SKILL.md#compare-the-intended-file) for the
 final contribution. Include all returned batch files regardless of age or author volume.
 

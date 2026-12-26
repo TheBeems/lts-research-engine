@@ -278,8 +278,10 @@ class PublicGitHub:
             head, base = row["headRefOid"], row["baseRefOid"]
             if path is None and row["baseRefName"] == "main" and row["state"] == "OPEN":
                 check(base == revision, "Open PR base differs from pinned main.")
-            elif path and row["baseRefName"] == "main" and row["state"] == "OPEN" and base != revision:
-                validate(self, revision, base, root_of(path))
+            # The scoped list is bound to each observed base AND head and
+            # rechecked by scoped_pairs. A PR based on an older main can still
+            # add the exact competing file. Do not demand forward ancestry of
+            # the PR's base from the independently screened current main.
             self.cache[number, base, head, count] = files
             result.append(dict(number=number, base=row["baseRefName"], state=row["state"].lower(),
                                head=head, filesHead=head, baseSha=base, filesBase=base,

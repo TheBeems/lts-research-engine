@@ -610,9 +610,40 @@ class Guided(unittest.TestCase):
         inventory = data["inventories"][target] | dict(path=path)
         duplicate = dict(number=3,base="main",baseSha=SHA,filesBase=SHA,head="c"*40,filesHead="c"*40,
                          state="open",changed=1,files=[dict(filename=path,status="added")])
-        for bad in (None, inventory | dict(mainPresent=True), inventory | dict(total=1,pulls=[duplicate])):
-            with self.assertRaisesRegex(ConfigError, "exact reduction"):
+        from lts_research.problem_inventory import coverage
+        scoped = inventory | dict(coverage=coverage(path))
+        for bad in (None, scoped | dict(mainPresent=True), scoped | dict(total=1,pulls=[duplicate]),
+                    scoped | dict(coverage=coverage("reductions/beta.R1.lean"))):
+            with self.assertRaises(ConfigError):
                 handoff(self.root,spec,e | dict(reductionInventory=bad),self.fail)
+        # Complete indexed evidence may contain sibling/unrelated contributions
+        # on stable older PR bases. The exact proposed path is the collision.
+        sibling = duplicate | dict(baseSha="d"*40, filesBase="d"*40,
+                                   files=[dict(filename="reductions/alpha.R2.lean",status="added")])
+        scoped = scoped | dict(total=1,pulls=[sibling])
+        def get(repo,url):
+            if url.startswith("pulls?"):
+                return []
+            if url.startswith("compare/"):
+                return dict(merge_base_commit=dict(sha=SHA),files=[
+                    dict(filename=path,status="added",sha=blob(self.root,spec))])
+            if url == "git/ref/heads/main":
+                return dict(object=dict(sha=SHA))
+            return dict(ref="refs/heads/work/test",object=dict(sha=spec["head"]))
+        # Recovering a reviewed artifact need not start a fresh metered
+        # engine session just to identify the file for a manual submission.
+        from lts_research.delivery_cli import candidate
+        ticket = candidate(self.root,path,spec["file"],review)
+        self.assertEqual((ticket["path"],ticket["sha256"]), (path,spec["sha256"]))
+        self.assertFalse(ticket["publicAuthorized"] or ticket["submitted"])
+        with self.assertRaises(ConfigError):
+            candidate(self.root,path,spec["file"],review | dict(sha256="0"*64))
+        result = handoff(self.root,spec,e | dict(reductionInventory=scoped),get)
+        self.assertEqual(result["path"], path)
+        self.assertFalse(result["submitted"])
+        historical = duplicate | dict(state="closed")
+        with self.assertRaisesRegex(ConfigError, "historical"):
+            handoff(self.root,spec,e | dict(reductionInventory=scoped | dict(pulls=[historical])),self.fail)
 
     def test_agent_intake_preserves_real_coverage_and_pins(self):
         from lts_research.intake import stage
