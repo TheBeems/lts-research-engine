@@ -10,6 +10,10 @@ description: Stress-test a candidate theorem, proof, or computational certificat
 3. For a finite certificate, pick a bounded overlap case with an independently constructed reference (for example exhaustive enumeration against symmetry compression). Verify coverage, exact arithmetic, duplicate handling and boundary conventions as appropriate. Use a fixed time/memory budget; distinguish a timeout from a false result.
 4. Label each conclusion **independently recomputed**, **same artifact rerun**, **checked by inspection**, or **untested**. State exactly which cases each label covers. Never describe an internal review or rerun as an official independent review.
 
+Apply the [proof coverage audit](../lts-lean-review/references/coverage.md)
+to each load-bearing implication. Include its four judgments in the precise
+claim below. Preserve the first unsupported link even after successful reruns.
+
 ## Required review output
 
 1. **Precise claim.** State the claim with its scope and exact artifact or version. What does the evidence establish at that scope?

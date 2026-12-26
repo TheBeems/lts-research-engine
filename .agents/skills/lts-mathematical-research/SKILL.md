@@ -44,6 +44,11 @@ Use the [worked case split](references/proof-review.md#check-a-case-split)
 to record and review the plan. Recheck the target after a branch change.
 Only verified branch arguments and their combination finish the proof.
 
+For repeated configurations or dynamics, consider [symmetry analysis](../lts-symmetry-analysis/SKILL.md).
+For a necessary condition that could exclude a family or invalidate a required
+premise, consider [structural obstruction](../lts-structural-obstruction/SKILL.md).
+Check the implication back to the target with the [proof coverage audit](../lts-lean-review/references/coverage.md).
+
 ## Record sources as you use them
 
 Record the author, stable identifier, version and exact theorem or page.

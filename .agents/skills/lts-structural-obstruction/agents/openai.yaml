@@ -1,0 +1,4 @@
+interface:
+  display_name: "Structural Obstruction"
+  short_description: "Derive necessary conditions and exclude only the proved scope"
+  default_prompt: "Use $lts-structural-obstruction to derive a necessary condition, test for a contradiction and identify exactly which cases remain open."

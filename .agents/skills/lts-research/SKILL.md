@@ -57,6 +57,8 @@ returned ID before proof work. Never search for an ID to satisfy an MCP prefligh
    Omit --skill if none. Add `--fit NAME ...` only for optional lead methods judged suitable
    for this problem, feasible within budget and safe to omit. For example, a finite search
    can justify lts-certificate-design, a conjectured pattern can justify lts-pattern-to-proof.
+   For repeated configurations or dynamics consider lts-symmetry-analysis. For an
+   impossibility test via a necessary condition consider lts-structural-obstruction.
    Nomination alone never requests a tool or authorizes a new assignment.
    If skillTest is returned, copy it unchanged into observation. Keep the primary method alone
    for control, add exactly the returned extra for candidate. Always preserve required checks.
@@ -185,7 +187,9 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
 
 - Follow [delegation](../lts-delegation/SKILL.md). Start native specialists visibly, state the role and
   question, report the returned evidence and explain the next decision. Follow the project team
-  selection and concurrency rules. Keep review independent.
+  selection and concurrency rules. Keep review independent. Require the
+  [proof coverage audit](../lts-lean-review/references/coverage.md) in every candidate review,
+  including both Evolve arms. Record the four judgments and first gap in work.review.
 - For independent sublemmas with local coordination permitted, the lead checks lts_team_status on the
   exact ID, reuses a compatible plan or calls lts_team_create_plan with fixed lemma headers. Skip
   planning on simple problems. Use lts_team_claim_lemma with a distinct round/role alias and carry
@@ -267,6 +271,13 @@ assignment seconds once including selection, never sum parallel durations. Use u
 effects. The effects below describe specific observed events.
 
 - lead continues, changes approach or stops (continue, pivot, stop)
+  When tracking a substantive attempt in either arm, put the first supported mathematical
+  exit in observation.roles.lead.routeExit, e.g. `{"kind":"route","seconds":35}`.
+  Use route, family or target for a blocked argument, excluded family or refuted assignment.
+  Give the evidence and surviving claim in the report. Use pivot or stop for such exits.
+  Measure elapsed seconds from assignment start through the decision, within total time.
+  Omit seconds when unknown. Use `{"kind":"none"}` if tracked with no exit. Omit routeExit
+  if untracked. Exclude timeouts and service failures. This never confers a review or verdict.
 - wiki_scout finds relevant, duplicate, irrelevant, unindexed or outage
 - reducer gives useful, redundant or gap
 - lean_formalizer gets first-pass, rework or failed only with actual compiler evidence

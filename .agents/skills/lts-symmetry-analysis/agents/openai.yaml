@@ -1,0 +1,4 @@
+interface:
+  display_name: "Symmetry Analysis"
+  short_description: "Reduce by symmetry, recover distinctions or find an invariant"
+  default_prompt: "Use $lts-symmetry-analysis to test a transformation, prove what survives and give the exact step back to the original claim."

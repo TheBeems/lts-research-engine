@@ -17,7 +17,8 @@ NAMES = (*skill_files.NAMES, *MCP)
 OPTIONAL = ("lts-arithmetic-tensor", "lts-certificate-design", "lts-earlier-together-inside",
             "lts-mathematical-research", "lts-pattern-to-proof", "lts-lemma-transfer",
             "lts-proof-architecture", "lts-countercheck", "lts-research-triage", "lts-dead-end-handoff",
-            "lts-witness-preservation", "lts-differential-reconstruction")
+            "lts-witness-preservation", "lts-differential-reconstruction",
+            "lts-symmetry-analysis", "lts-structural-obstruction")
 ARMS = ("control", "candidate", "candidate", "control") * 2
 
 
@@ -86,6 +87,26 @@ def propose(root, scope, problem, primary, fit):
                 else dict(kind="optional-skill", role="lead", skill=extra))
 
 
+def route_exits(events):
+    """First reported mathematical exit per attempt. Its clock overlaps the attempt."""
+    kinds, timed, seconds = Counter(), Counter(), Counter()
+    for event in events:
+        if event is None:
+            kinds["unknown"] += 1
+            continue
+        kind = event["kind"]
+        kinds[kind] += 1
+        if "seconds" in event:
+            timed[kind] += 1
+            seconds[kind] += event["seconds"]
+    return dict(counts=kinds, timed=timed,
+                meanSeconds={k: seconds[k] / count for k, count in timed.items()})
+
+
+def trial_metrics(rows):
+    return dict(evolution.metrics(rows), routeExits=route_exits(r.get("routeExit") for r in rows))
+
+
 def comparisons(rows):
     """Only matched, unique local roots enter a trial. Archived summaries remain descriptive."""
     groups = defaultdict(list)
@@ -95,8 +116,8 @@ def comparisons(rows):
     result = []
     for version, rows in sorted(groups.items()):
         first = rows[0]
-        control, candidate = [evolution.metrics([r for r in rows if r["skillTest"]["arm"] == arm])
-                              for arm in ("control", "candidate")]
+        control, candidate = [trial_metrics([r for r in rows if r["skillTest"]["arm"] == arm])
+                             for arm in ("control", "candidate")]
         complete = control["attempts"] == candidate["attempts"] == 4
         delta = {}
         if complete:
@@ -137,7 +158,9 @@ def combinations(pairs, outcome):
         final = set(counts) <= {"accepted", "merged", "rejected"}
         values = {role: {name: Counter(uses(r["observation"]["roles"][role])[name] for r in rows)
                          for name in names} for role, names in methods}
+        exits = route_exits(r["observation"]["roles"].get("lead", {}).get("routeExit") for r in rows)
         result.append(dict(level=level, route=route, kind=kind, matched=matched, skills=dict(methods),
+                           routeExits=exits,
                            leadModel=model or None, leadEffort=effort or None, values=values,
                            attempts=len(rows), stages=Counter(r["stage"] for r in rows),
                            submitted=len(delivered), verdicts=counts, lean=Counter(v["lean"] for v in delivered),

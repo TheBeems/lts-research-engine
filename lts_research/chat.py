@@ -85,14 +85,12 @@ def validate_wait(wait):
 
 def validate(item):
     fields(item, COLUMNS, ("report", "revision", "receipt", "observation"))
-    if "observation" in item:
-        desk_observer.validate(item["observation"])
     for key in ("route", "kind", "target", "source", "topic", "stage", "reason"):
         value = research_notes.safe(item[key])
         check(len(value) <= 200 and value.isprintable(), "Use short printable fields.")
     check(item["route"] in DESK and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", item["target"]),
           "Use a desk route and bare problem ID.")
-    desk_observer.validate_overlap(item)
+    desk_observer.validate_assignment(item)
     check(item["lemma"] is None or type(item["lemma"]) is bool, "Invalid lemma signal.")
     check(type(item["seconds"]) is int and 0 <= item["seconds"] <= 31536000, "Invalid duration.")
     obs = item.get("observation", {})

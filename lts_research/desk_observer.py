@@ -38,8 +38,17 @@ def is_statement(item):
             or item.get("observation", {}).get("contribution") == "statement")
 
 
-def validate_overlap(item):
-    obs = item.get("observation", {})
+def validate_assignment(item):
+    if "observation" not in item:
+        return
+    obs = item["observation"]
+    validate(obs)
+    event = obs.get("roles", {}).get("lead", {}).get("routeExit")
+    if event is not None:
+        check(item["stage"] != "skip", "A skip cannot record a mathematical route exit.")
+        if "seconds" in event:
+            check(type(item["seconds"]) is int and event["seconds"] <= item["seconds"],
+                  "Route exit exceeds the assignment duration.")
     if "overlap" not in obs:
         return
     hit = obs["overlap"]
@@ -83,7 +92,18 @@ def validate(obs):
         check(re.fullmatch("[0-9a-f]{64}", obs["trial"]["version"]) and
               obs["trial"]["arm"] in ("control", "candidate", "active"), "Invalid trial.")
     for role, turn in obs["roles"].items():
-        fields(turn, ("effect",), ("seconds", "tokens", "skill", "value", "runtime", "skills"))
+        fields(turn, ("effect",), ("seconds", "tokens", "skill", "value", "runtime", "skills", "routeExit"))
+        if "routeExit" in turn:
+            event = turn["routeExit"]
+            fields(event, ("kind",), ("seconds",))
+            check(role == "lead" and event["kind"] in ("none", "route", "family", "target"),
+                  "Only the lead can report a mathematical route exit.")
+            if event["kind"] == "none":
+                check("seconds" not in event, "No decision to time.")
+            else:
+                check(turn["effect"] in ("pivot", "stop"), "An exit needs a pivot or stop.")
+                if "seconds" in event:
+                    check(type(event["seconds"]) is int and event["seconds"] >= 0, "Invalid exit time.")
         if "runtime" in turn:
             agent_models.validate(turn["runtime"], lead=role == "lead")
         check(turn["effect"] in (*EFFECTS[role], "unknown"), "Unknown role outcome.")
@@ -178,6 +198,8 @@ def record(root, access, key, number, item):
                lesson="reviewed" if reviewed else "incomplete", turns=[], skills=skills, signals=signals,
                missing=missing, usable=usable, diagnosticVersion=2, version=trial.get("version"), arm=trial.get("arm"))
     row["skillUses"] = uses
+    if "routeExit" in roles.get("lead", {}):
+        row["routeExit"] = roles["lead"]["routeExit"]
     if test:
         # Keep both arms out of instruction proposal and activation evidence.
         row.update(skillTest=test, version=test["version"], arm=test["arm"])

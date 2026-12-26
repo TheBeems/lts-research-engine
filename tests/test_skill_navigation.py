@@ -8,6 +8,21 @@ from lts_research import onboarding, skill_files
 
 
 class SkillNavigation(unittest.TestCase):
+    def test_structural_upgrades_preserve_local_edits(self):
+        for name in ("lts-symmetry-analysis", "lts-structural-obstruction"):
+            with self.subTest(name=name):
+                self.check_skill_upgrade(name, "methods.md")
+
+    def test_reviewer_gets_shared_coverage_guide_after_upgrade(self):
+        name = ".agents/skills/lts-lean-review/references/coverage.md"
+        with TemporaryDirectory() as tmp:
+            source, dest = Path(tmp).resolve() / "old", Path(tmp).resolve() / "new"
+            onboarding.install(source, {})
+            (source / name).unlink()
+            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertEqual((dest / name).read_bytes(), skill_files.installed()[name])
+            self.assertFalse((source / name).exists())
+
     def test_witness_upgrade_adds_all_resources_and_respects_custom_files(self):
         self.check_skill_upgrade("lts-witness-preservation")
 
