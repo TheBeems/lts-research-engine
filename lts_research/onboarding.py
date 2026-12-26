@@ -18,6 +18,18 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_DEFAULT_MIX = {
+    ".agents/skills/lts-research/SKILL.md": "f20eeddf69a31b7cb9e6ee02fc3842a0b25980f70ba82ac4b35feefc38893f36",
+}
+BEFORE_DESK_FIRST = {
+    ".agents/skills/lts-research/SKILL.md": "5ebe2ebada83724cea97970a3f969dfb838df4224a34a9397d2daf554d129bd8",
+    ".agents/skills/lts-delegation/SKILL.md": "6355a30921f8357a934eb6284568cc60a6c78a5643fd31752110775bc610443b",
+    ".agents/skills/lts-install/SKILL.md": "97f221857f9b82ffa8a5c5c1a0eb5fc7851fa0f16e3a6481d915d151f8f58f66",
+}
+# Exact unedited stock submission skill shipped before delivery streamline #132.
+BEFORE_DELIVERY_STREAMLINE = {
+    ".agents/skills/lts-submit/SKILL.md": "3e2feaa3e2372548a831d67baf6a42a566608da388c8a8913f0bb458bf26a6be",
+}
 BEFORE_LOCAL_LEAN = {'AGENTS.md': '0f3bedc408cbb659f57b4390e7af6d3b27ac5904d8ea095ca64ff75e2db983c2', '.agents/skills/lts-research/SKILL.md': '9f2f78982af86b18909f19ac93821ea804ece64b97c5f74d2e0baa70befc88e0', '.agents/skills/lts-submit/SKILL.md': '4059618d861c45522c8ca20bc0c2015e680299bc9ff5f0aaf7e978979cc36445', '.agents/skills/lts-pattern-to-proof/SKILL.md': '20f4fe407809d0b35cea980f1a50109b18ea65fa0353f4ddb20825ada6ec66d2', '.agents/skills/lts-lean-formalization/SKILL.md': '264fb7a0f375d42ffe444d11ec79d71691284f53c8b387066d854de40edf5d35', '.agents/skills/lts-lean-draft/SKILL.md': 'fa9ef1606761d566507228001d1d70c85fccc42a6349ba8ca6350d32be79d90b', '.agents/skills/lts-lemma-transfer/SKILL.md': '59aec91197753d1291d0b788b4632cf65f9eb350c389c650dae71a5b6c97241b', '.agents/skills/lts-install/SKILL.md': 'c1677ee03b51692b4096fdd42fdadaaf35d04c035ee4ceb6dcdf42464e41ee9f'}
 BEFORE_LTS_CONTRACT_CLEANUP = {
     ".agents/skills/lts-lean-formalization/SKILL.md": "4056f8ae258631adf522388cffce6ed714592f503646e323c206a1196223b6bc",
@@ -295,9 +307,11 @@ def migration_plan(source, changes):
     previous = native.files_for(team["settings"], previous=True)[native.CONFIG].encode()
     before_config = config.read_bytes() if config.is_file() else None
     block = native.server_config(old)
-    full = block.replace('"--packs", "core"', '"--role", "full"')
+    direct = block.replace('"lts_research.desk_mcp"', '"lts_mcp.server"')
+    full = direct.replace('"--packs", "core"', '"--role", "full"')
     restricted = full.replace('"full"]', '"solver"]\nenabled_tools = ["lts_find_problems"]')
     connected = bool(old and before_config in (files[native.CONFIG] + block.encode(),
+                                               files[native.CONFIG] + direct.encode(),
                                                files[native.CONFIG] + full.encode(), previous + restricted.encode()))
     if connected:
         check(native.compatible(run["permissions"]), "Incompatible MCP grants.")
@@ -313,7 +327,9 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
+                BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
+                BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
+                BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,

@@ -18,6 +18,10 @@ from .verification import UPSTREAM, backoff, positive
 
 def commands(groups):
     actions = groups.add_parser("delivery").add_subparsers(dest="action", required=True)
+    candidate = actions.add_parser("candidate", help="describe one independently reviewed file for the official manual route")
+    candidate.add_argument("path", help="exact upstream contribution path")
+    candidate.add_argument("file", help="project-local Lean file")
+    candidate.add_argument("review", type=Path, help="independent exact-file review JSON")
     prep = actions.add_parser("prepare", help="verify an individual PR handoff without publishing")
     prep.add_argument("spec", type=Path)
     prep.add_argument("evidence", type=Path)
@@ -53,6 +57,25 @@ def blob(root, spec):
     check(require_path(raw, spec["path"], spec["owner"]) == spec["sha256"], "Draft changed.")
     # Git blob identity for comparison with the PR files endpoint.
     return sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw, usedforsecurity=False).hexdigest()
+
+
+def candidate(root, path, file, review):
+    """Local disclosure manifest, not a lease, observed identity or publication grant."""
+    from .archive_cli import review as review_exact
+    from .archive_remote import LEAN
+    check(isinstance(path, str) and LEAN.fullmatch(path) and ".." not in path,
+          "Expected one exact upstream Lean path.")
+    selected = local(root, file)
+    check(selected.is_file() and selected.suffix == ".lean" and
+          0 < selected.stat().st_size <= 524288, "Missing or invalid reviewed file.")
+    raw = selected.read_bytes()
+    review_exact(review, path, raw)
+    require_path(raw, path)
+    return dict(status="reviewed-candidate", repository=UPSTREAM, base="main", path=path,
+                sha256=review["sha256"], reviewedRevision=review["revision"],
+                publicAuthorized=False, submitted=False,
+                nextAction="Use the current official individual route after exact disclosure approval where required, "
+                           "fresh source/duplicate checks, real attribution and lease/reporting.")
 
 
 def inspect(spec, expected, prior, get):
@@ -204,7 +227,12 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
         inventory = evidence.get("reductionInventory")
         check(inventory and evaluate(graph, decision["target"], pin, inventory,
                                     strategy=run["searchStrategy"], reduction_path=path)["eligible"],
-              "Supply a complete, clear inventory for this exact reduction file.")
+              "Supply a complete, clear scoped inventory for this exact reduction file.")
+        # Historical exact-path work still requires attribution/review. A
+        # narrower indexed search is not permission to overwrite a prior PR.
+        if not verify_main:
+            from .problem_inventory import history_matches
+            check(not history_matches(inventory), "Review historical contributions to this exact reduction.")
     state = journal(root, "track", spec)
     check(state["stage"] != "closed" and not state["pr"] and state["nextRead"] <= now,
           "Reconcile the existing delivery before proceeding.")
@@ -229,6 +257,8 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
 
 def execute(args):
     check(args.project, "Select a private project.")
+    if args.action == "candidate":
+        return candidate(args.project, args.path, args.file, parse(args.review.read_bytes()))
     def permissions():
         with Store(args.config_dir) as db:
             access = db.bind({})["permissions"]

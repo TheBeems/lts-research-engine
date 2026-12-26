@@ -56,21 +56,45 @@ def server_config(interpreter=None):
     return template.replace('command = "python"', "command = " + json.dumps(interpreter or sys.executable, ensure_ascii=False))
 
 
+def equivalent(path, expected):
+    """Runtime comparison only. Upgrades still protect every local edit."""
+    if not path.is_file():
+        return False
+    raw = path.read_bytes()
+    if raw == expected.encode():
+        return True
+    if path.suffix != ".toml":
+        return raw.replace(b"\r\n", b"\n") == expected.encode()
+    try:
+        # JSON distinguishes the TOML values true, 1 and 1.0. Keep the disconnect guard.
+        actual = raw.decode()
+        return (actual.count(MARKER) == expected.count(MARKER)
+                and json.dumps(tomllib.loads(actual), sort_keys=True)
+                == json.dumps(tomllib.loads(expected), sort_keys=True))
+    except (ValueError, TypeError):
+        return False
+
+
 def connected(root, files):
-    path = local(root, CONFIG)
-    return path.is_file() and path.read_bytes() == (files[CONFIG] + server_config()).encode()
+    return equivalent(local(root, CONFIG), files[CONFIG] + server_config())
 
 
-def inspect(root, files):
+def inspect(root, files, *, isolate_roles=False):
     if connected(root, files):
         files = {**files, CONFIG: files[CONFIG] + server_config()}
+    unavailable = []
     for name, value in files.items():
         path = local(root, name)
-        check(path.is_file() and path.read_bytes() == value.encode(), "Missing or changed Codex setup.")
+        if not equivalent(path, value):
+            if isolate_roles and name.startswith(".codex/agents/"):
+                unavailable.append(path.stem.removeprefix("lts_"))
+            else:
+                check(False, "Missing or changed Codex setup.")
     folder = local(root, ".codex/agents")
     found = {p.name for p in folder.glob("*.toml")}
-    check(found == {Path(k).name for k in files if k.startswith(".codex/agents/")},
-          "Unrecognized project agents.")
+    expected = {Path(k).name for k in files if k.startswith(".codex/agents/")}
+    check(found <= expected, "Unrecognized project agents.")
+    return unavailable
 
 
 def install(root, team, *, preview=False, check_host=False):
@@ -111,6 +135,8 @@ def register(root, db, enable, preview):
     path = local(root, CONFIG)
     block = server_config().encode()
     original = path.read_bytes()
+    if block not in original and block.replace(b"\n", b"\r\n") in original:
+        block = block.replace(b"\n", b"\r\n")
     was_enabled = block in original
     if not enable and was_enabled:
         check(original.count(block) == 1, "Ambiguous managed registration.")
@@ -123,6 +149,9 @@ def register(root, db, enable, preview):
         run = db.bound({})
         files = files_for(db.get("team", run["teamId"])["settings"])
         inspect(root, files)
+        if MARKER.encode() in original and not was_enabled:
+            check(enable, "Reconcile the edited managed MCP block before disconnecting.")
+            was_enabled = True
         if enable:
             check(compatible(run["permissions"]), "Profile must allow both external MCP tool lists.")
         updated = original if was_enabled or not enable else original + block

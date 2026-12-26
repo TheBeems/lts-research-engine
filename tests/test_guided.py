@@ -364,7 +364,7 @@ class Guided(unittest.TestCase):
             self.assertFalse(self.cli(*args, "--preview")["conflicts"])
         servers = tomllib.loads(path.read_text("utf8"))["mcp_servers"]
         self.assertEqual(servers["lts-mcp"], dict(command=sys.executable,
-                                                 args=["-I","-B","-m","lts_mcp.server","--packs","core"]))
+                                                 args=["-I","-B","-m","lts_research.desk_mcp","--packs","core"]))
         self.assertEqual(servers["wiki-mcp"]["url"], "https://wiki.lefttosolve.com/mcp")
         from lts_research.discovery import TOOLS
         self.assertEqual(set(servers["wiki-mcp"]["enabled_tools"]), {"index_info", *TOOLS.values()})
@@ -436,7 +436,10 @@ class Guided(unittest.TestCase):
         with patch("sys.executable", "old-python"):
             setup.interpreter(self.root)
             self.cli("--project", self.root, "setup", "codex", "--connect-mcp")
+        config = self.root/".codex/config.toml"
+        config.write_bytes(config.read_bytes().replace(b"lts_research.desk_mcp", b"lts_mcp.server"))
         plan = setup.upgrade(self.root, self.other, {}, True)["preview"]
+        self.assertIn(b"lts_research.desk_mcp", (self.other/".codex/config.toml").read_bytes())
         self.assertEqual(plan["before"]["interpreter"], "old-python")
         self.assertTrue(plan["generated"][".codex/config.toml"]["changed"])
         self.assertEqual(plan["after"]["interpreter"], sys.executable)
@@ -610,9 +613,40 @@ class Guided(unittest.TestCase):
         inventory = data["inventories"][target] | dict(path=path)
         duplicate = dict(number=3,base="main",baseSha=SHA,filesBase=SHA,head="c"*40,filesHead="c"*40,
                          state="open",changed=1,files=[dict(filename=path,status="added")])
-        for bad in (None, inventory | dict(mainPresent=True), inventory | dict(total=1,pulls=[duplicate])):
-            with self.assertRaisesRegex(ConfigError, "exact reduction"):
+        from lts_research.problem_inventory import coverage
+        scoped = inventory | dict(coverage=coverage(path))
+        for bad in (None, scoped | dict(mainPresent=True), scoped | dict(total=1,pulls=[duplicate]),
+                    scoped | dict(coverage=coverage("reductions/beta.R1.lean"))):
+            with self.assertRaises(ConfigError):
                 handoff(self.root,spec,e | dict(reductionInventory=bad),self.fail)
+        # Complete indexed evidence may contain sibling/unrelated contributions
+        # on stable older PR bases. The exact proposed path is the collision.
+        sibling = duplicate | dict(baseSha="d"*40, filesBase="d"*40,
+                                   files=[dict(filename="reductions/alpha.R2.lean",status="added")])
+        scoped = scoped | dict(total=1,pulls=[sibling])
+        def get(repo,url):
+            if url.startswith("pulls?"):
+                return []
+            if url.startswith("compare/"):
+                return dict(merge_base_commit=dict(sha=SHA),files=[
+                    dict(filename=path,status="added",sha=blob(self.root,spec))])
+            if url == "git/ref/heads/main":
+                return dict(object=dict(sha=SHA))
+            return dict(ref="refs/heads/work/test",object=dict(sha=spec["head"]))
+        # Recovering a reviewed artifact need not start a fresh metered
+        # engine session just to identify the file for a manual submission.
+        from lts_research.delivery_cli import candidate
+        ticket = candidate(self.root,path,spec["file"],review)
+        self.assertEqual((ticket["path"],ticket["sha256"]), (path,spec["sha256"]))
+        self.assertFalse(ticket["publicAuthorized"] or ticket["submitted"])
+        with self.assertRaises(ConfigError):
+            candidate(self.root,path,spec["file"],review | dict(sha256="0"*64))
+        result = handoff(self.root,spec,e | dict(reductionInventory=scoped),get)
+        self.assertEqual(result["path"], path)
+        self.assertFalse(result["submitted"])
+        historical = duplicate | dict(state="closed")
+        with self.assertRaisesRegex(ConfigError, "historical"):
+            handoff(self.root,spec,e | dict(reductionInventory=scoped | dict(pulls=[historical])),self.fail)
 
     def test_agent_intake_preserves_real_coverage_and_pins(self):
         from lts_research.intake import stage

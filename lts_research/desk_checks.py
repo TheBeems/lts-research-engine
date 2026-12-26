@@ -1,22 +1,29 @@
-"""Offline desk advice. No network, lease, ranking or authority to submit."""
+"""Desk advice and bounded ancestor checks. No lease, ranking or authority to submit."""
 from collections import Counter
 import re
 
 from . import desk_observer, project
 from .config import check, parse
-from .ledger import digest
+from .ledger import canonical, digest
 from .verification import UPSTREAM
 
-WEIGHTS = dict(open=5, step=3, formalize=1, other=1)
+DEFAULT_WEIGHTS = dict(step=3, open=3, formalize=4)
+# Only explicit mixes can include next or warmup routes. They share one weight.
+WEIGHTS = dict(DEFAULT_WEIGHTS, other=1)
 STEP = re.compile(r"\.R[1-9][0-9]*\.H[1-9][0-9]*$")
 
 
-def history(root, access, key):
+def history(root, access, key, *, optional=False):
     check(re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", key), "Use YYYYMMDD-suffix.")
     if access["storage"] != "vault":
         return {}
-    path = project.local(root, f"vault/chat/{key}.json")
-    return parse(path.read_bytes()) if path.exists() else {}
+    try:
+        path = project.local(root, f"vault/chat/{key}.json")
+        return parse(path.read_bytes()) if path.exists() else {}
+    except (OSError, ValueError):
+        if not optional:
+            raise
+        return None
 
 
 def recommend(data, allowed):
@@ -67,10 +74,15 @@ def screen(data, route, target, revision, response=None):
     check(re.fullmatch("[0-9a-f]{40}", revision), "Pin main.")
     statement = route == "formalize"
     files = paths(target, statement)
-    seen = [n for n, i in enumerate(data.get("items", []), 1)
-            if i["target"] == target and (i["route"] == "formalize") == statement
-            and (duplicate(i) or i["stage"] == "submitted")]
+    try:
+        seen = [n for n, i in enumerate(data.get("items", []), 1)
+                if i["target"] == target and (i["route"] == "formalize") == statement
+                and (duplicate(i) or i["stage"] == "submitted")]
+    except (KeyError, TypeError, AttributeError):
+        seen = None
     result = dict(revision=revision, paths=files, prior=seen, status="unknown")
+    if seen is None:
+        result["warning"] = "Prior assignment history unavailable. Check official receipts."
     objects = {"p"+digest((revision+":"+p).encode())[:24]: p for p in files}
     if response is None:
         owner, name = UPSTREAM.split("/")
@@ -82,8 +94,10 @@ def screen(data, route, target, revision, response=None):
     try:
         reply = parse(response)
         repo = reply["data"]["repository"]
-        if (reply.get("errors") or repo["nameWithOwner"] != UPSTREAM
-                or repo["ref"]["target"]["oid"] != revision):
+        if reply.get("errors") or repo["nameWithOwner"] != UPSTREAM:
+            return result
+        head = repo["ref"]["target"]["oid"]
+        if not re.fullmatch("[0-9a-f]{40}", head):
             return result
         hits = []
         for key, path in objects.items():
@@ -92,6 +106,21 @@ def screen(data, route, target, revision, response=None):
                 if blob["__typename"] != "Blob" or not re.fullmatch("[0-9a-f]{40}", blob["oid"]):
                     return result
                 hits.append(path)
+        if head != revision:
+            return dict(result, refresh=screen(data, route, target, head))
         return dict(result, status="duplicate" if hits else "clear", hits=hits)
     except (ValueError, KeyError, TypeError):
         return result
+
+
+def live_screen(data, route, target, revision, client):
+    """Repeat only the exact public path query when the returned head moved."""
+    plan = screen(data, route, target, revision)
+    for attempt in range(1, 4):
+        response = client.metadata("graphql", "-f", "query=" + plan["query"])
+        result = screen(data, route, target, plan["revision"], canonical(response))
+        result["reads"] = attempt
+        if "refresh" not in result:
+            break
+        plan = result["refresh"]
+    return result

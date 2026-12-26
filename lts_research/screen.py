@@ -101,7 +101,7 @@ def evaluate(graph, key, pin, evidence, *, strategy=None, reduction_path=None):
     coverage = evidence["coverage"]
     scoped = isinstance(coverage, dict) and "scope" in coverage
     if scoped:
-        check(reduction_path is None and coverage == problem_coverage(path)
+        check(coverage == problem_coverage(path)
               and coverage["completeSearch"] is True and coverage["exhaustive"] is False,
               "Wrong problem search coverage.")
     else:

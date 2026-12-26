@@ -61,7 +61,7 @@ lts-research --project . run preview
 lts-research --project . ready --text
 ```
 
-- Check for writable history, zero setup conflicts, 18 installed SKILL.md files and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Check the actual account's model and effort support. Report unavailable models without silently changing the team.
+- Check for writable history, zero setup conflicts, 20 installed SKILL.md files and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Check the actual account's model and effort support. Report unavailable models without silently changing the team.
 - Verify the local search and hosted Wiki separately using the installation skill's read-only checks. Registration alone does not establish a working connection. Restart the trusted host in the private folder if necessary.
 - For live research operations that require GitHub authentication, check `gh auth status --hostname github.com`. When needed, offer [browser sign-in](https://cli.github.com/manual/gh_auth_login) with `gh auth login --hostname github.com --web`. Keep this separate from source installation and Codex sign-in.
 - Leave the optional aggregate token ceiling unset unless requested. Report a blocked readiness result with its exact cause. `awaiting-host` means the local checks passed and live host checks are still required. Never invent host data or launch a paid or live trial.
@@ -72,7 +72,7 @@ lts-research --project . ready --text
 
 1. Confirm the trusted source revision and check for an existing project. Keep the environment and project in separate folders. Never run setup from a problem statement. Preview the paths first.
 2. Use the commands below for your platform. Reuse an existing installation only if the interpreter and packaged files match. Periodic Codex rounds use the weekly reserve and time limit. Do not prompt for a token ceiling on this route. Hard host controls require one.
-3. Inspect the printed checklist. A healthy local installation reports Research, Research Five, Focused, One Proof Away, writable history and 18 Markdown skills. `awaiting-host` is the normal state before a live connection. Check the source grants, effective host support and budget before spending.
+3. Inspect the printed checklist. A healthy local installation reports Research, Research Five, Focused, One Proof Away, writable history and 20 Markdown skills. `awaiting-host` is the normal state before a live connection. Check the source grants, effective host support and budget before spending.
 4. Give the user the project path and the one instruction to start. Open the private project as its own trusted workspace if needed. Keep the checkout for engineering. No global Codex settings or private records are copied.
 
 ## External MCP connections
@@ -155,7 +155,10 @@ Record the verified interpreter and an isolated official open-math-agents checko
 Use the [research skill](.agents/skills/lts-research/SKILL.md) in a new trusted project chat. Check
 `chat status`, lts_status and index_info. Never test installation by taking an assignment.
 Install lts-mcp 0.3.0 alongside the engine before activating a connected upgrade. The local MCP
-registration uses `--packs core`. Check the six tools and skill lookup after restarting Codex.
+registration uses `-I -B -m lts_research.desk_mcp --packs core`. This project-local adapter
+keeps upstream tools and responses intact and aligns assignment guidance with the official desk.
+Use a side-by-side upgrade for the older direct registration. Verify the initialization instructions
+and available tools after opening a fresh chat. See [recovery](docs/decisions/0031-official-desk.md).
 See [migration and rollback](docs/decisions/0027-mcp-core.md). Networking, local indexing, teamwork state and
 submission permissions are separate. Existing projects must preview the configuration change.
 
