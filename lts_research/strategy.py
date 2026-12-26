@@ -1,5 +1,9 @@
 """Local method advice. The visible lead remains responsible for all dispatch."""
 from pathlib import Path
+import sys
+
+from .config import check, fields, parse
+from . import strategy_log as log
 
 from . import methods, project, strategy_policy as policy
 from .store import Store
@@ -9,6 +13,12 @@ def commands(groups):
     actions = groups.add_parser("strategy", help="local method selection").add_subparsers(
         dest="action", required=True)
     actions.add_parser("status")
+    for name in ("start", "choose", "replay", "advise"):
+        action = actions.add_parser(name)
+        action.add_argument("round")
+        action.add_argument("number", type=int)
+    actions.add_parser("history").add_argument("target")
+    actions.add_parser("compare").add_argument("round")
     config = actions.add_parser("configure")
     config.add_argument("mode", choices=policy.MODES)
     config.add_argument("--effort", choices=policy.EFFORT)
@@ -36,6 +46,21 @@ def execute(args):
     if args.action == "status":
         return dict(settings=settings, capacity=run["team"]["effectiveLimit"], available=roles,
                     strategist=extra, started=False)
+    access = run["permissions"]
+    if args.action in ("history", "compare"):
+        return dict(selections=log.reports(root, access, key=getattr(args, "round", None),
+                                            target=getattr(args, "target", None)))
+    if args.action != "preview":
+        sid = log.session(args.round, args.number)
+        payload = None
+        if args.action != "replay":
+            raw = sys.stdin.buffer.read(16385)
+            check(len(raw) <= 16384, "Selection input too large.")
+            payload = parse(raw)
+        if args.action == "start":
+            fields(payload, ("context", "initial"))
+            return log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra)
+        return log.update(root, access, team, sid, args.action, payload)
     if args.role:
         roles = [args.role] if args.role in roles else []
     picks = methods.select(args.gap, roles, failed=args.failed)

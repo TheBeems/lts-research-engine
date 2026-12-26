@@ -54,3 +54,40 @@ class StrategyProject(TestCase):
         self.assertNotIn("strategist", roster())
         with self.assertRaises(ConfigError):
             policy.configure(self.root, dict(retries=99))
+
+    def test_shadow_waits_for_close_and_omits_choices_and_outcomes(self):
+        from unittest.mock import patch
+        from lts_research import strategy_policy as policy, strategy_log as log, journey, desk_observer
+        from tests.test_desk_skills import turn, MATCH, ACCESS, TRY
+        policy.configure(self.root, dict(mode="shadow"))
+        key = "20261226-test"
+        sid = log.session(key, 1)
+        pick = dict(methods={"lead": ["lts-proof-progress"]}, prediction="lemma")
+        ctx = {k: TRY[k] for k in ("target", "kind", "route", "revision")}
+        ctx.update(gap="invariant", domain="algebra", phase="blocker", budget=900, mix="fixed")
+        args = self.root, ACCESS, sid, ctx, pick, ["lead"]
+        with self.assertRaises(ConfigError):
+            log.start(self.root, dict(ACCESS, learning="off"), *args[2:])
+        log.start(*args)
+        with self.assertRaises(ConfigError):
+            log.start(*args)
+        call = lambda op, value=None: log.update(self.root, ACCESS, self.team, sid, op, value)
+        call("choose", pick)
+        roles = dict(lead=turn("lts-proof-progress"), proof_reviewer=dict(effect="clean", runtime=MATCH))
+        desk_observer.record(self.root, ACCESS, key, 1, dict(TRY, observation=dict(roles=roles)))
+        with self.assertRaises(ConfigError):
+            call("replay")
+        (self.root/"vault/chat").mkdir(exist_ok=True)
+        journey.write(self.root, f"vault/chat/{key}.json", dict(items=[TRY], closed=True))
+        replay = call("replay")
+        self.assertEqual(set(replay), {"context", "since", "roles"})
+        advice = dict(selection=pick, seconds=8, tokens=None, thread=dict(id="synthetic", since=replay["since"]))
+        with self.assertRaises(ConfigError):
+            call("advise", advice)
+        with patch("lts_research.agent_models.verify", return_value=MATCH):
+            call("advise", advice)
+            with self.assertRaises(ConfigError):
+                call("advise", advice)
+        row, = log.reports(self.root, ACCESS)
+        self.assertTrue(row["agreement"] and row["reviewed"])
+        self.assertNotIn("synthetic", str(row))

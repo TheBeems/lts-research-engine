@@ -203,6 +203,8 @@ def record(root, access, key, number, item):
     if test:
         # Keep both arms out of instruction proposal and activation evidence.
         row.update(skillTest=test, version=test["version"], arm=test["arm"])
+    from . import strategy_log
+    strategy_log.bind(root, access, item, row)
     version = observer_store.record(root, row, access["learning"])
     return dict(usable=row["usable"], status=version["status"] if version else None)
 
