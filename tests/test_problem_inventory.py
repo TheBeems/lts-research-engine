@@ -58,6 +58,36 @@ class Scoped(unittest.TestCase):
     def pulls(self):
         return self.api().pulls(MAIN, path=PATH)
 
+    def test_project_screen_overlaps_transport_and_shares_refusal(self):
+        import re
+        from threading import Barrier
+        from lts_research import desk_checks
+        from lts_research.github_backoff import RateLimited
+        root = self.path.parent
+        (root/"workspace").mkdir()
+        client = PublicGitHub.for_project(permissions(), root, parallel_reads=True)
+        barrier = Barrier(2, timeout=5)
+        self.remote.ids = []
+
+        def transport(*args):
+            barrier.wait()
+            if args[0] == "graphql":
+                repo = dict.fromkeys(re.findall(r"(p[0-9a-f]+):object", args[-1]))
+                repo.update(nameWithOwner=UPSTREAM, ref=dict(target=dict(oid=MAIN)))
+                return dict(data=dict(repository=repo))
+            return self.remote.request(*args)
+
+        client._metadata = transport
+        result = desk_checks.statement_screen({}, "example", MAIN, client)
+        self.assertEqual(result["status"], "clear")
+        self.assertEqual(result["shortlist"]["inspected"], [])
+        with self.assertRaises(RateLimited):
+            client.remote(unittest.mock.Mock(side_effect=RateLimited()))
+        other = PublicGitHub.for_project(permissions(), root)
+        for api in (client, other):
+            with self.assertRaisesRegex(ConfigError, "cooldown"):
+                api.remote(self.fail, "Unexpected remote read")
+
     def test_parallel_statement_screen_preserves_scope_and_rechecks_known_batch(self):
         from threading import Barrier
         from lts_research import desk_checks

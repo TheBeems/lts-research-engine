@@ -322,7 +322,7 @@ def execute(args):
         check(not combined or (args.live and args.route == "formalize"), "Use --with-prs on live formalizations.")
         if getattr(args, "live", False):
             from .public_github import PublicGitHub
-            client = PublicGitHub.for_project(access, root)
+            client = PublicGitHub.for_project(access, root, parallel_reads=combined)
             if combined:
                 result = desk_checks.statement_screen(data, args.target, args.revision, client, args.pr)
             else:

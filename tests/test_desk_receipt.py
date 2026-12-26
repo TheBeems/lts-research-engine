@@ -58,8 +58,22 @@ class Guard(unittest.TestCase):
             desk.run("restore","x","example")
         self.assertTrue(desk.PENDING.exists())
 
+    def test_zero_exit_without_matching_lease_blocks_next(self):
+        os.environ["EXIT"]="0"
+        lease = Path(".oma/leases/x")
+        for saved in (None, "other"):
+            if saved:
+                lease.write_text(saved)
+            with self.assertRaisesRegex(SystemExit, "Pending"):
+                desk.run("next", "formalize", "example")
+            self.assertEqual(desk.receipt()["problem"]["id"], "x")
+            with self.assertRaisesRegex(SystemExit, "unresolved"):
+                desk.run("next", "step", "example")
+            desk.run("resolved", "x", "example")
+
     def test_success(self):
         os.environ["EXIT"]="0"
+        Path(".oma/leases/x").write_text("dummy\n")
         desk.run("next","formalize","example")
         self.assertFalse(desk.PENDING.exists())
 

@@ -4,7 +4,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
-- Add opt-in adaptive Evolve route advice, parallel statement and PR screening, separate incident timings and a standalone Linux receipt guard for the official client. See [Evolve intake](docs/evolve-intake.md).
+- Add opt-in adaptive Evolve route advice, parallel statement and PR screening with shared rate limits, separate incident timings and a Linux receipt guard that verifies local lease persistence. See [Evolve intake](docs/evolve-intake.md).
 
 - Add an offline durable CAS preclaim journal and a bound prospective evidence handoff for the original named manual route. Review its exact current guide pair separately and preserve prior journals for read-only replay. No actual transport, publication grant, raw lease storage or changed default delivery policy.
 

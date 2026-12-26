@@ -24,6 +24,8 @@ Supply a fresh main SHA and repeat `--pr NUMBER` for known relevant PRs,
 including batches from the desk. The lead can check official desk signals
 concurrently. The engine does not contact the desk.
 
+The two reads can overlap. Both check the shared project cooldown before
+starting. An admitted read may finish after another reports a rate limit.
 The main status describes ancestors only. Inspect shortlist.matches separately.
 The targeted search is never exhaustive. Resolve incomplete evidence and check
 ownership, older work and additional desk links before deciding. Repeat before
@@ -49,8 +51,9 @@ For an already authorized step, open or formalize request use:
 
 This invokes the official client once. A scoped Bash function copies only
 the next response into a private directory under .oma before parsing.
-Never share the receipt or include it in the Vault. Success or definite refusal
-removes the temporary copy. A failure may leave sensitive data on disk.
+Never share the receipt or include it in the Vault. The helper removes the
+copy on definite refusal or successful exit with a matching local account
+and saved lease. A missing or conflicting lease keeps the receipt pending.
 
 If uncertain, stop all claims including direct invocations. Replace
 `next ROUTE` with `status`. Verify account, assignment and absence of concurrent

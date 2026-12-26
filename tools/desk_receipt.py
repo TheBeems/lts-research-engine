@@ -37,6 +37,16 @@ def receipt():
         return None
 
 
+def saved(obj, account):
+    lease = Path(".oma/leases")/obj["problem"]["id"]
+    try:
+        return (Path(".oma/me").read_text().strip() == account
+                and not lease.parent.is_symlink() and not lease.is_symlink()
+                and lease.is_file() and lease.read_text().strip() == obj["lease"])
+    except (OSError, UnicodeError):
+        return False
+
+
 def clear():
     for name in ("response", "start", "account"):
         (PENDING/name).unlink(missing_ok=True)
@@ -56,7 +66,8 @@ def run(action, value, account):
         (PENDING/"start").write_text(str(int(time.time())))
         result = subprocess.run(["bash", "-c", CAPTURE, "desk", value],
                                 check=False)
-        if result.returncode == 0 and receipt():
+        obj = receipt()
+        if result.returncode == 0 and obj and saved(obj, account):
             clear()
             return
         try:
@@ -78,11 +89,13 @@ def run(action, value, account):
         if not target or target != value or Path(".oma/me").read_text().strip() != account:
             raise SystemExit("Unverified response, account or ID")
         lease = Path(".oma/leases")/target
-        if lease.is_symlink() or (lease.exists() and lease.read_text().strip() != obj["lease"]):
+        if lease.parent.is_symlink() or lease.is_symlink() or (lease.exists() and not saved(obj, account)):
             raise SystemExit("Conflicting lease")
         if not lease.exists():
             subprocess.run(["python3", "-I", "-S", "tools/lease_files.py", "save"],
                            input=json.dumps(obj).encode(), stdout=subprocess.DEVNULL, check=True)
+        if not saved(obj, account):
+            raise SystemExit("Local lease not confirmed. Reconcile before next.")
         print("Local receipt only. Confirm with official beat and follow STOP.")
     elif action == "resolved" and value == (target or "unknown"):
         clear()
