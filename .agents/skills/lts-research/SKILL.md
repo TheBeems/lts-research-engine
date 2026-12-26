@@ -93,13 +93,17 @@ No skill copying. Keep the engine method skills available independently.
 ## Official selection
 
 Only the lead takes a lease. Use one exact argument vector from the desk map in chat status.
-Default to next. Interpret the retired Quick Wins shorthand as level-warmup and announce that choice.
+For an authorized round without a specified route or assignment, run `chat route ROUND`
+before each claim. Target 30% step, 30% open and 40% formalize across requests, including
+empty results. If storage is off, track the mix in this conversation.
+For a specified mix, use `chat route ROUND --allow ROUTES...` with only the permitted routes.
+Weights are renormalized within that set. Explicit next and warmup routes share one extra
+weight unit alongside step (3), open (3) and formalize (4).
+Interpret the retired Quick Wins shorthand as level-warmup and announce that choice.
 Keep requested routes fixed. An empty queue is not permission to switch. No local candidate search,
 score, reranking, unsupported filters or speculative parallel leases.
-Only for an explicitly mixed round, run `chat route ROUND --allow ROUTES...` before each new claim.
-Pass only authorized routes. The suggested weights are open 50%, step 30%, formalize 10% and
-the remaining routes together 10%, renormalized to the permitted groups. Two duplicate skips on
-one route prefer another allowed route. No suggestion grants permission. With observation enabled
+After two duplicate skips on one route, prefer another allowed route in the mix.
+No suggestion grants permission. With observation enabled
 save a fresh `chat models` since value before each claim as the measurement start.
 
 | Route | In the dedicated official checkout |

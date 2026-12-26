@@ -18,6 +18,9 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_DEFAULT_MIX = {
+    ".agents/skills/lts-research/SKILL.md": "f20eeddf69a31b7cb9e6ee02fc3842a0b25980f70ba82ac4b35feefc38893f36",
+}
 BEFORE_DESK_FIRST = {
     ".agents/skills/lts-research/SKILL.md": "5ebe2ebada83724cea97970a3f969dfb838df4224a34a9397d2daf554d129bd8",
     ".agents/skills/lts-delegation/SKILL.md": "6355a30921f8357a934eb6284568cc60a6c78a5643fd31752110775bc610443b",
@@ -324,7 +327,8 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE, BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
+                BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
+                BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
                 BEFORE_CHAT, OLD, PREVIOUS,

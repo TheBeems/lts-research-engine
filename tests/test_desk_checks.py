@@ -5,6 +5,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from lts_research import chat, desk_checks as desk, desk_observer as observer
+from lts_research.cli import parser
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical, digest
 from tests.test_chat import ACCESS, SKIP, TRY
@@ -79,14 +80,21 @@ class DeskChecks(TestCase):
         self.assertFalse(statement["prior"])
 
     def test_mix_counts_empties_and_never_expands_permission(self):
-        data = dict(empty=[])
-        allowed = list(chat.DESK)
-        for n in range(30):
-            suggestion = desk.recommend(data, allowed)
-            self.assertEqual(suggestion["requests"], n)
-            data["empty"].append(dict(route=suggestion["route"]))
-        self.assertEqual(Counter(i["route"] for i in data["empty"]),
-                         {"open": 15, "step": 9, "formalize": 3, "next": 1, "warmup": 1, "level-warmup": 1})
+        cli = parser()
+
+        def mix(turns, *options):
+            allowed = cli.parse_args(["chat", "route", "20000101-test", *options]).allow
+            data = dict(empty=[])
+            for n in range(turns):
+                suggestion = desk.recommend(data, allowed)
+                self.assertEqual(suggestion["requests"], n)
+                data["empty"].append(dict(route=suggestion["route"]))
+            return Counter(i["route"] for i in data["empty"])
+
+        self.assertEqual(mix(10), {"step": 3, "open": 3, "formalize": 4})
+        self.assertEqual(mix(7, "--allow", "step", "formalize"), {"step": 3, "formalize": 4})
+        self.assertEqual(mix(33, "--allow", *chat.DESK),
+                         {"open": 9, "step": 9, "formalize": 12, "next": 1, "warmup": 1, "level-warmup": 1})
         data = dict(items=[dict(SKIP, route="open", observation=dict(cause="duplicate"))]*2)
         self.assertTrue(desk.recommend(data, ["open", "step"])["diverted"])
         self.assertEqual(desk.recommend(data, ["open"])["route"], "open")

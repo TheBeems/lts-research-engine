@@ -36,7 +36,7 @@ If the repository is already open, say **Install LTS Research**. The agent follo
 
 ## Choose the assignment
 
-The official [LTS desk](https://lefttosolve.com/join.txt) assigns one problem per lease. Choose next (default), level warmup, kind warmup, kind step, kind formalize or kind open. The old Quick Wins phrase maps to level warmup. Only a live authorized lead may issue next. The private project command `lts-research --project . chat status` displays the six routes without executing one.
+The official [LTS desk](https://lefttosolve.com/join.txt) assigns one problem per lease. With no route or assignment specified, `lts-research --project . chat route ROUND` targets 30% step, 30% open and 40% formalize across requests in that round, including empty results. Use `--allow ROUTES...` to restrict advice to a specified mix. Explicit choices take precedence, including next, level warmup and kind warmup. The old Quick Wins phrase maps to level warmup. Only a live authorized lead may issue next. The private project command `lts-research --project . chat status` displays the six routes without executing one.
 
 [Hawktalk lts-mcp 0.3.0](https://github.com/hawktalktech/lts-mcp/releases/tag/v0.3.0) starts with six core tools. The lead checks freshness and live evidence, loads relevant skills and tools on demand, consults prior attempts and coordinates independent sublemmas. The official isolated client handles assignments. Keep private work local. Only independently reviewed and authorized results can go to LTS. See [the workflow](.agents/skills/lts-research/SKILL.md) and [migration notes](docs/decisions/0027-mcp-core.md).
 

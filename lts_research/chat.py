@@ -30,9 +30,10 @@ def commands(groups):
     recall.add_argument("target")
     recall.add_argument("--full", action="store_true", help="include historical text, even superseded candidates")
     actions.add_parser("overlap", help="compare exact paths in a public PR shortlist from stdin").add_argument("path")
-    route = actions.add_parser("route", help="suggest one of the explicitly permitted desk routes")
+    route = actions.add_parser("route", help="suggest a desk route for this round")
     route.add_argument("round")
-    route.add_argument("--allow", nargs="+", choices=DESK, required=True)
+    route.add_argument("--allow", nargs="+", choices=DESK, default=tuple(desk_checks.DEFAULT_WEIGHTS),
+                       help="replace the default mix with only the permitted routes")
     screen = actions.add_parser("screen", help="prepare a pinned ancestor query or check its response on stdin")
     screen.add_argument("round")
     screen.add_argument("route", choices=DESK)
