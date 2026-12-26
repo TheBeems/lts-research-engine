@@ -141,6 +141,11 @@ def plan(root, access, route, kind, target, skill, fit=()):
         return {}
     scope = context(root, route, kind, skill)
     version, arm = observer_store.schedule(root, scope, shared.problem(target))
+    if not version:
+        from .strategy_log import pending
+        assigned = pending(root, route, kind, target)
+        if assigned:
+            return assigned
     if not version and fit:
         return desk_skills.propose(root, scope, shared.problem(target), skill, fit)
     return instructions(version, arm)

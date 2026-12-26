@@ -7,6 +7,9 @@ from .config import check, fields, fingerprint, parse
 from .ledger import canonical
 
 
+RESULTS = ("lemma", "proof", "reduction", "counterexample", "bound", "statement", "obstruction", "unknown")
+
+
 def enabled(access):
     return access["storage"] == "vault" and access["learning"] in ("observe", "evolve")
 
@@ -33,8 +36,7 @@ def selection(value, roles, extras):
         name = value["explore"]
         check(name in desk_skills.OPTIONAL and any(name in names[1:] for names in value["methods"].values()),
               "Explore only a supporting optional method.")
-    check(value["prediction"] in ("lemma", "proof", "reduction", "counterexample", "bound",
-                                  "statement", "obstruction", "unknown"), "Unknown predicted result.")
+    check(value["prediction"] in RESULTS, "Unknown predicted result.")
     return value
 
 
@@ -58,7 +60,7 @@ def save(db, plan):
     db.execute("UPDATE method_plans SET data=? WHERE id=?", (canonical(plan), plan["session"]))
 
 
-def start(root, access, sid, context, proposal, roles, *, model=None, test=None, trigger=None, capacity=5):
+def start(root, access, sid, context, proposal, roles, *, model=None, test=None, trigger=None, capacity=5, extended=False):
     from .chat import DESK
     policy = strategy_policy.settings(root)
     check(enabled(access) and policy["mode"] != "off", "Enable selection and private observation first.")
@@ -73,8 +75,10 @@ def start(root, access, sid, context, proposal, roles, *, model=None, test=None,
                            ("gap", "[a-z0-9-]{1,48}")):
         check(isinstance(context[field], str) and re.fullmatch(pattern, context[field]), "Invalid "+field)
     check(trigger is None or trigger in strategy_policy.TRIGGERS, "Invalid consultation trigger.")
+    check(not extended or test, "Choose a trial to extend.")
     initial = selection(proposal, roles, policy["extras"])
-    plan = dict(session=sid, context=context, trigger=trigger, capacity=capacity, policy=policy, roles=roles, initial=initial,
+    plan = dict(session=sid, context=context, trigger=trigger, capacity=capacity, extended=extended,
+                policy=policy, roles=roles, initial=initial,
                 mode=policy["mode"], model=model, root=shared.problem(context["target"]),
                 created=time.time_ns()//1_000_000)
     plan["scope"] = strategy_trials.scope(root, plan)
@@ -103,6 +107,17 @@ def update(root, access, team, sid, action, payload=None):
         data = current(root, key)
         before = not data["closed"] and len(data["items"])+1 == int(number)
         shadow = plan["mode"] == "shadow"
+        if action == "result":
+            fields(payload, ("result", "overclaim", "repeated"))
+            check(data["closed"] and "assessment" not in plan and payload["result"] in RESULTS
+                  and all(payload[k] is None or type(payload[k]) is bool for k in ("repeated", "overclaim")),
+                  "Record a categorical assessment once after close.")
+            sample = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
+            check(sample and parse(sample[0]).get("methodPlan") == fingerprint(plan["context"]),
+                  "Missing method observation.")
+            plan["assessment"] = payload
+            save(db, plan)
+            return dict(recorded=action)
         if action == "monitor":
             check(before and not shadow and "chosen" in plan, "Monitor only an ongoing selection.")
             decision = strategy_policy.monitor(plan, payload, time.time_ns()//1_000_000)
@@ -170,11 +185,30 @@ def bind(root, access, item, row):
           and all(ctx[k] == item.get(k) for k in ("target", "route", "kind", "revision")),
           "Selection drift. Exclude this attempt from method comparisons.")
     row["methodPlan"] = fingerprint(ctx)
+    row["methodResult"] = item["observation"].get("contribution", "unknown")
+    lead = item["observation"]["roles"].get("lead", {}).get("runtime", {}).get("actual")
+    row["methodScopeMatched"] = bool(lead and strategy_trials.scope(root, plan, lead) == plan["scope"])
     if "explore" in plan["chosen"]:
         check(not row["version"], "Cannot explore during another experiment.")
     if plan.get("test"):
-        check(access["learning"] == "evolve", "Evolve required.")
-        strategy_trials.bind(root, plan, row, item["observation"]["roles"])
+        check(access["learning"] == "evolve" and lead, "Evolve and a verified lead required.")
+        strategy_trials.bind(plan, row, item["observation"]["roles"])
+
+
+def pending(root, route, kind, target):
+    """Do not stack an optional skill comparison on an assigned policy arm."""
+    if strategy_policy.settings(root)["mode"] not in ("lead", "adaptive"):
+        return None
+    with observer_store.database(root) as db:
+        for plan in reversed(plans(db)):
+            ctx = plan["context"]
+            if (ctx["route"], ctx["kind"], ctx["target"]) != (route, kind, target) or not plan.get("test"):
+                continue
+            _, key, number = plan["session"].split("/")
+            data = current(root, key)
+            if not data["closed"] and len(data["items"])+1 == int(number):
+                return dict(selectionTest=plan["test"], arm=plan["arm"])
+    return None
 
 
 def reports(root, access, *, key=None, target=None):
@@ -191,10 +225,13 @@ def reports(root, access, *, key=None, target=None):
         if row.get("methodPlan") != fingerprint(ctx):
             row = {}
         _, round_id, number = plan["session"].split("/")
-        if round_id not in outcomes:
+        if row and round_id not in outcomes:
             outcomes[round_id] = current(root, round_id).get("outcomes", {})
         official = outcomes[round_id].get(number, {}) if row else {}
-        out.append(dict(plan, official={k: v for k, v in official.items() if k != "evidence"}, actual=row.get("skillUses"), reviewed=row.get("lesson") == "reviewed" if row else None,
+        out.append(dict(plan, official={k: v for k, v in official.items() if k != "evidence"}, actual=row.get("skillUses"),
+                        result=plan.get("assessment", {}).get("result", row.get("methodResult", "unknown")),
+                        reviewed=row.get("lesson") == "reviewed" if row else None,
+                        experiment=bool(row.get("version")),
                         usable=row.get("usable", False), seconds=row.get("seconds"), tokens=row.get("gross"),
                         exit=row.get("routeExit"), agreement=plan["initial"] == plan["advice"]
                         if "advice" in plan else None))

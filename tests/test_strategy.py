@@ -111,6 +111,10 @@ class StrategyProject(TestCase):
                     with self.assertRaises(ConfigError):
                         log.start(*args, model=model, test=test)
                 result = log.start(*args, model=model, test=test if i >= 5 else None)
+            if i == 5:
+                assigned = desk_observer.plan(self.root, EVOLVE, ctx["route"], ctx["kind"], ctx["target"],
+                                              PRIMARY, ["lts-symmetry-analysis"])
+                self.assertEqual(assigned["selectionTest"], test)
             arm = result["arm"] or ""
             arms += arm
             names = [PRIMARY] + (["lts-skill-selection"] if arm in ("B", "C") else [])
@@ -199,3 +203,87 @@ class StrategyProject(TestCase):
         self.assertFalse(candidate["applied"])
         gaps.signal(self.root, EVOLVE, sid, dict(kind="harm", skills=[PRIMARY]))
         self.assertEqual(len(gaps.proposals(log.reports(self.root, EVOLVE))["proposals"]), 2)
+
+    def test_cli_project_workflow(self):
+        from argparse import Namespace
+        from contextlib import redirect_stdout
+        from io import BytesIO, StringIO
+        import json
+        from unittest.mock import patch
+        from lts_research.cli import main
+        from tests.test_desk_skills import TRY, PRIMARY, MATCH
+
+        def cli(command, payload=None):
+            buf = StringIO()
+            stream = Namespace(buffer=BytesIO(json.dumps(payload).encode()))
+            with redirect_stdout(buf), patch("sys.stdin", stream):
+                self.assertEqual(main(["--project", str(self.root), *command.split()]), 0, command)
+            return json.loads(buf.getvalue())
+
+        self.assertEqual(cli("strategy status")["settings"]["mode"], "off")
+        self.assertFalse(cli("strategy preview b")["advice"])
+        self.assertFalse(cli("strategy configure adaptive")["started"])
+        self.assertEqual(cli("strategy status")["capacity"], 5)
+        self.assertIn("strategist", cli("chat models")["agents"])
+        self.assertIn("metadata", cli("chat skills --details --role reducer")["skills"][0])
+        self.assertFalse(cli("observer evolve").get("started"))
+        key = "20261226-native"
+        ctx = {k: TRY[k] for k in ("target", "kind", "route", "revision")}
+        ctx.update(gap="invariant", domain="algebra", phase="opening", budget=300, mix="fixed")
+        pick = dict(methods={"lead": [PRIMARY]}, prediction="reduction")
+        roles = dict(lead=dict(effect="continue", skill=PRIMARY, value="helped"), proof_reviewer=dict(effect="clean"))
+        obs = dict(roles=roles, contribution="reduction")
+        with patch("lts_research.agent_models.verify", return_value=MATCH):
+            self.assertFalse(cli(f"strategy start {key} 1", dict(context=ctx, initial=pick))["seconds"])
+            cli(f"strategy choose {key} 1", pick)
+            item = dict(TRY, observation=obs)
+            self.assertTrue(cli(f"chat record {key} 1", item)["measurement"]["usable"])
+        cli(f"chat close {key}")
+        self.assertEqual(cli("strategy history b")["selections"][0]["result"], "reduction")
+        cli(f"strategy result {key} 1", dict(result="reduction", overclaim=False, repeated=None))
+        diagnostics = cli("observer strategy")["modes"]["adaptive"]["diagnostics"]
+        self.assertIsNone(diagnostics["repeated"]["rate"])
+        self.assertEqual(diagnostics["overclaim"]["rate"], 0)
+        self.assertEqual(cli("strategy evaluate")["roots"], 1)
+        self.assertEqual(cli("observer strategy")["modes"]["adaptive"]["predictionMatches"], 1)
+        self.assertFalse(cli("observer skill-gaps")["proposals"])
+        self.assertTrue(cli("strategy preview b")["advice"]["lead"])
+        cli("strategy configure off")
+        self.assertNotIn("strategist", cli("chat models")["agents"])
+
+
+class OfflineEvaluation(TestCase):
+    def test_seventy_two_gap_scenarios(self):
+        fixtures = [
+            ("reducer", "quotient", "witness-preservation"),
+            ("reducer", "derivative", "differential-reconstruction"),
+            ("lead", "invariant", "symmetry-analysis"),
+            ("lead", "impossibility", "structural-obstruction"),
+            ("lean_formalizer", "syntax", "lean-formalization"),
+            ("reducer", "correlation", "earlier-together-inside"),
+            ("wiki_scout", "existing-lemma", "lemma-transfer"),
+            ("lead", "missing-branch", "proof-architecture"),
+            ("lead", "novelty", "research-triage"),
+            ("search_engineer", "pattern", "pattern-to-proof"),
+            ("lead", "finite-search", "certificate-design"),
+            ("lead", "stall", "proof-progress")]
+        for role, gap, skill in fixtures:
+            name = "lts-" + skill
+            veto = {"syntax": "exploratory", "finite-search": "unbounded"}.get(gap, "syntax")
+            for tags, actor, failures, expected in [
+                    ([gap], role, [], True), ([gap, "unknown"], role, [], True),
+                    ([gap], role, [name], False), ([gap, veto], role, [], False),
+                    ([gap], "ci_reader", [], False), (["unknown"], role, [], False)]:
+                with self.subTest(tags=tags, role=actor, failed=failures):
+                    picks = methods.select(tags, [actor], failed=failures)[actor]
+                    self.assertEqual(name in [p["name"] for p in picks], expected)
+
+    def test_synthetic_history_replay_excludes_repeats_and_outcomes(self):
+        from lts_research import strategy_trials
+        rows = [dict(usable=True, root=str(i), context=dict(gap="quotient"), roles=["reducer"],
+                     actual=dict(reducer={"lts-witness-preservation": "helped"}), policy=dict(extras=1))
+                for i in range(60)]
+        report = strategy_trials.evaluate(rows * 2, 100)
+        self.assertEqual(report["roots"], 60)
+        self.assertEqual(report["overlap"], 60)
+        self.assertEqual(strategy_trials.evaluate(rows, 50)["roots"], 50)

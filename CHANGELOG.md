@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add opt-in [Method Strategist](docs/strategy-guide.md) selection, shadow replay, bounded live advice, private Evolve comparisons and review-only skill gap proposals. Existing projects retain the default lead workflow.
+
 - Add the Dutch [Method Strategist proposal](docs/method-strategist.md) for selecting and evaluating research methods.
 
 - Add opt-in adaptive Evolve route advice, parallel statement and PR screening with shared rate limits, separate incident timings and a Linux receipt guard that verifies local lease persistence. See [Evolve intake](docs/evolve-intake.md).

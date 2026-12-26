@@ -45,7 +45,7 @@ def specialist(root, team):
     if policy["mode"] not in ("shadow", "adaptive"):
         return None
     guide = project.local(root, GUIDE)
-    if not guide.is_file() or guide.read_bytes() != skill_files.installed()[GUIDE]:
+    if not guide.is_file() or guide.read_bytes() != (skill_files.SKILLS / GUIDE.removeprefix(".agents/skills/")).read_bytes():
         return None
     import tomllib
     defaults = tomllib.loads(native.files_for(team)[native.CONFIG])["agents"]

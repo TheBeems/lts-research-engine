@@ -177,9 +177,7 @@ def command(root, action, version=None):
         if action == "strategy":
             from . import strategy_log, strategy_trials
             rows = strategy_log.reports(root, run["permissions"])
-            return dict(comparisons=strategy_trials.summary(rows), selections=len(rows),
-                        usable=sum(r["usable"] for r in rows), shadow=sum(
-                            r["mode"] == "shadow" and r["agreement"] is not None for r in rows))
+            return strategy_trials.dashboard(rows)
         if action == "advice":
             check(run["permissions"]["learning"] != "off", "Observer off.")
             from .research_notes import methods
