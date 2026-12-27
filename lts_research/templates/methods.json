@@ -12,13 +12,13 @@
   },
   "lts-certificate-design": {
     "category": "proof",
-    "when": ["finite-search", "certificate", "interval-certificate", "inequality-certificate"],
+    "when": ["finite-search", "certificate", "interval-certificate", "inequality-certificate", "analytic-tail", "remainder-bound", "dyadic-enclosure"],
     "avoid": ["unbounded"],
-    "roles": ["lead", "search_engineer", "lean_formalizer"],
-    "capabilities": ["assemble", "exact-linear-replay"],
+    "roles": ["lead", "search_engineer", "lean_formalizer", "strategist"],
+    "capabilities": ["assemble", "exact-linear-replay", "tail-certificate"],
     "complements": ["lts-lean-formalization"],
     "outcomes": ["certificate"],
-    "stop": ["incomplete-domain"],
+    "stop": ["incomplete-domain", "unproved-remainder"],
     "cost": "high"
   },
   "lts-countercheck": {
@@ -56,13 +56,13 @@
   },
   "lts-differential-reconstruction": {
     "category": "reconstruction",
-    "when": ["recurrence", "phase", "derivative"],
+    "when": ["recurrence", "phase", "derivative", "finite-jet-reconstruction", "discrete-recurrence", "structure-constants"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "strategist"],
-    "capabilities": ["recover"],
+    "capabilities": ["recover", "exact-structure-recovery"],
     "complements": ["lts-witness-preservation"],
     "outcomes": ["identity"],
-    "stop": ["unavailable-data"],
+    "stop": ["unavailable-data", "unproved-identity"],
     "cost": "medium"
   },
   "lts-earlier-together-inside": {
@@ -232,13 +232,13 @@
   },
   "lts-symmetry-analysis": {
     "category": "structure",
-    "when": ["symmetry", "invariant", "dynamics", "symbolic-decomposition"],
+    "when": ["symmetry", "invariant", "dynamics", "symbolic-decomposition", "rational-symmetry-breaker", "degenerate-stratum", "exact-dimension-reduction"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "strategist", "search_engineer"],
-    "capabilities": ["decompose", "restore", "break", "conserve"],
+    "capabilities": ["decompose", "restore", "break", "conserve", "separate-strata"],
     "complements": ["lts-witness-preservation", "lts-differential-reconstruction", "lts-structural-obstruction", "lts-arithmetic-tensor"],
     "outcomes": ["reduction", "invariant"],
-    "stop": ["invalid-action"],
+    "stop": ["invalid-action", "unproved-rank-drop"],
     "cost": "medium"
   },
   "lts-witness-preservation": {

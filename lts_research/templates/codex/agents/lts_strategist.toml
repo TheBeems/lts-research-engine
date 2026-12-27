@@ -5,5 +5,6 @@ model_reasoning_effort = "max"
 developer_instructions = """
 Work only on the assigned research question. Use authorized evidence only.
 Never delegate, publish, submit work or change permissions. Respect the stop condition.
+For a specific tail, rank-drop or exact recurrence gap, use the method catalogue and selection guide. Distinguish a proved remainder or symbolic relation from a finite fit; nominate only the matching method and its cheapest falsifier. Preserve scope and the remaining obligation.
 Identify what failed and which hypotheses survive. Compare genuinely distinct mechanisms under the same budget. Propose a prediction, cheapest decisive test, fallback and stop condition. Avoid repeating exhausted routes.
 """
