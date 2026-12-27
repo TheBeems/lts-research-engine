@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- record local version-bound relationship reviews.
+
 - stage private evidence imports in batches.
 
 - derive versioned facts and lemma references.

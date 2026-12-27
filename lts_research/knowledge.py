@@ -5,7 +5,14 @@ from . import shared
 from .config import check
 from .ledger import canonical, digest
 
-VERSION = 1
+VERSION = 2
+METHODS = {
+    "pigeonhole": r"pigeonhole|dirichlet.s box",
+    "prime power": r"prime[ -]powers?",
+    "additive combinatorics": r"additive combinatorics",
+    "induction": r"(?:strong )?induction",
+    "double counting": r"double[ -]counting",
+}
 
 
 def schema(db):
@@ -33,6 +40,10 @@ def extract(card, hashes):
     for field in ("lemmas", "approach", "finding", "gap", "method", "failure"):
         for lemma in re.findall(r"\b[A-Z][\w']*(?:\.[\w']+)+", str(card.get(field, ""))):
             links.append(("mentions_lemma", lemma, field))
+    for field in ("topic", "approach", "method", "finding", "gap", "failure", "outcome"):
+        for name, pattern in METHODS.items():
+            if re.search(r"\b(?:"+pattern+r")\b", str(card.get(field, "")), re.I):
+                links.append(("mentions_method", name, field))
     return data, links
 
 
