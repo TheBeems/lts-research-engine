@@ -51,6 +51,47 @@ reassign can trigger a rethink. The host and lead enforce actual time,
 capacity and cost. An overrun cannot be made free by rejecting the advice.
 Trials freeze their policy and do not allow extra consultations.
 
+## Optional public Math literature
+
+Use the maintained [OpenAI Math catalogue](https://github.com/openai/math),
+its public history, formalization catalogue, and published reasoning summary
+index as leads for method discovery. This is not an additional model or a
+dependency of a research round. No network read occurs on installation,
+ordinary preview, search, or status. A lead with verification.read enabled
+can explicitly refresh the index:
+
+```sh
+lts-research --project PROJECT math-sources refresh --if-stale
+lts-research --project PROJECT math-sources status
+lts-research --project PROJECT math-sources search "graph symmetry quotient"
+lts-research --project PROJECT strategy preview TARGET --domain algebra --gap quotient --source-query "group action quotient"
+```
+
+Refresh retrieves only four fixed public metadata files from a single pinned
+commit; it does not retrieve PDFs, run Lean, send queries, or install the
+external library. The check is skipped for 24 hours with --if-stale. Network
+failure preserves the last successful snapshot (and a rate-limit cooldown).
+Use the displayed timestamp to distinguish cached from stale evidence.
+A new revision reports added, removed and changed papers and history changes.
+Snapshots are immutable per revision in workspace/openai-math; use
+`math-sources search "..." --revision SHA` or
+`strategy preview ... --source-query "..." --source-revision SHA` to replay
+the exact historical metadata. A withdrawn paper is never a candidate; its
+historical availability does not make it admissible.
+
+Queries are processed locally and are not written to the index. Only compact
+title/family references and matched search terms are returned. Partial lexical
+matches are explicitly marked; they do not establish mathematical relevance. A manuscript listed in formalization.yaml
+or linked to a family scope page is not an independently checked theorem.
+Read the exact pinned source, scope, version notes and hypotheses before
+using it; any needed Lean proof remains subject to normal independent checks.
+The source results are separate from method ranking, Evolve evidence and
+publication gates. In a blind shadow trial, freeze a public revision and
+provide the same public evidence to both agents before independent decisions;
+never refresh or inject sources after the lead's original decision. The
+reasoning summaries may suggest methods or a separate reviewed skill proposal,
+but cannot themselves change skills or claim a measured improvement.
+
 ## Local evidence
 
 Only private Vault projects with Observe or Evolve can journal. Use the

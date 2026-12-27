@@ -31,6 +31,8 @@ def parser():
     work_queue.commands(groups)
     from . import source_cache
     source_cache.commands(groups)
+    from . import math_sources
+    math_sources.commands(groups)
     from . import collector
     collector.commands(groups)
     from . import native
@@ -194,6 +196,10 @@ def main(argv=None):
         if args.group == "dot":
             from .dot_mode import execute
             print(json.dumps(execute(args), sort_keys=True))
+            return 0
+        if args.group == "math-sources":
+            from .math_sources import execute
+            sys.stdout.buffer.write(canonical(execute(args)) + b"\n")
             return 0
         if args.group in ("queue", "source-cache"):
             if args.group == "source-cache":
