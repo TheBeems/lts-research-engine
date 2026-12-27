@@ -70,7 +70,7 @@ def render(db, repo):
                           f"| {title(e.get('tracker', 'unknown'))} | {title(info.get('lean', 'unknown'))} | {title(info.get('credit', 'unknown'))} "
                           f"| {title(info.get('points', 'unknown'))} | [Event]({history}{evidence}) "
                           f"· [Head or merge](https://github.com/lefttosolve2/open-math-agents/commit/{ref}) |")
-    return {HISTORY: {"PROBLEMS.md": lines, "NOTES.md": ["# All indexed notes", "", *notes]},
+    return {HISTORY: {"PROBLEMS-detail.md": lines, "NOTES-detail.md": ["# All indexed notes", "", "[Problem overview](NOTES.md)", "", *notes]},
             MAIN: {"DELIVERY.md": deliveries}}
 
 
@@ -169,9 +169,23 @@ def refresh(root, cfg, source):
                 if link not in old:
                     heading, _, rest = old.partition("\n")
                     files[name] = (heading+"\n\n"+link+"\n"+rest).encode()
+        warning = None
+        if branch == HISTORY:
+            from . import problem_navigation
+            try:
+                # Derive from the existing synchronized cache; only changed
+                # problem files are in the patch. Original rounds stay intact.
+                with closing(shared.cache(root,cfg)) as db:
+                    db.execute("BEGIN")
+                    plan = problem_navigation.cache_backfill(db,tree,source.tree(heads[MAIN]),source,cfg["repo"],files)
+                files.update(plan["files"])
+            except (*shared.SAFE, AttributeError, RecursionError):
+                warning = "Problem navigation unavailable or stale; run a pinned backfill."
         if not files:
             result[branch] = dict(verified=True, unchanged=True, merge=base)
-            continue
-        result[branch] = publish(source, branch, base, files, "docs(vault): refresh private navigation")
+        else:
+            result[branch] = publish(source, branch, base, files, "docs(vault): refresh private navigation")
+        if warning:
+            result[branch]["navigationWarning"] = warning
     shared.sync(root, cfg, source)
     return result

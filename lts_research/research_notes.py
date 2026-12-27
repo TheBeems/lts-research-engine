@@ -52,7 +52,7 @@ def validate_counterexample(value, target, stage):
     steps = value["steps"]
     check(stage == "reviewed" and value["confirmation"] in ("independent", "lts")
           and isinstance(steps, list) and len(steps) <= 64
-          and (target in steps or (not steps and shared.problem(target) == target))
+          and (any(isinstance(s,str) and shared.within(s,target) for s in steps) or (not steps and not shared.identity(target)[1]))
           and all(isinstance(s, str) and len(s) <= 200 and re.fullmatch(
               r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.R[1-9]\d*\.H[1-9]\d*", s)
               and shared.problem(s) == shared.problem(target) for s in steps)
@@ -249,9 +249,8 @@ def entries(root, cfg, *, native_only=False, search=None):
 
 
 def identity(key):
-    if key.startswith(("catalogue/", "extra/")):
-        return ".".join(key.split("/")[1:])
-    return key.removesuffix(".lean")
+    root, leaf = shared.identity(key)
+    return ".".join((root,*leaf))
 
 
 COMMON = set("what which when with from have this then there that suppose given prove problem show "
@@ -265,7 +264,11 @@ def keywords(value):
 
 
 def terms(target, description):
-    return {"="+target, "/"+shared.problem(target), "."+target.split(".")[0],
+    root = shared.problem(target)
+    # Historical descriptive dotted names can supply a related text hint, but
+    # never conflate distinct arXiv or other exact catalogue families.
+    legacy = {"."+root.split(".")[0]} if not root.startswith(("arxiv-","oeis-")) else set()
+    return {"="+target, "/"+root, *legacy,
             *sorted(keywords(target+" "+description))[:100]}
 
 
@@ -276,7 +279,7 @@ def index_keys(db, notes):
     for path, note in notes.items():
         target = identity(note["target"])
         keys = terms(target, note["topic"])
-        keys.update("="+s for s in note.get("counterexample", {}).get("steps", []))
+        keys.update("="+identity(s) for s in note.get("counterexample", {}).get("steps", []))
         wanted.update((t, path) for t in keys)
     db.executemany("INSERT INTO recall_keys VALUES(?,?)", wanted-previous)
     db.executemany("DELETE FROM recall_keys WHERE term=? AND path=?", previous-wanted)
@@ -296,11 +299,12 @@ def recall(root, permissions, key, description="", *, full=False):
         for path, note in entries(root, cfg, search=terms(target, description)):
             other = identity(note["target"])
             case = note.get("counterexample")
-            affected = bool(case and (target == other or target in case["steps"]))
+            affected = bool(case and (target == other or target in {identity(s) for s in case["steps"]}))
             exact = other == target or affected
             overlap = len(wanted & keywords(other+" "+note["topic"]))
-            variant = (shared.problem(other) == shared.problem(target)
-                       or "." in target and target.split(".")[0] == other.split(".")[0])
+            ours, theirs = shared.problem(target), shared.problem(other)
+            variant = (ours == theirs or "." in ours and not ours.startswith(("arxiv-","oeis-"))
+                       and ours.split(".")[0] == theirs.split(".")[0])
             if not (exact or variant or overlap >= 2):
                 continue
             kind = "exact" if exact else "related"

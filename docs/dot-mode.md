@@ -57,3 +57,5 @@ A trusted Dot can separately use the [private checkpoint connector](dot-vault-co
 The Dot may use [its existing GitHub connector](dot-github-connector.md) for preparation.
 
 For explicitly enabled Observe/Evolve, [record actual Dot round evidence](dot-observer.md) with the separate append-only observer adapter. Measurement is optional and does not authorize or block delivery.
+
+Before research, consult the [shared problem overview](vault-navigation.md). Connector-only coordinators can plan derived navigation together with their exact private round projection using `archive navigation-plan`; missing navigation never holds an original checkpoint or Lean submission.

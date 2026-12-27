@@ -174,7 +174,10 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
   Use lts_find_problems only for related context and follow
   next_cursor with identical filters. Reserve lts_triage_batch for already known related IDs. Never
   rank or replace official assignments. Consult lts_negative_space when useful.
-  Use the private dossier returned by chat screen when available. Keep exact evidence separate
+  Start with `archive overview ID` or the private Vault's PROBLEMS.md and per-problem
+  README when available; inspect the exact linked source before reuse. A stale or missing
+  derived navigation page is never a checkpoint or submission gate. Use the private dossier
+  returned by chat screen when available. Keep exact evidence separate
   from family and possible connections. For a current local knowledge generation inspect
   `archive context ID --lines --page 0` on demand. A reported mention does not establish
   a usable lemma. Check the original assumptions and branch before reusing it. Use

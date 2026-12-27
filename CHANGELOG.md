@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add [private Vault v2 problem navigation](docs/vault-navigation.md): canonical root/leaf identity, per-problem machine indexes and short overviews, lossless legacy register preservation, incremental native and connector planning, explicit source provenance and nonblocking cache-based backfill. No second research store or public submission gate.
+
 - Add explicit [Dot Observe/Evolve evidence](docs/dot-observer.md): immutable actual rounds, separate independent/local/public outcomes, unknown costs, shadow skill-selection observations, private Vault v2 restoration and read-only matched comparisons. No native execution or submission policy changes.
 
 - Strengthen witness preservation for guarded transitions, lossy projections and exact evidence; support optional private witness contracts in native and Dot rounds and advisory method selection.
