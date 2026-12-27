@@ -177,7 +177,20 @@ class Models(TestCase):
             else:
                 with self.assertRaises(ConfigError):
                     call(i, "advise", dict(advice, thread=previous))
-            worker(fork=None if i == 10 else "none")
+            file = worker()
+            if i in (9, 10):
+                lines = file.read_bytes().splitlines()
+                header = json.loads(lines[0])
+                del header["payload"]["source"]["subagent"]["thread_spawn"]["fork_turns"]
+                file.write_bytes(b"\n".join([canonical(header), *lines[1:], b""]))
+                request = dict(type="function_call", name="spawn_agent", namespace="collaboration",
+                               call_id="launch", arguments=json.dumps(spawn))
+                item = dict(type="SubAgentActivity", kind="started", id="launch" if i == 9 else "other",
+                            agent_thread_id=thread, agent_path="/root/"+name)
+                receipt = dict(type="item_completed", thread_id=PARENT, item=item)
+                with models.session(PARENT).open("ab") as parent_log:
+                    for kind, payload in (("response_item", request), ("event_msg", receipt)):
+                        parent_log.write(canonical(dict(timestamp=STAMP, type=kind, payload=payload))+b"\n")
             call(i, "advise", advice)
             previous = advice["thread"]
             with self.assertRaises(ConfigError):

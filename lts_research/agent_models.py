@@ -127,6 +127,36 @@ def delta(stream, header, start):
     return last
 
 
+def launch_confirmed(parent, thread, instance, since):
+    """Join a logged empty-context request to the host's exact started child."""
+    try:
+        with session(parent).open("rb") as stream:
+            call = None
+            for raw in backwards(stream):
+                if thread.encode() not in raw and instance.encode() not in raw:
+                    continue
+                if b'"item_completed"' not in raw and b'"function_call"' not in raw:
+                    continue
+                event = parse(raw)
+                if millis(event) < since:
+                    continue
+                payload = event["payload"]
+                if event["type"] == "event_msg" and payload["type"] == "item_completed":
+                    item = payload["item"]
+                    if (item["type"] == "SubAgentActivity" and item["kind"] == "started"
+                            and payload["thread_id"] == parent and item["agent_thread_id"] == thread
+                            and item["agent_path"] == "/root/"+instance):
+                        call = item["id"]
+                elif (call and event["type"] == "response_item" and payload["type"] == "function_call"
+                      and payload.get("namespace") == "collaboration" and payload["name"] == "spawn_agent"
+                      and payload["call_id"] == call):
+                    args = parse(payload["arguments"])
+                    return args["task_name"] == instance and args["fork_turns"] == "none"
+    except UNAVAILABLE:
+        pass
+    return False
+
+
 def observed(role, thread, since, *, usage_from=None, instance=None, stamped=False):
     parent = os.environ.get("CODEX_THREAD_ID", "")
     check(THREAD.fullmatch(parent) and type(since) is int and since >= 0, "Missing host binding.")
@@ -143,8 +173,9 @@ def observed(role, thread, since, *, usage_from=None, instance=None, stamped=Fal
             if instance:
                 check(role == "strategist" and since <= millis(header) <= time.time()*1000+1000,
                       "Context predates replay.")
-                isolation = ("verified" if origin.get("fork_turns") == "none"
-                             and not meta.get("forked_from_id") else "unverified")
+                empty = origin.get("fork_turns") == "none" or (
+                    "fork_turns" not in origin and launch_confirmed(parent, thread, instance, since))
+                isolation = "verified" if empty and not meta.get("forked_from_id") else "unverified"
         if usage_from is not None:
             return delta(stream, header, usage_from)
         event = latest(stream)

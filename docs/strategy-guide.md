@@ -116,6 +116,8 @@ one-use Strategist spawn and role file. Retry with the same lead to recover
 an outstanding handoff. Give the worker only the original public evidence.
 Use advise with that child and since. Only explicit host evidence of
 fork_turns=none with no fork origin qualifies for a strict blind pair.
+The host may attest this directly or link the parent spawn call to the
+started child by call ID, parent, child and exact issued path.
 Unverified isolation retains the advice and cost with an exclusion reason.
 
 After close and verified advice, inspect leadRoute and strategistRoute.
