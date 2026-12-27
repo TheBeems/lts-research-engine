@@ -14,6 +14,13 @@ description: Choose research methods by the first missing implication, relevant 
 4. Inspect the compact catalogue. Use `chat skills --details --role reducer`
    or the relevant role on demand. Include conflicting evidence. Reject any
    candidate whose required inputs are unavailable, however popular.
+   If the optional public Math index is available, the lead may run
+   `strategy preview TARGET --domain DOMAIN --gap GAP --source-query "public mathematical terms"`.
+   This searches locally and returns revision-pinned references, not approved
+   lemmas. Do not send private work as a search query to any external service.
+   Read the actual theorem, formalization scope and current withdrawal notices
+   before transferring it. Do not refresh or add evidence in a blind replay;
+   use the same public snapshot and evidence supplied before the first decision.
 5. After independent analysis, inspect relevant earlier failures and local
    comparisons when allowed. Prefer comparable roots and distinguish
    associations from tested changes. Use a broader group only as advice.

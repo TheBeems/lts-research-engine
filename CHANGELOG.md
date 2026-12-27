@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an optional [version-pinned OpenAI Math literature index](docs/strategy-guide.md#optional-public-math-literature). Explicit, bounded public refreshes, local-only search, declared formalization coverage and withdrawal tracking; Method Strategist advice stays independent and unverified by default.
+
 - Compare independent [shadow proof routes](docs/strategy-guide.md#blind-proof-routes) separately from skill choices. Keep mathematical reasons, tests and one-time assessments local and report missing coverage.
 
 - Add opt-in [Method Strategist](docs/strategy-guide.md) selection, shadow replay, bounded live advice, private Evolve comparisons and review-only skill gap proposals. Existing projects retain the default lead workflow.
