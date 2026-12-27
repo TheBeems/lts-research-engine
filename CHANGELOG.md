@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an [offline read-only GitHub one-file topology advisory](docs/remote-delivery-evidence.md) for exact caller-captured API responses and replayed blob diffs. It provides no public authorization or official pre-push receipt and leaves all delivery gates unchanged.
+
 - Add [private Vault v2 problem navigation](docs/vault-navigation.md): canonical root/leaf identity, per-problem machine indexes and short overviews, lossless legacy register preservation, incremental native and connector planning, explicit source provenance and nonblocking cache-based backfill. No second research store or public submission gate.
 
 - Add a compact revision-pinned WST Collatz Lab reference index to Method Strategist, including minimum realizers, residue and descent criteria, and open/refuted paths; local lookup only, never automatically verified or applied.

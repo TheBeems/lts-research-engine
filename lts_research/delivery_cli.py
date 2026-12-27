@@ -22,6 +22,9 @@ def commands(groups):
     candidate.add_argument("path", help="exact upstream contribution path")
     candidate.add_argument("file", help="project-local Lean file")
     candidate.add_argument("review", type=Path, help="independent exact-file review JSON")
+    remote = actions.add_parser("remote-evidence", help="offline advisory one-file GitHub API evidence; not pre-push")
+    remote.add_argument("packet", help="project-relative experiments/ or reports/ JSON")
+    remote.add_argument("--confirmed", action="store_true", help="coordinator confirmed authenticated complete official GET observations")
     prep = actions.add_parser("prepare", help="verify an individual PR handoff without publishing")
     prep.add_argument("spec", type=Path)
     prep.add_argument("evidence", type=Path)
@@ -257,6 +260,9 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
 
 def execute(args):
     check(args.project, "Select a private project.")
+    if args.action == "remote-evidence":
+        from .remote_delivery_evidence import execute as advisory
+        return advisory(args.project,args.packet,args.confirmed)
     if args.action == "candidate":
         return candidate(args.project, args.path, args.file, parse(args.review.read_bytes()))
     def permissions():
