@@ -52,7 +52,9 @@ class Navigation(TestCase):
         c=dict(version=1,id=key,ended=200,outcome="completed",researchSeconds=30,infraSeconds=10,tokens=None,
                agents=[dict(slot=1,role="lead",model="model",effort="high",recommended=None,chosen=[],used=[]),
                        dict(slot=2,role="proof_reviewer",model="model",effort="high",recommended=None,chosen=[],used=[])],
-               artifacts=[dict(resultId="c"*24,file="proofs/"+TARGET+".R1.lean",sha256="d"*64,kind="reduction",checkpointSha256=None)],
+               artifacts=[dict(resultId="c"*24,file="proofs/"+TARGET+".R1.lean",sha256="d"*64,kind="reduction",checkpointSha256=None),
+                          dict(resultId="e"*24,file="experiments/generic-result.json",sha256="7"*64,kind="reduction",checkpointSha256=None),
+                          dict(resultId="f"*24,file="proofs/other-problem.R1.lean",sha256="8"*64,kind="reduction",checkpointSha256=None)],
                strategistReport=None)
         row=dot_observer.round_record(a,c,dict(repo=REPO,id=7,branch=HISTORY))
         self.apply(shared.round_files(row))
@@ -62,12 +64,16 @@ class Navigation(TestCase):
             raw=canonical(row)+b"\n"
             self.add(HISTORY,f"supplements/{key}/dot-observer-{digest(raw)}.json",raw)
         event(e)
-        event(dict(e,kind="lean-pass",source="local-lean",review=None))
+        event(dict(e,artifactSha256="7"*64))
+        event(dict(e,artifactSha256="8"*64))
         pr=dict(number=42,url="https://github.com/lefttosolve2/open-math-agents/pull/42",path="reductions/"+TARGET+".R1.lean",head=REV,merge=None)
         event(dict(e,kind="submitted",source="github",review=None,pr=pr))
         event(dict(e,kind="merged",source="github",review=None,pr=dict(pr,merge=REV)))
         # A fabricated status without its exact submitted head is unmapped.
         event(dict(e,kind="accepted",source="lts",review=None,pr=dict(pr,head="9"*40)))
+        # Later local check exercises the same incremental planner native writers use.
+        raw=canonical(dict(e,kind="lean-pass",source="local-lean",review=None))+b"\n"
+        return {f"supplements/{key}/dot-observer-{digest(raw)}.json":raw}
 
     def test_backfill_lossless_and_exact_status(self):
         for target in ("catalogue/"+ROOT+"/R1/H2","reductions/"+TARGET+".lean","extra/"+ROOT+"/R1.H2",TARGET):
@@ -89,7 +95,7 @@ class Navigation(TestCase):
                                        next="test another hypothesis",lemmas="unknown"),"reviewed","topic",
                                   counterexample=dict(steps=[TARGET],confirmation="independent",evidence="certificate checked"))
         self.add(HISTORY,f"rounds/{row['id']}/research.json",note)
-        self.observed()
+        later = self.observed()
         self.add(MAIN,"evidence/reductions/"+TARGET+"/archive.json",
                  dict(path="reductions/"+TARGET+".lean",sha256="a"*64,status="reviewed",review="approved"))
         before={p:b for p,b in self.objects[HISTORY].items()}
@@ -100,12 +106,27 @@ class Navigation(TestCase):
         self.assertFalse(set(plan["files"])&{p for p in before if p.startswith(("rounds/","supplements/"))})
         doc=parse(plan["files"][nav.root_path(ROOT)])
         self.assertEqual(sum(nav.verified_core(c) for c in doc["entries"]),1)
+        verified=next(c for c in doc["entries"] if nav.verified_core(c))
+        self.assertEqual(verified["target"],"proofs/"+TARGET+".R1.lean")
+        self.assertEqual(verified["openingTarget"],"catalogue/"+ROOT+"/R1/H2")
+        self.assertEqual(verified["targetScope"],"exact")
+        unresolved=[c for c in doc["entries"] if c.get("targetScope")=="unresolved"]
+        self.assertEqual(len(unresolved),2)
+        self.assertTrue(all(c["target"] is None and c["root"]==ROOT for c in unresolved))
+        self.assertIn(b"Unresolved artifact target",plan["files"][nav.root_path(ROOT).replace("index.json","README.md")])
         self.assertTrue(any(nav.negative(c) for c in doc["entries"]))
         self.assertIn("merged",[e.get("event") for e in doc["entries"]])
         self.assertNotIn("accepted",[e.get("event") for e in doc["entries"]])
         self.assertTrue(all(e["source"]["sha256"]==digest(self.read(e["source"]["branch"],e["source"]["path"])) for e in doc["entries"]))
         self.apply(plan["files"])
         self.assertEqual(self.objects[HISTORY]["PROBLEMS-0001.md"],before["PROBLEMS-0001.md"])
+        self.assertEqual(self.plan()["files"],{})
+        increment=nav.incremental(self.tree(HISTORY),self.read,REPO,later)
+        self.assertEqual(increment["status"],"ready")
+        event=next(c for c in parse(increment["files"][nav.root_path(ROOT)])["entries"] if c.get("event")=="lean-pass")
+        self.assertEqual(event["target"],"proofs/"+TARGET+".R1.lean")
+        self.assertEqual(event["targetScope"],"exact")
+        self.apply(later|increment["files"])
         self.assertEqual(self.plan()["files"],{})
 
     def test_incremental_only_affected_root_and_stale_recovery(self):

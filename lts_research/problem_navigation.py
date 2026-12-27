@@ -179,12 +179,31 @@ def dot_card(path, raw, owner, owner_raw):
     e = dot_observer.event(parse(raw), opening, closed)
     check(raw == canonical(e)+b"\n", "Noncanonical Dot outcome.")
     a = next(x for x in closed["artifacts"] if x["sha256"] == e["artifactSha256"])
-    return make_card(e["pr"]["path"] if e.get("pr") else opening["target"], "dot-event",
-                     source_ref(HISTORY, path, raw),
+    # A round may begin on a parent but produce an exact descendant artifact.
+    # A filename that is not a canonical, in-branch proof path is only an
+    # artifact observation; never attribute its result to the opening parent.
+    opening_target = opening["target"]
+    artifact_file = a["file"]
+    exact = (artifact_file.startswith("proofs/") and root_of(artifact_file) is not None
+             and root_of(artifact_file) == root_of(opening_target)
+             and shared.within(artifact_file, opening_target, scope="branch"))
+    if e.get("pr"):
+        public = e["pr"]["path"]
+        check(exact and root_of(public) == root_of(artifact_file)
+              and shared.within(public, artifact_file), "Public and artifact target scopes differ.")
+        target = public
+    else:
+        target = artifact_file if exact else opening_target
+    card = make_card(target, "dot-event", source_ref(HISTORY, path, raw),
                      at=datetime.fromtimestamp(e["observedAt"], timezone.utc).isoformat(),
                      owner=source_ref(HISTORY, owner, owner_raw), event=e["kind"],
+                     openingTarget=opening_target, artifactFile=artifact_file,
+                     targetScope="exact" if exact else "unresolved",
                      resultId=a["resultId"], artifactKind=a["kind"], artifactSha256=a["sha256"],
                      evidenceSha256=e["evidenceSha256"], pr=e["pr"])
+    if card and not exact:
+        card["target"] = None  # group by opening root, not an asserted result target
+    return card
 
 
 def update_card(path, raw):
@@ -326,12 +345,14 @@ def sort_key(card):
 
 
 def verified_core(card):
-    return (card["kind"] == "dot-event" and card.get("event") == "independent-verified"
+    return (card["kind"] == "dot-event" and card.get("targetScope") == "exact"
+            and card.get("event") == "independent-verified"
             and card.get("artifactKind") in dot_observer.CORE_KINDS)
 
 
 def negative(card):
-    return bool(card.get("negative") or card.get("event") in ("refutation", "ruled-out-approach"))
+    return bool(card.get("negative") or card.get("targetScope") == "exact"
+                and card.get("event") in ("refutation", "ruled-out-approach"))
 
 
 def ordered(cards):
@@ -354,13 +375,17 @@ def label(value):
 
 def entry_line(card, repo):
     ref = card["source"]
-    line = f"- `{card['target']}` · {label(card['kind'])} · {label(card.get('at') or 'date unknown')[:10]} · {render_link(ref, repo)}"
+    target = ("`"+card["target"]+"`" if card["target"] is not None
+              else "Unresolved artifact target (round opened on `"+label(card["openingTarget"])+"`)")
+    line = f"- {target} · {label(card['kind'])} · {label(card.get('at') or 'date unknown')[:10]} · {render_link(ref, repo)}"
     if ref["path"].startswith("rounds/"):
         line += f" · [Round files](../../{ref['path'].rsplit('/',1)[0]}/)"
     if card.get("event"):
         line += " · "+label(card["event"])
     if card.get("artifactKind"):
         line += " · "+label(card["artifactKind"])
+    if card.get("artifactFile"):
+        line += " · artifact `"+label(card["artifactFile"])+"`"
     if card.get("recordedStage"):
         line += " · recorded stage "+label(card["recordedStage"])
     if card.get("github"):
@@ -412,7 +437,7 @@ def summary(doc, raw):
 
 def global_doc(history, main_hash, entries, unmapped):
     check(len({e["slug"] for e in entries})==len(entries), "Ambiguous problem directory.")
-    return dict(origin=ORIGIN, version=VERSION, historyInventory=inventory_hash(HISTORY, history),
+    return dict(origin=ORIGIN, version=VERSION, dotScopeVersion=1, historyInventory=inventory_hash(HISTORY, history),
                 mainInventory=main_hash, problems=sorted(entries, key=lambda e:e["root"]),
                 unmapped=sorted(set(unmapped)))
 
@@ -512,7 +537,7 @@ def incremental(tree, read, repo, additions):
     if GLOBAL not in tree:
         return dict(files={}, status="missing; backfill")
     old = parse(read_exact(tree, read, HISTORY, GLOBAL))
-    if old.get("origin") != ORIGIN or old.get("version") != VERSION or old.get("historyInventory") != inventory_hash(HISTORY, tree):
+    if old.get("origin") != ORIGIN or old.get("version") != VERSION or old.get("dotScopeVersion") != 1 or old.get("historyInventory") != inventory_hash(HISTORY, tree):
         return dict(files={}, status="stale; backfill")
     for p, raw in additions.items():
         if source_kind(HISTORY,p):
@@ -541,7 +566,14 @@ def incremental(tree, read, repo, additions):
                   and prior["root"] == root and prior["slug"] == slug(root), "Problem identity changed.")
             for c in prior["entries"]:
                 ref=c["source"]
-                check(c["root"]==root and root_of(c["target"])==root
+                scope_ok = (root_of(c.get("target")) == root)
+                if c["kind"] == "dot-event":
+                    scope_ok = (root_of(c.get("openingTarget")) == root and
+                                ((c.get("targetScope") == "exact" and scope_ok
+                                  and shared.within(c["target"],c["openingTarget"],scope="branch")
+                                  and shared.within(c["target"],c["artifactFile"]))
+                                 or (c.get("targetScope") == "unresolved" and c.get("target") is None)))
+                check(c["root"]==root and scope_ok
                       and source_kind(ref["branch"],ref["path"]) and re.fullmatch("[0-9a-f]{64}",ref["sha256"])
                       and oid(ref["blob"]) and (ref["branch"]!=HISTORY or tree.get(ref["path"])==ref["blob"]),
                       "Prior problem evidence is stale or invalid.")
