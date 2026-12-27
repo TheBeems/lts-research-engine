@@ -260,12 +260,15 @@ def terms(target, description):
 
 def index_keys(db, notes):
     db.execute("CREATE TABLE IF NOT EXISTS recall_keys(term TEXT,path TEXT,PRIMARY KEY(term,path))")
-    db.execute("DELETE FROM recall_keys")
+    previous = set(db.execute("SELECT term,path FROM recall_keys"))
+    wanted = set()
     for path, note in notes.items():
         target = identity(note["target"])
         keys = terms(target, note["topic"])
         keys.update("="+s for s in note.get("counterexample", {}).get("steps", []))
-        db.executemany("INSERT INTO recall_keys VALUES(?,?)", [(t, path) for t in keys])
+        wanted.update((t, path) for t in keys)
+    db.executemany("INSERT INTO recall_keys VALUES(?,?)", wanted-previous)
+    db.executemany("DELETE FROM recall_keys WHERE term=? AND path=?", previous-wanted)
 
 
 def recall(root, permissions, key, description="", *, full=False):

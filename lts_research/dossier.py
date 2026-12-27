@@ -65,7 +65,14 @@ def build(db):
     """Use only verified cached snapshots, including after an offline schema upgrade."""
     db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS dossiers USING fts5("
                "body, aliases, card UNINDEXED, tokenize='unicode61 remove_diacritics 2')")
-    db.execute("DELETE FROM dossiers")
+    from . import knowledge, backfill
+    existing = {}
+    for rid, body, names, raw in db.execute("SELECT rowid,body,aliases,card FROM dossiers"):
+        existing[knowledge.key(json.loads(raw))] = (rid, body, names, raw)
+    enriched = db.execute("SELECT 1 FROM sqlite_master WHERE name='generations'").fetchone()
+    if enriched:
+        hashes = backfill.inventory(db)
+        pending = {i for i, in db.execute("SELECT id FROM facts")}
     db.execute("CREATE TABLE IF NOT EXISTS dossier_schema(version INTEGER PRIMARY KEY)")
     db.execute("INSERT OR REPLACE INTO dossier_schema VALUES(2)")
     records, notes, events, sources, parents, files = {}, {}, {}, {}, {}, {}
@@ -94,9 +101,17 @@ def build(db):
         names = aliases(card["target"]) | set(keys)
         if card.get("pr"):
             names.add(str(card["pr"]))
-        db.execute("INSERT INTO dossiers VALUES(?,?,?)",
-                   (normal(json.dumps(card, ensure_ascii=False)+" "+extra),
-                    " ".join(sorted(names)), canonical(dict(card, keys=sorted(names))).decode()))
+        row = (normal(json.dumps(card, ensure_ascii=False)+" "+extra),
+               " ".join(sorted(names)), canonical(dict(card, keys=sorted(names))).decode())
+        identity = knowledge.key(card)
+        previous = existing.pop(identity, None)
+        if not previous or previous[1:] != row:
+            if previous:
+                db.execute("DELETE FROM dossiers WHERE rowid=?", (previous[0],))
+            db.execute("INSERT INTO dossiers VALUES(?,?,?)", row)
+        if enriched:
+            pending.discard(identity)
+            knowledge.write(db, card, backfill.inputs(card, hashes))
 
     from .research_notes import index_keys
     index_keys(db, notes)
@@ -157,6 +172,14 @@ def build(db):
     for path, text in files.items():
         if path.endswith(".md") and "rounds/"+path.split("/")[1]+"/record.json" not in records:
             add(dict(kind="supplement", target=path.split("/")[-1], source=path, branch=HISTORY), text)
+
+
+    db.executemany("DELETE FROM dossiers WHERE rowid=?", [(r[0],) for r in existing.values()])
+    if enriched:
+        for table in ("relations", "facts"):
+            db.executemany(f"DELETE FROM {table} WHERE id=?", [(i,) for i in pending])
+        db.execute("INSERT OR REPLACE INTO generations VALUES(?,?)",
+                   (knowledge.VERSION, backfill.snapshot(db)))
 
 
 def find(root, access, query, *, expand=False):
