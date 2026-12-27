@@ -5,7 +5,7 @@ from . import shared
 from .config import check
 from .ledger import canonical, digest
 
-VERSION = 2
+VERSION = 3
 METHODS = {
     "pigeonhole": r"pigeonhole|dirichlet.s box",
     "prime power": r"prime[ -]powers?",
@@ -38,8 +38,11 @@ def extract(card, hashes):
     if path:
         links.append(("parent", ".".join((root, *path[:-1])), "target"))
     for field in ("lemmas", "approach", "finding", "gap", "method", "failure"):
-        for lemma in re.findall(r"\b[A-Z][\w']*(?:\.[\w']+)+", str(card.get(field, ""))):
-            links.append(("mentions_lemma", lemma, field))
+        values = card.get(field, "")
+        for text in values if isinstance(values, list) else [values]:
+            for lemma in re.findall(r"(?<![\w.])[A-Z]\w*(?:\.[A-Za-z_][\w']*)+(?![\w.])", str(text)):
+                if not re.fullmatch(r"[RH]\d+(?:\.[RH]\d+)+", lemma) and not lemma.startswith("OMA."):
+                    links.append(("mentions_lemma", lemma, field))
     for field in ("topic", "approach", "method", "finding", "gap", "failure", "outcome"):
         for name, pattern in METHODS.items():
             if re.search(r"\b(?:"+pattern+r")\b", str(card.get(field, "")), re.I):
@@ -48,14 +51,18 @@ def extract(card, hashes):
 
 
 def write(db, card, hashes):
-    data, links = extract(card, hashes)
-    root = shared.identity(card["target"])[0]
+    return persist(db, extract(card, hashes))
+
+
+def persist(db, extraction):
+    data, links = extraction
+    root = shared.identity(data["target"])[0]
     raw = canonical(data)
     fingerprint = digest(raw)
     if db.execute("SELECT fingerprint FROM facts WHERE id=?", (data["id"],)).fetchone() == (fingerprint,):
         return False
     db.execute("INSERT OR REPLACE INTO facts VALUES(?,?,?,?,?,?)",
-               (data["id"], fingerprint, root, card["target"], card["source"], raw.decode()))
+               (data["id"], fingerprint, root, data["target"], data["source"], raw.decode()))
     db.execute("DELETE FROM relations WHERE id=?", (data["id"],))
     db.executemany("INSERT OR IGNORE INTO relations VALUES(?,?,?,?)",
                    [(data["id"], *entry) for entry in links])

@@ -14,7 +14,10 @@ def group(db, target):
         scope = card.get("assumptions")
         # Never infer identical assumptions or merge findings based on terms alone.
         label = (card["target"], method, gap, scope, card.get("stage"), card.get("kind"))
-        if not (method and gap and scope) or method == "Dot checkpoint":
+        if method == "Dot checkpoint" and gap and card.get("revision") and card.get("finding"):
+            # Group identical reported observations only, retaining each artifact.
+            label += (card["revision"], card["finding"], card.get("next"))
+        elif not (method and gap and scope):
             label += (card["id"],)
         groups[label].append(card)
     output = []

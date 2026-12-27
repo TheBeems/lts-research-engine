@@ -15,6 +15,7 @@ PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
 
 def normal(value):
+    value = value.translate(str.maketrans({"∑": " mathsum ", "ℕ": " mathnat ", "≤": " mathle "}))
     value = unicodedata.normalize("NFKD", value.casefold())
     value = "".join(c for c in value if not unicodedata.combining(c))
     return " ".join(re.findall(r"[a-z0-9]+", value))
@@ -66,6 +67,9 @@ def build(db):
     db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS dossiers USING fts5("
                "body, aliases, card UNINDEXED, tokenize='unicode61 remove_diacritics 2')")
     from . import knowledge, backfill
+    db.execute("CREATE TABLE IF NOT EXISTS search_order(rid INTEGER PRIMARY KEY, target TEXT, "
+               "term TEXT, family TEXT, attempt INTEGER, date TEXT, pr INTEGER)")
+    db.execute("CREATE INDEX IF NOT EXISTS exact_order ON search_order(target,attempt DESC,date DESC)")
     existing = {}
     for rid, body, names, raw in db.execute("SELECT rowid,body,aliases,card FROM dossiers"):
         existing[knowledge.key(json.loads(raw))] = (rid, body, names, raw)
@@ -74,7 +78,7 @@ def build(db):
         hashes = backfill.inventory(db)
         pending = {i for i, in db.execute("SELECT id FROM facts")}
     db.execute("CREATE TABLE IF NOT EXISTS dossier_schema(version INTEGER PRIMARY KEY)")
-    db.execute("INSERT OR REPLACE INTO dossier_schema VALUES(2)")
+    db.execute("INSERT OR REPLACE INTO dossier_schema VALUES(3)")
     records, notes, events, sources, parents, files = {}, {}, {}, {}, {}, {}
     for path, sha, data in db.execute("SELECT path,sha,data FROM records"):
         check(blob_id(data) == sha, "Corrupt Vault record.")
@@ -108,7 +112,14 @@ def build(db):
         if not previous or previous[1:] != row:
             if previous:
                 db.execute("DELETE FROM dossiers WHERE rowid=?", (previous[0],))
-            db.execute("INSERT INTO dossiers VALUES(?,?,?)", row)
+            rid = db.execute("INSERT INTO dossiers VALUES(?,?,?)", row).lastrowid
+        else:
+            rid = previous[0]
+        if not previous or previous[1:] != row or not db.execute(
+                "SELECT 1 FROM search_order WHERE rid=?", (rid,)).fetchone():
+            db.execute("INSERT OR REPLACE INTO search_order VALUES(?,?,?,?,?,?,?)",
+                       (rid, card["target"], normal(card["target"]), shared.identity(card["target"])[0],
+                        card["kind"] == "attempt", card.get("date") or "", card.get("pr")))
         if enriched:
             pending.discard(identity)
             knowledge.write(db, card, backfill.inputs(card, hashes))
@@ -133,6 +144,8 @@ def build(db):
         card = dict(kind="attempt", target=row["target"], date=row.get("ended"), branch=HISTORY,
                     source=path, topic=note.get("topic", ""), stage=note.get("stage", row.get("verification")),
                     **(note.get("summary") or {k: row[k] for k in shared.HINTS if row.get(k)}))
+        if row.get("revision"):
+            card["revision"] = row["revision"]
         if note:
             card["note"] = path.replace("record.json", "results.md")
         if row.get("origin") == "dot-checkpoint-v1":
@@ -170,11 +183,17 @@ def build(db):
             add(dict(kind="outcome", target=event["path"], pr=pr, latest=event, branch=HISTORY,
                      source=event["source"]))
     for path, text in files.items():
-        if path.endswith(".md") and "rounds/"+path.split("/")[1]+"/record.json" not in records:
+        owner = "rounds/"+path.split("/")[1]+"/record.json"
+        if records.get(owner, {}).get("selection"):
+            # Mixed-round studies are discoverable by file, never attributed to a selected problem.
+            add(dict(kind="round_attachment", target=path.split("/")[-1], source=path,
+                     parent=owner, branch=HISTORY))
+        elif owner not in records:
             add(dict(kind="supplement", target=path.split("/")[-1], source=path, branch=HISTORY), text)
 
 
     db.executemany("DELETE FROM dossiers WHERE rowid=?", [(r[0],) for r in existing.values()])
+    db.executemany("DELETE FROM search_order WHERE rid=?", [(r[0],) for r in existing.values()])
     if enriched:
         for table in ("relations", "facts"):
             db.executemany(f"DELETE FROM {table} WHERE id=?", [(i,) for i in pending])
@@ -200,6 +219,17 @@ def find(root, access, query, *, expand=False):
             phrase = '"'+term+'"'
             if term in ("prime power", "prime powers"):
                 phrase = '"prime power" OR "prime powers"'
+            if not expand and not term.isdigit() and db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name='search_order'").fetchone():
+                hits = db.execute("SELECT card FROM search_order JOIN dossiers ON dossiers.rowid=rid "
+                                  "WHERE target=? ORDER BY attempt DESC,date DESC,rid LIMIT 3", (query,)).fetchall()
+                if len(hits) == 3:
+                    total = db.execute("SELECT count(*) FROM dossiers WHERE dossiers MATCH ?", (phrase,)).fetchone()[0]
+                    matches = [json.loads(row[0]) for row in hits]
+                    for item in matches:
+                        item["match"] = "identifier" if term in item.pop("keys") else "text"
+                    return dict(status="cached", freshness="unknown", refs=refs, verified=False,
+                                total=total, matches=matches, more=total>3)
             found = []
             for (raw,) in db.execute("SELECT card FROM dossiers WHERE dossiers MATCH ? ORDER BY rank", (phrase,)):
                 card = json.loads(raw)
@@ -209,7 +239,7 @@ def find(root, access, query, *, expand=False):
                 exact = term in keys
                 card["match"] = "identifier" if exact else "text"
                 found.append(card)
-            found.sort(key=lambda c: (normal(c["target"]) == term, c["match"] == "identifier",
+            found.sort(key=lambda c: (c["target"] == query, normal(c["target"]) == term, c["match"] == "identifier",
                                       c["kind"] == "attempt", c.get("date") or ""), reverse=True)
             if found and found[0]["match"] == "text":
                 seen, first, rest = set(), [], []

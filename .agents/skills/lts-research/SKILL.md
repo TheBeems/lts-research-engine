@@ -174,7 +174,10 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
   Use lts_find_problems only for related context and follow
   next_cursor with identical filters. Reserve lts_triage_batch for already known related IDs. Never
   rank or replace official assignments. Consult lts_negative_space when useful.
-  Use the private dossier returned by chat screen when available. Use
+  Use the private dossier returned by chat screen when available. Keep exact evidence separate
+  from family and possible connections. For a current local knowledge generation inspect
+  `archive context ID --lines --page 0` on demand. A reported mention does not establish
+  a usable lemma. Check the original assumptions and branch before reusing it. Use
   `chat recall ID` (statements/ID for formalizations) and `archive find ID --all` to expand it.
   Dot checkpoint projections appear in this same dossier and archive. Follow their exact private
   checkpoint references to recover the artifact; these are unverified leads, not native run metrics.

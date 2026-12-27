@@ -3,6 +3,18 @@ from lts_research import shared
 
 
 class Memory(TestCase):
+    def test_lemma_mentions(self):
+        from lts_research.knowledge import extract
+        _, links = extract(dict(source="a", target="x", kind="attempt",
+                                lemmas=["Nat.find_min", "Nat.find_min'", "R1.H1", "Lean4.33.1",
+                                        "OMA.solution"]), {})
+        self.assertEqual([name for kind, name, _ in links if kind == "mentions_lemma"],
+                         ["Nat.find_min", "Nat.find_min'"])
+
+    def test_symbols(self):
+        from lts_research.dossier import normal
+        self.assertEqual(normal("∑ ℕ ≤"), "mathsum mathnat mathle")
+
     def test_lines(self):
         import sqlite3
         from contextlib import closing

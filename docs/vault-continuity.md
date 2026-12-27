@@ -2,6 +2,36 @@
 
 A connected private Vault has two complementary branches. The default branch stores the reviewed file and provenance. The research-vault branch stores immutable attempts and dated outcome records. An earlier candidate may differ from the latest verified version.
 
+## Local knowledge preview
+
+Use `archive status` for offline counts. Only `archive status --online` compares
+remote objects. A cached response has unknown freshness. Run the approved
+sync to update the local cache, then `archive backfill` for a source inventory.
+Inspect missing attachments and earlier observations separately. To opt into
+local derivation, use `archive backfill --apply --batch 100`. Resume with the
+same command. Keep the previous cache backup. The original archive remains
+authoritative. Do not operate two writers.
+
+Use `archive context TARGET` to distinguish exact sources, family and inferred
+connections. A mention is unverified. Use `archive lookup TARGET --query TEXT`
+with optional `--scope branch` or `--scope family` to broaden exact scope.
+Inspect both original sources before recording a local review with
+`archive review-link ID OTHER --kind related_to --reason TEXT --state confirmed`.
+Review events stay in the private project. Use `archive review-link` to list them.
+Append a withdrawal with the same ordered pair and kind to retract a decision.
+Do not use extracted connections for official verdicts.
+
+Keep shared round index v1 until both coordinators support v2. Prepare a
+migration with round_index.migrate, check the pinned tree and inspect the
+returned files before any authorized private update. Dot v2 coordinators
+must use dot_vault.merge_pages and verify the entire patch on readback.
+
+Use `archive migrate-rounds HEAD` for a remote preview. Only use
+`--writers-ready --apply` after both writers support the version and pending
+work is reconciled. Review transfer accepts selected approved event hashes
+with `archive review-transfer pull HEAD ID...` or `push HEAD ID...`. Push
+creates a private change. Inspect each event and its permissions first.
+
 ## Read
 
 Use `archive sync` with the approved network connection. Both Git heads and all cached objects are checked before the SQLite transaction commits. Upgrading a cache that predates dossiers requires one sync. Search stays local.
