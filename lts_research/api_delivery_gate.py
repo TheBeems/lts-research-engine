@@ -4,6 +4,7 @@ The gate verifies topology, exact reviewed bytes and a pinned mathematical
 scope. It never creates a ref, PR, lease, review, Lean receipt or authorization.
 """
 import re
+from hashlib import sha1
 from time import time
 from urllib.parse import quote
 
@@ -16,6 +17,9 @@ from . import remote_delivery_evidence as remote
 OBJ = "application/vnd.github.object+json"
 RAW = "application/vnd.github.raw+json"
 MAX_CATALOGUE = 16*1024*1024
+# The flat registry can exceed the recursive tree API limit. Read only the
+# root and relevant nonrecursive subtrees, with an independent byte bound.
+MAX_REGISTRY_TREE = 64*1024*1024
 MAX_SCOPE_FILES = 48
 MAX_READS = 2*remote.MAX_COMMITS+4*MAX_SCOPE_FILES+100
 REGISTRY_PATH = re.compile(r"(?:reductions|statements)/[A-Za-z0-9_][A-Za-z0-9_.-]*\.lean")
@@ -37,6 +41,7 @@ class Capture:
         self.first=self.last=None
         self.offset=0
         self.facts=[]
+        self.registry_cache={}
         self.cooldown=Cooldown(local(root,"workspace/github-wait-v1.sqlite"),clock=clock)
         self.read=read or gh
 
@@ -114,6 +119,74 @@ class Capture:
         check(len(matching)==(1 if kind=="catalogue" else 0),"Exact catalogue root changed.")
         return dict(fcRevision=remote.oid(meta["upstreamCommit"]),
                     root=None if not matching else {k:matching[0][k] for k in ("id","decl","lean","file","kind")})
+
+    def tree(self,oid,*,large=False):
+        """Read one complete nonrecursive tree and authenticate its Git bytes."""
+        oid=remote.oid(oid)
+        row=self._request("repos/"+UPSTREAM+"/git/trees/"+oid,remote.JSON,
+                          max_size=MAX_REGISTRY_TREE if large else remote.MAX_RESPONSE)
+        check(isinstance(row,dict) and row.get("sha")==oid and row.get("truncated") is False
+              and isinstance(row.get("tree"),list),"Incomplete pinned registry tree.")
+        entries={}
+        items=[]
+        modes={"100644":"blob","100755":"blob","120000":"blob","040000":"tree","160000":"commit"}
+        for entry in row["tree"]:
+            check(isinstance(entry,dict),"Invalid pinned registry tree entry.")
+            name,mode,kind=entry.get("path"),entry.get("mode"),entry.get("type")
+            check(isinstance(name,str) and name not in ("",".","..") and "/" not in name and chr(0) not in name
+                  and name not in entries and isinstance(mode,str) and mode in modes and modes[mode]==kind,
+                  "Invalid or duplicate pinned registry tree entry.")
+            sha=remote.oid(entry.get("sha"))
+            entries[name]=(mode,kind,sha)
+            try:
+                raw=name.encode("utf-8")
+            except UnicodeError:
+                check(False,"Unsupported pinned registry tree path encoding.")
+            serialized=mode.lstrip("0").encode()+b" "+raw+b"\0"+bytes.fromhex(sha)
+            items.append((raw+(b"/" if kind=="tree" else b""),serialized))
+        # Match the canonical Git tree ordering, including directory trailing
+        # slash comparison. A falsely complete/partial listing cannot match.
+        length=sum(len(raw) for _,raw in items)
+        hashed=sha1(b"tree "+str(length).encode()+b"\0")
+        for _,raw in sorted(items):
+            hashed.update(raw)
+        check(hashed.hexdigest()==oid,"Pinned registry tree bytes differ.")
+        return entries
+
+    def registry_scope(self,revision,directory,modules):
+        """Complete alias projection of a single flat source directory."""
+        from .collection_targets import registered_module
+        revision=remote.oid(revision)
+        check(directory in ("reductions","statements"),"Unexpected registered source directory.")
+        root=self.registry_cache.get(("root",revision))
+        if root is None:
+            commit=self.get(UPSTREAM,"git/commits/"+revision)
+            check(commit.get("sha")==revision,"Pinned registry commit differs.")
+            root_oid=remote.oid(commit["tree"]["sha"])
+            key=("root-tree",root_oid)
+            if key not in self.registry_cache:
+                self.registry_cache[key]=self.tree(root_oid)
+            root=self.registry_cache[key]
+            self.registry_cache[("root",revision)]=root
+        entry=root.get(directory)
+        if entry is None:
+            return {},None
+        check(entry[:2]==("040000","tree"),"Registered source directory is not a Git tree.")
+        oid=entry[2]
+        key=(directory,oid,tuple(sorted(modules)))
+        if key not in self.registry_cache:
+            tree=self.tree(oid,large=True)
+            # Use the existing registry module normalization for every valid
+            # name, never just the known selected paths. Include all modes in
+            # collision detection; reject even a nonregular alias.
+            aliases={m:[] for m in modules}
+            for name,entry in tree.items():
+                path=directory+"/"+name
+                m=registered_module(path)
+                if m in aliases:
+                    aliases[m].append((path,entry))
+            self.registry_cache[key]={m:sorted(rows) for m,rows in aliases.items()}
+        return self.registry_cache[key],oid
 
     def no_branch_pr(self,branch):
         route="repos/"+UPSTREAM+"/pulls?state=all&head="+quote(self.owner+":"+branch,safe="")+"&per_page=2"
@@ -236,6 +309,38 @@ def compatible(capture,spec,target,reviewed,topology,dependencies=()):
     modules={}
     for path in paths:
         modules.setdefault(registered_module(path),[]).append(path)
+    # The selected dependency paths alone do not prove module uniqueness:
+    # e.g. sample_R1.lean and sample.R1.lean normalize to the same module.
+    # Read each needed flat source subtree only once per immutable tree SHA
+    # and verify all aliases against *both* revisions.
+    candidate_module=registered_module(spec["path"])
+    if candidate_module is not None:
+        check(candidate_module not in modules,"Candidate collides with a registered prerequisite module.")
+    registry_paths={m:ps[0] for m,ps in modules.items() if m is not None and len(ps)==1}
+    check(len(registry_paths)==len(modules),"Ambiguous selected registered module.")
+    registry_trees={}
+    for directory,prefix in (("reductions","OMAReductions."),("statements","OMAStatements.")):
+        wanted={m for m in registry_paths if m.startswith(prefix)}
+        if candidate_module and candidate_module.startswith(prefix):
+            wanted.add(candidate_module)
+        if not wanted:
+            continue
+        old_aliases,old_tree=capture.registry_scope(base,directory,wanted)
+        new_aliases,new_tree=capture.registry_scope(current,directory,wanted)
+        # An optional absent catalogue statement can be absent on both
+        # revisions; all actual selected/imported sources must be unique.
+        for m in sorted(wanted):
+            before=old_aliases.get(m,[])
+            after=new_aliases.get(m,[])
+            if m==candidate_module:
+                check(not before and not after,"Candidate aliases a registered module.")
+                continue
+            path=registry_paths[m]
+            optional=kind=="catalogue" and path==statement and path not in dependencies
+            check(before==after and ((optional and not before) or
+                  (len(before)==1 and before[0][0]==path and before[0][1][0] in ("100644","100755") and before[0][1][1]=="blob")),
+                  "Missing, changed or ambiguous registered import: "+m)
+        registry_trees[directory]=dict(reviewed=old_tree,current=new_tree)
     # Every required ancestor and explicit imported module must match at
     # both immutable revisions. An optional catalogue statement can be absent.
     todo=set(required)|set(dependencies)
@@ -269,7 +374,7 @@ def compatible(capture,spec,target,reviewed,topology,dependencies=()):
         known.add(path)
         pending_imports=imports(body)
     return dict(kind="targeted-main-advance",checkedMain=current,
-                catalogue=catalogue,requiresFreshTargetScreen=True,sourcePaths=[dict(path=p,blob=sha) for p,sha in sorted(stable.items())],
+                catalogue=catalogue,registryTrees=registry_trees,requiresFreshTargetScreen=True,sourcePaths=[dict(path=p,blob=sha) for p,sha in sorted(stable.items())],
                 absentPaths=absent)
 
 

@@ -82,7 +82,18 @@ For that observed Q, the targeted guard checks candidate and all exact
 ancestor proof paths are absent, the root statement and ordered ancestor
 reductions have unchanged content, and the reachable registered
 prerequisite/import files have identical exact Git blob IDs and base
-source bytes. It also checks checker/guard files
+source bytes. For the registered modules in this scope, verify uniqueness
+against each revision's complete flat `reductions` or `statements`
+subtree using the shared module normalization (for example, filenames
+with underscores and dots can collide). Reject a new reduction or
+statement whose normalized module already exists. These are
+nonrecursive tree-object GETs, not the huge recursive repository tree
+or one request per possible alias. Reuse projections within the capture
+when subtree IDs match, and recompute the canonical Git tree SHA to
+detect an incomplete or inconsistent listing. Each registry tree
+response is bounded to 64 MiB; a genuinely truncated, oversized or
+unavailable required subtree is unconfirmed, not evidence of uniqueness.
+It also checks checker/guard files
 (`tools/check.sh`, `tools/lint.py`, `tools/oma_stage.lean`,
 `tools/oma_guard.lean`). If catalogue metadata changed, use a bounded
 hash-verified raw read of each pinned catalogue, comparing only the

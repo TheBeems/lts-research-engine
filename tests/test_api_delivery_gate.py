@@ -1,6 +1,7 @@
 """Authenticated-host API gate with synthetic exact REST responses only."""
 from contextlib import redirect_stdout, redirect_stderr
 from copy import deepcopy
+from hashlib import sha1
 from io import BytesIO, StringIO, TextIOWrapper
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -57,8 +58,25 @@ class Transport:
             for path in ("tools/check.sh","tools/lint.py","tools/oma_stage.lean","tools/oma_guard.lean"):
                 for rev in (BASE,CURRENT):
                     self.contents(rev,path,b"same protected checker source\n")
+            self.reduction=b"import Mathlib\ndef H2 : Prop := True\n"
             for rev in (BASE,CURRENT):
-                self.contents(rev,"reductions/sample.R1.lean",b"import Mathlib\ndef H2 : Prop := True\n")
+                self.contents(rev,"reductions/sample.R1.lean",self.reduction)
+            self.registry(BASE,{"sample.R1.lean":self.reduction})
+            self.registry(CURRENT,{"sample.R1.lean":self.reduction,"unrelated.R1.lean":b"unrelated"})
+    def tree(self,rows):
+        # Independent representation of sorted regular flat Git fixtures.
+        raw=b"".join(mode.lstrip("0").encode()+b" "+name.encode()+bytes([0])+bytes.fromhex(sha)
+                     for name,(mode,kind,sha) in sorted(rows.items()))
+        oid=sha1(b"tree "+str(len(raw)).encode()+bytes([0])+raw).hexdigest()
+        self.put("repos/"+UP+"/git/trees/"+oid,
+                 dict(sha=oid,truncated=False,tree=[dict(path=p,mode=m,type=t,sha=h)
+                      for p,(m,t,h) in sorted(rows.items())]))
+        return oid
+    def registry(self,revision,rows):
+        reductions=self.tree({p:("100644","blob",git_hash(raw)) for p,raw in rows.items()})
+        root=self.tree({"reductions":("040000","tree",reductions)})
+        self.put("repos/"+UP+"/git/commits/"+revision,dict(sha=revision,tree=dict(sha=root)))
+        return reductions
     def put(self,endpoint,row,*,repeat=1,media=remote.JSON,ctype="application/json",status=200):
         raw=row if isinstance(row,bytes) else canonical(row)
         self.rows[(endpoint,media)]=[(raw,dict(status=status,contentType=ctype)) for _ in range(repeat)]
@@ -112,6 +130,8 @@ class LiveGate(TestCase):
                     self.assertIn("tools/oma_guard.lean",paths)
                     self.assertEqual(result["scope"]["catalogue"]["kind"],"same-scoped-root-and-fc-pin")
                     self.assertIn(PATH,result["scope"]["absentPaths"])
+                    self.assertNotEqual(result["scope"]["registryTrees"]["reductions"]["reviewed"],
+                                        result["scope"]["registryTrees"]["reductions"]["current"])
                     self.assertNotIn(f"repos/{UP}/compare/{BASE}...{CURRENT}?per_page=100&page=1",transport.reads)
         long="extra/arxiv-2509.13432.R2.H2.R1.H2.R1.H2"
         k,ancestors,proofs,statement=api.target_paths(long,"reductions/arxiv-2509.13432.R2.H2.R1.H2.R1.H2.R1.lean")
@@ -164,6 +184,27 @@ class LiveGate(TestCase):
             gh(("synthetic",),invoke=observed(raw.replace(b"200 OK",b"429 Too Many Requests"),1),evidence=True)
         missing=b'HTTP/2 404 Not Found\r\nContent-Type: application/json\r\n\r\n{"message":"Not Found"}'
         self.assertEqual(gh(("synthetic",),invoke=observed(missing,1),evidence=True,absent=True)[1]["status"],404)
+
+    def test_registry_alias_collision_on_pinned_main_advance(self):
+        # Exact selected source bytes and all other topology evidence remain
+        # unchanged. Only another registered filename normalizes identically.
+        for revisions in ((CURRENT,),(BASE,CURRENT)):
+            with self.subTest(revisions=revisions):
+                t=Transport(drift=True)
+                for revision in revisions:
+                    t.registry(revision,{"sample.R1.lean":t.reduction,"sample_R1.lean":b"other module"})
+                with self.assertRaisesRegex(ConfigError,"ambiguous registered import"):
+                    self.run_gate(t)
+        # A purported complete tree missing the alias cannot match its
+        # immutable tree ID. A truncated listing must likewise be rejected.
+        for truncated in (False,True):
+            t=Transport(drift=True)
+            tree=t.registry(CURRENT,{"sample.R1.lean":t.reduction,"sample_R1.lean":b"other module"})
+            key=("repos/"+UP+"/git/trees/"+tree,remote.JSON)
+            row=parse(t.rows[key][0][0]);row["tree"].pop();row["truncated"]=truncated
+            t.put(key[0],row)
+            with self.assertRaises(ConfigError):
+                self.run_gate(t)
 
     def test_cli_live_capture_not_caller_receipt(self):
         file=self.root/"experiments/spec.json"

@@ -4,7 +4,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
-- Add the authorized [live API topology gate](docs/api-prepush.md) for exact new single-file Lean additions, with authenticated bounded GitHub reads, complete regular-file diff replay and targeted source/collision checks across unrelated main advancement. Keep local/repair, Lean, review, archive, lease, workflow, duplicate and public authorization checks distinct; caller-captured advisory remains non-authoritative.
+- Add the authorized [live API topology gate](docs/api-prepush.md) for exact new single-file Lean additions, with authenticated bounded GitHub reads, complete regular-file diff replay and targeted source/collision checks across unrelated main advancement, including complete hash-verified registered module alias checks in the relevant flat subtrees. Keep local/repair, Lean, review, archive, lease, workflow, duplicate and public authorization checks distinct; caller-captured advisory remains non-authoritative.
 
 - Add separate [Codex and Dot first runs](README.md), an installed Dot recovery guide,
   manifest-based installation checks and a [publication checklist](docs/publication.md).
