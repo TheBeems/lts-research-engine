@@ -42,8 +42,11 @@ outstanding live work, leases or PRs.
 4. For authorized delivery follow [submission checks](../../lts-submit/SKILL.md).
    Verify the account, destination, exact candidate, required private checkpoint,
    live authorization, upstream main, lease, duplicates, attribution and all
-   applicable official checks including pre-push. Use only the permitted official
-   delivery route. A connector read or advisory cannot replace a mandatory check.
+   applicable official checks. For a new individual math Lean addition use
+   the actual authenticated API topology gate or local Git pre-push; see
+   `docs/api-prepush.md`. Repairs retain the local Git check. Use only the
+   permitted official delivery route. A connector read or advisory cannot
+   replace either verified gate.
    If a required step is unavailable, hold delivery and report the missing step.
 5. Record the PR URL, head, file digest and registration receipts. Resolve
    uncertainty before retrying. Track upstream verdict, merge and credit

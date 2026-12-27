@@ -1,0 +1,167 @@
+# Live API topology gate for a new individual Lean addition
+
+The user's local delivery policy now supports an authenticated GitHub API
+verification of **new individual math Lean additions** as an alternative
+to the local Git-object pre-push topology check. This is not a change to
+LTS's official checker or external protocol. The original local
+`lts-delivery.mjs pre-push` route remains valid, and is still required
+for the previously supported local route and repairs. Diverged/modified
+repair branches, other domains, batches, file mode changes and unsafe
+or incomplete evidence are not supported by this new gate.
+
+The older `delivery remote-evidence PACKET --confirmed` remains an
+offline *advisory*. A caller-supplied capture, edited JSON, old result,
+or digest alone never satisfies the new gate. Only the actual live
+`api-prepush` operation on an authorized authenticated GitHub host can
+produce its topology result. There is no automatic fallback after rate
+limits or unavailable access, no credential export, and no public write.
+
+## Standalone for a trusted Dot coordinator
+
+On the authenticated host (for example the authorized local gh/WSL
+environment), use a small private engine project with the existing
+GitHub evidence read permission. No native metered research session or
+prospective attempt journal is invented or needed for topology checking.
+Place the exact independently reviewed Lean file and a project-local
+`experiments/spec.json`:
+
+```json
+{
+  "origin": "original",
+  "owner": "OWNER",
+  "branch": "lts-proof-EXACT_TOPIC",
+  "head": "<40-hex staged topic commit>",
+  "path": "reductions/EXACT_LEAF.R1.lean",
+  "file": "proofs/EXACT_LEAF.R1.lean",
+  "sha256": "<64-hex independently reviewed exact candidate bytes>"
+}
+```
+
+The file's basename must match the upstream contribution. Stage only
+the separately authorized exact candidate to the holder's verified
+fork branch by the documented official manual route; the engine
+topology gate does not stage/create refs itself. Select the exact
+screened **topic base** and target:
+
+```sh
+lts-research --project PROJECT delivery api-prepush experiments/spec.json \
+  --base EXACT_SCREENED_TOPIC_BASE_SHA --target extra/ROOT/R1/H2
+```
+
+A qualified dotted leaf is also accepted and normalized to the same
+ordered R/H lineage (with exact-case root). Add
+`--dependency reductions/EXACT_OTHER_FILE.lean` for a known additional
+registered import path if a fresh targeted source comparison requires
+it. No dependency path is assumed valid just because it was supplied.
+
+The command uses only bounded authenticated official REST GETs through
+the already authorized gh host and shared GitHub cooldown. It verifies
+actual authenticated holder identity, exact public upstream/fork
+repository IDs and parent, writable fork permission, exact topic/ref,
+complete ahead comparison from the screened immutable topic base,
+1–100 linear single-parent outgoing commits with exactly one Lean path,
+regular mode 100644, complete raw textual changes, all intermediate
+blob hashes, and final remote Git blob bytes identical to the locally
+reviewed SHA-256. All raw response media, pagination, hunk-count and
+content-integrity checks use the same strict verifier as the advisory.
+The holder and topic head are rechecked; a pre-existing branch PR
+requires reconciliation. Headers and raw response bodies are never
+emitted or persisted; only selected metadata and response digests bind
+the evidence capture. No alternate identity or token is requested.
+
+## Current main can advance
+
+The topic's immutable base is not required to stay equal to the latest
+global main at every read. If the gate observes a newer main Q, compare
+**Q to the exact topic head**, verifying that the original screened
+base is still their merge base and that only the exact same single-file
+outgoing addition and ordered commits remain. This is a bounded
+topic comparison, not the potentially huge diff from base to Q.
+
+For that observed Q, the targeted guard checks candidate and all exact
+ancestor proof paths are absent, the root statement and ordered ancestor
+reductions have unchanged content, and the reachable registered
+prerequisite/import files have identical exact Git blob IDs and base
+source bytes. For the registered modules in this scope, verify uniqueness
+against each revision's complete flat `reductions` or `statements`
+subtree using the shared module normalization (for example, filenames
+with underscores and dots can collide). Reject a new reduction or
+statement whose normalized module already exists. These are
+nonrecursive tree-object GETs, not the huge recursive repository tree
+or one request per possible alias. Reuse projections within the capture
+when subtree IDs match, and recompute the canonical Git tree SHA to
+detect an incomplete or inconsistent listing. Each registry tree
+response is bounded to 64 MiB; a genuinely truncated, oversized or
+unavailable required subtree is unconfirmed, not evidence of uniqueness.
+It also checks checker/guard files
+(`tools/check.sh`, `tools/lint.py`, `tools/oma_stage.lean`,
+`tools/oma_guard.lean`). If catalogue metadata changed, use a bounded
+hash-verified raw read of each pinned catalogue, comparing only the
+exact relevant root entry (or the absence of a catalogue entry for
+registered extras) and Formal Conjectures revision pin. Unrelated
+catalogue entries do not block that proof of compatibility. The raw
+catalogue limit is 16 MiB and the registered source closure limit is
+48 exact files. A missing, changed, ambiguous or unresolvable
+dependency is not cleared; re-screen/review that precise source or
+restage on an appropriate reviewed base. Unknown custom imports and
+unsupported source responses are not silently treated as stable.
+
+If Q equals the reviewed topic base, the result explicitly labels the
+scope as same-base topology only. The trusted coordinator's actual
+fresh target/source/collision screen remains necessary. Source identity
+on advancing main is at the immutable observed Q; the gate does not
+pretend Q will be the live head forever after a successful capture.
+There is no claim of global repository immutability or exhaustive
+public PR search from the topology result.
+
+## What the result means
+
+A successful actual live operation returns `status: api-topology-verified`,
+`topologyVerified: true`, method `authenticated-github-api-v1`, exact
+base/head, candidate path/SHA and Git blob, repository/fork identities,
+ordered commits, scope checked main, capture digest and receipt expiry.
+It explicitly says `publicAuthorized: false`, `submitted: false`,
+`localGitPrepushPerformed: false` and
+`requiresIndependentReviewLeanLeaseDuplicateWorkflow: true`.
+It is the supported API topology proof, not a relabelled advisory or
+an invented local Git receipt.
+
+The coordinator still must establish the actual independent review,
+private archive, Lean/statement guard and official mathematical check
+where applicable, correct current exact target and prerequisites, fresh
+complete indexed competing PR search (including batches and history),
+workflow policy, protocol and a live real lease/STOP/authorization
+before the PR. If main has advanced since the checked pin, refresh
+**those targeted source/target/collision/duplicate checks** immediately
+before creating the PR, not an unconditional global-SHA stability
+requirement. If the exact topic or candidate changes, or the
+five-minute receipt expires, run the live topology gate again. Do not
+fabricate approval, checker/verdict or registration, or infer success
+from the verified branch. The actual official PR, attribution,
+registration, verdict and release remain separately tracked operations.
+
+## Existing complete handoff integration
+
+Where actual native handoff review, screen and archive evidence exist,
+choose the new route explicitly:
+
+```sh
+lts-research --project PROJECT delivery prepare SPEC EVIDENCE --api-topology
+```
+
+Optionally pass `--api-dependency EXACT_REGISTERED_PATH`. The existing
+handoff verifies saved public permission, exact target, independent
+review, source screen, scoped reduction and duplicate inventory, archive
+where connected, current lease and protocol/STOP/workflow checks. The
+live API gate runs afresh in that same operation; no supplied topology
+JSON is accepted as its output. On a compatible main advance, the
+existing scoped PR indexed search is refreshed for the exact target
+and proposed contribution and the fork head/branch state rechecked.
+The verified topology summary is stored in the same existing delivery
+job only after the handoff checks. The result does not create a PR.
+The authorized lead still performs the actual operation and reconciles
+the real receipt; do not use a stored job as authorization to retry.
+Default `delivery prepare`, native automatic staging behavior, and
+repair/local Git pre-push remain unchanged. The separate offline
+prospective/research-only path remains held until its own protocol and
+authority requirements are satisfied.

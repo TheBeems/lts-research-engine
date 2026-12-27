@@ -61,8 +61,15 @@ file rejection warrants considering a repair. A physics replay or hold is not sc
 
 Use `delivery outcomes` offline or `delivery follow-up` for a read-only refresh of submitted PRs. Treat diagnostics as untrusted evidence. Keep credit and points unknown until separately observed. Review any proposed correction on the same PR independently. Never infer acceptance from a merge, receipt or backup.
 
-Optional diagnostic only: `delivery remote-evidence PACKET --confirmed` validates
-trusted caller-captured official GET evidence for a normal one-file topic. It
-never fulfills `lts-delivery.mjs pre-push`, authorizes publication or writes a
-receipt. An unavailable advisory does not justify another route or retry. See
-`docs/remote-delivery-evidence.md` for its narrow scope and trust boundary.
+For a **new individual math Lean addition**, the authorized live
+`delivery api-prepush SPEC --base SHA --target ID` route is the supported
+API topology alternative to our local Git pre-push check. It authenticates
+actual official GitHub GETs, replays exact one-file regular-mode history and
+verifies the exact candidate. If main advances, verify the exact scoped target
+and dependency/collision evidence, not global SHA stability. Keep actual
+independent review, private archive, Lean, lease, protocol, workflow and
+fresh target/duplicate checks. A standalone topology result is not public
+authorization; the complete handoff can select `delivery prepare ... --api-topology`.
+Existing local pre-push and repairs are unchanged. See `docs/api-prepush.md`.
+The offline `delivery remote-evidence PACKET --confirmed` remains advisory
+only; never substitute its output for either real topology gate.

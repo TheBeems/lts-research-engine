@@ -52,7 +52,7 @@ def refusal(stderr, headers, now):
     return RateLimited(max(until))
 
 
-def gh(args, *, invoke=subprocess.run):
+def gh(args, *, invoke=subprocess.run, evidence=False, absent=False):
     """Split gh --include headers from the exact original response bytes."""
     try:
         result = invoke(["gh", "api", "--hostname", "github.com", "--include", *args],
@@ -82,6 +82,18 @@ def gh(args, *, invoke=subprocess.run):
         )
         if login or headers.get(":status") == "401":
             raise GitHubLoginRequired()
+    if evidence:
+        # The live API gate needs actual response headers for completeness.
+        # Return only selected noncredential metadata, never raw headers or
+        # stderr, and only a specifically requested authenticated 404.
+        status=headers.get(":status")
+        check((result.returncode == 0 and status == "200")
+              or (absent and status == "404"),
+              "Exact GitHub GET status unavailable.")
+        check("location" not in headers and "link" not in headers
+              and isinstance(headers.get("content-type"),str),
+              "Incomplete, redirected or unknown-media GitHub GET.")
+        return raw,dict(status=int(status),contentType=headers["content-type"])
     check(result.returncode == 0 and (not headers or headers[":status"].startswith("2")),
           "GitHub read unavailable. Evidence remains unconfirmed.")
     return raw

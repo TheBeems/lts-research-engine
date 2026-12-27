@@ -25,9 +25,16 @@ def commands(groups):
     remote = actions.add_parser("remote-evidence", help="offline advisory one-file GitHub API evidence; not pre-push")
     remote.add_argument("packet", help="project-relative experiments/ or reports/ JSON")
     remote.add_argument("--confirmed", action="store_true", help="coordinator confirmed authenticated complete official GET observations")
+    api = actions.add_parser("api-prepush", help="live authenticated API topology gate for one new Lean file")
+    api.add_argument("spec", help="project-relative experiments/ or reports/ JSON")
+    api.add_argument("--base", required=True, help="exact screened topic base SHA")
+    api.add_argument("--target", required=True, help="exact screened root or qualified leaf")
+    api.add_argument("--dependency", action="append", default=[], help="additional exact registered import path")
     prep = actions.add_parser("prepare", help="verify an individual PR handoff without publishing")
     prep.add_argument("spec", type=Path)
     prep.add_argument("evidence", type=Path)
+    prep.add_argument("--api-topology", action="store_true", help="use live authenticated API gate for a new addition")
+    prep.add_argument("--api-dependency", action="append", default=[], help="exact supplemental registered import path")
     actions.add_parser("track").add_argument("spec", type=Path)
     actions.add_parser("status")
     actions.add_parser("follow-up", help="refresh due official verdicts for submitted individual PRs")
@@ -166,12 +173,14 @@ def journal(root, action, arg=None, *, get=None, clock=time):
         return state
 
 
-def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
+def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topology=False, api_dependencies=()):
     """Recheck the proposed file and remote branch. The lead controls public writes."""
     from .onboarding import policy
     from .shared import config
     from .screen import sha
     check(policy(root)["publicSubmission"], "Public submission disabled for this project.")
+    check(not api_dependencies or api_topology, "API dependencies require the explicit API topology route.")
+    check(not api_topology or verify_main is None, "Select the explicit individual API handoff, not a native transport override.")
     expected = blob(root, spec)
     fields(evidence, ("revision", "observedAt", "leaseUntil", "target", "review", "screen",
                       "deskClear", "workflowSafe", "protocolCurrent", "authorized", "stop"),
@@ -239,27 +248,52 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None):
     state = journal(root, "track", spec)
     check(state["stage"] != "closed" and not state["pr"] and state["nextRead"] <= now,
           "Reconcile the existing delivery before proceeding.")
-    check(inspect(spec, expected, state, get)[0] == "repeat-preflight", "Reconcile the exact PR or fork head.")
-    comparison = get(UPSTREAM, "compare/"+revision+"..."+spec["head"])
-    files = comparison["files"]
-    check(comparison["merge_base_commit"]["sha"] == revision and len(files) == 1
-          and files[0]["filename"] == path and files[0]["status"] == "added"
-          and files[0]["sha"] == expected, "Require a single exact added file on current main.")
-    check(inspect(spec, expected, state, get)[0] == "repeat-preflight", "Reconcile the exact PR or fork head.")
-    current = sha(get(UPSTREAM, "git/ref/heads/main")["object"]["sha"])
-    if verify_main:
-        verify_main(current)
-    check((current == revision if selected else verify_main or current == revision)
+    topology=None
+    if api_topology:
+        from .api_delivery_gate import live_gate, refresh_collisions
+        topology=live_gate(root,spec,revision,evidence["target"],api_dependencies,clock=clock)
+        if topology["scope"]["checkedMain"]!=revision:
+            refresh_collisions(root,run["permissions"],evidence["target"],path)
+            check(inspect(spec,expected,state,get)[0]=="repeat-preflight",
+                  "Reconcile the exact PR or fork head after scoped screening.")
+        check(clock() <= topology["expiresAt"], "API topology proof expired; repeat the exact gate.")
+        current=topology["scope"]["checkedMain"]
+    else:
+        check(inspect(spec, expected, state, get)[0] == "repeat-preflight", "Reconcile the exact PR or fork head.")
+        comparison = get(UPSTREAM, "compare/"+revision+"..."+spec["head"])
+        files = comparison["files"]
+        check(comparison["merge_base_commit"]["sha"] == revision and len(files) == 1
+              and files[0]["filename"] == path and files[0]["status"] == "added"
+              and files[0]["sha"] == expected, "Require a single exact added file on current main.")
+        check(inspect(spec, expected, state, get)[0] == "repeat-preflight", "Reconcile the exact PR or fork head.")
+        current = sha(get(UPSTREAM, "git/ref/heads/main")["object"]["sha"])
+        if verify_main:
+            verify_main(current)
+    check((api_topology or (current == revision if selected else verify_main or current == revision))
           and policy(root)["publicSubmission"] and blob(root, spec) == expected
           and clock() < evidence["leaseUntil"] and clock()-evidence["observedAt"] <= 300,
           "Delivery state changed. Repeat preflight.")
+    if topology is not None:
+        with closing(sqlite3.connect(local(root,"vault/delivery.sqlite"))) as db, db:
+            updated=dict(state,apiTopology=topology)
+            saved=db.execute("UPDATE jobs SET state=? WHERE id=? AND state=?",
+                             (canonical(updated),state["key"],canonical(state)))
+            check(saved.rowcount==1,"Delivery recovery changed during API gate.")
     return dict(publicSubmission=True, submitted=False, origin="original", batch=False, key=state["key"],
                 repository=UPSTREAM, base="main", head=spec["owner"]+":"+spec["branch"],
-                sha=spec["head"], path=path, sha256=spec["sha256"], action="lead-individual-pr")
+                sha=spec["head"], path=path, sha256=spec["sha256"], action="lead-individual-pr",
+                **({"apiTopology":topology} if topology is not None else {}))
 
 
 def execute(args):
     check(args.project, "Select a private project.")
+    if args.action == "api-prepush":
+        from .api_delivery_gate import live_gate
+        from .remote_delivery_evidence import INPUT
+        from .dot_vault import bounded
+        check(INPUT.fullmatch(args.spec),"Use a project-relative exact spec JSON in reports/ or experiments/.")
+        spec=parse(bounded(local(args.project,args.spec),131072))
+        return live_gate(args.project,spec,args.base,args.target,args.dependency)
     if args.action == "remote-evidence":
         from .remote_delivery_evidence import execute as advisory
         return advisory(args.project,args.packet,args.confirmed)
@@ -283,7 +317,9 @@ def execute(args):
         from .automatic import status
         return status(args.project)
     if args.action == "prepare":
-        return handoff(args.project, parse(args.spec.read_bytes()), parse(args.evidence.read_bytes()), read)
+        return handoff(args.project, parse(args.spec.read_bytes()), parse(args.evidence.read_bytes()), read,
+                       api_topology=getattr(args,"api_topology",False),
+                       api_dependencies=getattr(args,"api_dependency",()))
     if args.action == "resume":
         authorize_read(access)
     arg = parse(args.spec.read_bytes()) if args.action == "track" else getattr(args, "key", None)
