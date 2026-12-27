@@ -37,6 +37,7 @@ def commands(groups):
     review.add_argument("--kind")
     review.add_argument("--reason")
     review.add_argument("--state", choices=("proposed", "confirmed", "rejected", "withdrawn"), default="proposed")
+    actions.add_parser("context").add_argument("target")
     lookup = actions.add_parser("lookup")
     lookup.add_argument("target")
     lookup.add_argument("--scope", choices=("exact", "branch", "family"), default="exact")
@@ -223,6 +224,9 @@ def execute(args):
         return dict(result, **cfg)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
+    if action == "context":
+        from .context import brief
+        return brief(root, p, args.target)
     if action == "review-link":
         from .reviews import review
         check(not args.pair or p["storage"] == "vault", "Writable history required.")
