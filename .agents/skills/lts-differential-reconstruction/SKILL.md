@@ -32,6 +32,28 @@ Skip this method if no justified derivative or shift helps that step.
    Check [failure modes](references/failure-modes.md) before extending
    past zeros, poles, singular ranks or the first valid series index.
 
+## Optional exact structure recovery
+
+For a suspected differential law, composition or recurrence, use
+`finite-jet-reconstruction`, `discrete-recurrence` or `structure-constants`.
+Fix the candidate operator/degree, field and sample precision before solving
+for coefficients. Solve exact rational or integer linear systems; inspect
+rank, exceptional parameter values and nonunique solutions. Keep discovery
+samples separate from an independently generated falsifying sample.
+
+A fit through finitely many coefficients is evidence for a candidate only.
+Promote it by substitution into the original expression and a derivative,
+formal-series identity, recurrence induction or uniqueness theorem with
+the required initial conditions. Denominators, poles and zero leading
+coefficients require their own strata. For a discrete word, prove the
+composition/transition law and return implication, not just observed terms.
+An identity forced by the parametrization is consistency, not independent
+confirmation or a new empirical discovery.
+
+Record the exact recovered constants, fitted domain, independent check,
+proof status and first remaining implication. See
+[exact structure examples](references/structure-recovery.md).
+
 ## Report one result for the requested step
 
 - **EXACT_RECOVERY** — the requested quantity is determined on the full domain.

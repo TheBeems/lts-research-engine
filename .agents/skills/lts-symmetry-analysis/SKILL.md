@@ -33,6 +33,25 @@ transformation or evolution rule. Choose one cheap test that could fail.
    failure identifies a cheap distinguishing test. Never shrink the domain
    silently. See [examples](references/examples.md).
 
+## Optional rational breakers and strata
+
+Use `rational-symmetry-breaker`, `degenerate-stratum` or
+`exact-dimension-reduction` when a symmetry or nearly vanishing relation
+seems to remove a degree of freedom. Define the permitted involution or
+group action first. Test rational affine centers, invariant and
+anti-invariant coordinates, and exact separating observations. A certified
+interval excluding zero can separate two values; a small interval
+containing zero cannot prove equality.
+
+Derive a symbolic relation and its independent rank or dimension
+consequence. Check singular parameters, vanishing denominators, fixed
+points, repeated factors and exceptional orbits. A finite verification
+only covers its stated domain; approximate collinearity or observed
+cancellation does not justify a global dimension drop. Name the actual
+return map or obstruction on the original hypotheses. Stop if the claimed
+rank drop or transport fails. Record scope and surviving gap in the existing
+round note. See [rational breaker examples](references/rational-breakers.md).
+
 Report the transformation, law, surviving information, return implication,
 exceptions, evidence and next obligation. Label the requested step:
 

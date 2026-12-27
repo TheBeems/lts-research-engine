@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Extend the existing certificate, differential-reconstruction and symmetry-analysis skills with optional exact tail enclosures, structure-constant and recurrence recovery, and rational symmetry-breaker/degeneracy methods. Lead and Method Strategist select by concrete gap; finite fits remain hypotheses, and no new submission gate or vault schema is introduced.
+
 - Add an [offline read-only GitHub one-file topology advisory](docs/remote-delivery-evidence.md) for exact caller-captured API responses and replayed blob diffs. It provides no public authorization or official pre-push receipt and leaves all delivery gates unchanged.
 
 - Add [private Vault v2 problem navigation](docs/vault-navigation.md): canonical root/leaf identity, per-problem machine indexes and short overviews, lossless legacy register preservation, incremental native and connector planning, explicit source provenance and nonblocking cache-based backfill. No second research store or public submission gate.
