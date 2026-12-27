@@ -318,6 +318,55 @@ class StrategyProject(TestCase):
         gaps.signal(self.root, EVOLVE, sid, dict(kind="harm", skills=[PRIMARY]))
         self.assertEqual(len(gaps.proposals(log.reports(self.root, EVOLVE))["proposals"]), 2)
 
+    def test_proof_progress_advisory_is_measured_and_native_only(self):
+        from lts_research import strategy_policy as policy, strategy_log as log, journey, desk_observer, chat, proof_progress
+        from lts_research.config import fingerprint
+        from tests.test_desk_skills import turn, MATCH, ACCESS, TRY
+        from unittest.mock import patch
+        policy.configure(self.root, dict(mode="lead"))
+        pick = dict(methods={"lead": ["lts-proof-progress"]}, prediction="lemma")
+        ctx = {k: TRY[k] for k in ("target", "kind", "route", "revision")}
+        ctx.update(gap="stall", domain="algebra", phase="blocker", budget=900, mix="fixed")
+        item = deepcopy(TRY)
+        item.update(stage="incomplete", lemma=False, reason="bounded example only")
+        item.pop("receipt")
+        evidence = dict(routeSha256="1"*64, firstMissingBefore="2"*64, firstMissingAfter="2"*64,
+                        closed=[], evidenceClass="bounded-example", scopeSha256="3"*64,
+                        evidenceSha256=fingerprint(item["report"]["work"]), researchSeconds=4)
+        item["observation"] = dict(roles=dict(lead=turn("lts-proof-progress")), proofProgress=evidence)
+        chat.validate(item)
+        for bad in (dict(evidence, evidenceSha256="f"*64), dict(evidence, researchSeconds=6),
+                    dict(evidence, firstMissingAfter=None), dict(evidence, closed=["2"*64])):
+            with self.assertRaises(ConfigError):
+                chat.validate(dict(item, observation=dict(item["observation"], proofProgress=bad)))
+        (self.root/"vault/chat").mkdir(exist_ok=True)
+        with patch("lts_research.agent_models.verify", return_value=MATCH):
+            for i in (1, 2):
+                key = f"20261226-progress{i}"
+                sid = log.session(key, 1)
+                log.start(self.root, ACCESS, sid, ctx, pick, ["lead"])
+                log.update(self.root, ACCESS, self.team, sid, "choose", pick)
+                desk_observer.record(self.root, ACCESS, key, 1, item)
+                journey.write(self.root, f"vault/chat/{key}.json", dict(items=[dict(item, end=10*i)], closed=True))
+        samples = log.progress_samples(log.reports(self.root, ACCESS))
+        self.assertEqual(proof_progress.switch_advice(samples, ctx["target"], ctx["revision"])["action"],
+                         "consider-method-switch")
+        for changed in (dict(samples[-1], progress=None), dict(samples[-1], researchSeconds=None),
+                        dict(samples[-1], round=samples[0]["round"]), dict(samples[-1], started=9),
+                        dict(samples[-1], progress=dict(evidence, scopeSha256="4"*64)),
+                        dict(samples[-1], progress=dict(evidence, evidenceClass="counterexample")),
+                        dict(samples[-1], progress=dict(evidence, firstMissingAfter="4"*64, closed=["2"*64]))):
+            self.assertIsNone(proof_progress.switch_advice([samples[0], changed], ctx["target"], ctx["revision"]))
+        self.assertFalse(log.reports(self.root, ACCESS)[-1]["usable"], "Repeated root remains excluded from Evolve trials.")
+        self.assertIsNotNone(log.progress_advice(self.root, log.reports(self.root, ACCESS), ctx["target"], ctx["revision"]))
+        # New observed work without a frozen plan must not hide behind an old streak.
+        key = "20261226-newwork"
+        bare = dict(item, observation=dict(roles=dict(lead=turn("lts-proof-progress"))))
+        with patch("lts_research.agent_models.verify", return_value=MATCH):
+            desk_observer.record(self.root, ACCESS, key, 1, bare)
+        journey.write(self.root, f"vault/chat/{key}.json", dict(items=[dict(bare, end=30)], closed=True))
+        self.assertIsNone(log.progress_advice(self.root, log.reports(self.root, ACCESS), ctx["target"], ctx["revision"]))
+
     def test_cli_project_workflow(self):
         from argparse import Namespace
         from contextlib import redirect_stdout

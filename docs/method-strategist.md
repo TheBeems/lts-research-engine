@@ -57,6 +57,8 @@ flowchart TD
 
 De Lead blijft eindverantwoordelijk. De Method Strategist krijgt een adviserende bevoegdheid.
 
+Implemented optional [proof-progress feedback](proof-progress-feedback.md) provides scoped local advice and measured outcome comparisons without changing dispatch, selection or authorization.
+
 ---
 
 # 2. Onderdeel A — Skill Registry

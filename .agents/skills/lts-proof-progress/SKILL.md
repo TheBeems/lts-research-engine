@@ -24,3 +24,20 @@ into the handoff. Give the first unsupported implication as the next task,
 its caller and a test. Keep the exact surviving result when a route fails.
 
 Separate the proved change, supporting evidence, bookkeeping and open mathematics. Give a first test with a stopping condition. Report a counterexample at its actual scope. Request independent review. Leave delivery to the authorized lead and Lean execution to official upstream LTS checkers.
+
+
+## Optional observer feedback
+
+When already using private Observe/Evolve, keep compact proof-obligation
+measurements in the existing round observation, not a second diary. Hash the
+exact route, first missing link before and after, and actual evidence scope;
+explicitly list only the obligations resolved by the selected evidence. Use
+the same identifiers across revisions of that route and keep their readable
+definitions in the private round attachment. A missing observation is unknown,
+not zero. A repeatedly successful bounded check is not an unbounded proof.
+Two comparable rounds with unchanged bounded scope, the same missing link
+and no resolved obligation may justify proposing a different discriminating
+method. Genuine new evidence, a closed obligation, or a changing gap breaks
+that pattern. Do not stop a route or remove checks automatically. Consult `docs/proof-progress-feedback.md` in the engine checkout when
+recording this optional data; request local advice with
+`strategy preview TARGET --gap stall --proof-progress REVISION`.

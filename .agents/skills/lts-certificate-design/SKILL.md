@@ -1,6 +1,6 @@
 ---
 name: lts-certificate-design
-description: Design, generate, and replay large bounded Lean certificates using compact row data and reusable kernel-checked assemblers. Use whenever a proof requires many finite witnesses, modular residues, interval rows, primality checks, or computation traces; do not use for genuinely unbounded analytic arguments.
+description: Design, generate, and replay large bounded Lean certificates using compact row data and reusable kernel-checked assemblers. Use whenever a proof requires many finite witnesses, modular residues, interval rows, primality checks, exact linear-inequality certificates, or computation traces; do not use for genuinely unbounded analytic arguments.
 ---
 
 # Finite Certificates
@@ -86,6 +86,25 @@ boundary, refine or keep the result unresolved. Preserve the derivation,
 source and result digests when available, independent replay and scope.
 An exact interval or analytic identity is not a geometric comparison theorem
 or proof of the original assertion.
+
+## Optional exact linear-inequality certificates
+
+When a valid inequality argument is a nonnegative combination of a finite
+row system, independently reconstruct A·x ≤ b and freeze its ordered rows,
+assumptions, variable domain and desired conclusion before receiving
+multipliers. Use the existing `verification freeze/check` family
+`farkas` if helpful; preserve the reviewer's plan digest separately. For
+a weighted conclusion c·x ≤ d, check λ≥0, λᵀA=c and λᵀb≤d exactly; for
+infeasibility, check λᵀA=0 and λᵀb<0. No zero-weight, missing-row,
+floating-point or truncated certificates. Do not conflate a weighted
+conclusion with a contradiction or infer the premises are feasible.
+
+A replay proves only the frozen linear system's algebra. Prove that the
+chosen inequalities express the actual obligation; reconstruct their
+typed Lean data independently and use a reusable soundness theorem.
+When authorized, the optional isolated local Lean checker may diagnose
+that formal proof; only the official upstream verdict is official. This
+method is advisory, not a required submission gate.
 
 ## Work and migration order
 

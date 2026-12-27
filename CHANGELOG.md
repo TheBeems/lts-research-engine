@@ -4,6 +4,10 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add optional exact [Collatz minimum-realizer analysis](docs/collatz-minimum-realizers.md), genuine terminal semantics, R2.H2 residue-class ratio witnesses and [evidence-scoped proof-progress feedback](docs/proof-progress-feedback.md) for native and Dot observers; advisory only, no new submission gate.
+
+- Add optional [exact Farkas certificate replay](docs/farkas-certificates.md), binding nonnegative rational multipliers to an independently frozen linear system and separating weighted conclusions from contradictions; include a reusable Lean soundness theorem without changing submission gates.
+
 - Add explicit [Dot Observe/Evolve evidence](docs/dot-observer.md): immutable actual rounds, separate independent/local/public outcomes, unknown costs, shadow skill-selection observations, private Vault v2 restoration and read-only matched comparisons. No native execution or submission policy changes.
 
 - Strengthen witness preservation for guarded transitions, lossy projections and exact evidence; support optional private witness contracts in native and Dot rounds and advisory method selection.

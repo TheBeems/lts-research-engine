@@ -145,6 +145,8 @@ def evaluate(rows, limit):
 
 
 def reporting(rows):
+    from .strategy_log import progress_samples
+    from .proof_progress import metrics as progress_metrics
     calls = [call for r in rows for call in r.get("calls", [])]
     verdicts = Counter(r["official"].get("verdict", "unknown") for r in rows)
     gross = [r["tokens"] if r.get("costComparable", True) else None for r in rows]
@@ -155,6 +157,7 @@ def reporting(rows):
         known = [r["assessment"][key] for r in rows if r.get("assessment", {}).get(key) is not None]
         diagnostics[key] = dict(known=len(known), flagged=sum(known), rate=sum(known)/len(known) if known else None)
     return dict(verdicts=verdicts, accepted=accepted, diagnostics=diagnostics,
+                proofProgress=progress_metrics(progress_samples(rows)),
                 acceptedPerMillion=accepted*1_000_000/tokens if tokens and
                 sum(verdicts[k] for k in ("accepted", "merged", "rejected")) == len(rows) else None,
                 results=Counter(r["result"] for r in rows if r["reviewed"]),

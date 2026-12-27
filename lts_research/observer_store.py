@@ -193,7 +193,15 @@ def status(root, mode):
             data["seconds"] += turn["seconds"]
             data["gross"] += turn["gross"]
     from .desk_skills import comparisons
+    from .proof_progress import metrics as progress_metrics, sample
+    progress = []
+    for row in rows:
+        if row["family"] == "desk":
+            p = row.get("proofProgress")
+            progress.append(sample(round_id=row["round"], target=row.get("proofProgressTarget", row["problem"]),
+                revision=row.get("proofProgressRevision"), comparable=None, progress=p,
+                seconds=p.get("researchSeconds") if p else None, reviewed=row.get("proofProgressReviewed", False)))
     return dict(mode=mode, enabled=True, metrics=evolution.metrics(rows), roles=roles,
                 skillTests=comparisons(rows) if mode == "evolve" else [],
                 signals=dict(Counter(signal for row in rows for signal in row["signals"])),
-                versions=versions, recent=rows[-5:])
+                versions=versions, recent=rows[-5:], proofProgress=progress_metrics(progress))
