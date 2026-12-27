@@ -167,7 +167,7 @@ def record(root, access, key, number, item):
     roles = obs["roles"]
     team_ok = agent_models.comparable(roles)
     from . import strategy_log, strategy_policy
-    shadow = strategy_policy.settings(root)["mode"] == "shadow"
+    shadow = root is not None and strategy_policy.settings(root)["mode"] == "shadow"
     if not team_ok and not shadow:
         return dict(usable=False, reason="Unverified or mismatched model settings.")
     uses = {role: desk_skills.uses(turn) for role, turn in roles.items()}

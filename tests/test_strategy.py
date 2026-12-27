@@ -154,6 +154,24 @@ class StrategyProject(TestCase):
                          relation={"alternative": 1}, rationale={"partial": 1}, testOutcome={"refuted": 1}))
         self.assertNotIn(assessment["evidence"], str(result))
 
+    def test_shadow_comparability_has_independent_gates(self):
+        from lts_research.config import fingerprint
+        from lts_research.strategy_log import comparability
+        plan = dict(mode="shadow", context={"target": "demo"}, isolation="verified",
+                    leadRoute={}, strategistRoute={}, advisor=dict(seconds=3, tokens=10))
+        sample = dict(methodPlan=fingerprint(plan["context"]), methodScopeMatched=True, leadMatched=True,
+                      teamMatched=True, costMeasured=True, reviewMatched=True)
+        def flags(row, verdict="accepted"):
+            result = comparability(plan, row, dict(verdict=verdict))
+            return tuple(result[k+"Comparable"] for k in ("route", "team", "cost", "outcome"))
+        self.assertEqual(flags(sample), (True, True, True, True))
+        self.assertEqual(flags(dict(sample, costMeasured=False)), (True, True, False, True))
+        self.assertEqual(flags(dict(sample, teamMatched=False)), (True, False, False, True))
+        self.assertEqual(flags(dict(sample, leadMatched=False)), (False, False, False, False))
+        self.assertEqual(flags(sample, "pending"), (True, True, True, False))
+        del plan["leadRoute"]
+        self.assertEqual(flags(sample), (False, True, True, True))
+
     def test_changed_effort_keeps_observer_sample_out_of_method_evidence(self):
         from unittest.mock import patch
         from lts_research import desk_observer, journey, observer_store, strategy_discovery, strategy_trials
