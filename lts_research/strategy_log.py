@@ -4,7 +4,7 @@ import re
 import secrets
 import time
 
-from . import agent_models, desk_skills, observer_store, project, shared, strategy_policy, strategy_trials
+from . import agent_models, desk_skills, observer_store, project, shared, strategy_policy, strategy_trials, proof_progress
 from .config import ConfigError, check, fields, fingerprint, parse
 from .ledger import canonical
 
@@ -330,7 +330,7 @@ def reports(root, access, *, key=None, target=None):
     with observer_store.database(root) as db:
         samples = {r["session"]: r for r in observer_store.load(db, "samples")}
         frozen = plans(db)
-    out, outcomes = [], {}
+    out, round_records = [], {}
     for plan in frozen:
         ctx = plan["context"]
         if (key and plan["session"].split("/")[1] != key) or (target and ctx["target"] != target):
@@ -339,9 +339,15 @@ def reports(root, access, *, key=None, target=None):
         if row.get("methodPlan") != fingerprint(ctx):
             row = {}
         _, round_id, number = plan["session"].split("/")
-        if row and round_id not in outcomes:
-            outcomes[round_id] = current(root, round_id).get("outcomes", {})
-        official = outcomes[round_id].get(number, {}) if row else {}
+        if round_id not in round_records:
+            round_records[round_id] = current(root, round_id)
+        round_data = round_records[round_id]
+        official = round_data.get("outcomes", {}).get(number, {}) if row else {}
+        items = round_data["items"]
+        recorded = items[int(number)-1] if row and len(items) >= int(number) else {}
+        end = recorded.get("end")
+        elapsed = recorded.get("seconds")
+        started = end-elapsed if type(end) is int and type(elapsed) is int else None
         plan.pop("owner", None)
         plan.pop("leadBinding", None)
         plan.update(comparability(plan, row, official))
@@ -350,6 +356,63 @@ def reports(root, access, *, key=None, target=None):
                         reviewed=row.get("lesson") == "reviewed" if row else None,
                         experiment=bool(row.get("version")),
                         usable=usable_sample(row), seconds=row.get("seconds"), tokens=row.get("gross"),
-                        exit=row.get("routeExit"), agreement=plan["initial"] == plan["advice"]
+                        exit=row.get("routeExit"), proofProgress=row.get("proofProgress"),
+                        proofProgressReviewed=row.get("proofProgressReviewed", False),
+                        proofProgressComparable=row.get("proofProgressComparable"), roundClosed=round_data["closed"],
+                        progressStarted=started, progressEnded=end,
+                        agreement=plan["initial"] == plan["advice"]
                         if "advice" in plan else None))
     return out
+
+
+def progress_samples(reports):
+    samples = []
+    for r in reports:
+        if not r.get("roundClosed"):
+            continue
+        progress = r.get("proofProgress")
+        ctx = r["context"]
+        comparable = r.get("proofProgressComparable")
+        if comparable is not None:
+            # The frozen selection scope includes budget, phase, policy and
+            # validated assignment inputs. A changed budget breaks the streak
+            # even when the actual roles and methods have not changed.
+            comparable = fingerprint([comparable, r["scope"], r["chosen"]["methods"],
+                                      sorted((role, sorted(uses)) for role, uses in r["actual"].items())])
+        samples.append(proof_progress.sample(round_id=r["session"].split("/")[1], target=ctx["target"],
+            revision=ctx["revision"], comparable=comparable, progress=progress,
+            seconds=progress.get("researchSeconds") if progress else None,
+            reviewed=r.get("proofProgressReviewed", False), started=r.get("progressStarted"), ended=r.get("progressEnded")))
+    return samples
+
+
+def progress_advice(root, reports, target, revision):
+    """Include observed native assignments without usable method plans as gaps.
+
+    An earlier bounded streak must not conceal newer measured native work.
+    """
+    selected = {r["session"]: p for r in reports if r.get("roundClosed")
+                for p in progress_samples([r])}
+    with observer_store.database(root) as db:
+        rows = observer_store.load(db, "samples")
+    samples, rounds = [], {}
+    for row in rows:
+        if row["family"] != "desk":
+            continue
+        sid = row["session"]
+        if sid in selected:
+            samples.append(selected[sid])
+            continue
+        _, key, number = sid.split("/")
+        if key not in rounds:
+            rounds[key] = current(root, key)
+        data = rounds[key]
+        if not data["closed"] or len(data["items"]) < int(number):
+            continue
+        item = data["items"][int(number)-1]
+        if item.get("target") and item.get("revision"):
+            # An observed assignment without the matched frozen plan is not a
+            # comparable measurement, even if a progress report was present.
+            samples.append(proof_progress.sample(round_id=key, target=item["target"],
+                revision=item["revision"], comparable=None, progress=None, seconds=None))
+    return proof_progress.switch_advice(samples, target, revision)

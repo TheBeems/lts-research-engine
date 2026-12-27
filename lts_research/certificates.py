@@ -1,4 +1,4 @@
-"""Independent bounded replay of a frozen integer question. No executable input."""
+"""Independent exact replay of a frozen question. No executable input."""
 from itertools import combinations_with_replacement
 from math import comb, isqrt
 
@@ -11,6 +11,9 @@ LIMIT = 1_000_000
 def size(q):
     check(isinstance(q, dict), "Missing independent requirements.")
     family = q.get("family")
+    if family == "farkas":
+        from .farkas import size
+        return size(q)
     upper = q.get("upper")
     check(type(upper) is int and 1 <= upper <= LIMIT, "Unsupported bound.")
     if family == "power-sum":
@@ -59,9 +62,16 @@ def verify(graph, pin, plan, expected_digest, author, certificate):
     fields(plan, ("reviewer", "assumptions", "target", "revision", "snapshot", "pin", "question", "total"))
     expected = freeze(graph, pin, plan["target"], {k: plan[k] for k in ("reviewer", "question", "assumptions")})
     check(fingerprint(expected) == fingerprint(plan) == expected_digest, "Changed question or scope.")
-    fields(certificate, ("plan", "author", "witnesses"))
+    farkas = plan["question"]["family"] == "farkas"
+    fields(certificate, ("plan", "author", "multipliers" if farkas else "witnesses"))
     check(certificate["plan"] == fingerprint(plan) and certificate["author"] == text(author)
           and author.strip().casefold() != plan["reviewer"].strip().casefold(), "Check independent roles and plan.")
+    if farkas:
+        from .farkas import replay
+        result = replay(expected["question"], certificate["multipliers"])
+        return dict(result, plan=certificate["plan"], certificate=fingerprint(certificate),
+                    scope="linear-inequality-only", independentReview="pending",
+                    official=None, rootVerified=False)
     rows = certificate["witnesses"]
     check(isinstance(rows, list) and len(rows) <= plan["total"], "Invalid witness list.")
     reference = list(matches(plan["question"]))

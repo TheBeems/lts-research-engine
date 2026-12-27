@@ -131,6 +131,66 @@ class DotObserver(unittest.TestCase):
             self.assertEqual(observer_store.load(db, 'samples'), [])
             self.assertEqual(observer_store.load(db, 'versions'), [])
 
+    def test_optional_proof_progress_reuse_advice_and_restore(self):
+        from lts_research import proof_progress, strategy_policy
+        self.enable()
+        strategy_policy.configure(self.root, {"mode": "lead"})
+        evidence = None
+        for i in (1, 3):
+            opening, closed = self.records(key=str(i)*24)
+            opening["started"], closed["ended"] = i*100, i*100+100
+            closed["artifacts"][0]["kind"] = "observation"
+            evidence = closed["artifacts"][0]["sha256"]
+            closed["proofProgress"] = dict(routeSha256="a"*64, firstMissingBefore="b"*64,
+                firstMissingAfter="b"*64, closed=[], evidenceClass="bounded-example",
+                scopeSha256="c"*64, evidenceSha256=evidence)
+            self.begin_close(opening, closed)
+        access = obs.permissions(self.root)
+        self.assertEqual(obs.progress_advice(self.root, access, opening["target"], REV)["action"],
+                         "consider-method-switch")
+        self.assertIsNone(obs.progress_advice(self.root, access, opening["target"], "0"*40))
+        self.assertIsNone(obs.progress_advice(self.root, dict(access, learning="off"), opening["target"], REV))
+        with redirect_stdout(StringIO()) as output:
+            self.assertEqual(main(["--project", str(self.root), "strategy", "preview",
+                opening["target"], "--gap", "stall", "--proof-progress", REV]), 0)
+        self.assertFalse(parse(output.getvalue())["proofProgress"]["dot"]["applied"])
+        report = self.cli("status")["metrics"]["proofProgress"]
+        self.assertEqual(report["reportedClosed"], 0)
+        self.assertIsNone(report["reviewedEvidenceClosed"])
+
+        # Genuine independently reviewed progress supersedes the bounded streak.
+        opening, closed = self.records(key="5"*24)
+        opening["started"], closed["ended"] = 500, 600
+        artifact = self.root/closed["artifacts"][0]["file"]
+        artifact.write_bytes(b"example : True := by trivial\n")
+        closed["artifacts"][0].update(resultId="6"*24, sha256=digest(artifact.read_bytes()))
+        closed["proofProgress"] = dict(routeSha256="a"*64, firstMissingBefore="b"*64,
+            firstMissingAfter="d"*64, closed=["b"*64], evidenceClass="general-proof",
+            scopeSha256="e"*64, evidenceSha256=closed["artifacts"][0]["sha256"])
+        self.write("experiments/begin.json", opening)
+        self.cli("begin", "experiments/begin.json")
+        bad = deepcopy(closed)
+        bad["proofProgress"]["evidenceSha256"] = "0"*64
+        self.write("experiments/close.json", bad)
+        self.cli("close", "experiments/close.json", expected=1)
+        self.write("experiments/close.json", closed)
+        self.cli("close", "experiments/close.json")
+        self.assertIsNone(obs.progress_advice(self.root, access, opening["target"], REV))
+        self.assertEqual(self.cli("status")["metrics"]["proofProgress"]["reportedClosed"], 1)
+        self.assertIsNone(self.cli("status")["metrics"]["proofProgress"]["reviewedEvidenceClosed"])
+        event = self.receipt(opening, closed, "independent-verified")
+        event["observedAt"] = 601
+        self.write("reports/event.json", event)
+        self.event()
+        self.assertEqual(self.cli("status")["metrics"]["proofProgress"]["reviewedEvidenceClosed"], 1)
+        packet = self.cli("export", opening["id"])
+        other = self.install("progress-restore")
+        self.enable(other)
+        self.write("experiments/restore.json", {k: packet[k] for k in ("vault", "id", "files")} | dict(head=REV), other)
+        self.cli("restore", "experiments/restore.json", "--confirmed", root=other)
+        self.assertEqual(self.cli("status", root=other)["metrics"]["proofProgress"]["reviewedEvidenceClosed"], 1)
+        self.assertEqual(self.cli("export", opening["id"], root=other)["files"], packet["files"])
+
     def test_exact_artifact_receipt_and_vault_round_restore(self):
         self.enable()
         opening, closed = self.records()

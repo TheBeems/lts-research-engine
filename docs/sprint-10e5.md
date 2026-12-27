@@ -36,6 +36,8 @@ On 100 synthetic single-file PRs the new path and revision checks took 4.21 ms f
 
 ## Certificate verification
 
+For exact nonnegative linear combinations and infeasibility, see the optional [Farkas certificate replay](farkas-certificates.md).
+
 Use an independent reviewer who has the exact original question and has **not** seen the proposed answer. The reviewer states assumptions, proves the finite domain is appropriate and selects a built-in check. Run from a project with an enabled snapshot route. Keep the emitted plan hash separately before sharing the question with the author. Files are private. Here is a synthetic requirements.json for the sum of all positive divisors.
 
 ```json

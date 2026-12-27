@@ -1,6 +1,7 @@
 """Local method advice. The visible lead remains responsible for all dispatch."""
 from pathlib import Path
 import sys
+import re
 
 from .config import check, fields, parse
 from . import agent_models, methods, project, strategy_log as log, strategy_policy as policy, strategy_trials
@@ -35,6 +36,8 @@ def commands(groups):
     preview.add_argument("--role", choices=methods.ROLES)
     preview.add_argument("--source-query", help="optional local OpenAI Math literature query")
     preview.add_argument("--source-revision", help="use an exact cached public snapshot")
+    preview.add_argument("--wst-query", help="optional local pinned WST Collatz lab query")
+    preview.add_argument("--proof-progress", metavar="REVISION", help="optional private proof-progress advice for an exact public revision")
 
 
 def execute(args):
@@ -83,6 +86,7 @@ def execute(args):
     if args.role:
         roles = [args.role] if args.role in roles else []
     evidence = {}
+    rows = None
     if settings["mode"] in ("lead", "adaptive") and log.enabled(access):
         rows = log.reports(root, access)
         if not args.gap:
@@ -100,6 +104,22 @@ def execute(args):
     if query is not None:
         from .math_sources import search
         sources["sourceDiscovery"] = search(root, query, pin=pin)
+    from . import wst_sources
+    wst_query = getattr(args, "wst_query", None)
+    if wst_query is not None or (args.gap and wst_sources.COLLATZ.fullmatch(args.target)):
+        wst = wst_sources.search(args.target, args.gap, query=wst_query)
+        if wst_query is not None or wst["entries"]:
+            sources["wstDiscovery"] = wst
+    progress_revision = getattr(args, "proof_progress", None)
+    if progress_revision is not None:
+        check(re.fullmatch("[a-f0-9]{40}", progress_revision), "Pin the exact proof-progress revision.")
+        # Explicit request only. Neither advice nor missing data changes picks.
+        from . import dot_observer
+        native = dot = None
+        if log.enabled(access) and settings["mode"] != "off":
+            native = log.progress_advice(root, rows if rows is not None else log.reports(root, access), args.target, progress_revision)
+            dot = dot_observer.progress_advice(root, access, args.target, progress_revision)
+        sources["proofProgress"] = dict(native=native, dot=dot, applied=False)
     if not args.gap:
         return dict(target=args.target, advice={}, need="Confirm the current gap with --gap.", applied=False) | sources
     picks = methods.select(args.gap, roles, failed=args.failed, evidence=evidence)

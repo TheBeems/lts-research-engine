@@ -105,6 +105,10 @@ leave it null; the individual actual skill observations remain useful.
 
     lts-research --project PROJECT dot-observer close experiments/dot-round-close.json
 
+Optionally include the compact [proof-progress feedback](proof-progress-feedback.md)
+when the actual first unsupported implication and its evidence scope were recorded.
+This adds no delivery requirement and does not replace separate review or Lean events.
+
 The completed observation is immutable. Artifact existence alone is **not**
 independent verification, local Lean success or a public submission.
 

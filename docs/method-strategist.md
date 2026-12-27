@@ -57,6 +57,8 @@ flowchart TD
 
 De Lead blijft eindverantwoordelijk. De Method Strategist krijgt een adviserende bevoegdheid.
 
+Implemented optional [proof-progress feedback](proof-progress-feedback.md) provides scoped local advice and measured outcome comparisons without changing dispatch, selection or authorization.
+
 ---
 
 # 2. Onderdeel A — Skill Registry
@@ -1012,3 +1014,26 @@ Die derde laag vind ik uiteindelijk het interessantst. Daarmee kan je engine op 
 Dat zou voor mij de volgende wezenlijke ontwikkelingsstap zijn van de LTS Research Engine.
 
 **Status:** uitsluitend het architectuur- en implementatieplan is uitgewerkt. Er zijn geen bestanden, instellingen, branches of PR's gewijzigd.
+
+### WST Collatz Lab reference discovery
+
+The built-in curated index pins [the public WST Collatz lab](https://github.com/theblobinc/Witness-State-Theory/tree/13a091b69ba54aaa2946d7d44f739b412a96578d/labs/wst-collatz-lab)
+to an exact revision. It covers finite-prefix minimum realizers, modular lifting and terminal semantics, periodic blocks,
+residue and descent criteria, and open or rejected approaches. Entries carry a mathematical scope, candidate skills,
+evidence classification, exact source and (where identified) Lean symbols. The external lab claims are not local Lean
+verdicts or approved LTS lemmas.
+
+For a canonical Collatz target the preview automatically returns up to four matching entries for explicit gap tags;
+a manual query can find relevant prior work or failures even without a method gap:
+
+```shell
+lts-research strategy preview catalogue/CollatzConjecture.collatz_conjecture.R2.H2 --gap collatz-minimum-realizer collatz-ratio-margin
+lts-research strategy preview catalogue/CollatzConjecture.collatz_conjecture.R1.H2 --wst-query "periodic fixed point"
+lts-research strategy preview catalogue/CollatzConjecture.collatz_conjecture --wst-query "external-refuted"
+```
+
+This list is deliberately local and selective, not a mirror of the lab's hundreds of generated files.
+No executable code is downloaded or run and no private query is sent outside the project.
+Discovery does not change method ranking, dispatch, permissions, evidence grades or submission gates.
+Read the linked exact statement and independently rederive or compile the applicable proof before transfer.
+Update the curated snapshot only after reviewing a new public revision, preserving older pinned provenance.

@@ -12,10 +12,10 @@ from .targets import Graph
 from .trials import Payloads, gated, samples
 
 AUDIT = {
-    "sha256": "369426a4e7acc0fcaee3c95250a94ac122b29839134d9bcb80c4ac2b1df7a623",
+    "sha256": "d9b25c296cec845193d3a76d5de001b28fbfa1aa9b89093e77922a2cd7e67eae",
     "tokens": {
-        "all": 13608,
-        "selected": 3268,
+        "all": 13800,
+        "selected": 3300,
         "lead": 1372,
         "delegation": 3696,
         "author": 3584,

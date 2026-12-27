@@ -2,7 +2,7 @@
 import re
 from collections import Counter, defaultdict
 
-from . import agent_models, desk_skills, evolution, observer_store, project, shared, skill_files
+from . import agent_models, desk_skills, evolution, observer_store, project, shared, skill_files, proof_progress
 from .config import check, fields, fingerprint
 from .ledger import digest
 from .store import Store
@@ -43,6 +43,12 @@ def validate_assignment(item):
         return
     obs = item["observation"]
     validate(obs)
+    if obs.get("proofProgress") is not None:
+        report = item.get("report")
+        work = report.get("work") if isinstance(report, dict) else None
+        check(item["stage"] != "skip" and isinstance(work, dict) and "lead" in obs["roles"],
+              "Proof progress requires an actual research attachment and observed lead.")
+        proof_progress.validate(obs["proofProgress"], {fingerprint(work)}, item["seconds"])
     event = obs.get("roles", {}).get("lead", {}).get("routeExit")
     if event is not None:
         check(item["stage"] != "skip", "A skip cannot record a mathematical route exit.")
@@ -72,7 +78,7 @@ TIMINGS = ("screenSeconds", "incidentSeconds")
 
 
 def validate(obs):
-    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256", "overlap", "skillTest", *TIMINGS))
+    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256", "overlap", "skillTest", "proofProgress", *TIMINGS))
     for key in TIMINGS:
         if key in obs:
             check(type(obs[key]) is int and obs[key] >= 0, "Invalid intake duration.")
@@ -222,6 +228,19 @@ def record(root, access, key, number, item):
         row["reviewMatched"] = reviewed and roles["proof_reviewer"].get("runtime", {}).get("status") == "matched"
         row["usable"] &= team_ok
     strategy_log.bind(root, access, item, row)
+    if obs.get("proofProgress") is not None:
+        progress = obs["proofProgress"]
+        row["proofProgress"] = progress
+        row["proofProgressTarget"] = item["target"]
+        row["proofProgressRevision"] = item["revision"]
+        row["proofProgressReviewed"] = bool(reviewed and roles.get("proof_reviewer", {}).get("runtime", {}).get("status") == "matched"
+            and item.get("report", {}).get("work", {}).get("review"))
+        # The ordinary Evolve comparison excludes repeated roots. The separate
+        # advisory signal may compare repeated exact work, not promote it.
+        row["proofProgressComparable"] = fingerprint([row["scope"], sorted(roles), sorted(uses)]) if (
+            usable and team_ok and row.get("methodScopeMatched") and not row["version"]
+            and item["stage"] == "incomplete" and item.get("lemma") is not True
+            and obs.get("contribution") is None) else None
     if not team_ok and "methodPlan" not in row:
         return dict(usable=False, reason="Unverified or mismatched model settings.")
     mode = "observe" if row.get("selectionTest") or not team_ok else access["learning"]

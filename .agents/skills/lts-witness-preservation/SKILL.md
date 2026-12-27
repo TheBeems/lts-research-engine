@@ -78,3 +78,13 @@ contract itself as a verdict or a new submission requirement.
 Return a short handoff with target, map, obligation, lost distinction,
 evidence and scope, verdict and next action. See [worked examples](references/examples.md)
 when choosing the test or a repair.
+
+## Exact Collatz forward words
+
+For an odd-only Collatz trajectory, choose `collatz-minimum-realizer` or
+`collatz-ratio-margin` as a gap tag when the candidate is about exact
+valuation words, a non-descent cap or a symbolic ratio. Consult
+[the minimum-realizer method](references/examples.md), including its
+terminal and ratio distinctions. Use the optional local arithmetic module
+only for the stated word and bounded-depth scope. Neither a finite
+partition nor a descent result alone discharges a stronger ratio target.

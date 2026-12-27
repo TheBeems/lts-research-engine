@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
-from . import dot_vault, observer_store, project, round_index, shared
+from . import dot_vault, observer_store, project, round_index, shared, proof_progress
 from .config import check, fields, fingerprint, parse
 from .ledger import canonical, digest
 from .store import Store
@@ -143,7 +143,7 @@ def skills(rows):
 
 
 def closing_record(row, opening):
-    fields(row, ("version", "id", "ended", "outcome", "researchSeconds", "infraSeconds", "tokens", "agents", "artifacts", "strategistReport"))
+    fields(row, ("version", "id", "ended", "outcome", "researchSeconds", "infraSeconds", "tokens", "agents", "artifacts", "strategistReport"), ("proofProgress",))
     check(type(row["version"]) is int and row["version"] == 1 and row["id"] == opening["id"], "Wrong round close.")
     end = timestamp(row["ended"])
     check(end >= opening["started"], "Round closes before start.")
@@ -190,6 +190,7 @@ def closing_record(row, opening):
         seen.add(item["sha256"])
         if item["checkpointSha256"] is not None:
             match(item["checkpointSha256"], SHA)
+    proof_progress.validate(row.get("proofProgress"), seen, row["researchSeconds"])
     return row
 
 
@@ -418,6 +419,34 @@ def append_event(db, row, opening, closed):
     return True
 
 
+def progress_samples(rows, events):
+    # Only actual complete, measured work with known role and skill observations
+    # can support a repeated-gap recommendation. No change to experiment cohorts.
+    verified = {(e["round"], e["artifactSha256"]) for e in events
+                if e["kind"] in ("independent-verified", "refutation", "ruled-out-approach", "accepted")}
+    samples = []
+    for opening, closed in sorted(rows, key=lambda pair: (pair[0]["started"], pair[1]["ended"], pair[0]["id"])):
+        agents = closed["agents"]
+        progress = closed.get("proofProgress")
+        comparable = None
+        if (progress is not None and progress["evidenceClass"] == "bounded-example"
+                and closed["outcome"] == "completed" and opening["experiment"] is None
+                and opening["difficulty"] is not None and agents
+                and all(a["kind"] == "observation" for a in closed["artifacts"])
+                and all(a[k] is not None for a in agents for k in ("model", "effort", "chosen", "used"))
+                and all(s["version"] is not None for a in agents for k in ("chosen", "used") for s in a[k])):
+            comparable = fingerprint([
+                {k: opening[k] for k in ("engine", "family", "profile", "kind", "difficulty",
+                                        "budgetSeconds", "method", "selectionPolicy")},
+                sorted((a["role"], a["model"], a["effort"], fingerprint(a["chosen"]), fingerprint(a["used"]))
+                       for a in agents)])
+        samples.append(proof_progress.sample(round_id=opening["id"], target=opening["target"],
+            revision=opening["upstream"], comparable=comparable, progress=progress,
+            seconds=closed["researchSeconds"], started=opening["started"], ended=closed["ended"], reviewed=bool(progress and
+                (opening["id"], progress["evidenceSha256"]) in verified)))
+    return samples
+
+
 def metrics(rows, events):
     def total(key):
         vals = [closed[key] for _, closed in rows]
@@ -451,7 +480,7 @@ def metrics(rows, events):
                 knownResearchRounds=sum(c["researchSeconds"] is not None for _, c in rows),
                 knownInfraRounds=sum(c["infraSeconds"] is not None for _, c in rows),
                 knownTokenRounds=sum(c["tokens"] is not None for _, c in rows),
-                ranking=False)
+                ranking=False, proofProgress=proof_progress.metrics(progress_samples(rows, events)))
 
 
 def cohort(opening, closed):
@@ -520,6 +549,15 @@ def status(root, access):
         rows, events, pending = observations(db)
     return dict(origin=ORIGIN, enabled=True, pendingRounds=pending, metrics=metrics(rows, events),
                 comparisons=comparisons(rows, events) if access["learning"] == "evolve" else [], applied=False)
+
+
+def progress_advice(root, access, target, revision):
+    """Read existing Dot observations only; no permission or policy mutation."""
+    if not enabled(access):
+        return None
+    with observer_store.database(root) as db:
+        rows, events, _ = observations(db)
+    return proof_progress.switch_advice(progress_samples(rows, events), target, revision)
 
 
 def round_record(opening, closed, binding):
