@@ -22,7 +22,9 @@ def normal(value):
 
 def aliases(target):
     stem = shared.problem(target)
-    keys = [target, target.removesuffix(".lean").split("/")[-1], stem]
+    keys = [target, stem]
+    if not target.startswith(("catalogue/", "extra/")):
+        keys.append(target.removesuffix(".lean").split("/")[-1])
     if stem.lower().startswith("oeis-a"):
         keys.append(stem[5:])
     if stem.lower().startswith("erdos"):
