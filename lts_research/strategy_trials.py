@@ -168,6 +168,16 @@ def reporting(rows):
                                for role, names in r["chosen"]["methods"].items()) for r in rows))
 
 
+def route_summary(shadow, eligible):
+    pairs = [r for r in shadow if "leadRoute" in r and "strategistRoute" in r]
+    assessments = [r["routeAssessment"] for r in pairs if "routeAssessment" in r]
+    return dict(eligible=eligible, withoutAdvice=eligible-len(shadow), pairs=len(pairs),
+                missing=len(shadow)-len(pairs), assessed=len(assessments),
+                pending=len(pairs)-len(assessments),
+                **{key: Counter(a[key] for a in assessments)
+                   for key in ("relation", "rationale", "testOutcome")})
+
+
 def dashboard(rows):
     modes = defaultdict(list)
     for row in rows:
@@ -177,4 +187,5 @@ def dashboard(rows):
     return dict(comparisons=summary(rows), selections=len(rows), usable=sum(r["usable"] for r in rows),
                 modes={m: dict(reporting(rs), attempts=len(rs), reviewed=sum(r["reviewed"] for r in rs))
                        for m, rs in modes.items()}, shadow=len(shadow),
-                agreements=sum(r["agreement"] for r in shadow), promoted=False)
+                agreements=sum(r["agreement"] for r in shadow),
+                proofRoutes=route_summary(shadow, len(modes["shadow"])), promoted=False)

@@ -12,7 +12,7 @@ def commands(groups):
         dest="action", required=True)
     actions.add_parser("status")
     actions.add_parser("evaluate").add_argument("--limit", type=int, default=100)
-    for name in ("start", "choose", "monitor", "signal", "result", "replay", "advise"):
+    for name in ("start", "choose", "monitor", "signal", "result", "assess", "replay", "advise"):
         action = actions.add_parser(name)
         if name == "start":
             action.add_argument("--extended", action="store_true")
@@ -70,8 +70,9 @@ def execute(args):
             from .strategy_discovery import signal
             return signal(root, access, sid, payload)
         if args.action == "start":
-            fields(payload, ("context", "initial"))
+            fields(payload, ("context", "initial"), ("proofRoute",))
             return log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra,
+                             proof_route=payload.get("proofRoute", log.ABSENT),
                              test=args.test, extended=args.extended, trigger=args.trigger, capacity=run["team"]["effectiveLimit"])
         return log.update(root, access, team, sid, args.action, payload)
     if args.role:

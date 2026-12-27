@@ -28,6 +28,15 @@ without a journal, experiment or independent consultation.
    skill names, primary first, up to two useful extras, or an empty list.
    Predictions are lemma, proof, reduction, counterexample, bound, statement,
    obstruction or unknown. No private text, proof drafts or source excerpts.
+   In shadow, freeze the ordinary lead route before substantive work. Add
+   proofRoute beside context and initial on start. Give six short public
+   mathematical statements, each one line, at most 240 characters. Example
+
+       {"obstacle":"The middle term has unknown sign","method":"Pair reflected indices","reason":"Reflection cancels opposite terms","lemma":"Each reflected pair sums to zero","test":"Check a fixed point at odd length","remaining":"Bound the unpaired term"}
+
+   Keep the gap neutral. Never put the route in context. No identifiers,
+   private material, URLs, drafts or transcripts. Leave the route absent if
+   unavailable. Never reconstruct a first idea from the result.
 3. A uses the ordinary procedure. B applies selection. C adds independent
    advice. In B and C report lts-skill-selection in actual lead skills after
    the primary when used. Never nominate the selection procedure for --fit.
@@ -69,8 +78,29 @@ After closing a shadow round, use `strategy replay ROUND NUMBER` for a fresh
 worker with the frozen context and original public statement at that revision.
 Keep later outcomes, methods, history and the lead's decision out of its input.
 Skip if the original evidence or a separate approved review budget is missing.
-Use advise as above without revised. Never charge shadow work to the original
-attempt. Inspect differences privately with `strategy compare ROUND`.
+Use a distinct empty context per case, with a unique worker name where
+supported. Never reuse a conversation containing other recommendations.
+If isolation is unavailable, report the missing case. Ask for the same six
+fields independently. Record proofRoute beside selection on advise without
+revised. Preserve costs even if the route is missing. Never charge shadow work
+to the original attempt. Only after freezing advice inspect the two routes
+privately with `strategy compare ROUND`.
+
+For each usable pair compare the initial mechanisms and the lemma each
+would establish. Check the rationale against the original hypotheses.
+Explain how a cheap test discriminates, what it actually showed and what
+remains. Separate later lead pivots and retrospective checks from predictions.
+Do not launch extra research. Use untested when no check was made.
+Record one local judgment with `strategy assess ROUND NUMBER` on stdin
+
+    {"relation":"alternative","rationale":"partial","testOutcome":"refuted","evidence":"The proposed strict difference fails on a constant pair."}
+
+Choose relation same-mechanism, complementary, alternative or unclear,
+rationale convincing, partial, unsupported or unknown, and testOutcome
+survived, refuted, inconclusive or untested. Give one short mathematical
+evidence statement under the same limits. Report counts and missing pairs
+from `observer strategy` separately from skill agreement. A surviving test
+does not establish a proof, benefit or official result.
 
 Use `strategy signal ROUND NUMBER` after close for a supported gap, for example
 {"kind":"missing-method","skills":[]}. Inspect `observer skill-gaps` before

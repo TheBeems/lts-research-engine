@@ -56,6 +56,14 @@ class StrategyProject(TestCase):
             policy.configure(self.root, dict(retries=99))
 
     def test_shadow_waits_for_close_and_omits_choices_and_outcomes(self):
+        self.shadow_case()
+
+    def test_same_skills_can_mask_different_proof_routes(self):
+        self.shadow_case(dict(obstacle="Unknown sign", method="Pair terms", reason="Opposite terms cancel",
+                              lemma="Each pair sums to zero", test="Try an odd length",
+                              remaining="Bound the middle term"))
+
+    def shadow_case(self, route=None):
         from unittest.mock import patch
         from lts_research import strategy_policy as policy, strategy_log as log, journey, desk_observer
         from tests.test_desk_skills import turn, MATCH, ACCESS, TRY
@@ -68,7 +76,19 @@ class StrategyProject(TestCase):
         args = self.root, ACCESS, sid, ctx, pick, ["lead"]
         with self.assertRaises(ConfigError):
             log.start(self.root, dict(ACCESS, learning="off"), *args[2:])
-        log.start(*args)
+        if route:
+            policy.configure(self.root, dict(mode="lead"))
+            with self.assertRaises(ConfigError):
+                log.start(*args, proof_route=route)
+            policy.configure(self.root, dict(mode="shadow"))
+            for bad in (None, {}, dict(route, hidden="draft"), dict(route, lemma=" "),
+                        dict(route, test="x"*241), dict(route, reason="a\nb"), dict(route, method=3),
+                        dict(route, obstacle="https://example.invalid"),
+                        dict(route, remaining="00000000-1111-2222-3333-444444444444")):
+                with self.assertRaises(ConfigError):
+                    log.start(*args, proof_route=bad)
+        with patch("lts_research.agent_models.verify", return_value=MATCH):
+            log.start(*args, **({"proof_route": route} if route else {}))
         with self.assertRaises(ConfigError):
             log.start(*args)
         call = lambda op, value=None: log.update(self.root, ACCESS, self.team, sid, op, value)
@@ -81,16 +101,53 @@ class StrategyProject(TestCase):
         journey.write(self.root, f"vault/chat/{key}.json", dict(items=[TRY], closed=True))
         replay = call("replay")
         self.assertEqual(set(replay), {"context", "since", "roles"})
+        self.assertEqual(replay["context"], ctx)
+        assessment = dict(relation="alternative", rationale="partial", testOutcome="refuted",
+                          evidence="The two-term example has equal adjacent terms.")
+        with self.assertRaises(ConfigError):
+            call("assess", assessment)
         advice = dict(selection=pick, seconds=8, tokens=None, thread=dict(id="synthetic", since=replay["since"]))
         with self.assertRaises(ConfigError):
             call("advise", advice)
         with patch("lts_research.agent_models.verify", return_value=MATCH):
+            if route:
+                with self.assertRaises(ConfigError):
+                    call("advise", dict(advice, proofRoute=dict(route, test=None)))
+                advice["proofRoute"] = dict(route, method="Compare neighbors", reason="Differences telescope",
+                                            lemma="Adjacent terms differ", test="Try a constant pair",
+                                            remaining="Control endpoints")
             call("advise", advice)
             with self.assertRaises(ConfigError):
                 call("advise", advice)
         row, = log.reports(self.root, ACCESS)
         self.assertTrue(row["agreement"] and row["reviewed"])
         self.assertNotIn("synthetic", str(row))
+        from lts_research.strategy_trials import dashboard
+        summary = dashboard([row])["proofRoutes"]
+        if not route:
+            self.assertEqual((summary["missing"], summary["assessed"]), (1, 0))
+            with self.assertRaises(ConfigError):
+                call("assess", assessment)
+            return
+        self.assertEqual(row["leadRoute"], route)
+        self.assertEqual(row["strategistRoute"], advice["proofRoute"])
+        self.assertEqual(summary["pending"], 1)
+        for bad in (dict(assessment, evidence=""), dict(assessment, relation="won"),
+                    dict(assessment, rationale=""), dict(assessment, testOutcome="proved")):
+            with self.assertRaises(ConfigError):
+                call("assess", bad)
+        call("assess", assessment)
+        with self.assertRaises(ConfigError):
+            call("assess", assessment)
+        row, = log.reports(self.root, ACCESS)
+        self.assertEqual(row["routeAssessment"], assessment)
+        result = dashboard([row, dict(row, usable=False), dict(row, experiment=True),
+                            dict(row, agreement=None)])
+        self.assertEqual(result["agreements"], 1)
+        self.assertEqual(result["proofRoutes"], dict(eligible=2, withoutAdvice=1, pairs=1,
+                         missing=0, assessed=1, pending=0,
+                         relation={"alternative": 1}, rationale={"partial": 1}, testOutcome={"refuted": 1}))
+        self.assertNotIn(assessment["evidence"], str(result))
 
     def test_changed_effort_keeps_observer_sample_out_of_method_evidence(self):
         from unittest.mock import patch

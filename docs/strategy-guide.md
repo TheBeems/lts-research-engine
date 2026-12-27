@@ -56,7 +56,8 @@ Trials freeze their policy and do not allow extra consultations.
 Only private Vault projects with Observe or Evolve can journal. Use the
 workflow's start, choose, record and close sequence. The method_plans
 table in vault/observer.sqlite is local. Never export it. The journal
-does not save worker IDs, transcripts or free-form rationales. Standard
+does not save worker IDs or transcripts. Shadow can retain short structured
+mathematical statements and a separate local assessment as described below. Standard
 chat records and archive policy are unchanged. The result is joined on
 the chat round, attempt, target, route, kind and revision. Missing or
 mismatched coverage remains outside usable comparisons.
@@ -91,6 +92,34 @@ from a single abstention. Three separate roots normally trigger review.
 A harm signal is flagged immediately. Review evidence and overlap, draft a
 separate proposal, add positive and negative tests and require a separate
 reviewed PR before changing a skill.
+
+## Blind proof routes
+
+Use the [installed examples](../.agents/skills/lts-skill-selection/references/workflow.md)
+for exact JSON. In shadow only, add a top-level `proofRoute` to start and
+independently to advise. Each has six required fields for the obstacle,
+method, reason, lemma, falsifying test and remaining work. Keep them short,
+public and mathematical. These statements stay in the private method journal
+and surface in local history and compare. Do not export those reports.
+The replay allowlist remains context, roles and timestamp. A fresh worker
+must still receive only the original public evidence from the operator.
+
+After close and verified advice, inspect leadRoute and strategistRoute.
+Use `strategy assess ROUND NUMBER` once per usable pair. Record the relation
+between opening routes, quality of the mathematical rationale, test outcome
+and supporting evidence. A useful test can refute an alternative even when
+the motivation was compelling. The same skill can support different proofs.
+This descriptive judgment does not change skill agreement, trial scoring,
+learning, review or delivery. The workflow calls for both routes. CLI fields
+are optional to preserve old clients and incomplete observations. Do not
+backfill either route. No database migration is required.
+
+For usable shadow samples, `observer strategy` reports proofRoutes.eligible,
+withoutAdvice (no replay receipt), pairs,
+missing (incomplete or legacy pairs), pending (paired, unassessed),
+assessed and the three categorical distributions. Exclude unusable samples
+and competing experiments. No individual statements appear in the dashboard.
+A missing replay is separate from a receipt with incomplete route data.
 
 ## Evaluation
 
