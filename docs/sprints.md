@@ -1,5 +1,12 @@
 # LTS Research Engine implementation plan
 
+## Publication readiness
+
+Let a new Codex or Dot session install and inspect a private project without
+entering the wrong host workflow or starting live work. Verify both paths from
+an isolated wheel, simulate cancellation and protect custom files on upgrade.
+See the [release checklist](publication.md). Visibility changes are separate.
+
 ## Vault continuity v2
 
 Check both writers, missing round recovery, private annotation replay and a clean rebuild against pinned refs. See [Vault continuity](vault-continuity.md).

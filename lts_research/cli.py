@@ -15,7 +15,7 @@ from .config import ConfigError, parse
 
 def parser():
     root = argparse.ArgumentParser(prog="lts-research", description=__doc__)
-    root.add_argument("--version", action="version", version="%(prog)s 0.1.0.dev1")
+    root.add_argument("--version", action="version", version="%(prog)s 0.1.0b1")
     groups = root.add_subparsers(dest="group", required=True)
     from . import project
     project.commands(root, groups)

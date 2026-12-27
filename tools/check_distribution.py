@@ -19,9 +19,20 @@ def inspect(wheel, tracked):
     with ZipFile(wheel) as z:
         names = z.namelist()
         assert len(names) == len(set(names))
+        notices = {"LICENSE", "CREDITS.md", "licenses/Apache-2.0.txt", "licenses/lean4-skills-MIT.txt"}
+        seen = set()
         for name in names:
             if ".dist-info/" in name:
-                assert re.fullmatch(r"lts_research_engine-[^/]+\.dist-info/(METADATA|WHEEL|RECORD|entry_points.txt|top_level.txt)", name), name
+                entry = re.fullmatch(r"lts_research_engine-[^/]+\.dist-info/(.+)", name)
+                assert entry, name
+                item = entry[1]
+                if item.startswith("licenses/"):
+                    source = item.removeprefix("licenses/")
+                    assert source in notices, name
+                    assert z.read(name).decode().splitlines() == (ROOT/source).read_text("utf8").splitlines()
+                    seen.add(source)
+                else:
+                    assert item in {"METADATA", "WHEEL", "RECORD", "entry_points.txt", "top_level.txt"}, name
             else:
                 origin = name.replace("lts_research/skills/", ".agents/skills/")
                 assert origin in tracked and name.startswith("lts_research/"), name
@@ -30,6 +41,7 @@ def inspect(wheel, tracked):
                 assert Path(name).suffix in {".py", ".json", ".toml", ".md", ".html", ".js", ".css", ".svg", ".yaml"}
             content = z.read(name).decode()
             assert not re.search(r"(?i)([a-z]:[\\/]+users[\\/]|/home/[\w.-]+/|/Users/[\w.-]+/|github_pat_\w|gh[pousr]_[\w]{20}|-----BEGIN .*PRIVATE KEY|TheBeems)", content), name
+        assert seen == notices, notices - seen
     return dict(files=len(names), bytes=wheel.stat().st_size, sha256=sha256(wheel.read_bytes()).hexdigest())
 
 
@@ -37,7 +49,7 @@ def check(stage, launchers):
     tracked = set(subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0"))
     src = stage/"src"
     for name in tracked:
-        if name.startswith((".agents/skills/", "lts_research/")) or name == "pyproject.toml":
+        if name.startswith((".agents/skills/", "lts_research/", "licenses/")) or name in ("pyproject.toml", "LICENSE", "CREDITS.md"):
             (src/name).parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(ROOT/name, src/name)
     subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "-q",

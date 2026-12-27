@@ -5,6 +5,9 @@ description: Lead visible native Codex agents on one of six official Left to Sol
 
 # Lead in the current conversation
 
+This workflow requires Codex. On Dot follow [the Dot coordinator guide](../lts-install/references/dot.md)
+instead. On an unknown host stop at local inspection.
+
 This chat is the lead. Use English for evidence and the user's language for updates.
 Never launch a background controller, app-server, nested Codex CLI, automatic campaign or local ranker.
 Opening a project, inspection, a trial or a request for ideas does not authorize research.
@@ -27,7 +30,7 @@ returned ID before proof work. Never search for an ID to satisfy an MCP prefligh
 
 ## Before taking work
 
-1. In the private project use the verified interpreter from INSTALLATION.md. Commands below abbreviate
+1. In the private project use the verified interpreter from setup handoff or INSTALLATION.md. Commands below abbreviate
    `python -I -B -m lts_research --project .` as `lts-research`. Run `lts-research chat status`.
    Reconcile interrupted sessions first. If action is trial, run the offline trial and stop.
    If settings are pending, finish them with the user. Preserve the selected team, network grants,

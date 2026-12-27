@@ -8,6 +8,27 @@ from lts_research import onboarding, skill_files
 
 
 class SkillNavigation(unittest.TestCase):
+    def test_both_host_routes_survive_install_and_staged_upgrade(self):
+        with TemporaryDirectory() as tmp:
+            source, dest = Path(tmp).resolve() / "old", Path(tmp).resolve() / "new"
+            onboarding.install(source, {})
+            dot = ".agents/skills/lts-install/references/dot.md"
+            codex = ".agents/skills/lts-research/SKILL.md"
+            for path in (dot, codex):
+                self.assertIn(path, (source/"AGENTS.md").read_text("utf8"))
+                self.assertTrue((source/path).is_file())
+            (source/dot).unlink()
+            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            instructions = (dest/dot).read_text("utf8")
+            self.assertIn("dot status", instructions)
+            self.assertLess(instructions.index("## Regular research and submissions"),
+                            instructions.index("## Optional private trial only"))
+            delivery = "../../lts-submit/SKILL.md"
+            self.assertIn(delivery, instructions)
+            self.assertTrue(((dest/dot).parent/delivery).is_file())
+            (source/dot).write_bytes(b"personal")
+            self.assertIn(dot, onboarding.upgrade(source, dest.parent/"other", {}, False)["conflicts"])
+
     def test_strategy_upgrade(self):
         self.check_skill_upgrade("lts-skill-selection", "strategist.md", "workflow.md")
 

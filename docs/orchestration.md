@@ -28,7 +28,7 @@ A team can be created from scratch or copied, named, saved, renamed, duplicated,
 
 Balanced is the proposed default for new, explicitly configured research sessions. It is an initial hypothesis. All specialists are on demand. A roster of seven defines available assignments. The maximum is a ceiling, with no minimum number of starts. Solo supports discovery, research, drafting and handoff by one lead. Self-checks cannot establish independent reproduction.
 
-Model IDs and supported effort levels vary by host. The fixtures use `gpt-6.3-astra`, `gpt-6.2-sol` and `gpt-6-luna` from the [harness](https://github.com/TheBeems/lts-proof-harness/tree/ff7bf0059540d1450fc2d531a067e532747f7ba5/.codex). Custom teams may use any explicitly supported pairing. Reject invalid capacities, duplicate names, missing leads and unknown settings. Show unavailable models, unsupported effort and any requested versus effective differences before work. Require an explicit replacement or leave the task unavailable. Never silently substitute models or increase effort.
+Model IDs and supported effort levels vary by host. The fixtures use `gpt-6.3-astra`, `gpt-6.2-sol` and `gpt-6-luna`. Custom teams may use any explicitly supported pairing. Reject invalid capacities, duplicate names, missing leads and unknown settings. Show unavailable models, unsupported effort and any requested versus effective differences before work. Require an explicit replacement or leave the task unavailable. Never silently substitute models or increase effort.
 
 ## Access and isolation
 

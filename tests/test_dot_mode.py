@@ -11,7 +11,6 @@ from lts_research import dot_mode, onboarding, project
 from lts_research.cli import main
 from lts_research.ledger import canonical
 from lts_research.rehearsal import packet
-from lts_research.store import Store
 from lts_research.config import ConfigError, parse
 
 
@@ -19,8 +18,10 @@ class DotMode(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve() / "trial"
         onboarding.install(self.root, {})
-        with Store(project.settings(self.root)) as store:
-            store.bind(dict(searchStrategy="quick-wins"), action="select")
+        with redirect_stdout(StringIO()):
+            for action in ("preview", "select"):
+                self.assertEqual(main(["--project", str(self.root), "run", action,
+                                       "--strategy", "quick-wins"]), 0)
         self.packet = packet()
         self.write_packet()
         self.start_args = ("--screened-target", "catalogue/alpha", "--screened-target", "catalogue/beta")

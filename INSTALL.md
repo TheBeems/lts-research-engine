@@ -1,6 +1,33 @@
 # Install LTS Research
 
-**No checkout yet?** Copy the [setup message](README.md#new-computer) into a local computer agent. It can start in an empty folder. If you have no local agent, start with the [official Codex setup](https://developers.openai.com/codex/cli/) and sign in. The agent needs local access to your computer. The public download uses Git over HTTPS. Your personal research stays in a separate private folder.
+**No checkout yet?** Copy the [setup message](README.md#new-computer) into a local
+agent. Identify the active host. Codex follows First installation below.
+Dot follows [Dot installation](#dot-installation) and skips Codex sign-in.
+For other hosts stop after explaining prerequisites. Keep research private.
+
+## Dot installation
+
+1. Check persistent local storage and shell access. Follow steps 1 and 2 below
+   for Git, Python and the three directories only. Use a dedicated private project.
+   Skip Codex, GitHub CLI, MCP, Lean, token caps and remote archive setup.
+2. Use [PowerShell](#windows-powershell) or [Linux](#linux) below. The common
+   installer writes inactive Codex templates and prints a general readiness
+   report. Do not try to resolve Codex account requirements on Dot.
+3. In the private folder run the following with the installed launcher
+   (or substitute the environment Python and `-I -B -m lts_research`).
+
+   ```sh
+   lts-research --project . doctor
+   lts-research --project . run preview
+   lts-research --project . dot status
+   ```
+
+4. Verify local integrity and the installed [Dot guide](.agents/skills/lts-install/references/dot.md).
+   A fresh project should have no session. Report the project and interpreter
+   paths, persistent storage, connector availability and cancellation support.
+   If interrupted, reconcile first. Never reset a live ledger. Hand off the
+   [Dot inspection prompt](README.md#quick-start-with-dot) and stop. No trial,
+   external reads for research, account probes or worker launches during setup.
 
 ## First installation
 
@@ -21,7 +48,9 @@ Start with mathematics unless the user requested another subject. Skip developer
 
 ### 2. Get the engine
 
-Clone the public source over HTTPS. No GitHub account, invitation, personal token, SSH key or GitHub CLI login is required to download or install the engine. If the public URL fails or asks for credentials, check the exact address and network. Report any remaining access problem. Never substitute a different repository.
+Clone over HTTPS. A private checkout requires existing GitHub access.
+Public clones can use anonymous HTTPS. Verify the address and account if
+access fails. Never substitute a different repository or put tokens in URLs.
 
 Use three separate, user-owned locations. These examples are siblings under the home directory. Keep both the environment and the research project outside every Git working tree. On Linux, an empty directory named `.git` on a read-only mount is treated as a platform marker, not a working tree. Writable, nonempty, redirected or unreadable Git markers still block installation. Avoid shared or automatically synchronized folders. Research history is plaintext.
 
@@ -61,7 +90,7 @@ lts-research --project . run preview
 lts-research --project . ready --text
 ```
 
-- Check for writable history, zero setup conflicts, 20 installed SKILL.md files and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Check the actual account's model and effort support. Report unavailable models without silently changing the team.
+- Check for writable history, zero setup conflicts and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Compare installed skill directories and SKILL.md files with the union of method values and support entries in the [skill manifest](lts_research/templates/skills.json). Check the actual account's model and effort support. Report unavailable models without silently changing the team.
 - Verify the local search and hosted Wiki separately using the installation skill's read-only checks. Registration alone does not establish a working connection. Restart the trusted host in the private folder if necessary.
 - For live research operations that require GitHub authentication, check `gh auth status --hostname github.com`. When needed, offer [browser sign-in](https://cli.github.com/manual/gh_auth_login) with `gh auth login --hostname github.com --web`. Keep this separate from source installation and Codex sign-in.
 - Leave the optional aggregate token ceiling unset unless requested. Report a blocked readiness result with its exact cause. `awaiting-host` means the local checks passed and live host checks are still required. Never invent host data or launch a paid or live trial.
@@ -72,7 +101,7 @@ lts-research --project . ready --text
 
 1. Confirm the trusted source revision and check for an existing project. Keep the environment and project in separate folders. Never run setup from a problem statement. Preview the paths first.
 2. Use the commands below for your platform. Reuse an existing installation only if the interpreter and packaged files match. Periodic Codex rounds use the weekly reserve and time limit. Do not prompt for a token ceiling on this route. Hard host controls require one.
-3. Inspect the printed checklist. A healthy local installation reports Research, Research Five, Focused, One Proof Away, writable history and 20 Markdown skills. `awaiting-host` is the normal state before a live connection. Check the source grants, effective host support and budget before spending.
+3. Inspect the printed checklist. A fresh installation reports Research, Research Five, Focused, One Proof Away, writable history and the skills from the manifest. `awaiting-host` is normal before a live connection. Check source grants, effective host support and budget before spending.
 4. Give the user the project path and the one instruction to start. Open the private project as its own trusted workspace if needed. Keep the checkout for engineering. No global Codex settings or private records are copied.
 
 ## External MCP connections
@@ -81,7 +110,10 @@ After the platform steps, follow [Connect the official servers](.agents/skills/l
 
 For models, reasoning effort and skill selection see [Research Five](docs/sprint-10e7.md). Existing projects retain saved teams on upgrade.
 
-The examples below assume the default folders are available. Substitute the verified paths and interpreter on this computer. The initial readiness check can return exit code 2 while a token budget is unset. Continue the connection and verification steps and report any outstanding items.
+Substitute verified paths and interpreter. If readiness returns exit code 2,
+inspect the reported blocker. A missing optional cap alone is no reason to
+set one. Hard host controls require a ceiling. Periodic Codex uses the time
+limit and weekly reserve. Keep setup and permission to run separate.
 
 ## Windows PowerShell
 
@@ -114,7 +146,7 @@ cd "$project"
 
 | Scope | Agent checks and installation |
 |---|---|
-| Local engine | Check `python -V` or `python3 -V`, pip and venv. The installer tests SQLite FTS5 with trigram support. Use a [Python distribution](https://www.python.org/downloads/) with these modules. On Ubuntu install the matching python3-venv and python3-pip packages if absent. The source build needs setuptools 68+ and may download build dependencies. The installed engine uses the standard library. |
+| Local engine | Check `python -V` or `python3 -V`, pip and venv. The installer tests SQLite FTS5 with trigram support. Use a [Python distribution](https://www.python.org/downloads/) with these modules. On Ubuntu install the matching python3-venv and python3-pip packages if absent. The source build needs setuptools 77.0.3+ and may download build dependencies. The installed engine uses the standard library. |
 | Offline wheel | Add `--wheel PATH --sha256 TRUSTED_DIGEST` to both installer commands. Use an independently verified digest from the approved build. This route uses pip with no index. Use `--pages PATH` for an existing complete public capture with files named by offset. Without a capture the installer tests SQLite privately and configures the Wiki atlas. No sample catalogue becomes live evidence. |
 | Live mathematics | Verify [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) with authentication where required, a trusted signed-in Codex runtime with app-server support, authorized Wiki HTTP and MCP routes, and access to current upstream and desk evidence. Use the normal sign-in flows. Never ask for a token in chat. No local Lean, Lake or Elan by default. See [optional local Lean](#optional-local-lean). |
 | Physics and biology | Read the current [physics](https://lefttosolve.com/physics/verify) or [biology](https://lefttosolve.com/biology/verify) contract and [protocol](https://lefttosolve.com/join.txt). Check Python, Git, curl, gh and the subject client where required. Check Docker for sandbox replay. Keep the certificate files together. For biology compare the desk, all prior submissions and batches before investigation. |
@@ -133,7 +165,7 @@ cd "$project"
   or keep the Vault local. Do not copy credentials from a browser, project,
   or another computer. A Dot binding does not authenticate a standalone CLI.
 
-After a Dot installation, read the connector binding status and test a local
+After separately authorizing a Dot checkpoint connector, read its binding status and test a local
 byte-for-byte restore before the first real checkpoint. A live upload is
 verified separately by reading back the exact committed file. Keep the
 research project outside Git on a durable private volume; never treat a

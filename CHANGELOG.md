@@ -4,6 +4,12 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add separate [Codex and Dot first runs](README.md), an installed Dot recovery guide,
+  manifest-based installation checks and a [publication checklist](docs/publication.md).
+  Distinguish regular Dot submissions from optional trials. Include the MIT
+  license and [source credits](CREDITS.md) in the beta wheel. Building from
+  source requires setuptools 77.0.3+. Existing projects can use a staged upgrade.
+
 - Extend the existing certificate, differential-reconstruction and symmetry-analysis skills with optional exact tail enclosures, structure-constant and recurrence recovery, and rational symmetry-breaker/degeneracy methods. Lead and Method Strategist select by concrete gap; finite fits remain hypotheses, and no new submission gate or vault schema is introduced.
 
 - Add an [offline read-only GitHub one-file topology advisory](docs/remote-delivery-evidence.md) for exact caller-captured API responses and replayed blob diffs. It provides no public authorization or official pre-push receipt and leaves all delivery gates unchanged.

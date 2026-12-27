@@ -1,73 +1,106 @@
 # LTS Research Engine
 
-A local research assistant for [Left to Solve](https://lefttosolve.com/). Start with the [research guide for agents](AGENTS.md).
+Investigate a mathematical problem with AI agents, check their reasoning and
+keep a searchable record of what worked. The engine supports contributions
+to [Left to Solve](https://lefttosolve.com/), a collaborative research project.
 
-## Start a research session
+For example, ask a specialist to look for a counterexample and a second to
+check the argument independently. The lead records the result, remaining
+assumptions and next test. A failed approach can save the next team a repeat
+attempt. See a [sample report](docs/first-round.md).
 
-Open the private project in a fresh trusted Codex chat. Say **Start LTS research for one hour with five agents, level warmup, Observe and my private Vault**. The [lead skill](.agents/skills/lts-research/SKILL.md) coordinates native subagents and reports decisions here. A run needs the active chat.
+## Choose your host
 
-Use `chat models` in the private project to preview explicit launch settings. The lead reports
-the [observed model and reasoning effort](docs/decisions/0026-agent-models.md) for each worker.
-Missing host evidence stays unverified. Use `chat summary ROUND` for comparisons after an observed round.
-The configured lead is a default. A verified session override such as medium gets its own
-`byLead` results and Evolve comparisons. An unavailable specialist affects only that role.
+| | Codex | Dot |
+|---|---|---|
+| Research | Desk assignments and reviewed contributions | Dot-coordinated research and reviewed contributions |
+| Who runs workers? | The active Codex chat | The active Dot coordinator, which must be able to cancel workers |
+| Capacity | Research Five includes the lead and up to four specialists | Determined by Dot, project limits and the authorized budget |
+| Sources | Official desk client, GitHub CLI and two MCP services for connected setup | Official LTS sources and authorized connectors |
+| Delivery | Authorized lead uses the official LTS route after review | Authorized Dot coordinator can submit through the official LTS route after review |
+| Start here | [Codex setup](INSTALL.md#first-installation) | [Dot setup](INSTALL.md#dot-installation) |
 
-For authorized automatic work the official desk assigns the ID first. MCP adds context and
-flags possible conflicts, including activity that may be your own. Check ownership with the
-official client. Missing optional evidence can be recovered from authorized official sources.
-See [desk allocation, fallback and migration](docs/decisions/0031-official-desk.md).
+Both need local command execution, Git, Python 3.11+ with pip, venv and SQLite
+FTS5 trigram support, and persistent private storage. Windows and Linux are
+the primary platforms. A browser-only chat without local execution cannot
+install the engine. Available models, worker limits and account usage vary.
 
 ## New computer
 
-Copy this message into an agent that can install software and work with files on your computer. You can start with an empty folder. The agent handles the download and setup.
+Paste this into your agent. If you already have this checkout open, say
+**Install LTS Research for my current host**.
 
 ```text
-Set up LTS Research Engine on this computer so I can do research.
-Get it from https://github.com/TheBeems/lts-research-engine using Git over HTTPS.
-Follow “First installation” in INSTALL.md. Install anything missing,
-connect both MCP services and check the skills and five agents. Keep my work private.
-Show me which folder to open and what to say next.
-Stop before starting research, spending credits or submitting anything.
+Install LTS Research Engine for the current host. Identify Codex or Dot first.
+Use https://github.com/TheBeems/lts-research-engine over Git HTTPS.
+Read AGENTS.md and follow the matching route in INSTALL.md.
+Keep the environment and private project separate from the checkout.
+Use local storage. Verify the installation and report the project path,
+working capabilities, missing prerequisites and the next safe prompt.
+Stop before research, claims, spending extra credits, uploads or submissions.
 ```
 
-If the repository is already open, say **Install LTS Research**. The agent follows the [installation guide](INSTALL.md) and [installation skill](.agents/skills/lts-install/SKILL.md).
+Open the **private project** in a fresh trusted session after installation.
+Keep the checkout for upgrades and development. Opening either starts no research.
 
-[Developer guide](DEVELOPER.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions/0001-delivery.md)
+### Quick start with Codex
 
-## Choose the assignment
+> Check my LTS installation, available models, usage reserve and source access.
+> Show the proposed team and next step. Do not start research or claim a problem.
 
-The official [LTS desk](https://lefttosolve.com/join.txt) assigns one problem per lease. With no route or assignment specified, `lts-research --project . chat route ROUND` targets 30% step, 30% open and 40% formalize across requests in that round, including empty results. Use `--allow ROUTES...` to restrict advice to a specified mix. Explicit choices take precedence, including next, level warmup and kind warmup. The old Quick Wins phrase maps to level warmup. Only a live authorized lead may issue next. The private project command `lts-research --project . chat status` displays the six routes without executing one.
+When ready, try **Start LTS research for 15 minutes with up to five agents,
+level warmup, Observe, local Vault, no publication or extra credits.**
+The first assignment may be an offline trial. The [lead skill](.agents/skills/lts-research/SKILL.md)
+handles confirmation and recovery. For an exact problem give its ID or path.
+Automatic work uses the official desk first. Stay in the active chat.
 
-[Hawktalk lts-mcp 0.3.0](https://github.com/hawktalktech/lts-mcp/releases/tag/v0.3.0) starts with six core tools. The lead checks freshness and live evidence, loads relevant skills and tools on demand, consults prior attempts and coordinates independent sublemmas. The official isolated client handles assignments. Keep private work local. Only independently reviewed and authorized results can go to LTS. See [the workflow](.agents/skills/lts-research/SKILL.md) and [migration notes](docs/decisions/0027-mcp-core.md).
+### Quick start with Dot
 
-## Private observer
+> Read the installed Dot guide. Inspect my project and explain which tools,
+> permissions and checks are available for a regular round. Stop before work.
 
-`chat summary ROUND` and `observer advice` group reported MCP signals by official route and returned problem kind. The observer compares skill outcomes, avoided repeats, team work and stall recommendations. Missing fields remain unmeasured.
+For a **regular round**, ask Dot to research a problem within your budget.
+Dot can coordinate specialists, arrange independent review and submit approved
+work. The engine helps prepare evidence, recall earlier attempts and track
+results. Submission requires permission and the applicable official checks.
 
-Use `chat summary ROUND` for one private round. A visible observer interprets the evidence after the specialists finish. `observer advice` compares recorded roles and skills with the validated local Vault index. Use `archive sync` to refresh it. The [observer contract](docs/decisions/0025-desk-observer.md) defines evidence, unknowns, diary snapshots and trial thresholds.
+The optional **private trial** (`dot open`) is a separate rehearsal on an
+existing target. Its 15-minute limit, four-worker cap and restrictions on
+claims, Lean and submission apply only to that trial. It is never a prerequisite
+for regular Dot work. [Compare both routes](docs/dot-mode.md).
 
-`observer status` and `observer advice` include desk counts by route, returned kind, topic, source and lemma availability, durations, measured tokens, unknown counts, failed selections and reported LTS outcomes. Investigate repeated reasons on distinct IDs. Compare equivalent workloads and separate pending outcomes from rejections. Observe leaves tasks unchanged. Off omits the learning diary and sample. Evolve allows the lead to test one small reversible improvement at a time.
+## Configure a round
 
-## Several rounds
+Use the [settings guide](CONFIGURATION.md) to choose time, team, sources,
+storage and learning. Start with **Observe** to record evidence or **Off**
+to omit learning samples. **Evolve** permits controlled comparisons of
+small changes. None grants permission to publish.
 
-Record each assignment with `chat record` and close once with `chat close`. When automatic private archiving is authorized, add `--archive`. Each round has one selection log and at most one private PR. Individual attempts remain searchable. Never pass live credentials, prompts or raw sessions to the archive.
+Research history is plaintext. Keep it outside Git and synced folders.
+External searches, model calls and official assignments can send data to
+providers and consume account usage. A private GitHub Vault is optional.
+Connecting it and exporting detailed notes are separate choices. Review
+[privacy and reporting](SECURITY.md) before sharing anything.
 
-## Reuse private research
+## Credits
 
-In a closed project with a connected private Vault, use `archive research-notes on` to include screened lead findings, specialist responses, candidate text and final assessments in future private round PRs. This expands what leaves the machine. Keep it off for local-only work. Reconfirm settings after changing this option. Existing automatic PR and merge choices still apply. Use `archive research-notes off` to stop future detailed exports. Existing records stay in place.
+Thank you to the people behind these projects.
 
-Run `archive sync` and then `archive lookup TARGET` for compact unverified leads. Add `--full` for private working text. The lead can compare an exact match with a related attempt. Check the original sources independently. In Observe or Evolve, `observer advice` also shows review stages by method and family after three distinct problems. See [scope and limitations](docs/decisions/0023-research-notes.md).
+- [kimihiro64/math-research-template](https://github.com/kimihiro64/math-research-template)
+  shaped the coverage, obstruction and falsification checks in the research skills.
+- [hawktalktech/lts-mcp](https://github.com/hawktalktech/lts-mcp) provides local
+  catalogue search and MCP tools for connected research.
+- [Hugh Armstrong – ThEbLoBiNc, Witness State Theory](https://github.com/theblobinc/Witness-State-Theory)
+  informed the Collatz research guides. The engine summarizes and reorganizes
+  selected material under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Cameron Freer’s Lean 4 Skills](https://github.com/cameronfreer/lean4-skills)
+  informed the Lean drafting and review workflow.
 
-## Installed research components
+See [credits and source notices](CREDITS.md) for the Left to Solve community,
+additional projects, pinned sources, adaptations and third-party terms.
 
-[Tool and Python inventory](docs/chat-inventory.md)
+## Further reading
 
-- [Research Five](lts_research/templates/codex/roster.toml) selects the [lead](lts_research/templates/codex/config.toml) and four [specialists](lts_research/templates/codex/agents).
-- [Method Strategist](docs/strategy-guide.md) offers optional lead selection, blind replay and controlled Evolve comparisons within the team limit. Selection defaults to off.
-- [23 native Markdown skills](.agents/skills) cover installation, research, independent review, delegation and delivery. Use [`$lts-witness-preservation`](.agents/skills/lts-witness-preservation/SKILL.md) to check what a reduction retains. When derivatives or shifts can recover a missing quantity or yield a recurrence, try [`$lts-differential-reconstruction`](.agents/skills/lts-differential-reconstruction/SKILL.md).
-- Try [symmetry analysis](.agents/skills/lts-symmetry-analysis/SKILL.md) for equivalent cases, decomposition, symmetry breaking or invariants. Use [structural obstruction](.agents/skills/lts-structural-obstruction/SKILL.md) to test what a contradiction actually excludes. Both support [optional Evolve comparisons](docs/benchmark-protocol.md#structural-methods).
-- Candidate reviews use the [proof coverage audit](.agents/skills/lts-lean-review/references/coverage.md) in both arms. Check mathematical validity, coverage, formal evidence and novelty separately.
-- [Install the two external MCP connections](.agents/skills/lts-install/SKILL.md#connect-the-official-servers). The [project registration](lts_research/templates/codex/mcp.toml) uses Hawktalktech's core pack and the hosted LTS Wiki.
-
-
-[Parent workspace template](docs/parent-workspace.md) · [Advanced setup, demos and historical references](docs/advanced.md)
+- [Agent instructions](AGENTS.md) · [Install, upgrade and recover](INSTALL.md) · [Troubleshooting and settings](CONFIGURATION.md)
+- [Research methods, desk routes and Vault](docs/research-workflow.md) · [Advanced examples](docs/advanced.md)
+- [Developer guide](DEVELOPER.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

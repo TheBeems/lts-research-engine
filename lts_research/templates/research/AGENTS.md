@@ -1,11 +1,22 @@
-# Left to Solve research
+# Private LTS research
 
-Open this private project as its own trusted Codex workspace. Opening it starts nothing.
-For a research request follow [.agents/skills/lts-research/SKILL.md](.agents/skills/lts-research/SKILL.md).
-The current chat leads and spawns native Codex specialists. Show progress and decisions here.
-Only the official desk assigns problems. No background engine, custom shortlist or automatic fallback.
-Use the verified tools in INSTALLATION.md. Keep research, evidence and handoffs in English.
-Keep drafts, failed attempts, private reports and credentials private. Only the lead may deliver
-explicitly authorized independently reviewed work. Local Lean defaults to off. Use only the explicitly configured isolated CLI in a permitted private project; never use personal fork Actions.
-Use [.agents/skills/lts-install/SKILL.md](.agents/skills/lts-install/SKILL.md) for installation only.
-Develop the engine in its source checkout following DEVELOPER.md.
+Opening this folder starts nothing. Identify the current host from the session.
+Generated Codex files are present on both routes. Use the verified environment
+interpreter from handoff. Treat .lts/interpreter.txt as a hint only. Check its
+path and ownership before using it with -I -B -m lts_research --project .
+
+- **Dot** follows the [Dot guide](.agents/skills/lts-install/references/dot.md)
+  directly for regular rounds, authorized submissions and recovery. Skip Codex
+  setup. Only use `dot open` for an explicitly requested private trial.
+- **Codex** uses a trusted workspace and the [research skill](.agents/skills/lts-research/SKILL.md).
+  The current chat leads native specialists. Only the official desk assigns problems.
+  Use the [installation skill](.agents/skills/lts-install/SKILL.md) for setup only.
+- **Unknown host** may explain the project or inspect local settings on request.
+  Stop before connecting services or launching work.
+
+Show progress in the user's language. Use English for research, evidence and handoffs.
+Keep drafts, failed attempts, private reports and credentials private. Only the trusted
+lead on either host may deliver explicitly authorized independently reviewed work.
+Follow [delivery checks](.agents/skills/lts-submit/SKILL.md) on the exact candidate.
+Local Lean defaults to off. Use only the explicitly configured isolated CLI in a permitted
+private project. Never use personal fork Actions. Develop the engine in its source checkout.

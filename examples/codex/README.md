@@ -4,7 +4,7 @@ These are static, project-scoped examples for a separate, trusted research works
 
 ## Choose one variant
 
-[Balanced](../../lts_research/templates/teams/balanced.json) is the proposed starting point. The complete [Advanced example](.codex/config.toml) shows every specialist from the [proof harness](https://github.com/TheBeems/lts-proof-harness/tree/ff7bf0059540d1450fc2d531a067e532747f7ba5/.codex). Each row describes the final contents of a **new** project, with [research instructions](../../lts_research/templates/codex/AGENTS.md) at the root.
+[Balanced](../../lts_research/templates/teams/balanced.json) is the proposed starting point. The complete [Advanced example](.codex/config.toml) shows every specialist. Each row describes the final contents of a **new** project, with [research instructions](../../lts_research/templates/codex/AGENTS.md) at the root.
 
 | Team | Project `.codex/config.toml` | Project `.codex/agents/` | Limit including lead |
 |---|---|---|---:|

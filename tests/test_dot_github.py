@@ -76,7 +76,7 @@ class DotGithubTests(unittest.TestCase):
             self.assertEqual(repo.problem_changes(older, newer), {path})
         for denied in (url.replace("...", ".."), url.replace("...", "/../"),
                        url.replace(older, "main"), url.replace(older, "%2e%2e"),
-                       url.replace(UPSTREAM, "TheBeems/lts-research-vault"),
+                       url.replace(UPSTREAM, "example-owner/private-vault"),
                        url+"&token=bad"):
             self.assertFalse(approved(denied), denied)
 
@@ -136,7 +136,7 @@ class DotGithubTests(unittest.TestCase):
                 sync.assert_called_once_with(pin, exact=True, tree_only=True)
 
     def test_no_private_credentials_redirection_or_write_routes(self):
-        for url in (API+"user", API+"repos/TheBeems/lts-research-vault/git/refs/heads/main",
+        for url in (API+"user", API+"repos/example-owner/private-vault/git/refs/heads/main",
                     API+f"repos/{UPSTREAM}/issues", API+"graphql",
                     "https://evil.invalid/"+UPSTREAM,
                     "https://raw.githubusercontent.com/"+UPSTREAM+"/"+("1"*40)+"/%2e%2e/file",
