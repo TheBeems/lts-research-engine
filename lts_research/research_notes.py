@@ -3,7 +3,7 @@ from contextlib import closing
 from datetime import datetime
 import re
 
-from . import shared
+from . import shared, witness_contract
 from .archive_remote import blob_id
 from .config import ConfigError, check, fields, parse
 from .ledger import canonical, digest
@@ -60,18 +60,20 @@ def validate_counterexample(value, target, stage):
     check(len(safe(value["evidence"])) <= 300 and value["evidence"].isprintable(), "Invalid confirmation reference.")
 
 
-def build(row, work, summary, stage, topic, *, counterexample=None):
+def build(row, work, summary, stage, topic, *, counterexample=None, witness=None):
     """Bind a supplement to the immutable bytes of exactly one archived checkpoint."""
     note = dict(version=1, record=blob_id(canonical(row)+b"\n"), target=row["target"],
                 stage=stage, topic=topic, summary=summary, work=work)
     if counterexample is not None:
         note["counterexample"] = counterexample
+    if witness is not None:
+        note["witnessContract"] = witness_contract.validate(witness)
     validate(note, row["target"], note["record"])
     return note
 
 
 def validate(note, target, sha):
-    fields(note, ("version", "record", "target", "stage", "topic", "summary", "work"), ("counterexample",))
+    fields(note, ("version", "record", "target", "stage", "topic", "summary", "work"), ("counterexample", "witnessContract"))
     check(note["version"] == 1 and note["record"] == sha and note["target"] == target
           and note["stage"] in STAGES and len(canonical(note)) < LIMIT, "Invalid research attachment.")
     check(len(safe(note["topic"])) <= 350, "Oversized topic.")
@@ -83,6 +85,8 @@ def validate(note, target, sha):
     if "counterexample" in note:
         validate_counterexample(note["counterexample"], target, note["stage"])
         check("review" in note["work"], "Include the independent counterexample check.")
+    if "witnessContract" in note:
+        witness_contract.validate(note["witnessContract"])
     check(note["work"], "Empty research attachment.")
     for value in note["work"].values():
         safe(value)
@@ -118,11 +122,13 @@ def collect(root, sid, row, stage, *, summary=None, topic=None, tasks=()):
         return path.read_bytes()
 
     work = {}
+    witness = None
     target = row["target"]
     method = row.get("method") or "Private exploration"
     raw = read("-exploration.json")
     if raw:
         exp = parse(raw)
+        witness = exp.get("witnessContract")
         key = exp["selection"]["key"]
         check(target == key or (target.startswith(("catalogue/", "extra/"))
                                 and ".".join(target.split("/")[1:]) == key), "Wrong exploration target.")
@@ -135,6 +141,7 @@ def collect(root, sid, row, stage, *, summary=None, topic=None, tasks=()):
     raw = read(".json")
     if raw:
         final = parse(raw)
+        witness = final.get("witnessContract", witness)
         check(final["target"] == target and final["session"] == sid, "Wrong final report.")
         suffix = ".lean" if final["candidate"]["file"] == stem+".lean" else ".md"
         candidate = read(suffix)
@@ -166,7 +173,8 @@ def collect(root, sid, row, stage, *, summary=None, topic=None, tasks=()):
                 "Gap: No final synthesis.\nNext test: Recheck the specialist arguments against the exact target.")
     if text.startswith("Closeout window.") and work.get("lead"):
         text = work["lead"]
-    return build(row, work, summary or synopsis(text, method), stage or "unverified", topic or target)
+    return build(row, work, summary or synopsis(text, method), stage or "unverified", topic or target,
+                 witness=witness)
 
 
 def files(row, note):
@@ -178,6 +186,9 @@ def files(row, note):
         case = note["counterexample"]
         chunks.extend(["## Counterexample", "    "+", ".join(case["steps"]),
                        "    "+case["confirmation"]+" | "+case["evidence"]])
+    if "witnessContract" in note:
+        chunks.extend(["## Witness contract (declared, not verified)",
+                       "    " + canonical(note["witnessContract"]).decode("utf-8")])
     for key, value in [("target", note["target"]), ("stage", note["stage"]), *note["summary"].items(),
                        *note["work"].items()]:
         chunks.extend(["## "+key.capitalize(), "\n".join("    "+s for s in value.splitlines())])
@@ -297,8 +308,12 @@ def recall(root, permissions, key, description="", *, full=False):
             if kind not in matches or weight > matches[kind][0]:
                 item = dict(match=kind, target=note["target"], stage=note["stage"],
                             path=path.replace("record.json", "results.md"), **note["summary"])
+                if "witnessContract" in note:
+                    item["witnessContractAvailable"] = True
                 if full:
                     item["work"] = note["work"]
+                    if "witnessContract" in note:
+                        item["witnessContract"] = note["witnessContract"]
                 if case:
                     item["counterexample"] = case
                 matches[kind] = weight, item

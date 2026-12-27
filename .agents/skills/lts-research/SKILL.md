@@ -242,6 +242,13 @@ candidate, assessment and review in work.
 Include actual findings, sanitized specialist reports and drafts. No secrets, transcripts, machine paths
 or identities. Local journal and records live under vault/chat. No recording if storage is disabled.
 
+When a complex reduction relies on check-equivalence, state transitions or
+lossy projection, consider the optional `report.witnessContract` described
+in [witness preservation](../lts-witness-preservation/references/contract.md).
+It is private research evidence, not a new proof, review, or publication gate.
+Use full recall when the exact contract is needed; never send it to external
+searches or include it in a public submission.
+
 Preserve a reproduced counterexample as a standalone reviewed attempt even without a PR. Include
 the construction in work.lead, independent reproduction in work.review and the surviving parent
 question in summary.gap. Add report.counterexample, e.g.

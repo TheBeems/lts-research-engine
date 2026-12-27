@@ -120,10 +120,13 @@ def validate(item, *, public_target=None):
         check(len(research_notes.safe(item["receipt"])) <= 300, "Invalid receipt.")
     else:
         check("receipt" not in item, "Unexpected receipt.")
-    fields(item["report"], ("summary", "work"), ("counterexample",))
+    fields(item["report"], ("summary", "work"), ("counterexample", "witnessContract"))
     if "counterexample" in item["report"]:
         check(item["report"]["counterexample"] is not None and item["route"] != "formalize",
               "Expected a reviewed counterexample.")
+    if "witnessContract" in item["report"]:
+        from .witness_contract import validate as validate_witness
+        validate_witness(item["report"]["witnessContract"])
     # Validate the sanitized attachment even for local-only rounds.
     attachment({}, item)
     if "observation" in item:
@@ -134,7 +137,8 @@ def attachment(row, item):
     report = item["report"]
     stage = "pending" if item["stage"] == "submitted" else item["stage"]
     return research_notes.build(dict(row, target=row.get("target", item["target"])), report["work"],
-                                report["summary"], stage, item["topic"], counterexample=report.get("counterexample"))
+                                report["summary"], stage, item["topic"], counterexample=report.get("counterexample"),
+                                witness=report.get("witnessContract"))
 
 
 def bundle(key, data, details):
