@@ -116,6 +116,29 @@ class MathSources(TestCase):
         with self.assertRaises(ConfigError):
             math.search(self.root, "group")
 
+    def test_explicit_refresh_repairs_missing_or_damaged_snapshot_from_verified_source(self):
+        math.refresh(self.root, ACCESS, get=PublicFixture(), now=100)
+        file = math.snapshot_path(self.root, FIRST)
+        original = file.read_bytes()
+        for damaged in (b"{", original.replace(b"Group action lemma", b"Group action lie"), None):
+            if damaged is None:
+                file.unlink()
+            else:
+                file.write_bytes(damaged)
+            with self.assertRaises(ConfigError):
+                math.search(self.root, "group")
+            broken = PublicFixture(broken="history.md")
+            with self.assertRaises(ConfigError):
+                math.refresh(self.root, ACCESS, get=broken, now=200)
+            self.assertEqual(file.read_bytes() if file.exists() else None, damaged)
+            recovered = PublicFixture()
+            result = math.refresh(self.root, ACCESS, get=recovered, now=201)
+            self.assertEqual(recovered.calls, ["git/ref/heads/main"] +
+                             [f"contents/{f}?ref={FIRST}" for f in math.FILES])
+            self.assertTrue(result["networkUsed"])
+            self.assertEqual(file.read_bytes(), original)
+            self.assertIn(FIRST, math.search(self.root, "group")["candidates"][0]["url"])
+
     def test_refresh_respects_rate_limit_and_requires_retry_window(self):
         from lts_research.github_backoff import RateLimited
         from time import time

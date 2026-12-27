@@ -198,9 +198,23 @@ def pointer(root):
     check(path.stat().st_size < 100_000, "Oversize Math pointer.")
     row = parse(path.read_bytes())
     check(row.get("version") == 1 and type(row.get("checkedAt")) is int
-          and row["checkedAt"] >= 0, "Invalid Math pointer.")
+          and row["checkedAt"] >= 0 and isinstance(row.get("sha256"), str)
+          and re.fullmatch(r"[0-9a-f]{64}", row["sha256"]), "Invalid Math pointer.")
     revision(row.get("revision"))
     return row
+
+
+def read_snapshot_file(path, pin, expected=None):
+    check(path.is_file() and path.stat().st_size <= MAX_SNAPSHOT, "Missing or oversized Math snapshot.")
+    envelope = parse(path.read_bytes())
+    check(isinstance(envelope, dict) and isinstance(envelope.get("snapshot"), dict),
+          "Damaged Math snapshot; refresh from the public source.")
+    payload = envelope["snapshot"]
+    check(payload.get("version") == 1 and payload.get("repository") == REPO
+          and payload.get("revision") == pin and envelope.get("sha256") == digest(canonical(payload))
+          and (expected is None or expected == envelope["sha256"]),
+          "Damaged Math snapshot; refresh from the public source.")
+    return payload
 
 
 def read_snapshot(root, pin=None):
@@ -208,15 +222,8 @@ def read_snapshot(root, pin=None):
     if pin is None and ptr is None:
         return None
     pin = revision(pin or ptr["revision"])
-    path = snapshot_path(root, pin)
-    check(path.is_file() and path.stat().st_size <= MAX_SNAPSHOT, "Missing or oversized Math snapshot.")
-    envelope = parse(path.read_bytes())
-    payload = envelope["snapshot"]
-    check(payload.get("version") == 1 and payload.get("repository") == REPO
-          and payload.get("revision") == pin and envelope.get("sha256") == digest(canonical(payload))
-          and (not ptr or ptr["revision"] != pin or ptr.get("sha256") == envelope["sha256"]),
-          "Damaged Math snapshot; refresh from the public source.")
-    return payload
+    expected = ptr["sha256"] if ptr and ptr["revision"] == pin else None
+    return read_snapshot_file(snapshot_path(root, pin), pin, expected)
 
 
 def changes(old, new):
@@ -260,7 +267,18 @@ def refresh(root, permissions, *, get=public_get, now=None, if_stale=False):
         ptr = pointer(root)
         if if_stale and ptr and 0 <= now - ptr["checkedAt"] < MAX_AGE:
             return status(root, now)
-        old = read_snapshot(root) if ptr else None
+        old = None
+        if ptr:
+            # Only invalid cache contents are recoverable, not redirected or
+            # non-regular paths. Resolve the path before handling corruption.
+            previous = snapshot_path(root, ptr["revision"])
+            check(not previous.exists() or previous.is_file(), "Invalid Math snapshot path.")
+            try:
+                old = read_snapshot_file(previous, ptr["revision"], ptr["sha256"])
+            except ConfigError:
+                # An explicit refresh reconstructs from verified public bytes.
+                # Keep damaged evidence untouched if the fetch fails.
+                pass
         ref = get("git/ref/heads/main")
         check(ref.get("ref") == "refs/heads/main" and ref.get("object", {}).get("type") == "commit",
               "Unexpected public Math ref.")
@@ -275,8 +293,15 @@ def refresh(root, permissions, *, get=public_get, now=None, if_stale=False):
             result = dict(version=1, repository=REPO, revision=pin, sourceFiles=sources, **value)
         checksum = digest(canonical(result))
         path = snapshot_path(root, result["revision"])
+        existing = None
         if path.exists():
-            check(read_snapshot(root, result["revision"]) == result, "Conflicting immutable Math revision.")
+            check(path.is_file(), "Invalid Math snapshot path.")
+            try:
+                existing = read_snapshot_file(path, result["revision"])
+            except ConfigError:
+                pass
+        if existing is not None:
+            check(existing == result, "Conflicting immutable Math revision.")
         else:
             envelope = dict(sha256=checksum, snapshot=result)
             check(len(canonical(envelope)) <= MAX_SNAPSHOT, "Math snapshot too large.")
