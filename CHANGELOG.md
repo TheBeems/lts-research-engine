@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- index recall candidates and diversify phrase results.
+
 - group research lines under explicit conditions.
 
 - record local version-bound relationship reviews.

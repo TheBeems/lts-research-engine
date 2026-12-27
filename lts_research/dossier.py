@@ -98,6 +98,8 @@ def build(db):
                    (normal(json.dumps(card, ensure_ascii=False)+" "+extra),
                     " ".join(sorted(names)), canonical(dict(card, keys=sorted(names))).decode()))
 
+    from .research_notes import index_keys
+    index_keys(db, notes)
     linked = set()
     for path, row in records.items():
         if shared.ENTRY.fullmatch(path):
@@ -172,7 +174,9 @@ def find(root, access, query, *, expand=False):
         with closing(shared.cache(root, cfg)) as db:
             db.execute("BEGIN")
             refs = dict(db.execute("SELECT branch,sha FROM refs"))
-            phrase = '"' + term + '"'
+            phrase = '"'+term+'"'
+            if term in ("prime power", "prime powers"):
+                phrase = '"prime power" OR "prime powers"'
             found = []
             for (raw,) in db.execute("SELECT card FROM dossiers WHERE dossiers MATCH ? ORDER BY rank", (phrase,)):
                 card = json.loads(raw)
@@ -182,8 +186,15 @@ def find(root, access, query, *, expand=False):
                 exact = term in keys
                 card["match"] = "identifier" if exact else "text"
                 found.append(card)
-            found.sort(key=lambda c: (c["match"] == "identifier", c["kind"] == "attempt",
-                                     c.get("date") or ""), reverse=True)
+            found.sort(key=lambda c: (normal(c["target"]) == term, c["match"] == "identifier",
+                                      c["kind"] == "attempt", c.get("date") or ""), reverse=True)
+            if found and found[0]["match"] == "text":
+                seen, first, rest = set(), [], []
+                for c in found:
+                    family = shared.identity(c["target"])[0]
+                    (rest if family in seen else first).append(c)
+                    seen.add(family)
+                found = first + rest
             return dict(status="cached", freshness="unknown", refs=refs, verified=False, total=len(found),
                         matches=found if expand else found[:3], more=not expand and len(found) > 3)
     except sqlite3.Error:

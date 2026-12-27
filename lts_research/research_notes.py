@@ -214,16 +214,22 @@ def completed(raw):
     return float("-inf")
 
 
-def entries(root, cfg, *, native_only=False):
+def entries(root, cfg, *, native_only=False, search=None):
     """Read bound attachments; optionally exclude unmetered Dot projections."""
     with closing(shared.cache(root, cfg)) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone():
             return
         # Git tree traversal and cache insertion are unrelated to round chronology.
         db.create_function("completed", 1, completed)
+        where, params = "", ()
+        if search and db.execute("SELECT 1 FROM sqlite_master WHERE name='recall_keys'").fetchone():
+            terms = sorted(search)[:128]
+            where = "WHERE path IN (SELECT path FROM recall_keys WHERE term IN (" + ",".join(
+                "?" for _ in terms) + ")) "
+            params = tuple(terms)
         for path, sha, raw, record, original in db.execute(
                 "SELECT path,n.sha,n.data,r.sha,r.data FROM research n JOIN records r USING(path) "
-                "ORDER BY completed(r.data) DESC, path DESC"):
+                + where + "ORDER BY completed(r.data) DESC, path DESC", params):
             check(blob_id(raw) == sha and blob_id(original) == record, "Corrupt research cache.")
             item = parse(original)
             if native_only and item.get("origin") == "dot-checkpoint-v1":
@@ -247,6 +253,21 @@ def keywords(value):
     return {word.removesuffix("s") for word in words} - COMMON
 
 
+def terms(target, description):
+    return {"="+target, "/"+shared.problem(target), "."+target.split(".")[0],
+            *sorted(keywords(target+" "+description))[:100]}
+
+
+def index_keys(db, notes):
+    db.execute("CREATE TABLE IF NOT EXISTS recall_keys(term TEXT,path TEXT,PRIMARY KEY(term,path))")
+    db.execute("DELETE FROM recall_keys")
+    for path, note in notes.items():
+        target = identity(note["target"])
+        keys = terms(target, note["topic"])
+        keys.update("="+s for s in note.get("counterexample", {}).get("steps", []))
+        db.executemany("INSERT INTO recall_keys VALUES(?,?)", [(t, path) for t in keys])
+
+
 def recall(root, permissions, key, description="", *, full=False):
     """One exact and one related lead at most. No network calls or inherited instructions."""
     if permissions.get("storage") not in ("vault", "vault-read"):
@@ -258,7 +279,7 @@ def recall(root, permissions, key, description="", *, full=False):
         target = identity(key)
         wanted = keywords(target+" "+description)
         matches = {}
-        for path, note in entries(root, cfg):
+        for path, note in entries(root, cfg, search=terms(target, description)):
             other = identity(note["target"])
             case = note.get("counterexample")
             affected = bool(case and (target == other or target in case["steps"]))
