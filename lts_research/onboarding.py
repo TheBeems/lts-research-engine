@@ -18,6 +18,9 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_HOST_ROUTING = {
+    ".agents/skills/lts-research/SKILL.md": "788d5e31de57ef44deff235d80fa5a7d3d5c72a2533e2f53b8d33e35d3fd1789",
+}
 BEFORE_HOST_GUIDES = {
     "AGENTS.md": "6743d045bf423cb9e3dcd690b51f6ececb80ecbcd473574d1b2f3a76d6ae797c",
     ".agents/skills/lts-install/SKILL.md": "348b7cb0043570f8fa48ca37b23df9fbe87d7f006acf256a3d5041d64fe9ea29",
@@ -356,7 +359,7 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
+                BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
