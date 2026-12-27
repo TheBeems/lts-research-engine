@@ -19,7 +19,13 @@ class SkillNavigation(unittest.TestCase):
                 self.assertTrue((source/path).is_file())
             (source/dot).unlink()
             self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
-            self.assertIn("dot status", (dest/dot).read_text("utf8"))
+            instructions = (dest/dot).read_text("utf8")
+            self.assertIn("dot status", instructions)
+            self.assertLess(instructions.index("## Regular research and submissions"),
+                            instructions.index("## Optional private trial only"))
+            delivery = "../../lts-submit/SKILL.md"
+            self.assertIn(delivery, instructions)
+            self.assertTrue(((dest/dot).parent/delivery).is_file())
             (source/dot).write_bytes(b"personal")
             self.assertIn(dot, onboarding.upgrade(source, dest.parent/"other", {}, False)["conflicts"])
 

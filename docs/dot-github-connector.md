@@ -21,8 +21,8 @@ uses the original GitHub CLI transport; no automatic fallback is installed.
    absolute `retryUntil` epoch if supplied; do not change route.
    For access, size or transport failure send `status:"unavailable"`. No
    failed reply is an empty search result.
-4. Do not start workers until standard preparation reports `prepared` and
-   `dot plan` accepts the packet. A search only establishes indexed coverage,
+4. Require successful preparation. For a private trial also require
+   `dot plan` to accept the packet. A search only establishes indexed coverage,
    not exhaustive coverage; check actual paths including batch files. Missing
    pages, changed PR identities, stale source or desk evidence and rate-limit
    responses are not approvals. Delivery, official Lean verification and Vault

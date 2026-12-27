@@ -11,13 +11,13 @@ attempt. See a [sample report](docs/first-round.md).
 
 ## Choose your host
 
-| | Codex | Dot (experimental) |
+| | Codex | Dot |
 |---|---|---|
-| Best for | Desk assignments and reviewed contributions | A short private trial on an existing, screened mathematics target |
+| Research | Desk assignments and reviewed contributions | Dot-coordinated research and reviewed contributions |
 | Who runs workers? | The active Codex chat | The active Dot coordinator, which must be able to cancel workers |
-| Capacity | Research Five includes the lead and up to four specialists | Lead plus up to four workers for at most 15 minutes |
-| Sources | Official desk client, GitHub CLI and two MCP services for connected setup | Pinned evidence or the existing GitHub connector for preparation |
-| Delivery | Separate authorization and review required | No claims, submission or Lean in the trial |
+| Capacity | Research Five includes the lead and up to four specialists | Determined by Dot, project limits and the authorized budget |
+| Sources | Official desk client, GitHub CLI and two MCP services for connected setup | Official LTS sources and authorized connectors |
+| Delivery | Authorized lead uses the official LTS route after review | Authorized Dot coordinator can submit through the official LTS route after review |
 | Start here | [Codex setup](INSTALL.md#first-installation) | [Dot setup](INSTALL.md#dot-installation) |
 
 Both need local command execution, Git, Python 3.11+ with pip, venv and SQLite
@@ -56,14 +56,18 @@ Automatic work uses the official desk first. Stay in the active chat.
 
 ### Quick start with Dot
 
-> Read the installed Dot guide. Check the project, trial ledger and ability to
-> stop workers. Report what is missing. Do not start a trial or connect a Vault.
+> Read the installed Dot guide. Inspect my project and explain which tools,
+> permissions and checks are available for a regular round. Stop before work.
 
-Then supply an exact eligible path and request a private plan. Review the
-plan before authorizing a timed trial. [Dot instructions](docs/dot-mode.md)
-cover preparation, interrupted workers and closeout. Dot can inspect an
-installation without a Codex login. A successful inspection alone does not
-establish that Dot can run a trial.
+For a **regular round**, ask Dot to research a problem within your budget.
+Dot can coordinate specialists, arrange independent review and submit approved
+work. The engine helps prepare evidence, recall earlier attempts and track
+results. Submission requires permission and the applicable official checks.
+
+The optional **private trial** (`dot open`) is a separate rehearsal on an
+existing target. Its 15-minute limit, four-worker cap and restrictions on
+claims, Lean and submission apply only to that trial. It is never a prerequisite
+for regular Dot work. [Compare both routes](docs/dot-mode.md).
 
 ## Configure a round
 
@@ -77,6 +81,23 @@ External searches, model calls and official assignments can send data to
 providers and consume account usage. A private GitHub Vault is optional.
 Connecting it and exporting detailed notes are separate choices. Review
 [privacy and reporting](SECURITY.md) before sharing anything.
+
+## Credits
+
+Thank you to the people behind these projects.
+
+- [kimihiro64/math-research-template](https://github.com/kimihiro64/math-research-template)
+  shaped the coverage, obstruction and falsification checks in the research skills.
+- [hawktalktech/lts-mcp](https://github.com/hawktalktech/lts-mcp) provides local
+  catalogue search and MCP tools for connected research.
+- [Hugh Armstrong – ThEbLoBiNc, Witness State Theory](https://github.com/theblobinc/Witness-State-Theory)
+  informed the Collatz research guides. The engine summarizes and reorganizes
+  selected material under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Cameron Freer’s Lean 4 Skills](https://github.com/cameronfreer/lean4-skills)
+  informed the Lean drafting and review workflow.
+
+See [credits and source notices](CREDITS.md) for the Left to Solve community,
+additional projects, pinned sources, adaptations and third-party terms.
 
 ## Further reading
 

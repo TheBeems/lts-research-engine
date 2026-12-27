@@ -17,13 +17,17 @@ class DeliveryChecks(unittest.TestCase):
             wheel = Path(tmp) / "example.whl"
             name = "lts_research/sample.py"
 
-            def scan(data, license_text=SCRIPT.parents[1].joinpath("LICENSE").read_bytes()):
+            def scan(data, license_text=None):
                 with ZipFile(wheel, "w") as archive:
                     archive.writestr(name, data)
-                    archive.writestr("lts_research_engine-1.dist-info/licenses/LICENSE", license_text)
+                    for path in ("LICENSE", "CREDITS.md", "licenses/Apache-2.0.txt", "licenses/lean4-skills-MIT.txt"):
+                        body = (SCRIPT.parents[1]/path).read_bytes()
+                        if path == "LICENSE" and license_text is not None:
+                            body = license_text
+                        archive.writestr("lts_research_engine-1.dist-info/licenses/"+path, body)
                 return inspect(wheel, {name})
 
-            self.assertEqual(scan("pattern = 'github_pat_|bearer'")["files"], 2)
+            self.assertEqual(scan("pattern = 'github_pat_|bearer'")["files"], 5)
             with self.assertRaises(AssertionError):
                 scan("example", b"wrong license")
             for value in ("github_pat_" + "x", "GITHUB_PAT_" + "x"*30, "/home/example/data"):

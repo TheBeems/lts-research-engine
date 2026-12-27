@@ -5,7 +5,7 @@ description: Lead visible native Codex agents on one of six official Left to Sol
 
 # Lead in the current conversation
 
-This workflow requires Codex. On Dot follow [the private trial guide](../lts-install/references/dot.md)
+This workflow requires Codex. On Dot follow [the Dot coordinator guide](../lts-install/references/dot.md)
 instead. On an unknown host stop at local inspection.
 
 This chat is the lead. Use English for evidence and the user's language for updates.

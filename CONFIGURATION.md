@@ -26,8 +26,12 @@ registration from connectivity and coverage. See [setup and recovery](INSTALL.md
 
 ## Dot
 
-Keep Research Five in a separate project. Follow the [installed guide](.agents/skills/lts-install/references/dot.md).
-Use `dot status` to recover a session. For a fresh trial the coordinator
+For **regular research**, keep the existing project and follow the
+[installed guide](.agents/skills/lts-install/references/dot.md). Dot manages workers,
+time, official assignment and authorized delivery. Check actual account and
+connector capabilities. Preserve saved limits, Vault choices and review requirements.
+
+For the **optional private trial** use `dot status` to recover a trial. The coordinator
 screens exact public targets, selects Quick Wins and supplies current evidence.
 The trial supports no saved token cap, active shared archive, local Lean or
 public submission. Never remove existing safeguards to make it start.

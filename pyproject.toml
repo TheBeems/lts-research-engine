@@ -1,11 +1,12 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "lts-research-engine"
 version = "0.1.0b1"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE", "CREDITS.md", "licenses/*.txt"]
 description = "Local research, evidence and offline evaluation for Left to Solve"
 requires-python = ">=3.11"
 dependencies = []

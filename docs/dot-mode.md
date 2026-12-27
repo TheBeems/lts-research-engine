@@ -1,4 +1,16 @@
-# Dot private trials
+# Research with Dot
+
+## Regular rounds and submissions
+
+Dot leads the round. Use the [coordinator instructions](../.agents/skills/lts-install/references/dot.md#regular-research-and-submissions)
+and [submission checks](../.agents/skills/lts-submit/SKILL.md).
+Use the official protocol to obtain or confirm assignments and deliver approved work.
+The [GitHub preparation connector](dot-github-connector.md) and
+[remote evidence advisory](remote-delivery-evidence.md) are read-only inputs.
+Dot carries out authorized writes separately. Keep the exact official pre-push
+check and required private archive evidence. Track the actual PR and verdict.
+
+## Optional private trials
 
 Use the [installed Dot guide](../.agents/skills/lts-install/references/dot.md)
 for preparation, authorization, worker reservations, cancellation and recovery.

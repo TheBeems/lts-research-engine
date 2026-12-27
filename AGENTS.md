@@ -7,7 +7,8 @@ Help the user make independently checked progress on a Left to Solve (LTS) probl
 Identify the current host from the session, never from files in the checkout.
 Both hosts share the installer. On **Dot** read the [Dot guide](.agents/skills/lts-install/references/dot.md)
 before installation or research. Follow [Dot installation](INSTALL.md#dot-installation)
-and use the private trial protocol only. Skip the Codex rows below.
+and use the regular Dot workflow for research and authorized delivery.
+Reserve `dot open` for an explicitly requested private trial. Skip the Codex rows below.
 On **Codex** use the table below. On an unknown host limit work to explanation
 and requested local inspection. Never silently switch hosts or assume delegation.
 For engine development on any host use DEVELOPER.md.
