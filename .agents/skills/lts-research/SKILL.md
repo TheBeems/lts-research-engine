@@ -65,6 +65,13 @@ returned ID before proof work. Never search for an ID to satisfy an MCP prefligh
    can justify lts-certificate-design, a conjectured pattern can justify lts-pattern-to-proof.
    For repeated configurations or dynamics consider lts-symmetry-analysis. For an
    impossibility test via a necessary condition consider lts-structural-obstruction.
+   At an analytic or discrete tail gap, consider certificate-design only with
+   a justified remainder/cutoff theorem. For a candidate exact recurrence or
+   structure constants consider differential-reconstruction; for rational
+   symmetry breakers or a dimension drop consider symmetry-analysis.
+   Select the matching gap tag in the method workflow, not all three by default.
+   Store the exact evidence scope and remaining obligation in the existing
+   round handoff; no additional submission condition.
    Nomination alone never requests a tool or authorizes a new assignment.
    If skillTest is returned, copy it unchanged into observation. Keep the primary method alone
    for control, add exactly the returned extra for candidate. Always preserve required checks.

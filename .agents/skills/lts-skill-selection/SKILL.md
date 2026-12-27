@@ -15,8 +15,14 @@ description: Choose research methods by the first missing implication, relevant 
    `transition-stability`. For information lost in a projection use
    `projection-loss`; for exact rational enclosure use `interval-certificate`;
    when repeated configurations admit multiplicity/orbit decomposition use
-   `symbolic-decomposition`. Treat these as optional advice, not automatic
-   dispatch or a claim that a quotient exists.
+   `symbolic-decomposition`. For a specific uncomputed contribution whose
+   remainder can be bounded, use `analytic-tail` or `remainder-bound`;
+   for a candidate law with exact coefficients use `finite-jet-reconstruction`
+   or `discrete-recurrence`; for a proved separating observation or suspected
+   rank drop use `rational-symmetry-breaker` or `exact-dimension-reduction`.
+   Do not nominate a tail certificate if the missing step is convergence or
+   an unbounded theorem with no justified remainder bound. Treat these as
+   optional advice, not automatic dispatch or proof of applicability.
 4. Inspect the compact catalogue. Use `chat skills --details --role reducer`
    or the relevant role on demand. Include conflicting evidence. Reject any
    candidate whose required inputs are unavailable, however popular.

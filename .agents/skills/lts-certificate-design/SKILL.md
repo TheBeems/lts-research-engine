@@ -1,6 +1,6 @@
 ---
 name: lts-certificate-design
-description: Design, generate, and replay large bounded Lean certificates using compact row data and reusable kernel-checked assemblers. Use whenever a proof requires many finite witnesses, modular residues, interval rows, primality checks, exact linear-inequality certificates, or computation traces; do not use for genuinely unbounded analytic arguments.
+description: Design, generate, and replay large bounded Lean certificates using compact row data and reusable kernel-checked assemblers. Use whenever a proof requires many finite witnesses, modular residues, interval rows, primality checks, exact linear-inequality certificates, or computation traces; for unbounded analytic claims, use only after a justified tail bound or cutoff reduces the obligation to finite replay.
 ---
 
 # Finite Certificates
@@ -86,6 +86,34 @@ boundary, refine or keep the result unresolved. Preserve the derivation,
 source and result digests when available, independent replay and scope.
 An exact interval or analytic identity is not a geometric comparison theorem
 or proof of the original assertion.
+
+## Optional analytic tail certificates
+
+Use `analytic-tail`, `remainder-bound` or `dyadic-enclosure` when a
+specific omitted infinite contribution could change a sign, comparison,
+cutoff or cell. For an unbounded claim without a remainder theorem, return
+to mathematical research; do not treat a bigger sample as a tail bound.
+
+- Freeze the exact series, integral or recursive family, the domain,
+  cutoff and endpoint conventions, and the consumer inequality.
+- Prove convergence where needed, then derive a two-sided remainder
+  enclosure (direct comparison, monotone integral, geometric domination,
+  or a justified signed remainder theorem). State its assumptions and
+  exceptional cases. For divergent quantities use an explicitly proved
+  lower bound, not a fictitious convergent tail.
+- Use rational outward rounding for finite terms and combine with the
+  remainder. Distinguish the tail magnitude, the enclosure width and
+  arithmetic precision. Compare the resulting endpoints with the exact
+  consumer threshold. A narrow enclosure does not imply an exact identity.
+- Stop at a certified sign, cell or strict margin; if the interval straddles
+  the threshold, refine only when a proved improvement can resolve it.
+  Preserve the gap when the limiting argument is missing.
+
+Return the cutoff theorem, domain, exact endpoints and error theorem,
+consumer implication, replay scope and remaining obligation. Store these
+in the existing round note, with hashes of exact artifacts and independent
+check when available. This is optional research advice, not a delivery gate.
+See [tail examples](references/tail-certificates.md).
 
 ## Optional exact linear-inequality certificates
 

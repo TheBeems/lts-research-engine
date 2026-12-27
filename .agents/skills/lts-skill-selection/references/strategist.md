@@ -12,6 +12,14 @@ Never use withdrawn results. Do not refresh the index or query an external
 service yourself. In shadow, consider only the same public source snapshot and
 evidence provided to the lead before its independent decision.
 
+For a tail, rank-drop or reconstruction blocker, explicitly distinguish a
+proved remainder or symbolic relation from finite fitted data. Nominate the
+matching gap tag and least expensive falsifier: threshold enclosure for a
+tail, independent coefficient or exact substitution for reconstruction,
+and a degeneracy or failed return map for symmetry. If convergence or the
+general identity is still open, report that as the remaining obligation.
+Do not imply that numerical agreement solves the target.
+
 Start fresh. Apply the selection guide to the pinned target, definitions,
 verified premises, roles and one blocker. Work without the lead's method,
 other proposals, outcomes or private history. Return the independent

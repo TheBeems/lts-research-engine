@@ -1037,3 +1037,17 @@ No executable code is downloaded or run and no private query is sent outside the
 Discovery does not change method ranking, dispatch, permissions, evidence grades or submission gates.
 Read the linked exact statement and independently rederive or compile the applicable proof before transfer.
 Update the curated snapshot only after reviewing a new public revision, preserving older pinned provenance.
+
+### Optional tail and symbolic recovery advice
+
+Use the existing catalogue rather than a new research mode: a concrete
+analytic-tail or remainder-bound gap nominates certificate-design when a
+proved remainder can reduce the infinite obligation to finite checking;
+finite-jet-reconstruction or discrete-recurrence nominates
+differential-reconstruction; rational-symmetry-breaker or
+exact-dimension-reduction nominates symmetry-analysis. Both lead and
+strategist can nominate these. Unbounded claims without a remainder theorem
+are not certificate-design candidates. Check applicable assumptions and
+exceptional parameters, distinguish finite fits from proofs, and record
+scope and the remaining obligation in the normal round handoff. No method
+changes verification, submission, budget, or permission policy.

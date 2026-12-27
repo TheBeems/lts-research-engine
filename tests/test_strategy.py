@@ -427,7 +427,7 @@ class StrategyProject(TestCase):
 
 
 class OfflineEvaluation(TestCase):
-    def test_seventy_two_gap_scenarios(self):
+    def test_gap_suitability_scenarios(self):
         fixtures = [
             ("reducer", "quotient", "witness-preservation"),
             ("reducer", "derivative", "differential-reconstruction"),
@@ -440,10 +440,16 @@ class OfflineEvaluation(TestCase):
             ("lead", "novelty", "research-triage"),
             ("search_engineer", "pattern", "pattern-to-proof"),
             ("lead", "finite-search", "certificate-design"),
+            ("lead", "analytic-tail", "certificate-design"),
+            ("strategist", "remainder-bound", "certificate-design"),
+            ("lead", "finite-jet-reconstruction", "differential-reconstruction"),
+            ("strategist", "discrete-recurrence", "differential-reconstruction"),
+            ("lead", "exact-dimension-reduction", "symmetry-analysis"),
+            ("strategist", "rational-symmetry-breaker", "symmetry-analysis"),
             ("lead", "stall", "proof-progress")]
         for role, gap, skill in fixtures:
             name = "lts-" + skill
-            veto = {"syntax": "exploratory", "finite-search": "unbounded"}.get(gap, "syntax")
+            veto = {"syntax": "exploratory", "finite-search": "unbounded", "analytic-tail": "unbounded", "remainder-bound": "unbounded"}.get(gap, "syntax")
             for tags, actor, failures, expected in [
                     ([gap], role, [], True), ([gap, "unknown"], role, [], True),
                     ([gap], role, [name], False), ([gap, veto], role, [], False),
