@@ -73,6 +73,8 @@ def extract(path, raw):
         row = {k: obj.get(k) for k in (*HINTS, "target", "revision", "tokens", "verification", "profile")}
         if obj.get("origin") == "dot-checkpoint-v1":
             row.update(origin=obj["origin"], checkpoint=obj["checkpoint"]["path"])
+        elif obj.get("origin") == "dot-observer-v1":
+            row["origin"] = obj["origin"]
     else:
         stem = ENTRY.fullmatch(path)[1]
         check(obj["path"] == stem + ".lean" and re.fullmatch("[0-9a-f]{64}", obj["sha256"]),
@@ -170,7 +172,7 @@ def history(root, cfg, target):
 def insights(root, cfg):
     """Describe historical methods without training, ranking or imputing outcomes."""
     with closing(cache(root, cfg)) as db:
-        result, checkpoints = [], []
+        result, checkpoints, dot_observations = [], [], []
         for path, sha, raw in db.execute("SELECT path,sha,data FROM records WHERE branch=? ORDER BY path", (HISTORY,)):
             check(blob_id(raw) == sha, "Corrupt cache.")
             row = extract(path, raw)
@@ -178,6 +180,8 @@ def insights(root, cfg):
                         "failure", "outcome", "verification")})
             if row.get("origin") == "dot-checkpoint-v1":
                 checkpoints.append(dict(item, origin=row["origin"], checkpoint=row["checkpoint"]))
+            elif row.get("origin") == "dot-observer-v1":
+                dot_observations.append(dict(item, origin=row["origin"]))
             else:
                 result.append(item)
         groups = {}
@@ -193,7 +197,8 @@ def insights(root, cfg):
             if group["measured"] == group["rounds"]:
                 group["totalTokens"] = group["measuredTokens"]
         return dict(observations=result, checkpointObservations=checkpoints,
-                    byMethod=list(groups.values()), policyChanged=False)
+                    byMethod=list(groups.values()), policyChanged=False,
+                    **({"dotRoundObservations": dot_observations} if dot_observations else {}))
 
 
 def brief(root, permissions, target, refresh=True):
@@ -263,6 +268,10 @@ def round_files(row):
                   f"Claim (unverified):\n\n    {row['outcome']}\n\n"
                   f"Exact artifact: [immutable checkpoint](../../{p['path']})\n\n"
                   "See [record](record.json) for scope.\n").encode()
+    elif row.get("origin") == "dot-observer-v1":
+        report = (f"# Dot observed round {key}\n\nTarget: `{row['target']}`\n\n"
+                  "External coordinator observations only; no native session or inferred official verdict.\n\n"
+                  f"See [record](record.json) for exact scope and [immutable outcome evidence](../../supplements/{key}/).\n").encode()
     else:
         report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
     extra = {}
@@ -292,7 +301,7 @@ def index_line(row):
     key = row["id"]
     tokens = row["tokens"] if row["tokens"] is not None else "unknown"
     date = (row.get("started") or row.get("ended") or "unknown")[:10]
-    label = "Dot "+key if row.get("origin") == "dot-checkpoint-v1" else key
+    label = "Dot "+key if row.get("origin") in ("dot-checkpoint-v1", "dot-observer-v1") else key
     return (f"| [{label}](rounds/{key}/) | {date} | {row['target']} | "
             f"[Report](rounds/{key}/report.md) | — | [Record](rounds/{key}/record.json) | {tokens} |")
 

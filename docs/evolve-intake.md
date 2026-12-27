@@ -64,3 +64,7 @@ response can require waiting for official resolution. Never retry to recover.
 Only after reconciliation use `resolved ID` (or `resolved unknown` for unreadable
 data) to remove the temporary receipt. Reconcile before reverting or returning
 to the unwrapped client. The lock covers this helper only.
+
+## Dot observations
+
+The separate [Dot observer adapter](dot-observer.md) records actual external rounds, independent evidence and public statuses without importing native sessions or applying experiments automatically.

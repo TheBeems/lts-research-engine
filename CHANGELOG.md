@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add explicit [Dot Observe/Evolve evidence](docs/dot-observer.md): immutable actual rounds, separate independent/local/public outcomes, unknown costs, shadow skill-selection observations, private Vault v2 restoration and read-only matched comparisons. No native execution or submission policy changes.
+
 - Strengthen witness preservation for guarded transitions, lossy projections and exact evidence; support optional private witness contracts in native and Dot rounds and advisory method selection.
 
 - Recover unindexed rounds, plan Dot shard writes, synchronize private review decisions and publish changed navigation pages.
