@@ -217,6 +217,10 @@ def apply_diff(raw,path,old,old_blob,new_blob,status,added,removed):
 
 
 def verify(spec,responses,reviewed,*,now):
+    return verify_observations(spec,Observations(responses,now),reviewed)
+
+
+def verify_observations(spec,observations,reviewed,*,live=False):
     from .delivery_cli import validate
     fields(spec,("repository","fork","branch","base","head","path","file","sha256"))
     check(spec["repository"]==UPSTREAM and isinstance(spec["fork"],str)
@@ -230,7 +234,6 @@ def verify(spec,responses,reviewed,*,now):
           and digest(reviewed)==spec["sha256"],"Reviewed candidate or current base differs.")
     reviewed.decode("utf-8")
     fork,branch,path=spec["fork"],spec["branch"],spec["path"]
-    observations=Observations(responses,now)
     upstream_repo=observations.get(UPSTREAM,"")
     upstream_id=repository(upstream_repo,UPSTREAM)
     check(upstream_repo["default_branch"]=="main","Unexpected upstream default branch.")
@@ -239,10 +242,16 @@ def verify(spec,responses,reviewed,*,now):
     check(fork_id!=upstream_id and fork_repo["fork"] is True
           and type(fork_repo["parent"]["id"]) is int and fork_repo["parent"]["id"]==upstream_id and fork_repo["parent"]["full_name"]==UPSTREAM,
           "Not the exact official repository's fork.")
+    if live:
+        check(fork_repo.get("permissions",{}).get("push") is True,
+              "Require the authenticated holder's writable fork.")
     def refs():
-        ref(observations.get(UPSTREAM,"git/ref/heads/main"),"main",base)
+        main=observations.get(UPSTREAM,"git/ref/heads/main")
+        current=oid(main["object"]["sha"])
+        ref(main,"main",current if live else base)
         ref(observations.get(fork,"git/ref/heads/"+quote(branch,safe="/")),branch,head)
-    refs()
+        return current
+    first_main=refs()
     comparison=observations.get(UPSTREAM,f"compare/{base}...{head}?per_page=100&page=1")
     commits=comparison["commits"]
     count=comparison["total_commits"]
@@ -254,6 +263,7 @@ def verify(spec,responses,reviewed,*,now):
           "Missing complete ahead-only comparison from current main.")
     changed,final_oid,_,_=changed_file(comparison,path)
     status=changed["status"]
+    check(not live or status=="added","The API topology gate supports new additions only.")
     old=b""
     old_oid="0"*40
     if status=="modified":
@@ -286,8 +296,17 @@ def verify(spec,responses,reviewed,*,now):
           "Comparison head or final file differs from outgoing commits.")
     actual_blob=blob_body(observations.get(fork,"git/blobs/"+final_oid),final_oid)
     check(actual_blob==old==reviewed and digest(actual_blob)==spec["sha256"],"Exact remote blob differs from reviewed bytes.")
-    refs()
+    last_main=refs()
     observations.finish()
+    common=dict(repository=UPSTREAM,repositoryId=upstream_id,fork=fork,forkId=fork_id,
+                branch=branch,base=base,head=head,path=path,change=status,
+                blob=final_oid,sha256=spec["sha256"],commits=identities,
+                observedFrom=observations.first,observedUntil=observations.last,
+                responseCount=observations.offset)
+    if live:
+        # A moving main is NOT cleared here. The live gate must independently
+        # establish exact target/dependency compatibility with last_main.
+        return dict(**common,firstObservedMain=first_main,observedMain=last_main)
     return dict(status="advisory-evidence-consistent",advisoryOnly=True,publicAuthorized=False,
                 submitted=False,mandatoryLocalPrepushSatisfied=False,
                 repository=UPSTREAM,repositoryId=upstream_id,fork=fork,forkId=fork_id,

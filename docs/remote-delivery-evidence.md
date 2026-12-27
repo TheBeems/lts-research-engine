@@ -5,8 +5,11 @@ without cloning or fetching a large upstream checkout. It verifies the
 internal consistency of already obtained, bounded official GitHub REST GET
 responses against the selected local candidate.
 
-**It is not the official `lts-delivery.mjs pre-push` checker, not a
-substitute for it, and not permission or readiness to push or open a PR.**
+**This caller-captured advisory is not a topology gate and is not permission
+or readiness to push or open a PR.** The user's separately authorized
+[live authenticated public API gate](api-prepush.md) is supported for new
+individual Lean additions only; this advisory command cannot fulfill it
+or the local Git pre-push route.
 No public or private GitHub write, network request, automatic retry, lease,
 checker receipt, or delivery journal is made by this command. It does not
 change any required local Lean, official pre-push, private archive, independent
@@ -153,19 +156,15 @@ Its output explicitly says `advisoryOnly: true`, `publicAuthorized:
 false`, `submitted: false` and `mandatoryLocalPrepushSatisfied: false`.
 There is no `ready` field, checker receipt or persisted approval, even
 when every check passes. Exit success means only that the supplied
-evidence was internally consistent. Keep the existing official local
-pre-push requirement unchanged.
+evidence was internally consistent. Keep the required live topology evidence and all other existing delivery checks unchanged.
 
-## Before any future delivery-gate change
+## Separate authenticated route
 
-A different, separately approved implementation and independent review
-would be required before even proposing an official alternative:
-compare the proof obligations and adversarial cases against the actual
-current `lts-delivery.mjs pre-push` checker (including authenticated
-provenance, source/prerequisite changes, exact Git modes, complete
-outgoing history, truncation, branch races, and the distinct existing-PR
-repair/virtual merge route). Obtain explicit maintainer acceptance of the
-new evidence contract, integration tests, host/publication authorization,
-and user approval. Until then an advisory result cannot satisfy or alter
-an existing delivery gate. The present engine change does not implement
-that alternative or perform any public submission.
+The supported live API topology implementation is documented in
+[api-prepush.md](api-prepush.md). It obtains actual authenticated evidence
+itself and only applies to new additions; it never consumes this advisory
+as a receipt. Local Git pre-push remains valid and the separate repair,
+prospective reporting and external checker requirements are not replaced.
+Any further scope expansion needs separately approved, independently
+reviewed evidence and appropriate official protocol confirmation. Do not
+treat this offline consistency result as permission or an official check.

@@ -7,8 +7,10 @@ and [submission checks](../.agents/skills/lts-submit/SKILL.md).
 Use the official protocol to obtain or confirm assignments and deliver approved work.
 The [GitHub preparation connector](dot-github-connector.md) and
 [remote evidence advisory](remote-delivery-evidence.md) are read-only inputs.
-Dot carries out authorized writes separately. Keep the exact official pre-push
-check and required private archive evidence. Track the actual PR and verdict.
+Dot carries out authorized writes separately. For new individual math Lean
+additions, use the actual [live API topology gate](api-prepush.md) or local Git
+pre-push, and keep all independent Lean, archive, target, duplicate and lease
+evidence. Repairs retain the local Git check. Track the actual PR and verdict.
 
 ## Optional private trials
 
