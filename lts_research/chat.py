@@ -7,9 +7,9 @@ import sys
 from time import time
 
 from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
-from . import agent_models, desk_checks, desk_observer, desk_skills
+from . import agent_models, attestations, desk_checks, desk_observer, desk_skills
 from .desk_history import statistics
-from .config import check, fields, parse
+from .config import check, fields, fingerprint, parse
 from .ledger import canonical
 from .store import Store
 
@@ -25,6 +25,9 @@ def commands(groups):
     actions.add_parser("status")
     models = actions.add_parser("models", help="native launch arguments or local host verification")
     models.add_argument("--check", nargs=3, action="append", metavar=("ROLE", "THREAD", "SINCE"))
+    models.add_argument("--round")
+    models.add_argument("--assignment", type=int)
+    models.add_argument("--attest", action="store_true")
     actions.add_parser("summary").add_argument("round")
     recall = actions.add_parser("recall")
     recall.add_argument("target")
@@ -86,10 +89,16 @@ def validate_wait(wait):
           0 <= wait["seconds"] <= 31536000, "Invalid empty request.")
 
 
-def validate(item):
+def public_binding(key, number, item):
+    return fingerprint([key, number, *(item[k] for k in ("route", "kind", "target", "revision", "receipt"))])
+
+
+def validate(item, *, public_target=None):
     fields(item, COLUMNS, ("report", "revision", "receipt", "observation"))
     for key in ("route", "kind", "target", "source", "topic", "stage", "reason"):
-        value = research_notes.safe(item[key])
+        value = item[key]
+        if key != "target" or value != public_target:
+            research_notes.safe(value)
         check(len(value) <= 200 and value.isprintable(), "Use short printable fields.")
     check(item["route"] in DESK and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", item["target"]),
           "Use a desk route and bare problem ID.")
@@ -133,7 +142,11 @@ def bundle(key, data, details):
     rows, selection = [], []
     items = data["items"]
     for index, item in enumerate(items, 1):
-        validate({k: v for k, v in item.items() if k not in ("end", "observed")})
+        public = data.get("publicTargets", {}).get(str(index))
+        if public:
+            check(public == public_binding(key, index, item), "Changed public assignment.")
+        validate({k: v for k, v in item.items() if k not in ("end", "observed")},
+                 public_target=item["target"] if public else None)
         entry = {k: item[k] for k in COLUMNS}
         if "receipt" in item:
             entry["receipt"] = item["receipt"]
@@ -222,11 +235,13 @@ def update(root, args, access, team=None):
         raw = sys.stdin.buffer.read(256001)
         check(len(raw) <= 256000, "Record too large.")
         item = parse(raw)
-        references = item.pop("threads", {}) if isinstance(item, dict) else {}
-        validate(item)
-        if cfg and item["stage"] == "submitted" and getattr(args, "native", False):
-            from .vault_seal import require_record
-            require_record(root, cfg, access, item)
+        check(isinstance(item, dict), "Expected a record.")
+        references = item.pop("threads", {})
+        check(isinstance(references, dict), "Expected local references.")
+        native_submission = cfg and item.get("stage") == "submitted" and getattr(args, "native", False)
+        target = item.get("target")
+        sensitive = isinstance(target, str) and research_notes.SENSITIVE.search(target)
+        validate(item, public_target=target if sensitive and native_submission else None)
         check(not data["closed"] and args.number == len(items)+1, "Closed round or out-of-order record.")
         start = getattr(args, "measure_from", None)
         if start is not None:
@@ -238,11 +253,24 @@ def update(root, args, access, team=None):
             roles = item["observation"]["roles"]
             fields(references, (), set(roles)-{"lead"})
             check(all("runtime" not in turn for turn in roles.values()), "Use host thread references.")
+            attestations.restore(root, key, args.number, item, references)
             result.update(agent_models.capture(root, team, roles, references))
             for role, turn in roles.items():
                 turn["runtime"] = result["models"][role]
             if start is not None:
                 result["tokens"] = agent_models.measure(item, references, start)
+        references.clear()
+        if native_submission:
+            if sensitive:
+                from . import observer_store, strategy_log
+                with observer_store.database(root) as db:
+                    plan = strategy_log.get(db, strategy_log.session(key, args.number))
+                check(plan and all(plan["context"][k] == item[k] for k in ("route", "kind", "target", "revision")),
+                      "Expected the exact frozen assignment and revision.")
+            from .vault_seal import require_record
+            require_record(root, cfg, access, item)
+            if sensitive:
+                data.setdefault("publicTargets", {})[str(args.number)] = public_binding(key, args.number, item)
         items.append(dict(item, end=int(time()), observed=observing))
     elif args.action == "outcome":
         check(0 < args.number <= len(items) and items[args.number-1]["stage"] == "submitted",
@@ -272,6 +300,8 @@ def update(root, args, access, team=None):
                                     diary=desk_observer.diary(key, data) if observing else "")
         data["closed"] = True
     journey.write(root, name, data)
+    if args.action == "record":
+        attestations.path(root, key, args.number).unlink(missing_ok=True)
     if observing:
         try:
             if args.action == "record" and item.get("observation"):
@@ -337,6 +367,10 @@ def execute(args):
         except shared.SAFE:
             return dict(result, dossier=None, warning="Private history unavailable. Check official receipts.")
     if args.action == "models":
+        if getattr(args, "attest", False):
+            return attestations.issue(root, access, team, args)
+        check(getattr(args, "assignment", None) is None and getattr(args, "round", None) is None,
+              "Use --attest with --round and --assignment.")
         return agent_models.command(root, team, args.check)
     if args.action == "skills":
         from .methods import catalogue

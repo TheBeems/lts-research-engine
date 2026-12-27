@@ -53,6 +53,11 @@ BEFORE_SKILL_REFRESH = {
 BEFORE_DOT_ROUND_HISTORY = {
     ".agents/skills/lts-research/SKILL.md": "ab97908b9900d83071bf48e7a12d1db7d1a097583e87c09997e8e10a9ca3cb49",
 }
+BEFORE_SHADOW_EVIDENCE = {
+    ".agents/skills/lts-delegation/SKILL.md": "fb715ed3b3db3d2987549c877acc427992ac9f593b0a317d4a0e5e1e54eb03f2",
+    ".agents/skills/lts-research/SKILL.md": "431d4ad08c448df787e3ee7f7ddc775947996a89260a7185f78e4c2164ccb943",
+    ".agents/skills/lts-skill-selection/references/workflow.md": "69dad33ce76e8b2d9678efc98bd0f73613e3ba0b7331b925ba23a8156200512e",
+}
 BEFORE_PROOF_ROUTES = {
     ".agents/skills/lts-skill-selection/references/workflow.md": "4f04b1bc2e2916b4fd93803d5176a49323a7a9b00d078998d9a4cf62f27ac510",
     ".agents/skills/lts-skill-selection/references/strategist.md": "7163912f4a60ef39247d9c91287b3c5becbc9575454dd91efb36c4f51030aa08",
@@ -350,7 +355,7 @@ def migration_plan(source, changes):
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,
-                BEFORE_CHAT, OLD, PREVIOUS,
+                BEFORE_SHADOW_EVIDENCE, BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,
                 BEFORE_SHARED_BUDGET,
                 BEFORE_VERDICT_FOLLOWUP, GUIDED,

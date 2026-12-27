@@ -259,7 +259,10 @@ For each assignment add an observation object alongside the report, for example
 {"roles":{"lead":{"effect":"pivot","skills":[{"name":"lts-proof-progress","value":"helped"},{"name":"lts-countercheck","value":"neutral"}],"seconds":12,"tokens":null},"proof_reviewer":{"effect":"caught"}},"cause":"types","contribution":"reduction"}
 ```
 
-Include lead and every participating role in observation.roles. For each specialist also include
+Include lead and every participating role in observation.roles. With a frozen method
+plan run chat models after start and append --round ROUND --assignment NUMBER --attest
+to every local worker check including follow-ups. Omit threads on record and use
+--measure-from for host usage. For legacy records without attestations include
 its latest dispatch reference in a top-level `threads` map on the record input, for example
 `{"wiki_scout":{"id":"<child UUID>","since":<integer from chat models>}}`. Use the timestamp saved
 before that dispatch. The helper reads the lead automatically, checks each reference again and

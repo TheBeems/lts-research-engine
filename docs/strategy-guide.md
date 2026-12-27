@@ -142,11 +142,27 @@ independently to advise. Each has six required fields for the obstacle,
 method, reason, lemma, falsifying test and remaining work. Keep them short,
 public and mathematical. These statements stay in the private method journal
 and surface in local history and compare. Do not export those reports.
-The replay allowlist remains context, roles and timestamp. A fresh worker
-must still receive only the original public evidence from the operator.
+After freezing, use a fresh handoff and run
+`chat models --check ROLE THREAD SINCE --round ROUND --assignment NUMBER --attest`
+for every specialist turn. This local check keeps temporary references under
+.lts until the record succeeds. Omit threads and use --measure-from on record.
+A later turn invalidates an earlier check. Missing measurements remain unknown.
+Legacy direct references remain supported. For a sensitive-looking bare ID,
+retry the same record with the frozen assignment and exact upstream PR receipt.
+The native submission check must verify the public path, head, candidate and
+private review at the pinned revision. Free text still goes through the full filter.
+
+`strategy replay ROUND NUMBER` returns context, roles, since and the exact
+one-use Strategist spawn and role file. Retry with the same lead to recover
+an outstanding handoff. Give the worker only the original public evidence.
+Use advise with that child and since. Only explicit host evidence of
+fork_turns=none with no fork origin qualifies for a strict blind pair.
+The host may attest this directly or link the parent spawn call to the
+started child by call ID, parent, child and exact issued path.
+Unverified isolation retains the advice and cost with an exclusion reason.
 
 After close and verified advice, inspect leadRoute and strategistRoute.
-Use `strategy assess ROUND NUMBER` once per usable pair. Record the relation
+Use `strategy assess ROUND NUMBER` once per routeComparable pair. Record the relation
 between opening routes, quality of the mathematical rationale, test outcome
 and supporting evidence. A useful test can refute an alternative even when
 the motivation was compelling. The same skill can support different proofs.
@@ -155,11 +171,16 @@ learning, review or delivery. The workflow calls for both routes. CLI fields
 are optional to preserve old clients and incomplete observations. Do not
 backfill either route. No database migration is required.
 
-For usable shadow samples, `observer strategy` reports proofRoutes.eligible,
-withoutAdvice (no replay receipt), pairs,
-missing (incomplete or legacy pairs), pending (paired, unassessed),
-assessed and the three categorical distributions. Exclude unusable samples
-and competing experiments. No individual statements appear in the dashboard.
+For non-experimental shadow plans, `observer strategy` reports the total
+coverage denominator in proofRoutes.eligible, withoutAdvice, strict pairs,
+missing (incomplete, excluded or legacy pairs), pending, assessed and the
+categorical distributions. shadowCosts includes advice on partial samples.
+Check routeExclusions and excludedRoles in compare. routeComparable requires
+a matched lead and scope, both routes and verified isolation on a fresh problem.
+teamComparable requires all research workers to match. costComparable also
+requires time and consistent role tokens plus advisory costs. outcomeComparable
+requires verified independent review and a definitive recorded verdict.
+Partial evidence never qualifies an otherwise unusable trial for promotion.
 A missing replay is separate from a receipt with incomplete route data.
 
 ## Evaluation

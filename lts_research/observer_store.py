@@ -70,6 +70,7 @@ def record(root, row, mode):
     with database(root, write=True) as db:
         if seen(db, row["problem"]):
             row["usable"] = False
+            row["repeatedProblem"] = True
         db.execute("INSERT INTO samples VALUES(?,?,?,?)", (row["session"], scope, row["problem"], canonical(row)))
         if mode != "evolve":
             return None

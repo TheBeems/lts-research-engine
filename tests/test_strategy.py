@@ -99,8 +99,12 @@ class StrategyProject(TestCase):
             call("replay")
         (self.root/"vault/chat").mkdir(exist_ok=True)
         journey.write(self.root, f"vault/chat/{key}.json", dict(items=[TRY], closed=True))
+        from tests.test_agent_models import PARENT
+        self.enterContext(patch.dict("os.environ", CODEX_THREAD_ID=PARENT))
         replay = call("replay")
-        self.assertEqual(set(replay), {"context", "since", "roles"})
+        self.assertEqual(call("replay"), replay)
+        self.assertEqual(set(replay), {"context", "since", "roles", "instance", "spawn", "roleFile", "role"})
+        self.assertEqual(replay["spawn"]["task_name"], replay["instance"])
         self.assertEqual(replay["context"], ctx)
         assessment = dict(relation="alternative", rationale="partial", testOutcome="refuted",
                           evidence="The two-term example has equal adjacent terms.")
@@ -109,7 +113,8 @@ class StrategyProject(TestCase):
         advice = dict(selection=pick, seconds=8, tokens=None, thread=dict(id="synthetic", since=replay["since"]))
         with self.assertRaises(ConfigError):
             call("advise", advice)
-        with patch("lts_research.agent_models.verify", return_value=MATCH):
+        pair = dict(model=replay["spawn"]["model"], reasoningEffort=replay["spawn"]["reasoning_effort"])
+        with patch("lts_research.agent_models.observed", return_value=(pair, "verified")):
             if route:
                 with self.assertRaises(ConfigError):
                     call("advise", dict(advice, proofRoute=dict(route, test=None)))
@@ -141,13 +146,31 @@ class StrategyProject(TestCase):
             call("assess", assessment)
         row, = log.reports(self.root, ACCESS)
         self.assertEqual(row["routeAssessment"], assessment)
-        result = dashboard([row, dict(row, usable=False), dict(row, experiment=True),
-                            dict(row, agreement=None)])
+        result = dashboard([row, dict(row, experiment=True),
+                            dict(row, agreement=None, routeComparable=False)])
         self.assertEqual(result["agreements"], 1)
         self.assertEqual(result["proofRoutes"], dict(eligible=2, withoutAdvice=1, pairs=1,
                          missing=0, assessed=1, pending=0,
                          relation={"alternative": 1}, rationale={"partial": 1}, testOutcome={"refuted": 1}))
         self.assertNotIn(assessment["evidence"], str(result))
+
+    def test_shadow_comparability_has_independent_gates(self):
+        from lts_research.config import fingerprint
+        from lts_research.strategy_log import comparability
+        plan = dict(mode="shadow", context={"target": "demo"}, isolation="verified",
+                    leadRoute={}, strategistRoute={}, advisor=dict(seconds=3, tokens=10))
+        sample = dict(methodPlan=fingerprint(plan["context"]), methodScopeMatched=True, leadMatched=True,
+                      teamMatched=True, costMeasured=True, reviewMatched=True)
+        def flags(row, verdict="accepted"):
+            result = comparability(plan, row, dict(verdict=verdict))
+            return tuple(result[k+"Comparable"] for k in ("route", "team", "cost", "outcome"))
+        self.assertEqual(flags(sample), (True, True, True, True))
+        self.assertEqual(flags(dict(sample, costMeasured=False)), (True, True, False, True))
+        self.assertEqual(flags(dict(sample, teamMatched=False)), (True, False, False, True))
+        self.assertEqual(flags(dict(sample, leadMatched=False)), (False, False, False, False))
+        self.assertEqual(flags(sample, "pending"), (True, True, True, False))
+        del plan["leadRoute"]
+        self.assertEqual(flags(sample), (False, True, True, True))
 
     def test_changed_effort_keeps_observer_sample_out_of_method_evidence(self):
         from unittest.mock import patch

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Issue one-use Shadow workers, retain partial observations, separate route, team, cost and outcome evidence, reuse local worker checks and validate sensitive-looking public IDs against sealed submissions.
+
 - Add an optional [version-pinned OpenAI Math literature index](docs/strategy-guide.md#optional-public-math-literature). Explicit, bounded public refreshes, local-only search, declared formalization coverage and withdrawal tracking; Method Strategist advice stays independent and unverified by default.
 
 - Compare independent [shadow proof routes](docs/strategy-guide.md#blind-proof-routes) separately from skill choices. Keep mathematical reasons, tests and one-time assessments local and report missing coverage.

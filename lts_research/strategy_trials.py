@@ -147,7 +147,7 @@ def evaluate(rows, limit):
 def reporting(rows):
     calls = [call for r in rows for call in r.get("calls", [])]
     verdicts = Counter(r["official"].get("verdict", "unknown") for r in rows)
-    gross = [r["tokens"] for r in rows]
+    gross = [r["tokens"] if r.get("costComparable", True) else None for r in rows]
     accepted = verdicts["accepted"] + verdicts["merged"]
     tokens = sum(gross) if rows and None not in gross else None
     diagnostics = {}
@@ -169,7 +169,7 @@ def reporting(rows):
 
 
 def route_summary(shadow, eligible):
-    pairs = [r for r in shadow if "leadRoute" in r and "strategistRoute" in r]
+    pairs = [r for r in shadow if r.get("routeComparable", False)]
     assessments = [r["routeAssessment"] for r in pairs if "routeAssessment" in r]
     return dict(eligible=eligible, withoutAdvice=eligible-len(shadow), pairs=len(pairs),
                 missing=len(shadow)-len(pairs), assessed=len(assessments),
@@ -183,9 +183,16 @@ def dashboard(rows):
     for row in rows:
         if row["usable"] and not row.get("experiment"):
             modes[row["mode"]].append(row)
-    shadow = [r for r in modes["shadow"] if r["agreement"] is not None]
+    candidates = [r for r in rows if r["mode"] == "shadow" and not r.get("experiment")]
+    shadow = [r for r in candidates if r["agreement"] is not None]
+    choices = [r for r in shadow if r["usable"] and r.get("isolation") == "verified"]
     return dict(comparisons=summary(rows), selections=len(rows), usable=sum(r["usable"] for r in rows),
                 modes={m: dict(reporting(rs), attempts=len(rs), reviewed=sum(r["reviewed"] for r in rs))
-                       for m, rs in modes.items()}, shadow=len(shadow),
-                agreements=sum(r["agreement"] for r in shadow),
-                proofRoutes=route_summary(shadow, len(modes["shadow"])), promoted=False)
+                       for m, rs in modes.items()}, shadow=len(choices),
+                agreements=sum(r["agreement"] for r in choices),
+                shadowCosts=dict(seconds=sum(r["advisor"]["seconds"] for r in shadow),
+                                 tokens=sum(r["advisor"]["tokens"] for r in shadow)
+                                 if all(r["advisor"]["tokens"] is not None for r in shadow) else None),
+                comparable={key: sum(bool(r.get(key)) for r in candidates) for key in
+                            ("routeComparable", "teamComparable", "costComparable", "outcomeComparable")},
+                proofRoutes=route_summary(shadow, len(candidates)), promoted=False)
