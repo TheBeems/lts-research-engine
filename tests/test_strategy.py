@@ -359,12 +359,23 @@ class StrategyProject(TestCase):
             self.assertIsNone(proof_progress.switch_advice([samples[0], changed], ctx["target"], ctx["revision"]))
         self.assertFalse(log.reports(self.root, ACCESS)[-1]["usable"], "Repeated root remains excluded from Evolve trials.")
         self.assertIsNotNone(log.progress_advice(self.root, log.reports(self.root, ACCESS), ctx["target"], ctx["revision"]))
+        # Same observed work under a different frozen budget is not comparable.
+        for i in (3, 4):
+            key = f"20261226-differentbudget{i}"
+            sid = log.session(key, 1)
+            with patch("lts_research.agent_models.verify", return_value=MATCH):
+                log.start(self.root, ACCESS, sid, dict(ctx, budget=3600), pick, ["lead"])
+                log.update(self.root, ACCESS, self.team, sid, "choose", pick)
+                desk_observer.record(self.root, ACCESS, key, 1, item)
+                journey.write(self.root, f"vault/chat/{key}.json", dict(items=[dict(item, end=10*i)], closed=True))
+            advice = log.progress_advice(self.root, log.reports(self.root, ACCESS), ctx["target"], ctx["revision"])
+            self.assertEqual(advice is not None, i == 4)
         # New observed work without a frozen plan must not hide behind an old streak.
         key = "20261226-newwork"
         bare = dict(item, observation=dict(roles=dict(lead=turn("lts-proof-progress"))))
         with patch("lts_research.agent_models.verify", return_value=MATCH):
             desk_observer.record(self.root, ACCESS, key, 1, bare)
-        journey.write(self.root, f"vault/chat/{key}.json", dict(items=[dict(bare, end=30)], closed=True))
+        journey.write(self.root, f"vault/chat/{key}.json", dict(items=[dict(bare, end=50)], closed=True))
         self.assertIsNone(log.progress_advice(self.root, log.reports(self.root, ACCESS), ctx["target"], ctx["revision"]))
 
     def test_cli_project_workflow(self):

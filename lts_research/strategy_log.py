@@ -374,7 +374,10 @@ def progress_samples(reports):
         ctx = r["context"]
         comparable = r.get("proofProgressComparable")
         if comparable is not None:
-            comparable = fingerprint([comparable, r["chosen"]["methods"],
+            # The frozen selection scope includes budget, phase, policy and
+            # validated assignment inputs. A changed budget breaks the streak
+            # even when the actual roles and methods have not changed.
+            comparable = fingerprint([comparable, r["scope"], r["chosen"]["methods"],
                                       sorted((role, sorted(uses)) for role, uses in r["actual"].items())])
         samples.append(proof_progress.sample(round_id=r["session"].split("/")[1], target=ctx["target"],
             revision=ctx["revision"], comparable=comparable, progress=progress,
