@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- group research lines under explicit conditions.
+
 - record local version-bound relationship reviews.
 
 - stage private evidence imports in batches.
