@@ -3,6 +3,10 @@ from lts_research import shared
 
 
 class Memory(TestCase):
+    def test_symbols(self):
+        from lts_research.dossier import normal
+        self.assertEqual(normal("∑ ℕ ≤"), "mathsum mathnat mathle")
+
     def test_lines(self):
         import sqlite3
         from contextlib import closing

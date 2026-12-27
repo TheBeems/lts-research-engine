@@ -16,7 +16,12 @@ def status(root, cfg, remote=None):
             known.update(notes)
             known.update(dict(db.execute("SELECT path,sha FROM supplements")))
             result = dict(refs=refs, freshness="unknown", indexed=len(known), notes=len(notes),
-                          navigation="unknown", verified=False)
+                          navigation="unknown", enrichment="absent", verified=False)
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='generations'").fetchone():
+                from .knowledge import VERSION
+                from .backfill import snapshot
+                current = db.execute("SELECT refs FROM generations WHERE version=?", (VERSION,)).fetchone()
+                result["enrichment"] = "current" if current == (snapshot(db),) else "stale"
     except shared.SAFE:
         return dict(freshness="unavailable", verified=False)
     if remote is None:

@@ -48,14 +48,18 @@ def extract(card, hashes):
 
 
 def write(db, card, hashes):
-    data, links = extract(card, hashes)
-    root = shared.identity(card["target"])[0]
+    return persist(db, extract(card, hashes))
+
+
+def persist(db, extraction):
+    data, links = extraction
+    root = shared.identity(data["target"])[0]
     raw = canonical(data)
     fingerprint = digest(raw)
     if db.execute("SELECT fingerprint FROM facts WHERE id=?", (data["id"],)).fetchone() == (fingerprint,):
         return False
     db.execute("INSERT OR REPLACE INTO facts VALUES(?,?,?,?,?,?)",
-               (data["id"], fingerprint, root, card["target"], card["source"], raw.decode()))
+               (data["id"], fingerprint, root, data["target"], data["source"], raw.decode()))
     db.execute("DELETE FROM relations WHERE id=?", (data["id"],))
     db.executemany("INSERT OR IGNORE INTO relations VALUES(?,?,?,?)",
                    [(data["id"], *entry) for entry in links])

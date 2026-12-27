@@ -4,6 +4,8 @@
 
 The [Vault continuity follow-up](vault-continuity.md) joins the private archive, recall and verified contribution work in 11P, 11T and 11Z.
 
+The [private knowledge preview](decisions/vault-memory.md) extends this work with scoped lookup, versioned navigation, local enrichment and provisional relationships. Qualify with synthetic data and a separate private review before deployment.
+
 | Sprint | Delivered scope | Verification boundary |
 |---|---|---|
 | 11A | Project routing, installation Vault offer and receipt | Local |

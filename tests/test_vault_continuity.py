@@ -76,6 +76,20 @@ class Continuity(TestCase):
             self.assertEqual(before, list(db.execute("SELECT rowid,card FROM dossiers ORDER BY rowid")))
         self.assertEqual(backfill.run(self.root, self.cfg, True)["changed"], 0)
 
+    def test_orphan_round_attachments_remain_separate(self):
+        from lts_research import backfill
+        self.fixture()
+        with closing(shared.cache(self.root, self.cfg, True)) as db, db:
+            parent = next(path for path, raw in db.execute("SELECT path,data FROM records")
+                          if parse(raw).get("selection"))
+            raw = b"private pilot phrase"
+            name = "supplements/"+parent.split("/")[1]+"/pilot-report.md"
+            db.execute("INSERT INTO supplements VALUES(?,?,?)", (name, blob_id(raw), raw))
+            dossier.build(db)
+        self.assertFalse(dossier.find(self.root, P, "private pilot phrase")["matches"])
+        self.assertEqual(dossier.find(self.root, P, "pilot-report")["matches"][0]["parent"], parent)
+        self.assertNotIn(name, backfill.run(self.root, self.cfg)["unlinked"])
+
     def test_review(self):
         from types import SimpleNamespace
         from lts_research import reviews, backfill

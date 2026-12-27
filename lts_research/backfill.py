@@ -32,6 +32,8 @@ def inputs(card, hashes):
         paths.append("updates/"+digest(canonical(card["latest"])+b"\n")+".json")
     if isinstance(card.get("review"), dict) and card["review"].get("evidence"):
         paths.append(card["review"]["evidence"])
+    if card["kind"] == "outcome" and card["source"] not in hashes:
+        paths.remove(card["source"])
     return {path: hashes[path] for path in paths}
 
 
@@ -45,15 +47,17 @@ def run(root, cfg, apply=False, batch=100):
         items = {k.key(c): (c, inputs(c, hashes)) for c in cards}
         check(len(cards) == len(items), "Duplicate card identity.")
         unused = set(hashes).difference(*(set(h) for c, h in items.values()))
+        historical = sorted(path for path in unused if path.startswith("updates/"))
+        unused.difference_update(historical)
         report = dict(refs=json.loads(refs), cards=len(items), sources=len(hashes),
-                      unlinked=sorted(unused), applied=False)
+                      unlinked=sorted(unused), historicalEvents=historical, applied=False)
         if not apply:
             return report
         db.commit()
         with db:
             k.schema(db)
             db.execute("CREATE TABLE IF NOT EXISTS staged (id TEXT PRIMARY KEY, version TEXT, data TEXT)")
-        token = digest(canonical([refs, k.VERSION]))
+        token = digest(canonical([refs, k.VERSION, "extraction-v1"]))
         done = {i for i, in db.execute("SELECT id FROM staged WHERE version=?", (token,))}
         todo = sorted(items.keys()-done)
         for offset in range(0, len(todo), batch):
@@ -62,7 +66,7 @@ def run(root, cfg, apply=False, batch=100):
                 check(snapshot(db) == refs, "Vault changed. Restart import.")
                 for i in todo[offset:offset+batch]:
                     db.execute("INSERT OR REPLACE INTO staged VALUES(?,?,?)",
-                               (i, token, canonical(k.extract(*items[i])[0]).decode()))
+                               (i, token, canonical(k.extract(*items[i])).decode()))
         with db:
             db.execute("BEGIN IMMEDIATE")
             check(snapshot(db) == refs, "Vault changed. Restart import.")
@@ -70,7 +74,14 @@ def run(root, cfg, apply=False, batch=100):
             removed = old-items.keys()
             for table in ("relations", "facts"):
                 db.executemany(f"DELETE FROM {table} WHERE id=?", [(i,) for i in removed])
-            changed = sum(k.write(db, *pair) for pair in items.values())
+            changed = count = 0
+            for i, raw in db.execute("SELECT id,data FROM staged WHERE version=?", (token,)):
+                data, links = json.loads(raw)
+                check(i in items and data["id"] == i and data["sources"] == items[i][1],
+                      "Mismatched staged source.")
+                changed += k.persist(db, (data, links))
+                count += 1
+            check(count == len(items), "Incomplete staging.")
             db.execute("INSERT OR REPLACE INTO generations VALUES(?,?)", (k.VERSION, refs))
             db.execute("DELETE FROM staged")
         return dict(report, applied=True, changed=changed, removed=len(removed),

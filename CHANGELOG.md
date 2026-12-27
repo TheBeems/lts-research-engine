@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- qualify knowledge preview and symbolic queries.
+
 - retain unchanged search rows and update dependent facts.
 
 - expose scoped research context and traceable hints.
