@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- restrict lookups to qualified targets.
+
 - Treat a verified GPT-6.3 Astra lead at medium as matched for the standard high setting. Accept verified lead overrides in Shadow when the frozen scope still matches. Keep specialist checks exact.
 
 - Issue one-use Shadow workers, retain partial observations, separate route, team, cost and outcome evidence, reuse local worker checks and validate sensitive-looking public IDs against sealed submissions.

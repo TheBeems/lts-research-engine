@@ -26,6 +26,7 @@ def commands(groups):
         actions.add_parser(action)
     lookup = actions.add_parser("lookup")
     lookup.add_argument("target")
+    lookup.add_argument("--scope", choices=("exact", "branch", "family"), default="exact")
     options = lookup.add_mutually_exclusive_group()
     options.add_argument("--query", help="one literal phrase in the optional note index")
     options.add_argument("--full", action="store_true", help="include unverified private research text")
@@ -241,12 +242,15 @@ def execute(args):
                     parse(local(root, args.evidence).read_bytes()))
     if action == "lookup":
         if getattr(args, "query", None) is not None:
-            from .dossier import find, aliases
+            from .dossier import find
             from .notes import search
             result = find(root, p, args.query, expand=True)
-            scoped = [h for h in result.get("matches", []) if aliases(h["target"]) & aliases(args.target)]
+            scope = getattr(args, "scope", "exact")
+            scoped = [h for h in result.get("matches", []) if shared.within(h["target"], args.target, scope)]
             if scoped:
                 return dict(matches=scoped[:3], more=len(scoped) > 3, verified=False, status="cached")
+            if scope != "family":
+                return dict(matches=[], verified=False, status=result.get("status", "unavailable"))
             return search(root, cfg, args.target, args.query)
         from .research_notes import recall
         from .dossier import find

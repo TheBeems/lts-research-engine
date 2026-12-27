@@ -46,6 +46,25 @@ def problem(target):
     return re.split(r"\.(?:R|H)\d+(?:\.|$)", stem.removesuffix(".lean"), maxsplit=1)[0]
 
 
+def identity(target):
+    """Separate a whole problem from its ordered reduction path."""
+    name = target.removesuffix(".lean")
+    if name.startswith(("extra/", "catalogue/")):
+        name = ".".join(name.split("/")[1:])
+    else:
+        name = name.split("/")[-1]
+    parts = re.split(r"\.(?=[RH]\d+(?:\.|$))", name, maxsplit=1)
+    root = re.sub(r"^(?:oeis-)?(a\d{6})$", r"oeis-\1", parts[0], flags=re.I)
+    return root.casefold(), tuple(parts[1].split(".")) if len(parts) > 1 else ()
+
+
+def within(candidate, target, scope="exact"):
+    root, path = identity(target)
+    other, branch = identity(candidate)
+    return root == other and (scope == "family" or branch == path or
+                              scope == "branch" and branch[:len(path)] == path)
+
+
 def extract(path, raw):
     obj = parse(raw)
     match = RECORD.fullmatch(path)
