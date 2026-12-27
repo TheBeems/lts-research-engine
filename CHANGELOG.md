@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- derive versioned facts and lemma references.
+
 - compare local source coverage with pinned remote trees.
 
 - support versioned round index shards.
