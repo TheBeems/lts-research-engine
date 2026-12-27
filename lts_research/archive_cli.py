@@ -30,6 +30,10 @@ def commands(groups):
     options = lookup.add_mutually_exclusive_group()
     options.add_argument("--query", help="one literal phrase in the optional note index")
     options.add_argument("--full", action="store_true", help="include unverified private research text")
+    migration = actions.add_parser("migrate-rounds")
+    migration.add_argument("head")
+    migration.add_argument("--writers-ready", action="store_true")
+    migration.add_argument("--apply", action="store_true")
     actions.add_parser("index-notes").add_argument("target")
     search = actions.add_parser("find", help="offline IDs, PRs, phrases, history and skips")
     search.add_argument("target")
@@ -285,6 +289,11 @@ def execute(args):
         check("rounds/"+args.record+"/record.json" in src.tree(src.head("research-vault")), "Unknown round.")
         result = vault_events.apply(root, cfg, src, files)
         return dict(result, navigation=vault_catalog.refresh(root, cfg, src))
+    if action == "migrate-rounds":
+        from .round_index import prepare
+        check(not args.apply or (args.writers_ready and cfg.get("autoMerge") and cfg.get("researchNotes")),
+              "Confirm both v2 writers and private merge permissions.")
+        return prepare(src, args.head, args.apply)
     if action == "index-notes":
         from .notes import index
         return index(root, cfg, args.target, src)

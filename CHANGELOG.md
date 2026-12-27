@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- support versioned round index shards.
+
 - bound generated catalog pages.
 
 - restrict lookups to qualified targets.
