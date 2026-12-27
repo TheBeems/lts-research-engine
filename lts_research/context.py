@@ -13,10 +13,12 @@ def brief(root, access, target, *, page=0, detail=False):
             return {}
         with closing(shared.cache(root, cfg)) as db:
             db.execute("BEGIN")
+            from .problem_navigation import cached_overview
+            overview = cached_overview(db,target)
             generation = db.execute("SELECT refs FROM generations WHERE version=?",
                                     (knowledge.VERSION,)).fetchone()
             if generation != (backfill.snapshot(db),):
-                return dict(state="stale", action="archive backfill --apply")
+                return dict(state="stale", action="archive backfill --apply", overview=overview)
             groups = lines.group(db, target)
             if detail:
                 return dict(state="cached", refs=json.loads(generation[0]), verified=False,
@@ -56,7 +58,7 @@ def brief(root, access, target, *, page=0, detail=False):
                     ("id", "target", "source", "kind", "stage", "date", "finding", "gap", "next",
                      "method", "approach", "failure", "outcome", "reason", "sameBytes", "pr") if c.get(k) is not None})
 
-            return dict(state="cached", freshness="unknown", verified=False,
+            return dict(state="cached", freshness="unknown", verified=False, overview=overview,
                         refs=json.loads(generation[0]), exact=[card(g) for g in exact[page*3:page*3+3]],
                         family=[card(g) for g in relatives[:1]], reviews=links[:2],
                         possibleConnections=hints, lines=len(groups),

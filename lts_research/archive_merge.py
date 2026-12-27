@@ -32,11 +32,17 @@ def _commit(source, sha, previous=None):
     return parents[-1], oid(commit["tree"]["sha"])
 
 
-def _expected(source, parent, row):
+def _expected(source, parent, row, actual=None):
     before = source.tree(parent, full=True)
     check("README.md" not in before or before["README.md"][0] == "100644", "Unexpected index mode.")
-    files = shared.indexed_files(source, row, {p: sha for p, (_, sha) in before.items()})
-    return before | {p: ("100644", blob_id(data)) for p, data in files.items()}
+    tree = {p: sha for p, (_, sha) in before.items()}
+    def expected(navigation):
+        files = shared.indexed_files(source, row, tree, navigation=navigation)
+        return before | {p: ("100644", blob_id(data)) for p, data in files.items()}
+    original = expected(False)
+    # Accept an exact original-only archival PR if navigation was unavailable
+    # when proposed. Never accept arbitrary extra files.
+    return original if actual == original else expected(True)
 
 
 def refresh_index(db, root, cfg, source, row, receipt, save):
@@ -55,7 +61,7 @@ def refresh_index(db, root, cfg, source, row, receipt, save):
         # A conflicting PR can still report its original base after the live ref advances.
         # The live ref must independently trace back to the topic parent below.
         check(pr["state"] == "open" and pr["draft"] is False and pr["base"]["sha"] in (parent, current)
-              and source.tree(head, full=True) == _expected(source, parent, row), "Unexpected old archive PR.")
+              and source.tree(head, full=True) == _expected(source, parent, row, source.tree(head, full=True)), "Unexpected old archive PR.")
         records = db.execute("SELECT receipt FROM archive_queue WHERE repo=? AND receipt IS NOT NULL", (cfg["id"],))
         chain = {r["merge"]: r["parent"] for (raw,) in records if (r := parse(raw)).get("verified")
                  and r.get("merge") and r.get("parent")}
@@ -72,7 +78,7 @@ def refresh_index(db, root, cfg, source, row, receipt, save):
         save(receipt)  # Persist both identities before changing the remote ref.
     if source.head(branch) == previous:
         check(_commit(source, head, previous)[0] == current
-              and source.tree(head, full=True) == _expected(source, current, row)
+              and source.tree(head, full=True) == _expected(source, current, row, source.tree(head, full=True))
               and source.head(HISTORY) == current and shared.config(root) == cfg,
               "Unexpected refreshed archive tree.")
         source.api("/git/refs/heads/" + branch, dict(sha=head, force=False), method="PATCH")
@@ -122,8 +128,9 @@ def finish(root, cfg, source, row, receipt):
         return dict(status="archived", head=_sync(root, cfg, source, row), verified=True)
     number, head = receipt["pr"], oid(receipt["head"])
     parent, tree = _commit(source, head, receipt.get("previous"))
-    expected = _expected(source, parent, row)
-    check(source.tree(head, full=True) == expected, "Archive PR contains unexpected changes.")
+    actual_tree = source.tree(head, full=True)
+    expected = _expected(source, parent, row, actual_tree)
+    check(actual_tree == expected, "Archive PR contains unexpected changes.")
     source.verify(cfg["id"])
     pr = _pull(source, number, key, head, previous=receipt.get("previous"))
     merge = None

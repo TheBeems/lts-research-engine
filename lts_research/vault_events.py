@@ -173,6 +173,14 @@ def apply(root, cfg, source, files):
     for path, raw in files.items():
         check(dossier.SUPPORT.fullmatch(path) and tree.get(path, blob_id(raw)) == blob_id(raw),
               "Refusing to overwrite private evidence.")
+    from . import problem_navigation
+    # Keep original evidence publication independent of the optional navigation.
+    try:
+        plan = problem_navigation.incremental(tree,lambda branch,p:source.blob(tree[p],limit=problem_navigation.MAX_SOURCE),
+                                              source.repo,files)
+        files = files | plan["files"]
+    except (*shared.SAFE, AttributeError, RecursionError):
+        pass
     result = publish(source, HISTORY, base, files, "docs(vault): record private follow-up evidence")
     shared.sync(root, cfg, source)
     return result

@@ -60,6 +60,10 @@ def commands(groups):
     reconcile.add_argument("numbers", type=int, nargs="+")
     reconcile.add_argument("--handle", help="also read official outcomes for this public handle")
     actions.add_parser("catalog", help="publish verified private navigation")
+    plan = actions.add_parser("navigation-plan", help="offline plan from exact pinned private Vault objects")
+    plan.add_argument("file")
+    plan.add_argument("--confirmed", action="store_true", help="coordinator confirmed the pinned private inventory")
+    actions.add_parser("overview", help="compact problem overview from existing private dossier cache").add_argument("target")
     supplement = actions.add_parser("supplement")
     supplement.add_argument("record")
     supplement.add_argument("files", nargs="+")
@@ -226,6 +230,11 @@ def execute(args):
         with path.open("xb") as f:
             f.write(canonical(cfg))
         return dict(result, **cfg)
+    if action in ("navigation-plan","overview"):
+        from . import problem_navigation
+        if action == "navigation-plan":
+            return problem_navigation.packet_plan(root,args.file,args.confirmed)
+        return problem_navigation.local_overview(root,p,args.target)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
     if action == "context":
