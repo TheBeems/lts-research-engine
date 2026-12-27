@@ -25,6 +25,9 @@ def commands(groups):
     for action in ("disconnect", "sync", "observe", "pending"):
         actions.add_parser(action)
     actions.add_parser("status").add_argument("--online", action="store_true")
+    fill = actions.add_parser("backfill")
+    fill.add_argument("--apply", action="store_true")
+    fill.add_argument("--batch", type=int, default=100)
     lookup = actions.add_parser("lookup")
     lookup.add_argument("target")
     lookup.add_argument("--scope", choices=("exact", "branch", "family"), default="exact")
@@ -211,6 +214,10 @@ def execute(args):
         return dict(result, **cfg)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
+    if action == "backfill":
+        from .backfill import run
+        check(not args.apply or p["storage"] == "vault", "Writable history required.")
+        return run(root, cfg, args.apply, args.batch)
     if action == "status":
         from .coverage import status
         return status(root, cfg, shared.remote(cfg, p) if args.online else None)

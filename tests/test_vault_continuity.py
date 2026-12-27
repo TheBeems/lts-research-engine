@@ -50,6 +50,13 @@ class Continuity(TestCase):
         self.src.add(HISTORY, "supplements/"+item["record"]+"/work.md", b"quaternion example")
         shared.sync(self.root, self.cfg, self.src)
 
+    def test_backfill(self):
+        from lts_research.backfill import run
+        self.fixture()
+        self.assertFalse(run(self.root, self.cfg)["applied"])
+        self.assertTrue(run(self.root, self.cfg, True, 1)["changed"])
+        self.assertEqual(run(self.root, self.cfg, True)["changed"], 0)
+
     def test_offline_status(self):
         from lts_research.coverage import status
         self.fixture()

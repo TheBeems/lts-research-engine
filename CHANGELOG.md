@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- stage private evidence imports in batches.
+
 - derive versioned facts and lemma references.
 
 - compare local source coverage with pinned remote trees.
