@@ -36,6 +36,7 @@ def commands(groups):
     preview.add_argument("--role", choices=methods.ROLES)
     preview.add_argument("--source-query", help="optional local OpenAI Math literature query")
     preview.add_argument("--source-revision", help="use an exact cached public snapshot")
+    preview.add_argument("--wst-query", help="optional local pinned WST Collatz lab query")
     preview.add_argument("--proof-progress", metavar="REVISION", help="optional private proof-progress advice for an exact public revision")
 
 
@@ -103,6 +104,12 @@ def execute(args):
     if query is not None:
         from .math_sources import search
         sources["sourceDiscovery"] = search(root, query, pin=pin)
+    from . import wst_sources
+    wst_query = getattr(args, "wst_query", None)
+    if wst_query is not None or (args.gap and wst_sources.COLLATZ.fullmatch(args.target)):
+        wst = wst_sources.search(args.target, args.gap, query=wst_query)
+        if wst_query is not None or wst["entries"]:
+            sources["wstDiscovery"] = wst
     progress_revision = getattr(args, "proof_progress", None)
     if progress_revision is not None:
         check(re.fullmatch("[a-f0-9]{40}", progress_revision), "Pin the exact proof-progress revision.")

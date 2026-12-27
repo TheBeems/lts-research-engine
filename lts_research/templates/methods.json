@@ -243,7 +243,7 @@
   },
   "lts-witness-preservation": {
     "category": "reconstruction",
-    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin"],
+    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "proof_reviewer", "search_engineer", "strategist"],
     "capabilities": ["audit-map", "audit-transition", "audit-simulation", "exact-residue-class"],
