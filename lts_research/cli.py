@@ -27,6 +27,8 @@ def parser():
     strategy.commands(groups)
     from . import dot_mode
     dot_mode.commands(groups)
+    from . import dot_observer
+    dot_observer.commands(groups)
     from . import work_queue
     work_queue.commands(groups)
     from . import source_cache
@@ -195,6 +197,10 @@ def main(argv=None):
             return 0
         if args.group == "dot":
             from .dot_mode import execute
+            print(json.dumps(execute(args), sort_keys=True))
+            return 0
+        if args.group == "dot-observer":
+            from .dot_observer import execute
             print(json.dumps(execute(args), sort_keys=True))
             return 0
         if args.group == "math-sources":

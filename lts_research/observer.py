@@ -191,6 +191,8 @@ def command(root, action, version=None):
             from .chat import statistics
             result["desk"] = statistics(root, run["permissions"])
             result["byMethod"] = advice(root, run)
+            from . import dot_observer
+            result["dot"] = dot_observer.status(root, run["permissions"])
         return result
 
     @campaign.exclusive

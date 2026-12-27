@@ -243,7 +243,7 @@ def entries(root, cfg, *, native_only=False, search=None):
                 + where + "ORDER BY completed(r.data) DESC, path DESC", params):
             check(blob_id(raw) == sha and blob_id(original) == record, "Corrupt research cache.")
             item = parse(original)
-            if native_only and item.get("origin") == "dot-checkpoint-v1":
+            if native_only and item.get("origin") in ("dot-checkpoint-v1", "dot-observer-v1"):
                 continue
             yield path, validate(parse(raw), item["target"], record)
 
