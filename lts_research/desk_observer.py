@@ -165,7 +165,10 @@ def record(root, access, key, number, item):
     if not obs or item["stage"] == "skip":
         return {}
     roles = obs["roles"]
-    if not agent_models.comparable(roles):
+    team_ok = agent_models.comparable(roles)
+    from . import strategy_log, strategy_policy
+    shadow = strategy_policy.settings(root)["mode"] == "shadow"
+    if not team_ok and not shadow:
         return dict(usable=False, reason="Unverified or mismatched model settings.")
     uses = {role: desk_skills.uses(turn) for role, turn in roles.items()}
     skills = {role: next(iter(methods), None) for role, methods in uses.items()}
@@ -208,9 +211,21 @@ def record(root, access, key, number, item):
     if test:
         # Keep both arms out of instruction proposal and activation evidence.
         row.update(skillTest=test, version=test["version"], arm=test["arm"])
-    from . import strategy_log
+    if shadow:
+        row["leadMatched"] = roles.get("lead", {}).get("runtime", {}).get("status") == "matched"
+        row["teamMatched"] = team_ok and row["leadMatched"]
+        row["excludedRoles"] = {r: t.get("runtime", {}).get("status", "unverified")
+                                for r, t in roles.items() if t.get("runtime", {}).get("status") != "matched"}
+        row["costMeasured"] = (item["seconds"] > 0 and all(
+            t.get("tokens") is not None and t.get("seconds") is not None for t in roles.values())
+            and sum(t["tokens"] for t in roles.values()) == item["tokens"])
+        row["reviewMatched"] = reviewed and roles["proof_reviewer"].get("runtime", {}).get("status") == "matched"
+        row["usable"] &= team_ok
     strategy_log.bind(root, access, item, row)
-    version = observer_store.record(root, row, "observe" if row.get("selectionTest") else access["learning"])
+    if not team_ok and "methodPlan" not in row:
+        return dict(usable=False, reason="Unverified or mismatched model settings.")
+    mode = "observe" if row.get("selectionTest") or not team_ok else access["learning"]
+    version = observer_store.record(root, row, mode)
     return dict(usable=row["usable"], status=version["status"] if version else None)
 
 

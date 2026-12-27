@@ -57,6 +57,137 @@ class Models(TestCase):
         with patch("sys.stdin", Namespace(buffer=BytesIO(canonical(obj)))):
             return chat.update(self.root, args, ACCESS, self.team)
 
+    def freeze(self, item=TRY, *, number=1):
+        from lts_research import strategy_log
+        ctx = {k: item[k] for k in ("route", "kind", "target", "revision")}
+        ctx.update(domain="algebra", gap="sign", phase="opening", mix="fixed", budget=900)
+        sid = strategy_log.session("20000101-test", number)
+        pick = dict(methods={}, prediction="unknown")
+        with patch("time.time_ns", return_value=SINCE*1000000):
+            strategy_log.start(self.root, ACCESS, sid, ctx, pick, list(self.selected),
+                               proof_route=dict.fromkeys(strategy_log.ROUTE_FIELDS, "Test parity"))
+        strategy_log.update(self.root, ACCESS, self.team, sid, "choose", pick)
+        return sid
+
+    def test_attested_submission_is_local_and_scoped(self):
+        from lts_research import strategy_policy, attestations, strategy_log
+        strategy_policy.configure(self.root, dict(mode="shadow"))
+        self.freeze()
+        args = Namespace(project=self.root, action="models", round="20000101-test", assignment=1,
+                         attest=True, check=[("wiki_scout", CHILD, str(SINCE))])
+        with patch.object(shared, "remote", side_effect=AssertionError):
+            self.assertFalse(chat.execute(args)["attention"])
+        args.assignment = 2
+        with self.assertRaises(ConfigError):
+            chat.execute(args)
+        roles = dict(lead=dict(effect="continue"), wiki_scout=dict(effect="relevant"))
+        obj = dict(TRY, observation=dict(roles=roles))
+        with self.assertRaises(ConfigError):
+            self.record("record", dict(obj, revision="c"*40))
+        self.assertFalse(self.record("record", obj)["attention"])
+        self.assertFalse(attestations.path(self.root, args.round, 1).exists())
+        row, = strategy_log.reports(self.root, ACCESS)
+        self.assertTrue(row["teamComparable"])
+        self.assertFalse(row["costComparable"])
+        self.assertNotIn(CHILD, str(row))
+        self.assertNotIn(CHILD.encode(), (self.root/"vault/chat/20000101-test.json").read_bytes())
+
+    def test_fresh_turn_invalidates_check_and_public_id_is_typed(self):
+        from lts_research import strategy_policy, vault_seal, strategy_log
+        strategy_policy.configure(self.root, dict(mode="shadow"))
+        key = "20000101-test"
+        target = "task-"+"a"*20
+        obj = dict(TRY, target=target, observation=dict(roles=dict(
+            lead=dict(effect="continue"), wiki_scout=dict(effect="relevant"))))
+        self.freeze(obj)
+        args = Namespace(project=self.root, action="models", round=key, assignment=1,
+                         attest=True, check=[("wiki_scout", CHILD, str(SINCE))])
+        chat.execute(args)
+        with self.path.open("ab") as stream:
+            stream.write(canonical(dict(type="turn_context", timestamp="2025-01-01T00:00:01Z",
+                         payload=dict(model=self.selected["wiki_scout"]["model"],
+                                      effort=self.selected["wiki_scout"]["reasoningEffort"])))+b"\n")
+        with patch.object(vault_seal, "require_record") as seal:
+            for invalid in (dict(obj, reason=target), dict(obj, target=target+"x"), dict(obj, revision="d"*40)):
+                with self.assertRaises(ConfigError):
+                    self.record("record", invalid, native=True)
+            seal.assert_not_called()
+            seal.side_effect = ConfigError("Unverified public path")
+            with self.assertRaises(ConfigError):
+                self.record("record", obj, native=True)
+            seal.side_effect = None
+            result = self.record("record", obj, native=True)
+            self.assertEqual(result["attention"], ["wiki_scout"])
+            self.assertNotIn(CHILD, str(seal.call_args))
+        data = strategy_log.current(self.root, key)
+        self.assertEqual(chat.bundle(key, data, True)["selection"][0]["target"], target)
+        data["items"][0]["revision"] = "c"*40
+        with self.assertRaises(ConfigError):
+            chat.bundle(key, data, True)
+
+    def test_replay_instances_one_use_and_partial_sample(self):
+        from lts_research import strategy_policy, strategy_log as log
+        strategy_policy.configure(self.root, dict(mode="shadow"))
+        key = "20000101-test"
+        ids = []
+        for n in range(1, 12):
+            item = dict(TRY, target=f"case{n}", observation=dict(roles=dict(
+                lead=dict(effect="continue"), wiki_scout=dict(effect="relevant"))))
+            ids.append(self.freeze(item, number=n))
+            args = Namespace(round=key, number=n, action="record")
+            with patch("sys.stdin", Namespace(buffer=BytesIO(canonical(item)))):
+                self.assertFalse(chat.update(self.root, args, ACCESS, self.team)["measurement"]["usable"])
+        self.record("close", None, archive=False)
+        def call(i, action="replay", payload=None):
+            with patch("time.time_ns", return_value=SINCE*1000000):
+                return log.update(self.root, ACCESS, self.team, ids[i], action, payload)
+        launches = [call(i) for i in range(4)]
+        with self.assertRaises(ConfigError):
+            call(4)
+        names = set()
+        for i in range(11):
+            launch = call(i)
+            if i < 4:
+                self.assertEqual(launch, launches[i])
+            name = launch["instance"]
+            self.assertNotIn(name, names)
+            names.add(name)
+            spawn = launch["spawn"]
+            thread = CHILD[:-2]+f"{10+i:02d}"
+            self.selected[name] = dict(model=spawn["model"], reasoningEffort=spawn["reasoning_effort"])
+            advice = dict(thread=dict(id=thread, since=SINCE), selection=dict(methods={}, prediction="unknown"),
+                          proofRoute=dict.fromkeys(log.ROUTE_FIELDS, "Check sign"), seconds=3, tokens=12)
+            def worker(parent=PARENT, path=name, fork="none"):
+                file = self.write(thread, name, parent=parent)
+                lines = file.read_bytes().splitlines()
+                header = json.loads(lines[0])
+                header["timestamp"] = STAMP
+                header["payload"]["source"]["subagent"]["thread_spawn"].update(
+                    agent_path="/root/"+path, fork_turns=fork)
+                file.write_bytes(b"\n".join([canonical(header), *lines[1:], b""]))
+                return file
+            if i == 0:
+                for overrides in (dict(parent=CHILD), dict(path=name+"x")):
+                    worker(**overrides)
+                    with self.assertRaises(ConfigError):
+                        call(i, "advise", advice)
+                self.turn(worker(), dict(self.selected[name], reasoningEffort="low"))
+                with self.assertRaises(ConfigError):
+                    call(i, "advise", advice)
+            else:
+                with self.assertRaises(ConfigError):
+                    call(i, "advise", dict(advice, thread=previous))
+            worker(fork=None if i == 10 else "none")
+            call(i, "advise", advice)
+            previous = advice["thread"]
+            with self.assertRaises(ConfigError):
+                call(i, "advise", advice)
+        rows = log.reports(self.root, ACCESS)
+        self.assertEqual(sum(r["routeComparable"] for r in rows), 10)
+        self.assertFalse(any(r["teamComparable"] or r["costComparable"] for r in rows))
+        self.assertEqual(rows[-1]["routeExclusions"], ["isolation"])
+        self.assertEqual(sum(r["advisor"]["tokens"] for r in rows), 132)
+
     def test_explicit_handoff_from_live_team_and_exact_files(self):
         plan = chat.execute(Namespace(project=self.root, action="models", check=None))
         self.assertEqual(plan["lead"]["status"], "matched")

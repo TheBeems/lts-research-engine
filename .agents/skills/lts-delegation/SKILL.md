@@ -35,6 +35,12 @@ report any missing evidence explicitly. A launch request or agent self-report is
 Never use unknown or mismatched results as evidence of the configured model's performance.
 Keep UUIDs local and transient. Never send them to another agent, a report or a service.
 
+For a frozen observed assignment append `--round ROUND --assignment NUMBER --attest`
+to each worker check including repairs. Save the handoff timestamp after freezing.
+Omit threads from the subsequent record. For post-close shadow work follow the
+selection workflow and use strategy replay and advise for instance verification.
+The closeout observer still uses the ordinary check.
+
 ## Roles and review
 
 1. Announce the ID and each specialist's question in chat. Respect project eligibility and available

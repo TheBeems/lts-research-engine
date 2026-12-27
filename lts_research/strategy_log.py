@@ -1,9 +1,11 @@
 """Private selection receipts. Only the lead invokes native workers, outside this module."""
+import os
 import re
+import secrets
 import time
 
 from . import agent_models, desk_skills, observer_store, project, shared, strategy_policy, strategy_trials
-from .config import check, fields, fingerprint, parse
+from .config import ConfigError, check, fields, fingerprint, parse
 from .ledger import canonical
 
 
@@ -108,6 +110,8 @@ def start(root, access, sid, context, proposal, roles, *, proof_route=ABSENT,
                 policy=policy, roles=roles, initial=initial,
                 mode=policy["mode"], model=model, root=shared.problem(context["target"]),
                 created=time.time_ns()//1_000_000)
+    if plan["mode"] == "shadow":
+        plan["leadBinding"] = fingerprint(os.environ.get("CODEX_THREAD_ID"))
     if proof_route is not ABSENT:
         check(plan["mode"] == "shadow", "Proof routes require shadow mode.")
         plan["leadRoute"] = validate_route(proof_route)
@@ -128,9 +132,50 @@ def start(root, access, sid, context, proposal, roles, *, proof_route=ABSENT,
                 if plan.get("pending") else 0, frozen=fingerprint(context), applied=False)
 
 
-def update(root, access, team, sid, action, payload=None):
+def replay(root, team, db, plan, capacity):
+    selected = agent_models.roster(root, team, unavailable=[])
+    check("strategist" in selected, "Strategist unavailable.")
+    if plan["model"]:
+        check(all(plan["model"][key] == value for key, value in selected["strategist"].items()),
+              "Strategist settings differ from the frozen team.")
+    parent = os.environ.get("CODEX_THREAD_ID", "")
+    check(agent_models.THREAD.fullmatch(parent), "Missing host binding.")
+    owner = fingerprint(parent)
+    if "instance" not in plan:
+        active = sum(p.get("owner") == owner and "pending" in p for p in plans(db))
+        check(active < min(5, capacity, plan["capacity"], team["maxActiveAgents"])-1, "No free replay slots.")
+        plan.update(instance="strategist_s"+secrets.token_hex(10), owner=owner,
+                    pending=time.time_ns()//1_000_000, requested=selected["strategist"])
+        save(db, plan)
+    check(plan["owner"] == owner and plan["requested"] == selected["strategist"],
+          "Resume with the issuing lead and original model.")
+    agent = agent_models.dispatch(selected)["strategist"]
+    if "strategist" not in team["specialists"]:
+        agent["roleFile"] = strategy_policy.GUIDE
+    agent["spawn"]["task_name"] = plan["instance"]
+    return dict(context=plan["context"], roles=plan["roles"], since=plan["pending"],
+                role="strategist", instance=plan["instance"], **agent)
+
+
+def verify_replay(plan, selected, ref):
+    check(plan.get("owner") == fingerprint(os.environ.get("CODEX_THREAD_ID", ""))
+          and selected.get("strategist") == plan.get("requested") and "instance" in plan,
+          "Missing or stale replay issuance.")
+    try:
+        actual, isolation = agent_models.observed("strategist", ref["id"], ref["since"],
+                                                 instance=plan["instance"])
+    except agent_models.UNAVAILABLE:
+        raise ConfigError("Unverified replay context.") from None
+    check(actual == plan["requested"], "Mismatched strategist.")
+    plan["isolation"] = isolation
+    plan.pop("owner")
+    return dict(actual=actual, status="matched")
+
+
+def update(root, access, team, sid, action, payload=None, *, capacity=5):
     check(enabled(access), "Private observation unavailable.")
     _, key, number = sid.split("/")
+    check(session(key, int(number)) == sid, "Invalid selection ID.")
     with observer_store.database(root, write=True) as db:
         plan = get(db, sid)
         check(plan and plan["policy"] == strategy_policy.settings(root), "Missing or stale method plan.")
@@ -142,8 +187,7 @@ def update(root, access, team, sid, action, payload=None):
                   and "routeAssessment" not in plan, "Assess one blind pair once after close.")
             sample = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
             row = parse(sample[0]) if sample else {}
-            check(row.get("methodPlan") == fingerprint(plan["context"]) and usable_sample(row)
-                  and not row.get("version"), "A matching usable shadow sample is required.")
+            check(comparability(plan, row, {})["routeComparable"], "A verified blind pair is required.")
             assess_route(plan, payload)
             save(db, plan)
             return dict(recorded=action)
@@ -183,9 +227,7 @@ def update(root, access, team, sid, action, payload=None):
                       and parse(sample[0]).get("methodPlan") == fingerprint(plan["context"]),
                       "Shadow replay requires a recorded assignment in a closed round.")
                 if action == "replay":
-                    plan.setdefault("pending", time.time_ns()//1_000_000)
-                    save(db, plan)
-                    return dict(context=plan["context"], roles=plan["roles"], since=plan["pending"])
+                    return replay(root, team, db, plan, capacity)
             else:
                 check(before and plan["mode"] == "adaptive", "No live consultation available.")
             check(action == "advise" and "pending" in plan, "Invalid advice stage.")
@@ -196,7 +238,8 @@ def update(root, access, team, sid, action, payload=None):
             ref = payload["thread"]
             fields(ref, ("id", "since"))
             check(type(ref["since"]) is int and ref["since"] >= plan.pop("pending"), "Stale handoff.")
-            runtime = agent_models.verify(agent_models.roster(root, team, unavailable=[]), "strategist", ref)
+            selected = agent_models.roster(root, team, unavailable=[])
+            runtime = verify_replay(plan, selected, ref) if shadow else agent_models.verify(selected, "strategist", ref)
             check(runtime["status"] == "matched", "Unverified strategist.")
             check(type(payload["seconds"]) is int and 0 <= payload["seconds"] <= 31536000 and
                   (payload["tokens"] is None or type(payload["tokens"]) is int and payload["tokens"] >= 0),
@@ -227,6 +270,9 @@ def bind(root, access, item, row):
     check(plan["policy"] == strategy_policy.settings(root) and "chosen" in plan
           and all(ctx[k] == item.get(k) for k in ("target", "route", "kind", "revision")),
           "Selection drift. Exclude this attempt from method comparisons.")
+    if plan["mode"] == "shadow":
+        row["leadMatched"] = (row.get("leadMatched") is True
+                              and plan.get("leadBinding") == fingerprint(os.environ.get("CODEX_THREAD_ID")))
     row["methodPlan"] = fingerprint(ctx)
     row["methodResult"] = item["observation"].get("contribution", "unknown")
     lead = item["observation"]["roles"].get("lead", {}).get("runtime", {}).get("actual")
@@ -259,6 +305,26 @@ def usable_sample(row):
     return row.get("usable") is True and row.get("methodScopeMatched") is True
 
 
+def comparability(plan, row, official):
+    if plan["mode"] != "shadow":
+        return {}
+    matched = row.get("methodPlan") == fingerprint(plan["context"]) and row.get("methodScopeMatched") is True
+    lead = matched and row.get("leadMatched") is True
+    team = lead and row.get("teamMatched") is True
+    advisor = plan.get("advisor", {})
+    reasons = [name for name, ok in (
+        ("context", matched), ("lead", lead), ("leadRoute", "leadRoute" in plan),
+        ("experiment", not row.get("version")), ("repeat", not row.get("repeatedProblem")),
+        ("strategist", bool(advisor)), ("strategistRoute", "strategistRoute" in plan),
+        ("isolation", plan.get("isolation") == "verified")) if not ok]
+    return dict(routeComparable=not reasons, routeExclusions=reasons, teamComparable=team,
+                excludedRoles=row.get("excludedRoles", {}),
+                costComparable=team and bool(row.get("costMeasured")) and advisor.get("tokens") is not None
+                and advisor.get("seconds", 0) > 0,
+                outcomeComparable=lead and bool(row.get("reviewMatched"))
+                and official.get("verdict") in ("accepted", "merged", "rejected"))
+
+
 def reports(root, access, *, key=None, target=None):
     check(enabled(access), "Private observation unavailable.")
     with observer_store.database(root) as db:
@@ -276,6 +342,9 @@ def reports(root, access, *, key=None, target=None):
         if row and round_id not in outcomes:
             outcomes[round_id] = current(root, round_id).get("outcomes", {})
         official = outcomes[round_id].get(number, {}) if row else {}
+        plan.pop("owner", None)
+        plan.pop("leadBinding", None)
+        plan.update(comparability(plan, row, official))
         out.append(dict(plan, official={k: v for k, v in official.items() if k != "evidence"}, actual=row.get("skillUses"),
                         result=plan.get("assessment", {}).get("result", row.get("methodResult", "unknown")),
                         reviewed=row.get("lesson") == "reviewed" if row else None,

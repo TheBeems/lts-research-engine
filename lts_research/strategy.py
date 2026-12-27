@@ -74,7 +74,10 @@ def execute(args):
             return log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra,
                              proof_route=payload.get("proofRoute", log.ABSENT),
                              test=args.test, extended=args.extended, trigger=args.trigger, capacity=run["team"]["effectiveLimit"])
-        return log.update(root, access, team, sid, args.action, payload)
+        if args.action == "replay":
+            check("strategist" in roles, "No strategist slot.")
+        return log.update(root, access, team, sid, args.action, payload,
+                          capacity=run["team"]["effectiveLimit"])
     if args.role:
         roles = [args.role] if args.role in roles else []
     evidence = {}

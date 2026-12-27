@@ -99,8 +99,12 @@ class StrategyProject(TestCase):
             call("replay")
         (self.root/"vault/chat").mkdir(exist_ok=True)
         journey.write(self.root, f"vault/chat/{key}.json", dict(items=[TRY], closed=True))
+        from tests.test_agent_models import PARENT
+        self.enterContext(patch.dict("os.environ", CODEX_THREAD_ID=PARENT))
         replay = call("replay")
-        self.assertEqual(set(replay), {"context", "since", "roles"})
+        self.assertEqual(call("replay"), replay)
+        self.assertEqual(set(replay), {"context", "since", "roles", "instance", "spawn", "roleFile", "role"})
+        self.assertEqual(replay["spawn"]["task_name"], replay["instance"])
         self.assertEqual(replay["context"], ctx)
         assessment = dict(relation="alternative", rationale="partial", testOutcome="refuted",
                           evidence="The two-term example has equal adjacent terms.")
@@ -109,7 +113,8 @@ class StrategyProject(TestCase):
         advice = dict(selection=pick, seconds=8, tokens=None, thread=dict(id="synthetic", since=replay["since"]))
         with self.assertRaises(ConfigError):
             call("advise", advice)
-        with patch("lts_research.agent_models.verify", return_value=MATCH):
+        pair = dict(model=replay["spawn"]["model"], reasoningEffort=replay["spawn"]["reasoning_effort"])
+        with patch("lts_research.agent_models.observed", return_value=(pair, "verified")):
             if route:
                 with self.assertRaises(ConfigError):
                     call("advise", dict(advice, proofRoute=dict(route, test=None)))
@@ -141,8 +146,8 @@ class StrategyProject(TestCase):
             call("assess", assessment)
         row, = log.reports(self.root, ACCESS)
         self.assertEqual(row["routeAssessment"], assessment)
-        result = dashboard([row, dict(row, usable=False), dict(row, experiment=True),
-                            dict(row, agreement=None)])
+        result = dashboard([row, dict(row, experiment=True),
+                            dict(row, agreement=None, routeComparable=False)])
         self.assertEqual(result["agreements"], 1)
         self.assertEqual(result["proofRoutes"], dict(eligible=2, withoutAdvice=1, pairs=1,
                          missing=0, assessed=1, pending=0,

@@ -127,7 +127,7 @@ def delta(stream, header, start):
     return last
 
 
-def observed(role, thread, since, *, usage_from=None):
+def observed(role, thread, since, *, usage_from=None, instance=None, stamped=False):
     parent = os.environ.get("CODEX_THREAD_ID", "")
     check(THREAD.fullmatch(parent) and type(since) is int and since >= 0, "Missing host binding.")
     if role == "lead":
@@ -139,13 +139,21 @@ def observed(role, thread, since, *, usage_from=None):
         if role != "lead":
             origin = meta["source"]["subagent"]["thread_spawn"]
             check(thread != parent and origin["parent_thread_id"] == parent
-                  and origin["agent_path"] == "/root/"+role, "Wrong parent or role.")
+                  and origin["agent_path"] == "/root/"+(instance or role), "Wrong parent or role.")
+            if instance:
+                check(role == "strategist" and since <= millis(header) <= time.time()*1000+1000,
+                      "Context predates replay.")
+                isolation = ("verified" if origin.get("fork_turns") == "none"
+                             and not meta.get("forked_from_id") else "unverified")
         if usage_from is not None:
             return delta(stream, header, usage_from)
         event = latest(stream)
     check(since <= millis(event) <= time.time()*1000+1000, "Stale turn.")
     payload = event["payload"]
-    return dict(model=payload["model"], reasoningEffort=payload["effort"])
+    pair = dict(model=payload["model"], reasoningEffort=payload["effort"])
+    if stamped:
+        return pair, millis(event)
+    return (pair, isolation) if instance else pair
 
 
 def measure(item, references, start):
@@ -240,7 +248,7 @@ def report(results):
 
 
 def capture(root, team, roles, references):
-    """Re-read host evidence on record. No caller-supplied verdicts or persistent thread IDs."""
+    """Re-read host evidence on record. Never trust caller-supplied verdicts."""
     try:
         selected = roster(root, team, unavailable=[]) if team else {}
     except UNAVAILABLE:

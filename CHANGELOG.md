@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Issue one-use Shadow workers, retain partial observations, separate route, team, cost and outcome evidence, reuse local worker checks and validate sensitive-looking public IDs against sealed submissions.
+
 - Compare independent [shadow proof routes](docs/strategy-guide.md#blind-proof-routes) separately from skill choices. Keep mathematical reasons, tests and one-time assessments local and report missing coverage.
 
 - Add opt-in [Method Strategist](docs/strategy-guide.md) selection, shadow replay, bounded live advice, private Evolve comparisons and review-only skill gap proposals. Existing projects retain the default lead workflow.

@@ -78,15 +78,18 @@ After closing a shadow round, use `strategy replay ROUND NUMBER` for a fresh
 worker with the frozen context and original public statement at that revision.
 Keep later outcomes, methods, history and the lead's decision out of its input.
 Skip if the original evidence or a separate approved review budget is missing.
-Use a distinct empty context per case, with a unique worker name where
-supported. Never reuse a conversation containing other recommendations.
-If isolation is unavailable, report the missing case. Ask for the same six
+Use the returned roleFile and exact spawn object including its one-use task_name.
+Respect free slots and the lower project or host limit, at most four workers.
+Retry replay only to recover the same pending handoff. Never launch it twice.
+Use the returned since and child UUID locally in advise. This verifies the
+issued instance instead of the ordinary role-name check. Never reuse a
+conversation. Report missing isolation evidence separately. Ask for the same six
 fields independently. Record proofRoute beside selection on advise without
 revised. Preserve costs even if the route is missing. Never charge shadow work
 to the original attempt. Only after freezing advice inspect the two routes
 privately with `strategy compare ROUND`.
 
-For each usable pair compare the initial mechanisms and the lemma each
+For each routeComparable pair compare the initial mechanisms and the lemma each
 would establish. Check the rationale against the original hypotheses.
 Explain how a cheap test discriminates, what it actually showed and what
 remains. Separate later lead pivots and retrospective checks from predictions.
