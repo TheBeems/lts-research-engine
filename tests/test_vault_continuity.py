@@ -57,6 +57,15 @@ class Continuity(TestCase):
         self.assertTrue(run(self.root, self.cfg, True, 1)["changed"])
         self.assertEqual(run(self.root, self.cfg, True)["changed"], 0)
 
+    def test_context(self):
+        from lts_research import context, backfill
+        self.fixture()
+        self.assertEqual(context.brief(self.root, {"storage": "none"}, "x"), {})
+        backfill.run(self.root, self.cfg, True)
+        result = context.brief(self.root, P, "oeis-a123456")
+        self.assertTrue(result["exact"])
+        self.assertFalse(result["verified"])
+
     def test_review(self):
         from types import SimpleNamespace
         from lts_research import reviews, backfill

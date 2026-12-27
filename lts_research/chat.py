@@ -363,7 +363,9 @@ def execute(args):
             result = desk_checks.screen(data, args.route, args.target, args.revision,
                                        b"" if raw and len(raw) > 65536 else raw)
         try:
-            return dict(result, dossier=find(root, access, args.target))
+            from .context import brief
+            return dict(result, dossier=find(root, access, args.target),
+                        context=brief(root, access, args.target))
         except shared.SAFE:
             return dict(result, dossier=None, warning="Private history unavailable. Check official receipts.")
     if args.action == "models":
@@ -403,7 +405,8 @@ def execute(args):
             return dict(warning="Observer unavailable. Keep the original task.")
     if args.action == "recall":
         from .dossier import find
-        return dict(dossier=find(root, access, args.target),
+        from .context import brief
+        return dict(dossier=find(root, access, args.target), context=brief(root, access, args.target),
                     notes=research_notes.recall(root, access, args.target, full=args.full))
     args.native = True
     return update(root, args, access, team)
