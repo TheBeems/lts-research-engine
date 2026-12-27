@@ -19,9 +19,11 @@ def inspect(wheel, tracked):
     with ZipFile(wheel) as z:
         names = z.namelist()
         assert len(names) == len(set(names))
+        license_path, = (n for n in names if n.endswith("/LICENSE"))
+        assert z.read(license_path).decode().splitlines() == (ROOT/"LICENSE").read_text("utf8").splitlines()
         for name in names:
             if ".dist-info/" in name:
-                assert re.fullmatch(r"lts_research_engine-[^/]+\.dist-info/(METADATA|WHEEL|RECORD|entry_points.txt|top_level.txt)", name), name
+                assert re.fullmatch(r"lts_research_engine-[^/]+\.dist-info/(METADATA|WHEEL|RECORD|entry_points.txt|top_level.txt|(?:licenses/)?LICENSE)", name), name
             else:
                 origin = name.replace("lts_research/skills/", ".agents/skills/")
                 assert origin in tracked and name.startswith("lts_research/"), name
@@ -37,7 +39,7 @@ def check(stage, launchers):
     tracked = set(subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0"))
     src = stage/"src"
     for name in tracked:
-        if name.startswith((".agents/skills/", "lts_research/")) or name == "pyproject.toml":
+        if name.startswith((".agents/skills/", "lts_research/")) or name in ("pyproject.toml", "LICENSE"):
             (src/name).parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(ROOT/name, src/name)
     subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "-q",

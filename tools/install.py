@@ -57,6 +57,7 @@ def install(args):
                 for folder in ("lts_research",".agents/skills"):
                     shutil.copytree(ROOT/folder,src/folder,ignore=shutil.ignore_patterns("__pycache__","*.pyc"))
                 shutil.copyfile(ROOT/"pyproject.toml",src/"pyproject.toml")
+                shutil.copyfile(ROOT/"LICENSE",src/"LICENSE")
                 subprocess.run([sys.executable,"-I","-m","pip","wheel","--no-deps","-w",tmp,str(src)],check=True)
                 wheel, = Path(tmp).glob("lts_research_engine-*.whl")
                 verify(wheel)

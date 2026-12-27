@@ -30,6 +30,13 @@ def verify(root, wheel):
     invoke(install)
     assert (project/"reports/custom.md").read_bytes() == b"retain"
     cmd = [str(python),"-I","-B","-m","lts_research"]
+    guide = (project/"AGENTS.md").read_text("utf8")
+    for route in ("lts-install/references/dot.md", "lts-research/SKILL.md"):
+        path = ".agents/skills/" + route
+        assert path in guide and (project/path).is_file()
+    assert json.loads(invoke([*cmd,"--project",".","dot","status"],project))["session"] is None
+    invoke([*cmd,"--project",".","setup","codex","--preview"],project)
+    invoke([*cmd,"--project",".","run","preview","--strategy","quick-wins"],project)
     measurements = {}
     for action in ("doctor","ready"):
         args = [*cmd,"--project",".",action]
