@@ -33,6 +33,8 @@ def commands(groups):
     preview.add_argument("--gap", nargs="+", default=[])
     preview.add_argument("--failed", nargs="*", default=[])
     preview.add_argument("--role", choices=methods.ROLES)
+    preview.add_argument("--source-query", help="optional local OpenAI Math literature query")
+    preview.add_argument("--source-revision", help="use an exact cached public snapshot")
 
 
 def execute(args):
@@ -88,8 +90,15 @@ def execute(args):
                 args.domain = args.domain or previous["domain"]
         if args.gap and access["learning"] == "evolve":
             evidence = strategy_trials.evidence(rows, args.gap[0], args.domain)
+    sources = {}
+    query = getattr(args, "source_query", None)
+    pin = getattr(args, "source_revision", None)
+    check(query is not None or pin is None, "A source revision requires an explicit local source query.")
+    if query is not None:
+        from .math_sources import search
+        sources["sourceDiscovery"] = search(root, query, pin=pin)
     if not args.gap:
-        return dict(target=args.target, advice={}, need="Confirm the current gap with --gap.", applied=False)
+        return dict(target=args.target, advice={}, need="Confirm the current gap with --gap.", applied=False) | sources
     picks = methods.select(args.gap, roles, failed=args.failed, evidence=evidence)
     return dict(target=args.target, advice={r: p[:1+settings["extras"]] for r, p in picks.items()},
-                applied=False, reviewRequired=True)
+                applied=False, reviewRequired=True) | sources

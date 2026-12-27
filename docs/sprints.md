@@ -34,6 +34,7 @@ The [Vault continuity follow-up](vault-continuity.md) joins the private archive,
 | 11Z | [Desk evidence](decisions/0029-desk-evidence.md) | Exact batch paths, missing checks and confirmed counterexamples in private history |
 | 11AA | [Skill selection and evidence](decisions/0030-skill-selection.md) | Multi-method records, descriptive combinations and bounded optional tests |
 | 11AC | [Optional local Lean](../INSTALL.md#optional-local-lean) | Offline policy tests and explicitly authorized isolated host smoke tests |
+| 11AD | [Optional public mathematics literature index](decisions/0033-public-math-literature.md) | Fixed public metadata refresh, offline local search, version and withdrawal tracking; scientific benefit unmeasured |
 | 11AB | [Shared Dot checkpoint history](dot-vault-connector.md#shared-round-history-including-existing-checkpoints) | Offline packet projection, archive sync, recall and cache validation |
 
 The [current entry guide](../README.md) supersedes earlier startup and publication defaults. Stock Codex enforcement, a fresh live onboarding cohort and an authorized live submission remain unverified.
