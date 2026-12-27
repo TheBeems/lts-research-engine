@@ -140,7 +140,11 @@ Supported kinds and their explicit source receipts:
   upgraded based on its title or an unreviewed reasoning trace.
 - `lean-pass` with `local-lean`: select the exact successful native isolated
   CLI receipt (`digest`, `status: completed`, `exitCode: 0`, `passed: true`)
-  or standalone isolated receipt with `sourceSha256` matching the artifact.
+  with `kind: local-lts-check` and an accepted local checker verdict. A
+  `local-diagnostic` compile or a standalone isolated receipt with matching
+  `sourceSha256` additionally needs explicit standard-axiom audit diagnostics,
+  not merely exit code zero. Admitted-declaration warnings, including
+  `declaration uses 'sorry'` and `sorryAx`, are not Lean passes.
   For an actual trusted statement-guard run whose compiled bytes differ from
   the original file, the coordinator must verify that binding and supply the
   compact receipt with `kind: lean-pass`, `artifactSha256`, `checkedSha256`,
@@ -214,7 +218,10 @@ record/report and all matching event supplement files for the selected ID at
 that commit, including pagination/exact tree existence checks. Save a compact
 `experiments/dot-restore.json` with the `vault`, `id` and `files` map (each file
 contains its exact UTF-8 `text` and SHA-256, as in export), plus `head` equal to
-the verified commit. Do not trust arbitrary incoming records or claim readback
+the verified commit. The whole packet allows up to 512 files and 8 MiB of
+encoded JSON; each decoded file is still capped at 128 KiB. Export validates
+the same inventory and canonical packet limits. Do not trust arbitrary incoming
+records or claim readback
 from a mutable branch name alone. Run:
 
     lts-research --project PROJECT dot-observer restore experiments/dot-restore.json --confirmed

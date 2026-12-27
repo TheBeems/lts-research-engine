@@ -75,7 +75,8 @@ class DotObserver(unittest.TestCase):
         row = dict(kind=kind, artifactSha256=sha, source=obs.SOURCE[kind], review=review, pr=pr,
                    sourceReceiptSha256='c'*64)
         if kind == 'lean-pass':
-            row = dict(digest=sha, status='completed', exitCode=0, passed=True, messages='standard axioms only')
+            row = dict(kind='local-lts-check', digest=sha, status='completed', exitCode=0, passed=True,
+                       localVerdict={'verdict': 'accepted'}, messages='')
         elif kind in ('submitted', 'merged'):
             row['github'] = 'open' if kind == 'submitted' else 'merged'
         elif kind in ('accepted', 'rejected'):
@@ -168,6 +169,70 @@ class DotObserver(unittest.TestCase):
         changed = dict(closed, ended=201)
         self.write('experiments/close.json', changed)
         self.cli('close', 'experiments/close.json', expected=1)
+
+    def test_lean_requires_explicit_check_and_rejects_admitted_declarations(self):
+        self.enable()
+        opening, closed = self.records()
+        self.begin_close(opening, closed)
+        row = self.receipt(opening, closed, 'lean-pass')
+        sha = row['artifactSha256']
+        native = dict(kind='local-diagnostic', digest=sha, status='completed', exitCode=0, passed=True)
+        audit = canonical(dict(severity='information', data="'Candidate.main' depends on axioms: [propext, Quot.sound]")).decode()
+        warning = canonical(dict(severity='warning', data="declaration uses 'sorry'")).decode()
+
+        def observe(evidence, expected=0):
+            row['evidenceSha256'] = self.write('reports/evidence.json', evidence)
+            self.write('reports/event.json', row)
+            return self.event(expected=expected)
+
+        observe(dict(native, messages=audit+'\n'+warning), expected=1)
+        observe(dict(native, messages=''), expected=1)
+        observe(dict(native, kind='local-lts-check', localVerdict={'verdict': 'rejected'}, messages=audit), expected=1)
+        observe(dict(sourceSha256=sha, status='completed', exitCode=0, messages=''), expected=1)
+        observe(dict(native, messages=audit.replace('Quot.sound', 'sorryAx')), expected=1)
+        observe(dict(native, messages=audit.replace('Quot.sound', 'untrustedAxiom')), expected=1)
+        self.assertEqual(self.cli('status')['metrics']['outcomes']['lean-pass'], 0)
+        self.assertTrue(observe(dict(sourceSha256=sha, status='completed', exitCode=0, messages=audit))['recorded'])
+        self.assertFalse(observe(dict(native, messages=audit))['recorded'])
+        # Guarded exact candidate receipts remain accepted without raw logs;
+        # their distinct checked digest and real checker receipt are mandatory.
+        guard = dict(kind='lean-pass', artifactSha256=sha, checkedSha256='d'*64,
+                     checkerReceiptSha256='e'*64, guard='ok', status='completed', exitCode=0,
+                     axioms=['propext', 'Classical.choice', 'Quot.sound'])
+        self.assertFalse(observe(guard)['recorded'])
+        observe(dict(guard, messages=warning), expected=1)
+
+    def test_full_vault_inventory_can_be_restored_with_per_file_bounds(self):
+        self.enable()
+        opening, closed = self.records()
+        self.begin_close(opening, closed)
+        sha = closed['artifacts'][0]['sha256']
+        # Populate a realistic, valid full inventory without making 510 separate
+        # CLI invocations. Export and restoration use the real CLI entry point.
+        with observer_store.database(self.root, write=True) as db:
+            for i in range(1, obs.INVENTORY_LIMIT - 1):
+                pr = dict(number=i, url=f'https://github.com/lefttosolve2/open-math-agents/pull/{i}',
+                          path=closed['artifacts'][0]['file'], head=REV, merge=None)
+                row = dict(version=1, round=opening['id'], artifactSha256=sha, kind='submitted', observedAt=201,
+                           source='github', evidenceSha256='c'*64, receiptSha256='d'*64, review=None, pr=pr)
+                obs.append_event(db, row, opening, closed)
+        packet = self.cli('export', opening['id'])
+        packet = {k: packet[k] for k in ('vault', 'id', 'files')} | dict(head=REV)
+        self.assertEqual(len(packet['files']), obs.INVENTORY_LIMIT)
+        self.assertGreater(len(canonical(packet)), obs.LIMIT)
+        other = self.install('restore-large')
+        self.enable(other)
+        path = 'experiments/restore.json'
+        self.write(path, packet, other)
+        self.assertEqual(self.cli('restore', path, '--confirmed', root=other)['events'], 510)
+        self.assertEqual(self.cli('status', root=other)['metrics'], self.cli('status')['metrics'])
+        self.cli('restore', path, '--confirmed', root=other)
+        # An aggregate packet is not permission to enlarge an individual file.
+        key = f'rounds/{opening["id"]}/report.md'
+        raw = b' ' * (obs.LIMIT + 1)
+        packet['files'][key] = dict(sha256=digest(raw), text=raw.decode())
+        self.write(path, packet, other)
+        self.assertIn('Changed private observation file', self.cli('restore', path, '--confirmed', root=other, expected=1))
 
     def test_cohorts_never_mix_repeated_roots_or_unknown_actuals(self):
         opening, closed = self.records()

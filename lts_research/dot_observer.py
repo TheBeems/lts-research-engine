@@ -18,6 +18,10 @@ from .store import Store
 
 ORIGIN = "dot-observer-v1"
 LIMIT = 128 * 1024
+RESTORE_LIMIT = 8 * 1024 * 1024
+INVENTORY_LIMIT = 512
+STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+SORRY_DIAGNOSTIC = re.compile(r"\b(?:sorryAx|declaration\s+uses\s+['\"`‘’]?sorry)\b", re.IGNORECASE)
 ROUND = re.compile(r"[0-9a-f]{24}")
 SHA = re.compile(r"[0-9a-f]{64}")
 OID = re.compile(r"[0-9a-f]{40}")
@@ -72,9 +76,9 @@ def permissions(root):
         return db.bind({})["permissions"]
 
 
-def load_input(root, name):
+def load_input(root, name, limit=LIMIT):
     match(name, INPUT, "Use a bounded project-relative JSON input in experiments/ or reports/.")
-    raw = dot_vault.bounded(project.local(root, name), LIMIT)
+    raw = dot_vault.bounded(project.local(root, name), limit)
     return parse(raw), digest(raw)
 
 
@@ -270,6 +274,33 @@ def event(row, opening, closed):
     return row
 
 
+def audited_diagnostics(messages):
+    """An isolated compile alone is not proof acceptance: require an axiom audit."""
+    from .local_lean import MAX_LOG
+    # The runner retains only the last MAX_LOG bytes. A truncated diagnostic
+    # cannot establish absence of an earlier sorry warning.
+    check(isinstance(messages, str) and len(messages.encode("utf-8")) < MAX_LOG,
+          "Missing or potentially truncated Lean diagnostics.")
+    audits = 0
+    for line in messages.splitlines():
+        if not line.startswith("{"):
+            continue
+        diagnostic = parse(line)
+        if not isinstance(diagnostic, dict) or diagnostic.get("severity") != "information":
+            continue
+        data = diagnostic.get("data")
+        if not isinstance(data, str):
+            continue
+        hit = re.fullmatch(r"'.+' depends on axioms:\s*\[([^]]*)\]\s*", data, re.DOTALL)
+        if hit:
+            axioms = {x.strip() for x in hit[1].split(",") if x.strip()}
+            check(axioms <= STANDARD_AXIOMS, "Unsupported Lean axiom evidence.")
+            audits += 1
+        elif re.fullmatch(r"'.+' does not depend on any axioms\s*", data, re.DOTALL):
+            audits += 1
+    check(audits > 0, "No explicit Lean axiom audit.")
+
+
 def validate_evidence(row, observation, sha):
     """Check the selected receipt's bytes and explicit content binding.
 
@@ -279,24 +310,38 @@ def validate_evidence(row, observation, sha):
     check(sha == row["evidenceSha256"] and isinstance(observation, dict), "Exact evidence receipt digest differs.")
     kind = row["kind"]
     if kind == "lean-pass":
-        # Native isolated local Lean receipts and standalone sandbox receipts.
-        candidate = observation.get("digest", observation.get("sourceSha256"))
-        if candidate == row["artifactSha256"]:
-            check(observation.get("status") == "completed" and observation.get("exitCode") == 0
-                  and observation.get("passed", True) is True
-                  and "sorryAx" not in str(observation.get("messages", "")), "No exact local Lean pass.")
+        # Do not treat Lean's successful diagnostic exit as a completed proof.
+        # A sorry warning can coexist with exit 0 and passed=True.
+        messages = observation.get("messages", "")
+        check(isinstance(messages, str) and not SORRY_DIAGNOSTIC.search(messages),
+              "Lean reports an admitted declaration.")
+        check(observation.get("status") == "completed" and type(observation.get("exitCode")) is int
+              and observation["exitCode"] == 0 and observation.get("passed", True) is True,
+              "No exact local Lean pass.")
+        if observation.get("digest") == row["artifactSha256"]:
+            check(observation.get("passed") is True, "Missing native Lean pass receipt.")
+            if observation.get("kind") == "local-lts-check":
+                verdict = observation.get("localVerdict")
+                check(isinstance(verdict, dict) and verdict.get("verdict") == "accepted",
+                      "Missing accepted local LTS checker verdict.")
+            else:
+                check(observation.get("kind") == "local-diagnostic", "Unknown native Lean receipt.")
+                audited_diagnostics(messages)
+            return
+        if observation.get("sourceSha256") == row["artifactSha256"]:
+            audited_diagnostics(messages)
             return
         # When an external coordinator inserts a trusted statement guard, the
         # checked source is not byte-identical to the original proof. Record
         # the explicitly reviewed binding and original checker receipt digest.
         check(observation.get("artifactSha256") == row["artifactSha256"]
-              and observation.get("kind") == "lean-pass" and observation.get("guard") == "ok"
-              and observation.get("status") == "completed" and observation.get("exitCode") == 0,
+              and observation.get("kind") == "lean-pass" and observation.get("guard") == "ok",
               "Guarded Lean evidence must bind the exact submitted proof and check.")
         match(observation.get("checkedSha256"), SHA)
         match(observation.get("checkerReceiptSha256"), SHA)
         check(isinstance(observation.get("axioms"), list) and
-              set(observation["axioms"]) <= {"propext", "Classical.choice", "Quot.sound"}, "Unsupported Lean axiom evidence.")
+              all(isinstance(a, str) and a in STANDARD_AXIOMS for a in observation["axioms"]),
+              "Unsupported Lean axiom evidence.")
     else:
         # These compact receipts are supplied by the trusted coordinator after
         # inspecting the original independent review or live public records.
@@ -495,8 +540,15 @@ def export(root, db, key):
     for e in round_events(db, key):
         raw = canonical(e) + b"\n"
         files[f"supplements/{key}/dot-observer-{digest(raw)}.json"] = raw
-    return dict(vault=row["observation"]["vault"], id=key, indexLine=shared.index_line(row),
-                files={path: dict(sha256=digest(raw), text=raw.decode()) for path, raw in files.items()}, applied=False)
+    # Bound the full restorable inventory, including JSON encoding overhead.
+    # Match restore's packet shape, reserving a 40-character pinned head.
+    check(len(files) <= INVENTORY_LIMIT and all(len(raw) <= LIMIT for raw in files.values()),
+          "Dot round exceeds the private restoration inventory.")
+    packet = dict(vault=row["observation"]["vault"], id=key,
+                  files={path: dict(sha256=digest(raw), text=raw.decode()) for path, raw in files.items()})
+    check(len(canonical(dict(packet, head="0"*40))) + 1 <= RESTORE_LIMIT,
+          "Dot round exceeds the aggregate restoration limit.")
+    return dict(**packet, indexLine=shared.index_line(row), applied=False)
 
 
 def restore(root, db, packet):
@@ -505,7 +557,7 @@ def restore(root, db, packet):
     match(packet["head"], OID, "Pin the verified private branch commit.")
     key = match(packet["id"], ROUND)
     files = packet["files"]
-    check(isinstance(files, dict) and 2 <= len(files) <= 512, "Invalid round restoration inventory.")
+    check(isinstance(files, dict) and 2 <= len(files) <= INVENTORY_LIMIT, "Invalid round restoration inventory.")
     decoded = {}
     for path, value in files.items():
         fields(value, ("sha256", "text"))
@@ -567,7 +619,7 @@ def execute(args):
     if args.action == "export":
         with observer_store.database(root) as db:
             return export(root, db, match(args.id, ROUND))
-    row, sha = load_input(root, args.file)
+    row, sha = load_input(root, args.file, RESTORE_LIMIT if args.action == "restore" else LIMIT)
     check(isinstance(row, dict), "Expected a compact Dot observation JSON object.")
     if args.action == "plan-index":
         fields(row, ("id", "index", "pages"))
