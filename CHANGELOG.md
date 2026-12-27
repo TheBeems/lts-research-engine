@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Strengthen witness preservation for guarded transitions, lossy projections and exact evidence; support optional private witness contracts in native and Dot rounds and advisory method selection.
+
 - Recover unindexed rounds, plan Dot shard writes, synchronize private review decisions and publish changed navigation pages.
 
 - qualify knowledge preview and symbolic queries.

@@ -74,6 +74,19 @@ Do not use project-local axioms, `sorry`, `admit`, `native_decide`, bodyless
 constants, opaque proof shortcuts, or unchecked external residue claims. Use
 kernel-replayable arithmetic and inspect the final theorem's axiom surface.
 
+## Certified analytic observations
+
+For a numerical estimate, distinguish an approximate value from an exact
+rational interval with a proved error bound. State the terminal predicate
+with endpoint conventions. For a dyadic cell at precision k, for example,
+check the rational endpoints lo ≤ hi and require
+floor(2^k lo) = floor(2^k hi) = the specified cell. A tolerance between
+two floating-point outputs is not this check. If an endpoint can cross a
+boundary, refine or keep the result unresolved. Preserve the derivation,
+source and result digests when available, independent replay and scope.
+An exact interval or analytic identity is not a geometric comparison theorem
+or proof of the original assertion.
+
 ## Work and migration order
 
 Finish reusable assemblers and all other non-certificate Lean obligations

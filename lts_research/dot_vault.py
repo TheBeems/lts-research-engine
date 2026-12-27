@@ -11,6 +11,7 @@ import stat
 import sys
 from tempfile import TemporaryDirectory
 
+from . import witness_contract
 from .archive_remote import blob_id, name, oid
 from .config import check, fields, parse
 from .ledger import canonical, digest
@@ -85,13 +86,18 @@ def checked_packet(raw, cfg, expected=None):
     check(len(raw) <= PACKET_LIMIT and (expected is None or digest(raw) == expected),
           "Checkpoint digest or size mismatch.")
     row = parse(raw)
-    fields(row, ("version", "vault", "target", "upstream", "engine", "notes", "file", "bytes", "sha256"))
+    fields(row, ("version", "vault", "target", "upstream", "engine", "notes", "file", "bytes", "sha256"),
+           ("witnessContract",))
     check(row["version"] == 1 and row["vault"] == cfg and canonical(row) + b"\n" == raw,
           "Unrecognized checkpoint encoding or Vault.")
     check(isinstance(row["target"], str) and TARGET.fullmatch(row["target"]), "Use an exact target path.")
     oid(row["upstream"])
     oid(row["engine"])
     summary(row["notes"])
+    if "witnessContract" in row:
+        witness_contract.validate(row["witnessContract"])
+        check(not SENSITIVE.search(canonical(row["witnessContract"]).decode("utf-8")),
+              "Remove confidential witness metadata.")
     filename = row["file"]
     check(isinstance(filename, str) and ARTIFACT.fullmatch("proofs/" + filename)
           or isinstance(filename, str) and ARTIFACT.fullmatch("experiments/" + filename),
@@ -107,14 +113,17 @@ def spool(root, subfolder, filename):
     return local(directory, filename)
 
 
-def prepare(root, target, upstream, engine, selected, notes):
+def prepare(root, target, upstream, engine, selected, notes, *, witness=None):
     cfg = binding(root)
     check(ARTIFACT.fullmatch(selected), "Select one proof or JSON calculation from the project.")
     filename = Path(selected).name
     content = artifact_data(bounded(local(root, selected), LIMIT), filename)
-    raw = canonical(dict(version=1, vault=cfg, target=target, upstream=upstream, engine=engine,
-                         notes=summary(notes), file=filename, sha256=digest(content),
-                         bytes=base64.b64encode(content).decode("ascii"))) + b"\n"
+    row = dict(version=1, vault=cfg, target=target, upstream=upstream, engine=engine,
+               notes=summary(notes), file=filename, sha256=digest(content),
+               bytes=base64.b64encode(content).decode("ascii"))
+    if witness is not None:
+        row["witnessContract"] = witness_contract.validate(witness)
+    raw = canonical(row) + b"\n"
     checked_packet(raw, cfg)
     key = digest(raw)
     packet = spool(root, "outbox", key + ".json")
@@ -159,13 +168,14 @@ def round_record(raw, cfg, key, commit=None, at=None):
 def round_projection(raw, cfg, key, commit=None, at=None):
     from . import shared, research_notes
     row = round_record(raw, cfg, key, commit, at)
+    witness = parse(raw).get("witnessContract")
     # The summary is searchable in existing native recall; the exact proof bytes
     # remain exclusively in the immutable packet. This note is not verification.
     summary = dict(approach="Dot checkpoint", finding=row["outcome"][:300],
                    gap=row["failure"][:300], next=row["next"][:300], lemmas="unknown")
     note = research_notes.build(row, {"lead": ("Claim: "+row["outcome"]+"\nGap: "+row["failure"]+
                                 "\nNext test: "+row["next"]+"\nImmutable checkpoint: "+row["checkpoint"]["path"]+
-                                "\nArtifact SHA256: "+row["checkpoint"]["artifactSha256"])}, summary, "unverified", row["target"])
+                                "\nArtifact SHA256: "+row["checkpoint"]["artifactSha256"])}, summary, "unverified", row["target"], witness=witness)
     files = shared.round_files(dict(row, research=note))
     return dict(id=row["id"], sha256=key, origin=ORIGIN, verifiedProof=False,
                 indexLine=shared.index_line(row), files={p: b.decode("utf-8") for p, b in files.items()})
@@ -254,6 +264,8 @@ def restore(root, key, target, upstream, file):
         artifact.mkdir(mode=0o700, parents=True)
         new_file(local(artifact, row["file"]), body)
         new_file(local(staged, "resume.json"), canonical(row["notes"]) + b"\n")
+        if "witnessContract" in row:
+            new_file(local(staged, "witness-contract.json"), canonical(row["witnessContract"]) + b"\n")
         if directory.exists():
             raise FileExistsError(directory.name)
         staged.rename(directory)
@@ -273,6 +285,7 @@ def main(argv=None):
     stage = cmds.add_parser("prepare")
     for key in ("target", "upstream", "engine", "file", *NOTES):
         stage.add_argument("--" + key, required=True)
+    stage.add_argument("--witness-contract", help="optional project-relative experiments JSON record")
     projection = cmds.add_parser("project-round")
     for key in ("key", "file"):
         projection.add_argument("--"+key, required=True)
@@ -296,8 +309,14 @@ def main(argv=None):
             projections = [project_round(root, **item) for item in request["packets"]]
             value = merge_pages(request["index"], projections, request["pages"].get)
         elif args.action == "prepare":
+            witness = None
+            if args.witness_contract is not None:
+                check(re.fullmatch(r"experiments/[A-Za-z0-9_.-]+\.json", args.witness_contract),
+                      "Select one project experiment JSON contract.")
+                witness = witness_contract.validate(parse(bounded(local(root, args.witness_contract),
+                                                                    witness_contract.LIMIT)))
             value = prepare(root, args.target, args.upstream, args.engine, args.file,
-                            {key: getattr(args, key) for key in NOTES})
+                            {key: getattr(args, key) for key in NOTES}, witness=witness)
         elif args.action == "project-round":
             value = project_round(root, args.key, args.file, args.commit, args.at)
         else:

@@ -205,7 +205,7 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
                                   row.get("title", "")+" "+row.get("statement", ""), full=True)
     if notes:
         previous = notes[0]["work"]
-        context["privateResearch"] = [{k: v for k, v in hit.items() if k != "work"} for hit in notes]
+        context["privateResearch"] = [{k: v for k, v in hit.items() if k not in ("work", "witnessContract")} for hit in notes]
     prior = shared.brief(root, run["permissions"], key, refresh=False)
     if prior:
         context["privateHints"] = compact(prior, 1600)

@@ -10,7 +10,13 @@ description: Choose research methods by the first missing implication, relevant 
    available evidence and what would falsify the proposed step.
 3. Identify structure and feasible operations. Check the field, resources,
    permissions, time and actual observations. A subject label alone cannot
-   establish suitability.
+   establish suitability. If the gap is equal observations with different
+   enabled transitions or futures, nominate witness preservation with
+   `transition-stability`. For information lost in a projection use
+   `projection-loss`; for exact rational enclosure use `interval-certificate`;
+   when repeated configurations admit multiplicity/orbit decomposition use
+   `symbolic-decomposition`. Treat these as optional advice, not automatic
+   dispatch or a claim that a quotient exists.
 4. Inspect the compact catalogue. Use `chat skills --details --role reducer`
    or the relevant role on demand. Include conflicting evidence. Reject any
    candidate whose required inputs are unavailable, however popular.

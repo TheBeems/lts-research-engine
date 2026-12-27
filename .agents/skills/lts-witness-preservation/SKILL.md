@@ -11,6 +11,36 @@ at that step. Name the exact obligation and what the map discards.
 
 Choose the cheapest decisive test for that obligation.
 
+## Check behavior, not just the current observation
+
+For a traversal, record a typed witness space, the observation vector,
+allowed transformations and their guards. Distinguish exact object identity
+(including derivation, type and scope) from equivalence for a named consumer.
+Equal values, equal hashes for a serialized representation, and equal
+current observations are different notions. Distinguish empty, undefined,
+cancellation and kernel membership when their difference affects the proof.
+
+For deterministic steps, equal summaries must agree on enabled labels and
+relevant outputs, and their successors must again have equal summaries
+whenever the label is allowed. For nondeterministic steps check the
+direction(s) of simulation actually needed, including witness transport.
+Find two admissible equal-summary states, replay the same next label
+and check the first mismatch in guards, outputs or successor classes.
+If only existence of a descent/witness matters, prove the weaker one-way
+condition rather than demanding equality of every trace.
+
+An observation vector with finitely many Boolean checks has at most 2^m
+outcomes. A finite list of unbounded integer/rational observations need
+not have finite range; finite support alone is not a bound. Prove the range
+or the realized partition and the transition law separately. Never infer
+finiteness, termination, or global stabilization from a finite replay.
+
+A lossy map is a reduction, not an identification. Specify the discarded
+information and prove the return implication or record the missing bridge.
+An undefined action, guard, or output is a missing specification, not a
+passed check. A terminal certificate may be reused only under the
+proved equivalence/simulation for the relevant terminal condition.
+
 - **Decide a property P from f alone.** Seek admissible x and y with
   `f(x) = f(y)` and different truth values of P. To justify the reduction,
   prove P is constant on every such class. Check a proposed decision rule
@@ -39,6 +69,11 @@ An explicit failure takes precedence over a possible repair. Try one
 small extra field, case split or lemma, replay the failure and state what
 still needs proof. Assess a revised step separately. Never silently narrow
 the target or infer official verification from this audit.
+
+For complex reductions preserve an optional [witness contract](references/contract.md)
+in the existing private round record. Keep it small; ordinary proofs do not
+need one. Use the pinned verification receipts and exact scopes, never the
+contract itself as a verdict or a new submission requirement.
 
 Return a short handoff with target, map, obligation, lost distinction,
 evidence and scope, verdict and next action. See [worked examples](references/examples.md)

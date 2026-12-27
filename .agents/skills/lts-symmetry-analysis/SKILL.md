@@ -12,7 +12,12 @@ transformation or evolution rule. Choose one cheap test that could fail.
 1. **Detect.** Write the proposed action on inputs, parameters, constraints,
    outputs and witnesses. Test a boundary, a fixed point and a generic input.
    Prove closure and the transformation law before identifying cases.
-   A forward transition alone need not define a group action.
+   A forward transition alone need not define a group action. Prove that
+   invariance applies to every relevant observation, including guards and
+   successor classes; a lossy projection instead needs a return implication.
+   Before enumerating ordered tuples, try orbit or multiplicity classes
+   symbolically, prove class coverage and count weights (including fixed
+   points). A smaller census is not a proof of closure under later moves.
 2. **Select one operation.** Reduce to representatives if the claim descends.
    Decompose if projections isolate simpler obligations. Break symmetry with
    a permitted observation if different answers look identical. For iterates

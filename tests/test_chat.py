@@ -60,6 +60,20 @@ class Chat(TestCase):
         self.assertEqual(stats["skipReasons"], {"missing source": 1})
         self.assertEqual(len(list((self.root/"vault/chat").glob("*.md"))), 1)
 
+    def test_private_witness_contract_survives_native_round_and_recall(self):
+        from tests.test_witness_contract import EXAMPLE
+        source = Vault()
+        report = dict(TRY["report"], witnessContract=EXAMPLE)
+        with patch.object(shared, "remote", return_value=source):
+            self.call("record", 1, dict(TRY, report=report))
+            self.assertTrue(self.call("close", archive=True)["archive"]["verified"])
+        hit = research_notes.recall(self.root, ACCESS, "b", full=True)[0]
+        self.assertEqual(hit["witnessContract"], EXAMPLE)
+        self.assertEqual(hit["stage"], "pending")
+        compact = research_notes.recall(self.root, ACCESS, "b")[0]
+        self.assertTrue(compact["witnessContractAvailable"])
+        self.assertNotIn("witnessContract", compact)
+
     def test_batch_paths_and_observed_skips(self):
         from lts_research.screen import overlap
         from lts_research.verification import UPSTREAM

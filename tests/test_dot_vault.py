@@ -43,6 +43,35 @@ class DotVaultTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             dot_vault.restore(self.root, key, "catalogue/example", REV, inbox)
 
+    def test_witness_contract_cli_roundtrip_and_projection(self):
+        from tests.test_witness_contract import EXAMPLE
+        (self.root / ".lts/project.json").write_bytes(b"{}")
+        (self.root / "proofs/x.lean").write_text("example : True := trivial\n")
+        (self.root / "experiments/contract.json").write_bytes(canonical(EXAMPLE))
+        args = [sys.executable, "-B", "-m", "lts_research.dot_vault", "--project", str(self.root),
+                "prepare", "--target", "catalogue/example", "--upstream", REV, "--engine", REV,
+                "--file", "proofs/x.lean", "--claim", NOTES["claim"], "--blocker", NOTES["blocker"],
+                "--next", NOTES["next"]]
+        old = parse(subprocess.check_output(args))
+        packet = parse(subprocess.check_output(args + ["--witness-contract", "experiments/contract.json"]))
+        self.assertNotEqual(packet["sha256"], old["sha256"])
+        self.assertNotIn("witnessContract", parse(Path(old["packet"]).read_bytes()))
+        key = packet["sha256"]
+        inbox = f"vault/dot-connector/inbox/{key}.json"
+        f = self.root / inbox
+        f.parent.mkdir()
+        f.write_bytes(Path(packet["packet"]).read_bytes())
+        projection = dot_vault.project_round(self.root, key, inbox)
+        row = parse(projection["files"][f"rounds/{projection['id']}/research.json"])
+        self.assertEqual(row["witnessContract"], EXAMPLE)
+        self.assertEqual(row["stage"], "unverified")
+        self.assertFalse(projection["verifiedProof"])
+        restored = dot_vault.restore(self.root, key, "catalogue/example", REV, inbox)
+        self.assertEqual(parse((Path(restored["path"]).parent.parent / "witness-contract.json").read_bytes()), EXAMPLE)
+        with self.assertRaises(ConfigError):
+            dot_vault.prepare(self.root, "catalogue/example", REV, REV, "proofs/x.lean", NOTES,
+                              witness=dict(EXAMPLE, scope="Bearer private"))
+
     def test_resume_json_artifact_does_not_collide_with_notes(self):
         filename = self.root / "experiments/resume.json"
         filename.write_bytes(b'{"data":1}\n')

@@ -25,6 +25,13 @@ not change public delivery or start background jobs.
    `python -I -B -m lts_research.dot_vault --project PROJECT prepare --target TARGET --upstream SHA --engine SHA --file FILE --claim TEXT --blocker TEXT --next TEXT`.
    The prepared packet is local, content-addressed, and contains exact bytes and
    its evidence scope. Preparation is not a publication or verification receipt.
+   For a complex witness abstraction, optionally add
+   `--witness-contract experiments/witness-contract.json` using the
+   [existing witness contract guidance](../.agents/skills/lts-witness-preservation/references/contract.md).
+   The bounded, sanitized object is content-bound in the same checkpoint,
+   projected in existing research notes, and restored next to resume.json.
+   Its presence never authorizes a proof or delivery. Existing packets and
+   their projections retain the same bytes.
 3. Use the authenticated coordinator operations in
    [the broker](../tools/dot-vault-broker.mjs). Supply the verified owner, ID
    and repo from trusted coordinator state, not from a packet or external
