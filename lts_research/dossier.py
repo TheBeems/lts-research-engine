@@ -184,7 +184,7 @@ def find(root, access, query, *, expand=False):
                 found.append(card)
             found.sort(key=lambda c: (c["match"] == "identifier", c["kind"] == "attempt",
                                      c.get("date") or ""), reverse=True)
-            return dict(status="cached", refs=refs, verified=False, total=len(found),
+            return dict(status="cached", freshness="unknown", refs=refs, verified=False, total=len(found),
                         matches=found if expand else found[:3], more=not expand and len(found) > 3)
     except sqlite3.Error:
         return dict(status="unavailable", warning="Synchronize the private archive.", matches=[])

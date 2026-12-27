@@ -24,6 +24,7 @@ def commands(groups):
         "policy", choices=("on", "off"))
     for action in ("disconnect", "sync", "observe", "pending"):
         actions.add_parser(action)
+    actions.add_parser("status").add_argument("--online", action="store_true")
     lookup = actions.add_parser("lookup")
     lookup.add_argument("target")
     lookup.add_argument("--scope", choices=("exact", "branch", "family"), default="exact")
@@ -210,6 +211,9 @@ def execute(args):
         return dict(result, **cfg)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
+    if action == "status":
+        from .coverage import status
+        return status(root, cfg, shared.remote(cfg, p) if args.online else None)
     if action == "research-notes":
         from . import journey, onboarding
         onboarding.require_closed(root)

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- compare local source coverage with pinned remote trees.
+
 - support versioned round index shards.
 
 - bound generated catalog pages.

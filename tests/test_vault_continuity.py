@@ -50,6 +50,12 @@ class Continuity(TestCase):
         self.src.add(HISTORY, "supplements/"+item["record"]+"/work.md", b"quaternion example")
         shared.sync(self.root, self.cfg, self.src)
 
+    def test_offline_status(self):
+        from lts_research.coverage import status
+        self.fixture()
+        self.assertEqual(status(self.root, self.cfg)["freshness"], "unknown")
+        self.assertEqual(status(self.root, self.cfg, self.src)["freshness"], "current")
+
     def test_aliases_full_text_and_versions(self):
         self.fixture()
         for term in ("A123456", "#321", "PR 321", "A78", "harmonic analysis",
