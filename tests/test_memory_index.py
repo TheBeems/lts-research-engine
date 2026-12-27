@@ -3,6 +3,12 @@ from lts_research import shared
 
 
 class Memory(TestCase):
+    def test_pages(self):
+        from lts_research.vault_catalog import paginate, LIMIT
+        pages = paginate("INDEX.md", ["# Test"]+["- [ä](a)"*50]*2000)
+        self.assertTrue(all(len(v) <= LIMIT for v in pages.values()))
+        self.assertEqual(sum(v.count(b"](a)") for v in pages.values()), 100000)
+
     def test_scope(self):
         path = "extra/alpha/R1/H2"
         self.assertFalse(shared.within("extra/beta/R1/H2", path))

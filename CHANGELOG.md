@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- bound generated catalog pages.
+
 - restrict lookups to qualified targets.
 
 - Treat a verified GPT-6.3 Astra lead at medium as matched for the standard high setting. Accept verified lead overrides in Shadow when the frozen scope still matches. Keep specialist checks exact.
