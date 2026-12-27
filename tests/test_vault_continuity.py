@@ -66,6 +66,16 @@ class Continuity(TestCase):
         self.assertTrue(result["exact"])
         self.assertFalse(result["verified"])
 
+    def test_change_after_import(self):
+        from lts_research import backfill
+        self.fixture()
+        backfill.run(self.root, self.cfg, True)
+        with closing(shared.cache(self.root, self.cfg, True)) as db, db:
+            before = list(db.execute("SELECT rowid,card FROM dossiers ORDER BY rowid"))
+            dossier.build(db)
+            self.assertEqual(before, list(db.execute("SELECT rowid,card FROM dossiers ORDER BY rowid")))
+        self.assertEqual(backfill.run(self.root, self.cfg, True)["changed"], 0)
+
     def test_review(self):
         from types import SimpleNamespace
         from lts_research import reviews, backfill

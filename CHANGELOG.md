@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- retain unchanged search rows and update dependent facts.
+
 - expose scoped research context and traceable hints.
 
 - index recall candidates and diversify phrase results.
