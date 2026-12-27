@@ -18,6 +18,7 @@ from .verification import UPSTREAM
 API = "https://api.github.com/repos/"
 JSON = "application/vnd.github+json"
 DIFF = "application/vnd.github.diff"
+DIFF_V3 = "application/vnd.github.v3.diff"
 MAX_PACKET = 64 * 1024 * 1024
 MAX_RESPONSE = 2 * 1024 * 1024
 MAX_BLOB = 512 * 1024
@@ -68,7 +69,7 @@ class Observations:
               and row["link"] is None, "Wrong, incomplete, redirected or non-success official GET response.")
         check(isinstance(row["contentType"],str), "Missing response media type.")
         content_type=row["contentType"].split(";",1)[0].strip().lower()
-        check(content_type in (("application/json",JSON) if accept==JSON else (DIFF,"text/plain")),
+        check(content_type in (("application/json",JSON) if accept==JSON else (DIFF,DIFF_V3,"text/plain")),
               "Unexpected response media type.")
         observed=row["observedAt"]
         check(type(observed) is int and 0<=self.now-observed<=MAX_AGE

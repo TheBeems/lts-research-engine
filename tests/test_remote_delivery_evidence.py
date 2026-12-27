@@ -108,6 +108,14 @@ class Advisory(TestCase):
                     self.assertIs(result[k],False)
                 self.assertNotIn("ready",result)
                 self.assertNotIn("prepushClear",result)
+                # GitHub can return a versioned response type for an
+                # unversioned diff Accept header. Preserve the exact media
+                # metadata and verify that the replay is still identical.
+                versioned=deepcopy(observations)
+                for row in versioned:
+                    if row["accept"]==remote.DIFF:
+                        row["contentType"]="application/vnd.github.v3.diff; charset=utf-8"
+                self.assertEqual(remote.verify(spec,versioned,NEW,now=100),result)
 
     def test_incomplete_or_ambiguous_official_data_fails_closed(self):
         spec,observations=fixture(100)
@@ -131,6 +139,7 @@ class Advisory(TestCase):
             lambda r:commit(r,lambda v:v["files"].append(file(NEW,"added",2,0))),
             lambda r:commit(r,lambda v:v["files"][0].update(previous_filename=PATH)),
             lambda r:r[5].update(link="<next-page>"),
+            lambda r:r[6].update(contentType="application/vnd.github.v3.patch"),
             lambda r:r[-1].update(observedAt=99),
             lambda r:replace_json(r,-2,lambda v:v["object"].update(sha="d"*40)),
             lambda r:r.pop(6),

@@ -80,8 +80,8 @@ actual observation timestamps in epoch seconds. `link: null` means the
 coordinator saw no pagination Link header; never strip a present Link to
 make a response look complete. For raw diff responses the Accept value is
 `application/vnd.github.diff`, and the body is the exact textual diff
-rather than a JSON object; the content type is the diff media type or
-text/plain. Do not normalize line endings or alter bytes, including a
+rather than a JSON object; the content type is the diff media type,
+its GitHub v3 version (`application/vnd.github.v3.diff`), or text/plain. Do not normalize line endings or alter bytes, including a
 missing final LF. The reviewed digest and its independent approval must
 already exist outside this consistency check; a supplied digest is not
 itself an approval.
