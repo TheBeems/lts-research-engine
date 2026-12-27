@@ -78,7 +78,7 @@ def build(db):
         hashes = backfill.inventory(db)
         pending = {i for i, in db.execute("SELECT id FROM facts")}
     db.execute("CREATE TABLE IF NOT EXISTS dossier_schema(version INTEGER PRIMARY KEY)")
-    db.execute("INSERT OR REPLACE INTO dossier_schema VALUES(3)")
+    db.execute("INSERT OR REPLACE INTO dossier_schema VALUES(4)")
     records, notes, events, sources, parents, files = {}, {}, {}, {}, {}, {}
     for path, sha, data in db.execute("SELECT path,sha,data FROM records"):
         check(blob_id(data) == sha, "Corrupt Vault record.")

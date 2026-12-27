@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add [private Vault v2 problem navigation](docs/vault-navigation.md): canonical root/leaf identity, per-problem machine indexes and short overviews, lossless legacy register preservation, incremental native and connector planning, explicit source provenance and nonblocking cache-based backfill. No second research store or public submission gate.
+
 - Add a compact revision-pinned WST Collatz Lab reference index to Method Strategist, including minimum realizers, residue and descent criteria, and open/refuted paths; local lookup only, never automatically verified or applied.
 
 - Add optional exact [Collatz minimum-realizer analysis](docs/collatz-minimum-realizers.md), genuine terminal semantics, R2.H2 residue-class ratio witnesses and [evidence-scoped proof-progress feedback](docs/proof-progress-feedback.md) for native and Dot observers; advisory only, no new submission gate.

@@ -41,21 +41,30 @@ def remote(cfg, permissions):
 
 
 def problem(target):
-    parts = target.split("/")
-    stem = parts[1] if len(parts) > 1 and parts[0] in ("catalogue", "extra") else parts[-1]
-    return re.split(r"\.(?:R|H)\d+(?:\.|$)", stem.removesuffix(".lean"), maxsplit=1)[0]
+    return identity(target)[0]
 
 
 def identity(target):
-    """Separate a whole problem from its ordered reduction path."""
-    name = target.removesuffix(".lean")
-    if name.startswith(("extra/", "catalogue/")):
-        name = ".".join(name.split("/")[1:])
+    """Canonical whole problem and ordered reduction path across Vault/LTS IDs."""
+    parts = target.removesuffix(".lean").split("/")
+    if parts[0] == "contributions" and len(parts) > 2:
+        parts = parts[1:]
+    prefixed = parts[0] in ("extra", "catalogue", "proofs", "reductions", "statements") and len(parts)>1
+    if prefixed:
+        parts = parts[1:]
+    step = lambda p: re.fullmatch(r"[RH]\d+(?:\.[RH]\d+)*",p,re.I)
+    if len(parts)==1 or all(step(p) for p in parts[1:]):
+        name, tail = ".".join(parts), ()
+    elif prefixed:
+        # Historical non-reduction subpaths still share the parent root, but
+        # remain distinct exact identities rather than fabricated R/H steps.
+        name, tail = parts[0], tuple(parts[1:])
     else:
-        name = name.split("/")[-1]
-    parts = re.split(r"\.(?=[RH]\d+(?:\.|$))", name, maxsplit=1)
-    root = re.sub(r"^(?:oeis-)?(a\d{6})$", r"oeis-\1", parts[0], flags=re.I)
-    return root.casefold(), tuple(parts[1].split(".")) if len(parts) > 1 else ()
+        name, tail = parts[-1], ()
+    pieces = re.split(r"\.(?=[RH]\d+(?:\.|$))", name, maxsplit=1, flags=re.I)
+    root = re.sub(r"^(?:oeis-)?(a\d{6})$", r"oeis-\1", pieces[0], flags=re.I)
+    leaf = tuple(p.upper() for p in pieces[1].split(".")) if len(pieces)>1 else ()
+    return root.casefold(), leaf+tail
 
 
 def within(candidate, target, scope="exact"):
@@ -109,9 +118,17 @@ def sync(root, cfg, source):
         db.execute("CREATE TABLE IF NOT EXISTS records(path TEXT PRIMARY KEY, sha TEXT, branch TEXT, data BLOB)")
         db.execute("CREATE TABLE IF NOT EXISTS targets(root TEXT, path TEXT, PRIMARY KEY(root,path))")
         from . import dossier
+        identity_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='canonical_target_v1'").fetchone()
+        if not identity_ready:
+            db.execute("DELETE FROM targets")
+            for path, raw in db.execute("SELECT path,data FROM records"):
+                for target in extract(path, raw)["target"].split(","):
+                    db.execute("INSERT OR IGNORE INTO targets VALUES(?,?)", (problem(target.strip()), path))
+            db.execute("CREATE TABLE canonical_target_v1(version INTEGER PRIMARY KEY)")
+            db.execute("INSERT INTO canonical_target_v1 VALUES(1)")
         old = dict(db.execute("SELECT branch,sha FROM refs"))
         indexed = (db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_schema'").fetchone()
-                   and db.execute("SELECT 1 FROM dossier_schema WHERE version=3").fetchone())
+                   and db.execute("SELECT 1 FROM dossier_schema WHERE version=4").fetchone())
         dot_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='dot_rounds'").fetchone()
         manifest = db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone()
         history_tree = None
@@ -306,7 +323,7 @@ def index_line(row):
             f"[Report](rounds/{key}/report.md) | — | [Record](rounds/{key}/record.json) | {tokens} |")
 
 
-def indexed_files(source, row, tree):
+def indexed_files(source, row, tree, *, navigation=True):
     key = row["id"]
     files = round_files(row)
     prefixes = tuple(f"rounds/{r['id']}/" for r in (row, *row.get("attempts", [])))
@@ -317,6 +334,15 @@ def indexed_files(source, row, tree):
         pages = update(index, [(key, index_line(row))],
                        lambda p: source.blob(tree[p]).decode() if p in tree else None)
         files.update({p: text.encode() for p, text in pages.items()})
+    if navigation:
+        # Derived navigation is optional, never a publication/recovery gate.
+        from . import problem_navigation
+        try:
+            plan = problem_navigation.incremental(tree, lambda branch, p: source.blob(tree[p], limit=problem_navigation.MAX_SOURCE),
+                                                  source.repo, files)
+            files.update(plan["files"])
+        except (*SAFE, AttributeError, RecursionError):
+            pass
     return files
 
 
