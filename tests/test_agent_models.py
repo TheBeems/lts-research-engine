@@ -125,6 +125,20 @@ class Models(TestCase):
         with self.assertRaises(ConfigError):
             chat.bundle(key, data, True)
 
+    def test_shadow_accepts_verified_lead_override_without_relaxing_workers(self):
+        from lts_research import strategy_policy, strategy_log
+        strategy_policy.configure(self.root, dict(mode="shadow"))
+        self.turn(models.session(PARENT), dict(self.selected["lead"], reasoningEffort="low"))
+        self.freeze()
+        obj = dict(TRY, observation=dict(roles=dict(lead=dict(effect="continue"))))
+        report = self.record("record", obj)
+        self.assertEqual(report["models"]["lead"]["status"], "override")
+        row, = strategy_log.reports(self.root, ACCESS)
+        self.assertTrue(row["teamComparable"])
+        self.assertNotIn("lead", row["routeExclusions"])
+        self.assertFalse(row["excludedRoles"])
+        self.assertFalse(row["routeComparable"])
+
     def test_replay_instances_one_use_and_partial_sample(self):
         from lts_research import strategy_policy, strategy_log as log
         strategy_policy.configure(self.root, dict(mode="shadow"))
@@ -242,7 +256,15 @@ class Models(TestCase):
         self.turn(parent, dict(self.selected["lead"], reasoningEffort="medium"))
         self.add_readings(parent, [60, 88])
         plan = models.command(self.root, self.team, None)
-        self.assertEqual(plan["lead"]["status"], "override")
+        self.assertEqual(plan["lead"]["status"], "matched")
+        models.validate(plan["lead"], lead=True)
+        models.validate(dict(plan["lead"], status="override"), lead=True)
+        for label in ("override", "matched"):
+            with self.assertRaises(ConfigError):
+                models.validate(dict(plan["lead"], status=label))
+        other = dict(self.selected["lead"], reasoningEffort="low")
+        self.assertEqual(models.status(self.selected["lead"], other, lead=True), "override")
+        self.assertEqual(models.status(self.selected["lead"], models.UNKNOWN, lead=True), "unverified")
         self.assertEqual(plan["lead"]["expected"]["reasoningEffort"], "high")
         self.assertIn("proof_reviewer", plan["agents"])
         roles = dict(lead=dict(effect="continue", skill="lts-proof-progress", value="helped"))

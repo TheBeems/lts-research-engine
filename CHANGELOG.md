@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Treat a verified GPT-6.3 Astra lead at medium as matched for the standard high setting. Accept verified lead overrides in Shadow when the frozen scope still matches. Keep specialist checks exact.
+
 - Issue one-use Shadow workers, retain partial observations, separate route, team, cost and outcome evidence, reuse local worker checks and validate sensitive-looking public IDs against sealed submissions.
 
 - Add an optional [version-pinned OpenAI Math literature index](docs/strategy-guide.md#optional-public-math-literature). Explicit, bounded public refreshes, local-only search, declared formalization coverage and withdrawal tracking; Method Strategist advice stays independent and unverified by default.
