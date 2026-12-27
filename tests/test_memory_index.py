@@ -48,6 +48,17 @@ class Memory(TestCase):
         patch = update(pages["README.md"], [("a", row)], pages.get)
         self.assertEqual(pages | patch, pages)
 
+    def test_missing_record(self):
+        from lts_research.round_index import complete, HEADER, page
+        from tests.test_shared import Source
+        from lts_research.ledger import canonical
+        source = Source()
+        source.add("research-vault", "rounds/c/record.json", canonical(dict(id="c", target="test")))
+        pages = complete(HEADER+"\n| [a](rounds/a/) | unknown |", source,
+                         source.tree(source.head("research-vault")))
+        self.assertIn("rounds/c/record.json", pages[page("c")])
+        self.assertNotIn("rounds/c/report.md", pages[page("c")])
+
     def test_pages(self):
         from lts_research.vault_catalog import paginate, LIMIT
         pages = paginate("INDEX.md", ["# Test"]+["- [ä](a)"*50]*2000)

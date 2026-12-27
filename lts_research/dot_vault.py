@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import re
 import stat
+import sys
 from tempfile import TemporaryDirectory
 
 from .archive_remote import blob_id, name, oid
@@ -289,8 +290,9 @@ def main(argv=None):
         elif args.action == "status":
             value = binding(root)
         elif args.action == "plan-index":
-            import sys
-            request = parse(sys.stdin.buffer.read(4194305))
+            raw = sys.stdin.buffer.read(4194305)
+            check(len(raw) <= 4194304, "Index request too large.")
+            request = parse(raw)
             projections = [project_round(root, **item) for item in request["packets"]]
             value = merge_pages(request["index"], projections, request["pages"].get)
         elif args.action == "prepare":
@@ -300,7 +302,7 @@ def main(argv=None):
             value = project_round(root, args.key, args.file, args.commit, args.at)
         else:
             value = restore(root, args.key, args.target, args.upstream, args.file)
-        print(canonical(value).decode())
+        sys.stdout.buffer.write(canonical(value) + b"\n")
         return 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         parser.exit(1, "Connector checkpoint blocked: check the path, binding, scope and content.\n")

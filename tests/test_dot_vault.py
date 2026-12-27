@@ -100,7 +100,9 @@ class DotVaultTests(unittest.TestCase):
         new = dot_vault.merge_index(old, [p])
         from lts_research.round_index import VERSION, page
         request = dict(index=VERSION, pages={}, packets=[dict(key=key, file=inbox)])
-        patch = parse(subprocess.check_output(args[:6]+["plan-index"], input=canonical(request)))
+        import os
+        patch = parse(subprocess.check_output(args[:6]+["plan-index"], input=canonical(request),
+                                              env=dict(os.environ, PYTHONIOENCODING="ascii")))
         self.assertIn(p["indexLine"], patch[page(p["id"])])
         self.assertIn(page(p["id"]), patch["README.md"])
         self.assertIn(p["indexLine"], new)
