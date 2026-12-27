@@ -3,6 +3,17 @@ from lts_research import shared
 
 
 class Memory(TestCase):
+    def test_lines(self):
+        import sqlite3
+        from contextlib import closing
+        from lts_research import knowledge, lines
+        with closing(sqlite3.connect(":memory:")) as db:
+            knowledge.schema(db)
+            for i in range(100):
+                knowledge.write(db, dict(source=str(i), target="x", kind="attempt", assumptions="n>1",
+                                gap="base", method="A" if i < 50 else "B"), {})
+            self.assertEqual([g["count"] for g in lines.group(db, "x")], [50, 50])
+
     def test_facts(self):
         import sqlite3
         from contextlib import closing
