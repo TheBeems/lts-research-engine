@@ -28,6 +28,15 @@ def commands(groups):
     fill = actions.add_parser("backfill")
     fill.add_argument("--apply", action="store_true")
     fill.add_argument("--batch", type=int, default=100)
+    exchange = actions.add_parser("review-transfer")
+    exchange.add_argument("direction", choices=("pull", "push"))
+    exchange.add_argument("head")
+    exchange.add_argument("ids", nargs="+")
+    review = actions.add_parser("review-link")
+    review.add_argument("pair", nargs="*")
+    review.add_argument("--kind")
+    review.add_argument("--reason")
+    review.add_argument("--state", choices=("proposed", "confirmed", "rejected", "withdrawn"), default="proposed")
     lookup = actions.add_parser("lookup")
     lookup.add_argument("target")
     lookup.add_argument("--scope", choices=("exact", "branch", "family"), default="exact")
@@ -214,6 +223,10 @@ def execute(args):
         return dict(result, **cfg)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
+    if action == "review-link":
+        from .reviews import review
+        check(not args.pair or p["storage"] == "vault", "Writable history required.")
+        return review(root, cfg, args)
     if action == "backfill":
         from .backfill import run
         check(not args.apply or p["storage"] == "vault", "Writable history required.")
@@ -300,6 +313,9 @@ def execute(args):
         check("rounds/"+args.record+"/record.json" in src.tree(src.head("research-vault")), "Unknown round.")
         result = vault_events.apply(root, cfg, src, files)
         return dict(result, navigation=vault_catalog.refresh(root, cfg, src))
+    if action == "review-transfer":
+        from .reviews import transfer
+        return transfer(root, cfg, src, args)
     if action == "migrate-rounds":
         from .round_index import prepare
         check(not args.apply or (args.writers_ready and cfg.get("autoMerge") and cfg.get("researchNotes")),

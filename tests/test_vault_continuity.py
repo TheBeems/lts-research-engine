@@ -57,6 +57,17 @@ class Continuity(TestCase):
         self.assertTrue(run(self.root, self.cfg, True, 1)["changed"])
         self.assertEqual(run(self.root, self.cfg, True)["changed"], 0)
 
+    def test_review(self):
+        from types import SimpleNamespace
+        from lts_research import reviews, backfill
+        self.fixture()
+        backfill.run(self.root, self.cfg, True)
+        with closing(shared.cache(self.root, self.cfg)) as db:
+            pair = [i for i, in db.execute("SELECT id FROM facts LIMIT 2")]
+            args = SimpleNamespace(pair=pair, kind="related_to", reason="test", state="proposed")
+            reviews.review(self.root, self.cfg, args)
+            self.assertEqual(reviews.latest(self.root, db)[0]["pair"], pair)
+
     def test_offline_status(self):
         from lts_research.coverage import status
         self.fixture()
