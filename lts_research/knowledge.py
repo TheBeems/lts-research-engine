@@ -5,7 +5,7 @@ from . import shared
 from .config import check
 from .ledger import canonical, digest
 
-VERSION = 2
+VERSION = 3
 METHODS = {
     "pigeonhole": r"pigeonhole|dirichlet.s box",
     "prime power": r"prime[ -]powers?",
@@ -38,8 +38,11 @@ def extract(card, hashes):
     if path:
         links.append(("parent", ".".join((root, *path[:-1])), "target"))
     for field in ("lemmas", "approach", "finding", "gap", "method", "failure"):
-        for lemma in re.findall(r"\b[A-Z][\w']*(?:\.[\w']+)+", str(card.get(field, ""))):
-            links.append(("mentions_lemma", lemma, field))
+        values = card.get(field, "")
+        for text in values if isinstance(values, list) else [values]:
+            for lemma in re.findall(r"(?<![\w.])[A-Z]\w*(?:\.[A-Za-z_][\w']*)+(?![\w.])", str(text)):
+                if not re.fullmatch(r"[RH]\d+(?:\.[RH]\d+)+", lemma) and not lemma.startswith("OMA."):
+                    links.append(("mentions_lemma", lemma, field))
     for field in ("topic", "approach", "method", "finding", "gap", "failure", "outcome"):
         for name, pattern in METHODS.items():
             if re.search(r"\b(?:"+pattern+r")\b", str(card.get(field, "")), re.I):
