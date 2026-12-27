@@ -3,7 +3,7 @@ from contextlib import closing
 import re
 
 from . import shared, vault_events
-from .archive_remote import MAIN, HISTORY
+from .archive_remote import MAIN, HISTORY, blob_id
 from .config import check, parse
 from .vault_publish import publish
 from .ledger import canonical, digest
@@ -22,7 +22,7 @@ def render(db, repo):
              "Check exact sources and current verdicts before reuse.", "",
              f"[Submission register]({default}DELIVERY.md) · [Round index](README.md)", ""]
     notes = []
-    for card in sorted(cards, key=lambda x: (x["target"].casefold(), x.get("date") or "")):
+    for card in sorted(cards, key=lambda x: (x["target"].casefold(), x.get("date") or "", x["source"], canonical(x))):
         target = title(card["target"])
         branch = card["branch"]
         prefix = default if branch == MAIN else ""
@@ -49,7 +49,7 @@ def render(db, repo):
             line += f" · [{path.split('/')[-1]}]({path})"
         lines.append(line)
         if card.get("next"):
-            lines.append("  - Recorded next test — "+title(card["next"]))
+            lines[-1] += ("\n  - Recorded next test — "+title(card["next"]))
     deliveries = ["# Submission register", "", f"[Problem index]({history}PROBLEMS.md) · "
                   "[Earlier contributions](contributions/README.md)", "",
                   "Latest recorded evidence only. GitHub merge, file verdict, credit and points are independent. "
@@ -106,6 +106,29 @@ def paginate(name, lines):
     return pages
 
 
+def connections(root, db, repo):
+    """Render only confirmed decisions from the synchronized private manifest."""
+    from . import reviews
+    lines = ["# Reviewed connections", "", "Inspect both sources. A link is not proof.", ""]
+    shared_ids = {k for k, in db.execute("SELECT id FROM annotations")}
+    if not shared_ids:
+        return lines
+    check(db.execute("SELECT 1 FROM sqlite_master WHERE name='generations'").fetchone(),
+          "Apply the knowledge backfill before publishing connections.")
+    for event in sorted(reviews.latest(root, db, shared_ids), key=lambda e: (e["pair"], e["kind"])):
+        if event["state"] != "confirmed":
+            continue
+        links = []
+        for item in event["pair"]:
+            data = parse(db.execute("SELECT payload FROM facts WHERE id=?", (item,)).fetchone()[0])
+            prefix = f"https://github.com/{repo}/blob/{MAIN}/" if data["branch"] == MAIN else ""
+            links.append(f"[{title(data['target'])}]({prefix}{data['source']})")
+        key = digest(canonical(event))
+        lines.append(f"- {links[0]} · {event['kind']} · {links[1]} · "
+                     f"[Decision](annotations/v1/{key}.json) · {title(event['reason'])}")
+    return lines
+
+
 def refresh(root, cfg, source):
     check(shared.config(root) == cfg and cfg.get("autoMerge") and cfg.get("researchNotes"),
           "Detailed private archive permission required.")
@@ -114,6 +137,8 @@ def refresh(root, cfg, source):
         db.execute("BEGIN")
         heads = dict(db.execute("SELECT branch,sha FROM refs"))
         pages = render(db, cfg["repo"])
+        if db.execute("SELECT 1 FROM annotations").fetchone():
+            pages[HISTORY]["KNOWLEDGE.md"] = connections(root, db, cfg["repo"])
     result = {}
     for branch, docs in pages.items():
         base = heads[branch]
@@ -122,18 +147,31 @@ def refresh(root, cfg, source):
         files = {}
         for name, lines in docs.items():
             for path, data in paginate(name, lines).items():
+                if tree.get(path) == blob_id(data):
+                    continue
                 if path in tree:
                     check(source.blob(tree[path], limit=4194304).decode().startswith(marker),
                           "Manual index file exists.")
                 files[path] = data
         link = ("[Find a problem](PROBLEMS.md) · [All research notes](NOTES.md)" if branch == HISTORY else
                 f"[Current submissions](DELIVERY.md) · [Find a problem](https://github.com/{cfg['repo']}/blob/{HISTORY}/PROBLEMS.md)")
+        original_link = link
         for name in (("README.md", "RESEARCH.md") if branch == HISTORY else ("README.md",)):
+            link = original_link
             if name in tree:
                 old = source.blob(tree[name]).decode()
+                if "KNOWLEDGE.md" in pages[HISTORY] and "](KNOWLEDGE.md)" not in old and branch == HISTORY:
+                    extra = "[Reviewed connections](KNOWLEDGE.md)"
+                    if link in old:
+                        files[name] = old.replace(link, link+" · "+extra, 1).encode()
+                        continue
+                    link += " · "+extra
                 if link not in old:
                     heading, _, rest = old.partition("\n")
                     files[name] = (heading+"\n\n"+link+"\n"+rest).encode()
+        if not files:
+            result[branch] = dict(verified=True, unchanged=True, merge=base)
+            continue
         result[branch] = publish(source, branch, base, files, "docs(vault): refresh private navigation")
     shared.sync(root, cfg, source)
     return result

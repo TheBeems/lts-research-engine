@@ -28,6 +28,33 @@ def append(index, key, line, read):
     return path, doc
 
 
+def complete(index, source, tree):
+    """Recover unlisted attempts without changing the original records."""
+    from . import shared
+    from .config import parse
+    pages = migrate(index)
+    known = {m[1] for doc in pages.values() for line in doc.splitlines() if (m := ROW.match(line))}
+    missing = []
+    for name in sorted(tree):
+        hit = shared.RECORD.fullmatch(name)
+        if not hit or hit[1] in known:
+            continue
+        key = hit[1]
+        raw = source.blob(tree[name])
+        data = parse(raw)
+        row = shared.extract(name, raw)
+        check(re.fullmatch(r"[\w., /+-]+", row["target"]), "Inspect unlisted target.")
+        for field in ("started", "ended"):
+            if data.get(field):
+                check(re.fullmatch(r"\d{4}-\d{2}-\d{2}", data[field][:10]), "Inspect round date.")
+                row[field] = data[field][:10]
+        line = shared.index_line(dict(row, id=key))
+        if f"rounds/{key}/report.md" not in tree:
+            line = line.replace(f"[Report](rounds/{key}/report.md)", "—")
+        missing.append((key, line))
+    return pages | update(pages["README.md"], missing, pages.get)
+
+
 def prepare(source, expected, apply):
     from .archive_remote import HISTORY, blob_id, oid
     from .vault_publish import publish
@@ -37,7 +64,7 @@ def prepare(source, expected, apply):
     original = source.blob(tree["README.md"], limit=4*1024*1024).decode()
     if VERSION in original:
         return dict(version=2, unchanged=True, head=head)
-    patch = {p: s.encode() for p, s in migrate(original).items()}
+    patch = {p: s.encode() for p, s in complete(original, source, tree).items()}
     check(not (set(patch)-{"README.md"}) & tree.keys(), "Round page already exists.")
     if not apply:
         return dict(head=head, pages=len(patch)-1, bytes=sum(map(len, patch.values())))
@@ -54,11 +81,13 @@ def migrate(index):
     check(start and lines[start-1].startswith("|"), "Missing header.")
     out = {}
     ids = set()
-    tail = lines[start+1:]
+    prefix = lines[:start-1]
+    tail = [s for s in prefix if ROW.match(s)] + lines[start+1:]
     rest = []
     for line in tail:
         hit = ROW.match(line)
         if not hit:
+            check(not (line.startswith("|") and "](rounds/" in line), "Unknown round row.")
             rest.append(line)
             continue
         key = hit[1]
@@ -68,7 +97,7 @@ def migrate(index):
         out[path] = doc
     check(ids, "No indexed rounds.")
     # Link a directory listing via a stable map of populated shards.
-    out["README.md"] = "\n".join(lines[:start-1]+[VERSION, ""]+
+    out["README.md"] = "\n".join([s for s in prefix if not ROW.match(s)]+[VERSION, ""]+
         [f"- [{p}]({p})" for p in sorted(out)]+rest)+"\n"
     check(len(out["README.md"].encode()) <= 262144, "Manual index too large.")
     return out
@@ -79,7 +108,13 @@ def update(index, entries, read):
     patch = {}
     for key, line in entries:
         check(ROW.match(line) and ROW.match(line)[1] == key and "\n" not in line, "Invalid row.")
-        path, doc = append(index, key, line, lambda p: patch[p] if p in patch else read(p))
+        def existing(path):
+            if path in patch:
+                return patch[path]
+            doc = read(path)
+            check((doc is not None) == (f"]({path})" in index), "Incomplete round directory.")
+            return doc
+        path, doc = append(index, key, line, existing)
         patch[path] = doc
         if path == "README.md":
             index = doc

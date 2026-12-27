@@ -111,9 +111,11 @@ def sync(root, cfg, source):
         indexed = (db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_schema'").fetchone()
                    and db.execute("SELECT 1 FROM dossier_schema WHERE version=3").fetchone())
         dot_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='dot_rounds'").fetchone()
+        manifest = db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone()
+        history_tree = None
         for branch, head in heads.items():
             initialized = db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone()
-            if old.get(branch) == head and (branch != HISTORY or initialized and indexed and dot_ready):
+            if old.get(branch) == head and (branch != HISTORY or initialized and indexed and dot_ready and manifest):
                 continue
             tree = source.tree(head)
             pattern = RECORD if branch == HISTORY else ENTRY
@@ -134,6 +136,7 @@ def sync(root, cfg, source):
                     db.execute("INSERT OR IGNORE INTO targets VALUES(?,?)", (problem(target.strip()), path))
                 changed += 1
             if branch == HISTORY:
+                history_tree = tree
                 from . import dot_vault, research_notes
                 dot_vault.sync_rounds(db, source, tree, cfg)
                 research_notes.sync(db, source, tree)
@@ -141,8 +144,13 @@ def sync(root, cfg, source):
             db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))
         if not indexed or heads != old or not dot_ready:
             dossier.build(db)
+        from . import reviews
+        pulled = reviews.receive(root, db, source, history_tree)
+        stale = None
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='generations'").fetchone():
+            stale = sum(e["state"] == "stale" for e in reviews.latest(root, db))
         count = db.execute("SELECT count(*) FROM records").fetchone()[0]
-    return dict(heads=heads, fetched=changed, removed=removed, records=count)
+    return dict(heads=heads, fetched=changed, removed=removed, records=count, annotationsFetched=pulled, staleReviews=stale)
 
 
 def history(root, cfg, target):

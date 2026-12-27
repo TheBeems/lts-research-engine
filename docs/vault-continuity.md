@@ -17,7 +17,11 @@ connections. A mention is unverified. Use `archive lookup TARGET --query TEXT`
 with optional `--scope branch` or `--scope family` to broaden exact scope.
 Inspect both original sources before recording a local review with
 `archive review-link ID OTHER --kind related_to --reason TEXT --state confirmed`.
-Review events stay in the private project. Use `archive review-link` to list them.
+Reviews default to local. Add `--share` to queue a decision for the next
+verified private round archive. Only current decisions for that Vault are
+eligible. Sync downloads missing decisions without uploading. Conflicts block
+sync. Inspect stale counts after enrichment. Refresh the catalogue to update
+KNOWLEDGE.md from confirmed shared decisions. Use `archive review-link` to list them.
 Append a withdrawal with the same ordered pair and kind to retract a decision.
 Do not use extracted connections for official verdicts.
 

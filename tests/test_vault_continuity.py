@@ -101,6 +101,30 @@ class Continuity(TestCase):
             reviews.review(self.root, self.cfg, args)
             self.assertEqual(reviews.latest(self.root, db)[0]["pair"], pair)
 
+    def test_recover_shared_decision(self):
+        from types import SimpleNamespace
+        from lts_research import reviews, backfill
+        self.fixture()
+        backfill.run(self.root, self.cfg, True)
+        with closing(shared.cache(self.root, self.cfg)) as db:
+            pair = [i for i, in db.execute("SELECT id FROM facts LIMIT 2")]
+            args = SimpleNamespace(pair=pair, kind="related_to", reason="test", state="confirmed", share=True)
+            key = reviews.review(self.root, self.cfg, args)["eventId"]
+            path = reviews.folder(self.root)/(key+".json")
+            self.assertTrue((self.root/f"vault/share-{self.cfg['id']}"/key).exists())
+            self.assertNotIn(key, str(vault_catalog.connections(self.root, db, self.cfg["repo"])))
+            self.src.trees["9"*40] = self.src.trees[self.src.heads[HISTORY]].copy()
+            self.src.heads[HISTORY] = "9"*40
+            self.src.add(HISTORY, "annotations/v1/"+path.name, path.read_bytes())
+            path.unlink()
+            for _ in range(2):
+                self.assertEqual(shared.sync(self.root, self.cfg, self.src)["annotationsFetched"], 1)
+                self.assertIn(key, str(vault_catalog.connections(self.root, db, self.cfg["repo"])))
+                path.unlink()
+            path.write_bytes(b"conflict")
+            with self.assertRaises(ConfigError):
+                shared.sync(self.root, self.cfg, self.src)
+
     def test_offline_status(self):
         from lts_research.coverage import status
         self.fixture()

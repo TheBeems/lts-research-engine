@@ -1,5 +1,9 @@
 # LTS Research Engine implementation plan
 
+## Vault continuity v2
+
+Check both writers, missing round recovery, private annotation replay and a clean rebuild against pinned refs. See [Vault continuity](vault-continuity.md).
+
 ## Sprint 11 · Agent-led onboarding
 
 The [Vault continuity follow-up](vault-continuity.md) joins the private archive, recall and verified contribution work in 11P, 11T and 11Z.

@@ -74,7 +74,7 @@ Generate only the local projection proposal:
 `python -I -B -m lts_research.dot_vault --project PROJECT project-round --key SHA256 --file vault/dot-connector/inbox/SHA256.json --commit CREATION_SHA --at 2026-12-24T15:00:00Z`.
 
 The output includes the four UTF-8 files, `indexLine`, and the exact
-checkpoint key. `round_projection` and `merge_index` provide the equivalent
+checkpoint key. `round_projection` and `merge_pages` provide the equivalent
 pure functions for an explicitly authorized batch backfill. Date is the
 checkpoint observation time, not a reconstructed run end time. Projected
 records are labelled Dot in the README and excluded from native per-round
@@ -87,7 +87,15 @@ For an existing directory: accept only an identical projection; stop if
 any file conflicts. For a partial write: reconcile exact existing bytes
 before continuing; do not overwrite. A changed README is refreshed only
 from the current branch and only missing exact rows are inserted into its
-existing table using `merge_index` (conflicting rows block). Prefer one
+appropriate table using `merge_pages` (conflicting rows block).
+For v2 use the same module with `--project PROJECT plan-index`. Pass UTF-8
+JSON on stdin with `index` (README text), `packets` (objects with key, file and
+optional commit and at as for project-round) and `pages` (path to text for
+each existing affected shard). The shard is round-index-XX.md where XX is
+the first two lowercase hex digits of SHA-256 of the UTF-8 projection id.
+Check the pinned tree for missing or unlisted pages. Apply the returned
+path-to-text map with the projections. Never prepend rows to README v2.
+On a changed base repeat the read and plan. Prefer one
 verified private commit for the new files and index; re-read the committed
 files and branch and compare before marking the projection complete.
 This generates no public writes and leaves prior checkpoint packets intact.

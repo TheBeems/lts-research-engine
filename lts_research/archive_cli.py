@@ -36,6 +36,7 @@ def commands(groups):
     review.add_argument("pair", nargs="*")
     review.add_argument("--kind")
     review.add_argument("--reason")
+    review.add_argument("--share", action="store_true", help="Queue this decision for private archive")
     review.add_argument("--state", choices=("proposed", "confirmed", "rejected", "withdrawn"), default="proposed")
     context = actions.add_parser("context")
     context.add_argument("target")
