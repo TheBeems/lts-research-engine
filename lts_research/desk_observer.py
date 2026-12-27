@@ -212,10 +212,10 @@ def record(root, access, key, number, item):
         # Keep both arms out of instruction proposal and activation evidence.
         row.update(skillTest=test, version=test["version"], arm=test["arm"])
     if shadow:
-        row["leadMatched"] = roles.get("lead", {}).get("runtime", {}).get("status") == "matched"
+        row["leadMatched"] = "lead" in roles and agent_models.comparable({"lead": roles["lead"]})
         row["teamMatched"] = team_ok and row["leadMatched"]
         row["excludedRoles"] = {r: t.get("runtime", {}).get("status", "unverified")
-                                for r, t in roles.items() if t.get("runtime", {}).get("status") != "matched"}
+                                for r, t in roles.items() if not agent_models.comparable({r: t})}
         row["costMeasured"] = (item["seconds"] > 0 and all(
             t.get("tokens") is not None and t.get("seconds") is not None for t in roles.values())
             and sum(t["tokens"] for t in roles.values()) == item["tokens"])

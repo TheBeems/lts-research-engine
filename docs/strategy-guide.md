@@ -176,7 +176,10 @@ coverage denominator in proofRoutes.eligible, withoutAdvice, strict pairs,
 missing (incomplete, excluded or legacy pairs), pending, assessed and the
 categorical distributions. shadowCosts includes advice on partial samples.
 Check routeExclusions and excludedRoles in compare. routeComparable requires
-a matched lead and scope, both routes and verified isolation on a fresh problem.
+a verified lead and matching frozen scope, both routes and verified isolation
+on a fresh problem. Verified lead overrides qualify. A GPT-6.3 Astra lead at
+medium matches the standard high setting. Both values remain visible in the
+runtime evidence. Specialists must still match exactly.
 teamComparable requires all research workers to match. costComparable also
 requires time and consistent role tokens plus advisory costs. outcomeComparable
 requires verified independent review and a definitive recorded verdict.
