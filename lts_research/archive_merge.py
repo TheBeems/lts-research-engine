@@ -108,7 +108,8 @@ def _sync(root, cfg, source, row, *, indexed=False):
             check(db.execute("SELECT 1 FROM targets WHERE root=? AND path=?",
                              (shared.problem(target.strip()), path)).fetchone(), "Missing archive lookup.")
     check(source.head(HISTORY) == head, "Archive changed during verification.")
-    return head
+    from . import reviews
+    return reviews.flush(root, cfg, source, head)
 
 
 def finish(root, cfg, source, row, receipt):

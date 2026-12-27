@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Recover unindexed rounds, plan Dot shard writes, synchronize private review decisions and publish changed navigation pages.
+
 - qualify knowledge preview and symbolic queries.
 
 - retain unchanged search rows and update dependent facts.

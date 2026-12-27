@@ -268,6 +268,7 @@ def main(argv=None):
     connector.add_argument("repo")
     connector.add_argument("id", type=int)
     cmds.add_parser("status")
+    cmds.add_parser("plan-index")
     stage = cmds.add_parser("prepare")
     for key in ("target", "upstream", "engine", "file", *NOTES):
         stage.add_argument("--" + key, required=True)
@@ -287,6 +288,11 @@ def main(argv=None):
             value = bind(root, args.repo, args.id)
         elif args.action == "status":
             value = binding(root)
+        elif args.action == "plan-index":
+            import sys
+            request = parse(sys.stdin.buffer.read(4194305))
+            projections = [project_round(root, **item) for item in request["packets"]]
+            value = merge_pages(request["index"], projections, request["pages"].get)
         elif args.action == "prepare":
             value = prepare(root, args.target, args.upstream, args.engine, args.file,
                             {key: getattr(args, key) for key in NOTES})
@@ -296,7 +302,7 @@ def main(argv=None):
             value = restore(root, args.key, args.target, args.upstream, args.file)
         print(canonical(value).decode())
         return 0
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
         parser.exit(1, "Connector checkpoint blocked: check the path, binding, scope and content.\n")
 
 

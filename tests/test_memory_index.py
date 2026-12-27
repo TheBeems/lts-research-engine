@@ -41,7 +41,10 @@ class Memory(TestCase):
     def test_migrate(self):
         from lts_research.round_index import migrate, HEADER, update
         row = "| [a](rounds/a/) | unknown |"
-        pages = migrate(HEADER+"\n"+row)
+        early = "| [Dot b](rounds/b/) | unknown |"
+        pages = migrate(early+"\n"+HEADER+"\n"+row)
+        self.assertNotIn(early, pages["README.md"])
+        self.assertEqual(sum(doc.count(early) for doc in pages.values()), 1)
         patch = update(pages["README.md"], [("a", row)], pages.get)
         self.assertEqual(pages | patch, pages)
 
