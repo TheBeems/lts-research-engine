@@ -296,9 +296,10 @@ def indexed_files(source, row, tree):
     check(not any(p.startswith(prefixes) for p in tree), "Existing archive directory.")
     if "README.md" in tree:
         index = source.blob(tree["README.md"]).decode()
-        marker = "|---|---|---|---|---|---|---:|"
-        check(index.count(marker) == 1 and f"rounds/{key}/" not in index, "Reconcile the round index.")
-        files["README.md"] = index.replace(marker, marker + "\n" + index_line(row)).encode()
+        from .round_index import update
+        pages = update(index, [(key, index_line(row))],
+                       lambda p: source.blob(tree[p]).decode() if p in tree else None)
+        files.update({p: text.encode() for p, text in pages.items()})
     return files
 
 

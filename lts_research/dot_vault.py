@@ -175,6 +175,11 @@ def project_round(root, key, file, commit=None, at=None):
 
 
 
+def merge_pages(index, projections, read):
+    from .round_index import update
+    return update(index, [(p["id"], p["indexLine"]) for p in projections], read)
+
+
 def merge_index(index, projections):
     """Add only missing exact rows, preserving all native entries and text."""
     marker = "|---|---|---|---|---|---|---:|"

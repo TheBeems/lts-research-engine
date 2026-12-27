@@ -87,8 +87,14 @@ def _sync(root, cfg, source, row, *, indexed=False):
     check(all(tree.get(p) == ("100644", blob_id(data)) for p, data in files.items()),
           "Round changed after merge.")
     if indexed or "README.md" in tree:
-        check("README.md" in tree and tree["README.md"][0] == "100644" and
-              source.blob(tree["README.md"][1]).decode().splitlines().count(shared.index_line(row)) == 1,
+        from .round_index import VERSION, page
+        check("README.md" in tree and tree["README.md"][0] == "100644", "Round index missing.")
+        index = source.blob(tree["README.md"][1]).decode()
+        if VERSION in index:
+            name = page(row["id"])
+            check(name in tree and f"]({name})" in index, "Missing shard.")
+            index = source.blob(tree[name][1]).decode()
+        check(index.splitlines().count(shared.index_line(row)) == 1,
               "Missing or changed round index entry.")
     path = f"rounds/{row['id']}/record.json"
     with closing(shared.cache(root, cfg)) as db:
