@@ -8,6 +8,32 @@ from .ledger import canonical
 
 
 RESULTS = ("lemma", "proof", "reduction", "counterexample", "bound", "statement", "obstruction", "unknown")
+ABSENT = object()
+ROUTE_FIELDS = ("obstacle", "method", "reason", "lemma", "test", "remaining")
+
+
+def validate_note(value):
+    check(isinstance(value, str) and 1 <= len(value) <= 240 and value == value.strip()
+          and value.isprintable() and any(c.isalnum() for c in value)
+          and not re.search(r"(?i)://|[@\\]|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", value),
+          "Use a short single-line public mathematical statement without links or identifiers.")
+
+
+def validate_route(route):
+    fields(route, ROUTE_FIELDS)
+    for value in route.values():
+        validate_note(value)
+    return route
+
+
+def assess_route(plan, payload):
+    fields(payload, ("relation", "rationale", "testOutcome", "evidence"))
+    check(payload["relation"] in ("same-mechanism", "complementary", "alternative", "unclear")
+          and payload["rationale"] in ("convincing", "partial", "unsupported", "unknown")
+          and payload["testOutcome"] in ("survived", "refuted", "inconclusive", "untested"),
+          "Invalid proof route assessment.")
+    validate_note(payload["evidence"])
+    plan["routeAssessment"] = payload
 
 
 def enabled(access):
@@ -60,7 +86,8 @@ def save(db, plan):
     db.execute("UPDATE method_plans SET data=? WHERE id=?", (canonical(plan), plan["session"]))
 
 
-def start(root, access, sid, context, proposal, roles, *, model=None, test=None, trigger=None, capacity=5, extended=False):
+def start(root, access, sid, context, proposal, roles, *, proof_route=ABSENT,
+          model=None, test=None, trigger=None, capacity=5, extended=False):
     from .chat import DESK
     policy = strategy_policy.settings(root)
     check(enabled(access) and policy["mode"] != "off", "Enable selection and private observation first.")
@@ -81,6 +108,9 @@ def start(root, access, sid, context, proposal, roles, *, model=None, test=None,
                 policy=policy, roles=roles, initial=initial,
                 mode=policy["mode"], model=model, root=shared.problem(context["target"]),
                 created=time.time_ns()//1_000_000)
+    if proof_route is not ABSENT:
+        check(plan["mode"] == "shadow", "Proof routes require shadow mode.")
+        plan["leadRoute"] = validate_route(proof_route)
     plan["scope"] = strategy_trials.scope(root, plan)
     with observer_store.database(root, write=True) as db:
         data = current(root, key)
@@ -107,6 +137,16 @@ def update(root, access, team, sid, action, payload=None):
         data = current(root, key)
         before = not data["closed"] and len(data["items"])+1 == int(number)
         shadow = plan["mode"] == "shadow"
+        if action == "assess":
+            check(shadow and data["closed"] and "strategistRoute" in plan and "leadRoute" in plan
+                  and "routeAssessment" not in plan, "Assess one blind pair once after close.")
+            sample = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
+            row = parse(sample[0]) if sample else {}
+            check(row.get("methodPlan") == fingerprint(plan["context"]) and usable_sample(row)
+                  and not row.get("version"), "A matching usable shadow sample is required.")
+            assess_route(plan, payload)
+            save(db, plan)
+            return dict(recorded=action)
         if action == "result":
             fields(payload, ("result", "overclaim", "repeated"))
             check(data["closed"] and "assessment" not in plan and payload["result"] in RESULTS
@@ -149,7 +189,10 @@ def update(root, access, team, sid, action, payload=None):
             else:
                 check(before and plan["mode"] == "adaptive", "No live consultation available.")
             check(action == "advise" and "pending" in plan, "Invalid advice stage.")
-            fields(payload, ("selection", "thread", "seconds", "tokens"), () if shadow else ("revised",))
+            fields(payload, ("selection", "thread", "seconds", "tokens"),
+                   ("proofRoute",) if shadow else ("revised",))
+            if "proofRoute" in payload:
+                plan["strategistRoute"] = validate_route(payload["proofRoute"])
             ref = payload["thread"]
             fields(ref, ("id", "since"))
             check(type(ref["since"]) is int and ref["since"] >= plan.pop("pending"), "Stale handoff.")

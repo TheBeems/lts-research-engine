@@ -16,4 +16,10 @@ and the lead's proposed route if supplied. Identify an alternative with
 a different mechanism. State what changed your advice and which hypotheses
 survive. Flag reusable missing methods. Never repeat an exhausted route
 without new evidence. In shadow replay use only the frozen pre-work input
-and return the first assessment alone. The lead records costs and decides.
+and return the first assessment alone. Include a proofRoute object with
+obstacle (missing implication), method (mechanism), reason (why the
+hypotheses fit), lemma (precise expected claim), test (cheap falsifier)
+and remaining (obligation after success). Use one short public mathematical
+statement per field, at most 240 characters. No links, identifiers, drafts
+or private history. Distinguish a proposed check from observed evidence.
+The lead records costs and decides.
