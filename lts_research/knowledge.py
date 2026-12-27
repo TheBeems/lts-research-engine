@@ -1,0 +1,51 @@
+"""Rebuildable local knowledge derived from validated Vault snapshots."""
+import json
+import re
+from . import shared
+from .config import check
+from .ledger import canonical, digest
+
+VERSION = 1
+
+
+def schema(db):
+    db.execute("CREATE TABLE IF NOT EXISTS facts (id TEXT PRIMARY KEY, fingerprint TEXT, "
+               "root TEXT, target TEXT, path TEXT, payload TEXT)")
+    db.execute("CREATE INDEX IF NOT EXISTS by_root ON facts(root,target)")
+    db.execute("CREATE INDEX IF NOT EXISTS by_path ON facts(path)")
+    db.execute("CREATE TABLE IF NOT EXISTS relations (id TEXT, kind TEXT, destination TEXT, "
+               "location TEXT, PRIMARY KEY(id,kind,destination,location))")
+    db.execute("CREATE INDEX IF NOT EXISTS by_relation ON relations(kind,destination)")
+    db.execute("CREATE TABLE IF NOT EXISTS generations (version INTEGER PRIMARY KEY, refs TEXT)")
+
+
+def key(card):
+    return digest(canonical([card["source"], card["kind"], card.get("number"), card["target"]]))
+
+
+def extract(card, hashes):
+    data = {k: v for k, v in card.items() if k not in ("keys", "checkpoint")}
+    data.update(id=key(card), sources=hashes, extractor=VERSION)
+    root, path = shared.identity(card["target"])
+    links = [("part_of", root, "target")]
+    if path:
+        links.append(("parent", ".".join((root, *path[:-1])), "target"))
+    for field in ("lemmas", "approach", "finding", "gap", "method", "failure"):
+        for lemma in re.findall(r"\b[A-Z][\w']*(?:\.[\w']+)+", str(card.get(field, ""))):
+            links.append(("mentions_lemma", lemma, field))
+    return data, links
+
+
+def write(db, card, hashes):
+    data, links = extract(card, hashes)
+    root = shared.identity(card["target"])[0]
+    raw = canonical(data)
+    fingerprint = digest(raw)
+    if db.execute("SELECT fingerprint FROM facts WHERE id=?", (data["id"],)).fetchone() == (fingerprint,):
+        return False
+    db.execute("INSERT OR REPLACE INTO facts VALUES(?,?,?,?,?,?)",
+               (data["id"], fingerprint, root, card["target"], card["source"], raw.decode()))
+    db.execute("DELETE FROM relations WHERE id=?", (data["id"],))
+    db.executemany("INSERT OR IGNORE INTO relations VALUES(?,?,?,?)",
+                   [(data["id"], *entry) for entry in links])
+    return True

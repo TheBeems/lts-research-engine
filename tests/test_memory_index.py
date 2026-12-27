@@ -3,6 +3,18 @@ from lts_research import shared
 
 
 class Memory(TestCase):
+    def test_facts(self):
+        import sqlite3
+        from contextlib import closing
+        from lts_research import knowledge
+        with closing(sqlite3.connect(":memory:")) as db:
+            knowledge.schema(db)
+            card = dict(source="a", target="x", kind="attempt", lemmas="Nat.add_comm")
+            self.assertTrue(knowledge.write(db, card, {"a": "1"}))
+            self.assertFalse(knowledge.write(db, card, {"a": "1"}))
+            self.assertTrue(knowledge.write(db, card, {"a": "2"}))
+            self.assertEqual(db.execute("SELECT count(*) FROM facts").fetchone(), (1,))
+
     def test_migrate(self):
         from lts_research.round_index import migrate, HEADER, update
         row = "| [a](rounds/a/) | unknown |"
