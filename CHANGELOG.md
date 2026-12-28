@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Record an offline [skill evaluation baseline](docs/skill-evaluation.md) and separate development prompts from installed instructions.
+
 - Evaluate bounded policy changes with advisory Shadow. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
 
 - Record private subject evidence and screen prior results. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
