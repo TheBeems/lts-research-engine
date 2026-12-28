@@ -47,3 +47,6 @@ class Procedures(TestCase):
 
     def test_chemistry(self):
         self.exercise("chemistry", "lean", structureChecked=True, statementChecked=True)
+
+    def test_neurology(self):
+        self.exercise("neurology", "lean", modelOnly=True, exactAssignment=True)

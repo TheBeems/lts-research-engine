@@ -328,5 +328,16 @@
     "outcomes": ["review"],
     "stop": ["unsupported-contract"],
     "cost": "medium"
+  },
+  "lts-neurology": {
+    "category": "workflow",
+    "when": ["neurology"],
+    "avoid": ["scope-mismatch"],
+    "roles": ["lead", "strategist", "proof_reviewer"],
+    "capabilities": ["neurology-review"],
+    "complements": ["lts-countercheck"],
+    "outcomes": ["review"],
+    "stop": ["unsupported-contract"],
+    "cost": "medium"
   }
 }
