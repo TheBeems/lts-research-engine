@@ -295,5 +295,16 @@
     "outcomes": ["review"],
     "stop": ["unsupported-contract"],
     "cost": "medium"
+  },
+  "lts-biology": {
+    "category": "workflow",
+    "when": ["biology"],
+    "avoid": ["scope-mismatch"],
+    "roles": ["lead", "strategist", "proof_reviewer"],
+    "capabilities": ["biology-review"],
+    "complements": ["lts-countercheck"],
+    "outcomes": ["review"],
+    "stop": ["unsupported-contract"],
+    "cost": "medium"
   }
 }

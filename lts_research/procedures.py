@@ -23,6 +23,9 @@ PROCEDURES = {
     "physics": Procedure(("physics",), ("lean", "certificate"), "lts-physics",
                       ("symmetry", "dimensional analysis", "certified bounds"),
                       ("modelChecked", "unitsChecked")),
+    "biology": Procedure(("biology",), ("certificate", "lean"), "lts-biology",
+                      ("abstract model validation", "uncertainty analysis"),
+                      ("safeModelOnly", "priorCompared", "notesChecked")),
 }
 
 

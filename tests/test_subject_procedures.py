@@ -34,3 +34,7 @@ class Procedures(TestCase):
     def test_physics(self):
         self.exercise("physics", "lean", modelChecked=True, unitsChecked=True)
         self.exercise("physics", "certificate", modelChecked=True, unitsChecked=True)
+
+    def test_biology(self):
+        self.exercise("biology", "certificate", safeModelOnly=True, priorCompared=True, notesChecked=True)
+        self.exercise("biology", "lean", safeModelOnly=True, priorCompared=True, notesChecked=True)
