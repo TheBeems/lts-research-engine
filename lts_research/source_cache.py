@@ -19,11 +19,13 @@ class SourceCache:
     def __init__(self, path):
         self.path = path
 
-    def _run(self, *arguments, directory=True, fetching=False):
+    def _run(self, *arguments, directory=True, fetching=False, offline=False):
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
         env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                    GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
-        args = ["git", "--no-replace-objects", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always",
+        if offline:
+            env["GIT_ALLOW_PROTOCOL"]=""
+        args = ["git", "--no-replace-objects", "-c", "protocol.allow=never", "-c", "protocol.https.allow="+("never" if offline else "always"),
                 "-c", "http.followRedirects=false", "-c", "credential.helper=",
                 "-c", "maintenance.auto=false", "-c", "fetch.fsckObjects=true"]
         if directory:
@@ -133,6 +135,23 @@ class SourceCache:
             if kind == "blob" and mode in ("100644", "100755"):
                 rows[path] = sha(blob)
         return rows
+
+    def flat_tree_object(self, tree, max_bytes):
+        """Read a present local Git tree only. Never fetch a missing object."""
+        tree = sha(tree)
+        if not self.present():
+            return None
+        kind = self._run("cat-file", "-t", tree, offline=True)
+        if kind.returncode:
+            return None
+        check(kind.stdout.strip() == b"tree", "Wrong cached registry Git object type.")
+        size = self._run("cat-file", "-s", tree, offline=True)
+        check(not size.returncode and size.stdout.strip().isdigit()
+              and int(size.stdout) <= max_bytes, "Oversized cached registry Git object.")
+        result = self._run("cat-file", "tree", tree, offline=True)
+        check(not result.returncode and len(result.stdout) == int(size.stdout),
+              "Incomplete cached registry Git object.")
+        return result.stdout
 
     def has_blob(self, blob):
         return self._run("cat-file", "-e", sha(blob)+"^{blob}").returncode == 0

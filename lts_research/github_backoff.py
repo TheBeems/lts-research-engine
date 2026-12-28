@@ -79,11 +79,12 @@ def first_compare_page(link, endpoint, repository_id):
             and sorted(query) == [("page","1"),("per_page","100")])
 
 
-def gh(args, *, invoke=subprocess.run, evidence=False, absent=False, first_page_repository=None):
+def gh(args, *, invoke=subprocess.run, evidence=False, absent=False, first_page_repository=None, timeout=30):
     """Split gh --include headers from the exact original response bytes."""
+    check(timeout in (30,90),"Unsupported GitHub GET timeout.")
     try:
         result = invoke(["gh", "api", "--hostname", "github.com", "--include", *args],
-                        capture_output=True, timeout=30)
+                        capture_output=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ConfigError("GitHub connection unavailable. Evidence remains unconfirmed.") from exc
     raw, headers, pairs = result.stdout, {}, []

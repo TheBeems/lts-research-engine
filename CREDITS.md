@@ -26,6 +26,12 @@ materials retain their own terms. References do not imply endorsement.
   feasibility checks and cites individual source passages. See the
   [repository license](https://github.com/openai/math/blob/d8a83e95f2784780115951f4e26343f0de305676/LICENSE).
 
+- **[AxiomMath, CFSG](https://github.com/AxiomMath/CFSG/tree/a41915e0ff87cecea74bdae2913db9b498a39c90) and [CFSG-applications](https://github.com/AxiomMath/CFSG-applications/tree/15cab20add0a9f7ebe69fa8907e8b8f20267049f)**.
+  The selective offline catalogue contains independently written theorem
+  summaries, explicit applicability limits and pinned declaration pointers.
+  It does not bundle or require the proof corpus. The source repositories
+  use [Apache 2.0](licenses/Apache-2.0.txt).
+
 ## Services and software used separately
 
 - **[Left to Solve](https://lefttosolve.com/)**, the [Wiki](https://wiki.lefttosolve.com/agents.txt)

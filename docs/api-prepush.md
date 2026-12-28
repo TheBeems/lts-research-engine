@@ -88,17 +88,70 @@ For that observed Q, the targeted guard checks candidate and all exact
 ancestor proof paths are absent, the root statement and ordered ancestor
 reductions have unchanged content, and the reachable registered
 prerequisite/import files have identical exact Git blob IDs and base
-source bytes. For the registered modules in this scope, verify uniqueness
-against each revision's complete flat `reductions` or `statements`
-subtree using the shared module normalization (for example, filenames
-with underscores and dots can collide). Reject a new reduction or
-statement whose normalized module already exists. These are
-nonrecursive tree-object GETs, not the huge recursive repository tree
-or one request per possible alias. Reuse projections within the capture
-when subtree IDs match, and recompute the canonical Git tree SHA to
-detect an incomplete or inconsistent listing. Each registry tree
-response is bounded to 64 MiB; a genuinely truncated, oversized or
-unavailable required subtree is unconfirmed, not evidence of uniqueness.
+source bytes. For the registered modules in this scope, verify uniqueness against each
+revision's complete flat `reductions` or `statements` subtree using the
+shared module normalization (for example, filenames with underscores
+and dots can collide). Reject a new reduction or statement whose
+normalized module already exists. Exact selected contents or an
+incomplete search index cannot establish the absence of aliases.
+
+### Compact complete registry evidence
+
+The authenticated current commit and canonical root tree still bind
+each registry subtree SHA. The capture now retains complete flat tree
+objects by immutable SHA, independently of the requested alias
+projection, in the project's `workspace/registry-trees-v1/` directory.
+Only canonical binary Git tree bytes (public names, modes, object IDs)
+are cached, not raw API response bodies, headers, tokens or private
+research. Each disk load checks the bounded representation, all
+entries, canonical ordering and the exact Git tree SHA. The cache is
+expendable, retains a small set of recent objects and is not itself
+authorization or a statement/PR verdict. A malformed or mismatched
+object is unconfirmed. If cache persistence alone is unavailable
+after a valid proof, the current proof remains usable in memory and
+its persistence status is explicitly reported.
+
+Existing exact tree objects in the project's bare source cache may
+be imported locally by their bound SHA, with lazy fetching and Git
+protocols disabled; no fetch or clone is attempted as a fallback.
+For two authenticated root bindings with different registry SHAs,
+when a complete earlier object is already available, use the bounded
+authenticated forward comparison as a change proposal for that flat
+registry. Apply its explicit regular file adds, modifications and
+removals, retaining old modes where applicable, then recompute the
+complete resulting canonical tree SHA. Only equality with the newer
+authenticated root entry proves completeness. Omitted paths, aliases,
+mode changes, unsupported nested/renamed paths, malformed comparison,
+or any mismatch remain unconfirmed; do not treat the changed-file
+list as a completeness oracle. Do not automatically try another
+route after a comparison failure, denial or unavailable read.
+
+Select complete acquisition *before* an unsuitable comparison when
+the already authenticated current-main/topic topology reports more
+than 100 intervening commits. A trusted pre-claim coordinator without
+topic topology can select `Capture(..., registry_acquisition="full")`
+before any registry comparison; immutable cache hits still win. A
+successful, structurally valid forward compare whose complete commit
+page reports exactly the documented 300-file cap also selects one
+full SHA-bound acquisition without attempting reconstruction. The cap
+is never proof of alias absence; malformed cap evidence, incomplete
+commit pages and actual read failures still stop without a second
+request. The full proof records the acquisition reason separately.
+The same `Capture.tree(..., large=True)` boundary is used by the
+trusted pre-claim source screen and the live API topology gate.
+
+If no verified complete object or earlier bound delta anchor is
+available, a cold authenticated nonrecursive full registry tree read
+is still necessary. It is a single bounded request (up to 90 seconds
+within the existing capture expiry and cooldown; response limit 64
+MiB), not a repeated retry. A genuinely truncated, oversized or
+unavailable read remains unconfirmed. Subsequent captures with the
+same immutable subtree SHA re-use the verified local object instead
+of downloading it again; unrelated main advances that preserve the
+registry SHA do not require a full registry read. This changes
+acquisition cost, not the alias proof, exact scoped dependency
+closure or independent live source/duplicate/STOP checks.
+
 It also checks checker/guard files
 (`tools/check.sh`, `tools/lint.py`, `tools/oma_stage.lean`,
 `tools/oma_guard.lean`). If catalogue metadata changed, use a bounded
@@ -125,7 +178,9 @@ public PR search from the topology result.
 A successful actual live operation returns `status: api-topology-verified`,
 `topologyVerified: true`, method `authenticated-github-api-v1`, exact
 base/head, candidate path/SHA and Git blob, repository/fork identities,
-ordered commits, scope checked main, capture digest and receipt expiry.
+ordered commits, scope checked main, capture digest and receipt expiry. Local registry proof methods and their
+separate digest distinguish hash-verified cached/local/reconstructed evidence
+from actual authenticated full-tree GETs.
 It explicitly says `publicAuthorized: false`, `submitted: false`,
 `localGitPrepushPerformed: false` and
 `requiresIndependentReviewLeanLeaseDuplicateWorkflow: true`.
