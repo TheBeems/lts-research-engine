@@ -54,6 +54,7 @@ def fetch(url):
 
 def discover(read=fetch, previous=None, disabled=()):
     previous = previous or {}
+    disabled = set(disabled) | {k for k, v in previous.items() if v.get("status") == "disabled"}
     page = Sections()
     try:
         page.feed(read(BASE + "/"))
@@ -76,6 +77,8 @@ def discover(read=fetch, previous=None, disabled=()):
                 row["contract"] = contract(key)
                 try:
                     data = read(guide(key))
+                    if contract(key) != guide(key):
+                        data += "\n" + read(contract(key))
                     if key != "neurology" and not data.startswith("YOUR FOCUS: " + NAMES[key].upper()):
                         raise ValueError("Unexpected guide")
                     if key == "neurology" and "tools/oma.sh next --problem" not in data:
@@ -94,6 +97,24 @@ def discover(read=fetch, previous=None, disabled=()):
     return result
 
 
+def check_refresh(args):
+    """A public registry refresh must not override an offline profile."""
+    from . import project
+    from .config import check
+    from .store import Store
+    if not args.refresh:
+        return
+    root = args.project or Path.cwd()
+    if args.project or (root / ".lts/project.json").exists():
+        settings = project.settings(project.project_root(root))
+    elif args.config_dir:
+        settings = args.config_dir
+    else:
+        return
+    with Store(settings, readonly=True) as db:
+        check(db.bind({})["permissions"]["network"] is True, "Public network access is disabled.")
+
+
 def commands(groups):
     actions = groups.add_parser("subjects").add_subparsers(dest="action", required=True)
     registry = actions.add_parser("registry", help="preview or explicitly refresh public guides")
@@ -108,6 +129,7 @@ def execute(args):
     if args.action == "handoff":
         from .procedures import handoff
         return handoff(json.loads(args.input.read_text(encoding="utf-8-sig")))
+    check_refresh(args)
     prior = json.loads(args.previous.read_text(encoding="utf-8-sig")) if args.previous else {}
     result = discover(fetch if args.refresh else lambda _: "", prior, args.disable)
     from .procedures import PROCEDURES
