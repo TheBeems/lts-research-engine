@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Screen biology model contributions before computation. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
+
 - Add physics proof and certificate procedures. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
 
 - Define assignment and evidence checks for math. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
