@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Reuse exact complete registered Git tree objects across delivery screens, and reconstruct changed flat registries from an authenticated bounded comparison only when the full target tree SHA matches. Preserve alias completeness, source and delivery authority checks, with one bounded cold read and no fallback after a denied or incomplete proof.
+
 - Add selective, local version-pinned CFSG and CFSG-applications theorem references for finite-group structural and witness-transfer gaps, with exact hypotheses, status, source and compatibility warnings; connect existing Method Strategist gap ranking and lead advice without introducing imports, network queries, dispatch or proof/submission gates.
 
 - Verify the full exact desk note range and STOP instructions on the manual busy route, and preserve valid leading Lean comments and whitespace in checked-source binding.
