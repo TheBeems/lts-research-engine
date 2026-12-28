@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Bind neurology proofs to exact model assignments. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
+
 - Gate chemistry proofs on released statements. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
 
 - Add computer science proof and file checks. See [multidisciplinary plan](docs/multidisciplinary-plan.md).

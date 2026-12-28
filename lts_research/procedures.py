@@ -32,6 +32,9 @@ PROCEDURES = {
     "chemistry": Procedure(("chemistry",), ("lean",), "lts-chemistry",
                       ("graph invariant", "geometric symmetry"),
                       ("structureChecked", "statementChecked")),
+    "neurology": Procedure(("exact",), ("lean",), "lts-neurology",
+                      ("stability", "invariant region", "dynamical systems"),
+                      ("modelOnly", "exactAssignment")),
 }
 
 
