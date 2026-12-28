@@ -1,5 +1,12 @@
 # LTS Research Engine implementation plan
 
+## Skill evaluation and correctness
+
+Start with [K01](skill-evaluation.md). Review finite group premises (K02),
+Collatz semantics (K03), verification rules (K04), file method selection
+(K05) and whole-package evidence (K06) independently. Use synthetic cases
+and preserve advisory selection and existing authorization boundaries.
+
 ## Publication readiness
 
 Let a new Codex or Dot session install and inspect a private project without

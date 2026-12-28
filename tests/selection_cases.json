@@ -1,0 +1,21 @@
+{
+  "rank": ["strategist", null, "Rank alone does not imply arithmetic tensor geometry."],
+  "certificate": ["lead", null, "The stage could be design or review."],
+  "odd-group-order": ["strategist", "lts-structural-obstruction", "Check order before invoking an obstruction. Consider Sylow analysis separately."],
+  "collatz-periodic": ["reducer", "lts-witness-preservation", "Realizing a repeating block requires a valid trajectory."],
+  "collatz-infinite": ["strategist", "lts-witness-preservation", "Finite witnesses need not give a shared infinite realizer."],
+  "projection-loss": ["reducer", "lts-witness-preservation", "Check what a projected state still determines."],
+  "transition-stability": ["reducer", "lts-witness-preservation", "Compare successors of equal summaries."],
+  "finite-jet-reconstruction": ["strategist", "lts-differential-reconstruction", "Recover a property from finitely many derivatives."],
+  "quotient": ["reducer", "lts-witness-preservation", "Check descent of a predicate to the quotient."],
+  "syntax": ["lean_formalizer", "lts-lean-formalization", "Diagnose syntax at the exact declaration."],
+  "normal-series": ["reducer", "lts-normal-series", "A factor must transfer through an extension."],
+  "hall-inheritance": ["strategist", "lts-sylow-hall-analysis", "A subgroup index needs a prime divisor check."],
+  "coset-witness-lift": ["reducer", "lts-coset-witness-lifting", "Lift a coset matching with prescribed pins."],
+  "analytic-tail": ["lead", "lts-certificate-design", "Enclose a proved convergent tail."],
+  "finite-search": ["search_engineer", "lts-certificate-design", "Design a finite coverage certificate."],
+  "correlation": ["reducer", "lts-earlier-together-inside", "Retain cancellation between two estimates."],
+  "missing-branch": ["lead", "lts-proof-architecture", "Reconstruct the missing sibling of a case split."],
+  "stall": ["lead", "lts-proof-progress", "Identify the first unsupported step."],
+  "unknown": ["lead", null, "There is no structural evidence for a method."]
+}
