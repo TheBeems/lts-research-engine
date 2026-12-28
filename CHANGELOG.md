@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Gate chemistry proofs on released statements. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
+
 - Add computer science proof and file checks. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
 
 - Screen biology model contributions before computation. See [multidisciplinary plan](docs/multidisciplinary-plan.md).

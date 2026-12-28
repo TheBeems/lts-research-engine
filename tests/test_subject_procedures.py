@@ -44,3 +44,6 @@ class Procedures(TestCase):
     def test_cs(self):
         self.exercise("cs", "file", scopeChecked=True, formatChecked=True)
         self.exercise("cs", "lean", scopeChecked=True, formatChecked=True)
+
+    def test_chemistry(self):
+        self.exercise("chemistry", "lean", structureChecked=True, statementChecked=True)
