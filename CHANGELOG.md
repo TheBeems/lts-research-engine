@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Bind CS file reviews to all three files, the exact folder and matching record evidence. Legacy single-file CS records remain readable for planning.
+
 - Route CS file answers to a dedicated witness review with a required inventory and strict record comparison. Keep Lean proof routing separate.
 
 - Align import preflight and Lean guidance with the registered first import and Mathlib-only additions. Clarify individual zero multipliers, optional diagnostics and independent checks.

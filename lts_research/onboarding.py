@@ -212,6 +212,10 @@ BEFORE_FILE_WITNESS = {
     ".agents/skills/lts-computer-science/SKILL.md": "25bf429d089cf3f82311c706edc0775fd61848f1afe233219d54d16f46146a9b",
     ".agents/skills/lts-research/references/subject-cycle.md": "1142d2e37d5646ea6224d192bd896f298d21282db967559dce553fdf3b5d5975",
 }
+BEFORE_CS_PACKAGE = {
+    ".agents/skills/lts-research/references/subject-cycle.md": "750a718210601033c2eefc5a4075f79fa0fce3e6855fe69efe25aca664e6864d",
+    ".agents/skills/lts-file-witness/SKILL.md": "ef071b51c4ec840ceaa562bad22635b22e75c978cf147ab70bf386ea439e5258",
+}
 BEFORE_SUBJECT_CYCLE = {
     ".agents/skills/lts-research/SKILL.md": "57944f14e214e57cf640f7e567abde3897e76936a8cf86d6e5476f2d5647e960",
 }
@@ -392,6 +396,7 @@ def migration_plan(source, changes):
             name in table and before == table[name] for table in (
                 BEFORE_SKILL_CORRECTIONS,
                 BEFORE_FILE_WITNESS,
+                BEFORE_CS_PACKAGE,
                 BEFORE_SUBJECT_CYCLE, BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
