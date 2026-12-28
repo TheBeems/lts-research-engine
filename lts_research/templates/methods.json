@@ -307,6 +307,17 @@
     "stop": ["unsupported-contract"],
     "cost": "medium"
   },
+  "lts-file-witness": {
+    "category": "workflow",
+    "when": ["file-witness"],
+    "avoid": ["scope-mismatch", "lean"],
+    "roles": ["lead", "search_engineer", "proof_reviewer"],
+    "capabilities": ["file-witness-review"],
+    "complements": ["lts-countercheck"],
+    "outcomes": ["review"],
+    "stop": ["unsupported-contract"],
+    "cost": "medium"
+  },
   "lts-computer-science": {
     "category": "workflow",
     "when": ["computer-science"],
