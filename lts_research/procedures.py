@@ -20,6 +20,9 @@ class Procedure:
 PROCEDURES = {
     "math": Procedure(tuple(DEFAULT_WEIGHTS), ("lean",), "lts-mathematical-research",
                       ("proof", "reduction", "formalization")),
+    "physics": Procedure(("physics",), ("lean", "certificate"), "lts-physics",
+                      ("symmetry", "dimensional analysis", "certified bounds"),
+                      ("modelChecked", "unitsChecked")),
 }
 
 

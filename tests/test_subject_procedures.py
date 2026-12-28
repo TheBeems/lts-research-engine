@@ -32,3 +32,7 @@ class Procedures(TestCase):
     def test_math(self):
         self.exercise("math")
         self.assertEqual(route_for("math"), "formalize")
+
+    def test_physics(self):
+        self.exercise("physics", "lean", modelChecked=True, unitsChecked=True)
+        self.exercise("physics", "certificate", modelChecked=True, unitsChecked=True)

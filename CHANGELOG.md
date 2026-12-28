@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add physics proof and certificate procedures. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
+
 - Define assignment and evidence checks for math. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
 
 - Register scientific subjects and detect guide drift. See [multidisciplinary plan](docs/multidisciplinary-plan.md).

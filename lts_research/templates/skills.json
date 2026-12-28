@@ -12,6 +12,7 @@
     "lean4/review": "lts-lean-review"
   },
   "support": [
+    "lts-physics",
     "lts-coset-witness-lifting",
     "lts-countercheck",
     "lts-dead-end-handoff",
