@@ -26,6 +26,9 @@ PROCEDURES = {
     "biology": Procedure(("biology",), ("certificate", "lean"), "lts-biology",
                       ("abstract model validation", "uncertainty analysis"),
                       ("safeModelOnly", "priorCompared", "notesChecked")),
+    "cs": Procedure(("cs",), ("file", "lean"), "lts-computer-science",
+                      ("invariant", "finite witness", "correctness proof"),
+                      ("scopeChecked", "formatChecked")),
 }
 
 

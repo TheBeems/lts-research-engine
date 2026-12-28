@@ -306,5 +306,16 @@
     "outcomes": ["review"],
     "stop": ["unsupported-contract"],
     "cost": "medium"
+  },
+  "lts-computer-science": {
+    "category": "workflow",
+    "when": ["computer-science"],
+    "avoid": ["scope-mismatch"],
+    "roles": ["lead", "strategist", "proof_reviewer"],
+    "capabilities": ["computer-science-review"],
+    "complements": ["lts-countercheck"],
+    "outcomes": ["review"],
+    "stop": ["unsupported-contract"],
+    "cost": "medium"
   }
 }
