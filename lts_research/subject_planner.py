@@ -1,0 +1,82 @@
+"""Deterministic advice for one bounded work unit. No assignment or spending."""
+from collections import Counter
+
+from .config import check
+from .procedures import PROCEDURES, identifier, route_for
+
+SHARES = dict(coverage=60, opportunity=30, exploration=10)
+FACTORS = dict(feasibility=25, significance=20, originality=20, expertise=15, affordability=10, reuse=10)
+
+
+def natural(n):
+    check(type(n) is int and n >= 0, "Expected a nonnegative integer.")
+    return n
+
+
+def score(values):
+    check(values.keys() == FACTORS.keys() and all(natural(v) <= 100 for v in values.values()),
+          "Supply six scores from 0 to 100.")
+    return sum(values[k]*w for k, w in FACTORS.items()) / 100
+
+
+def allocate(options, history, seconds):
+    """Weighted deficit in agent seconds. History can include earlier rounds."""
+    check(options and natural(seconds), "No capacity.")
+    spent, covered, exposure = Counter(), Counter(), Counter()
+    for item in history:
+        key, bucket = item["subject"], item["bucket"]
+        check(bucket in SHARES, "Unknown budget bucket.")
+        duration = natural(item["agentSeconds"])
+        spent[bucket] += duration
+        exposure[key] += duration
+        if bucket == "coverage":
+            covered[key] += duration
+    horizon = sum(spent.values()) + seconds
+    bucket = max(SHARES, key=lambda b: horizon * SHARES[b] - 100 * spent[b])
+    if bucket == "opportunity":
+        ranked = {k: score(v["scores"]) for k, v in options.items() if v.get("scores") is not None}
+        if ranked:
+            key = max(sorted(ranked), key=lambda k: (ranked[k], -exposure[k]))
+            return key, bucket
+        bucket = "coverage"
+    load = covered if bucket == "coverage" else exposure
+    return min(sorted(options), key=lambda k: load[k]), bucket
+
+
+def plan(data):
+    limits = data["remaining"]
+    count = min(natural(limits["agents"]), natural(data["workers"]), 5)
+    check(count >= 2, "No independent reviewer capacity.")
+    unit = min(natural(limits["wallSeconds"]), natural(limits["agentSeconds"]) // count,
+               natural(data["unitSeconds"]))
+    check(unit > 0, "No time left.")
+    explicit = data.get("subject")
+    options, excluded = {}, {}
+    for k, row in data["registry"].items():
+        offer = data["offers"].get(k, {})
+        if explicit is not None and k != explicit:
+            continue
+        if k not in PROCEDURES or row["status"] not in ("ready", "limited"):
+            excluded[k] = "unsupported or inactive"
+        elif not row.get("digest") or row.get("pendingDigest") or offer.get("reviewedDigest") != row["digest"]:
+            excluded[k] = "review the guide"
+        elif offer.get("available") is not True or offer.get("eligible") is not True:
+            excluded[k] = "unavailable or ineligible"
+        elif k == "neurology" and not offer.get("authorizedTarget"):
+            excluded[k] = "exact assignment required"
+        elif "cost" in limits and (offer.get("maxCost") is None or
+                                   natural(offer["maxCost"]) > natural(limits["cost"])):
+            excluded[k] = "unknown or excessive cost"
+        else:
+            options[k] = offer
+    check(options, "No eligible subject within budget.")
+    key, bucket = allocate(options, data.get("history", []), unit * count)
+    offer = options[key]
+    route = data.get("route") or route_for(key, data.get("mathHistory"))
+    check(route in PROCEDURES[key].routes and ("route" not in data or explicit == key),
+          "An override requires the matching subject.")
+    args = (["--problem", identifier(offer["authorizedTarget"])] if route == "exact"
+            else ["--kind", route])
+    return dict(subject=key, bucket=bucket, route=route, deskArguments=args, excluded=excluded,
+                wallSeconds=unit, workers=count, agentSeconds=unit * count, maxCost=offer.get("maxCost"),
+                shares=SHARES, claimAuthorized=False, publicationAuthorized=False)

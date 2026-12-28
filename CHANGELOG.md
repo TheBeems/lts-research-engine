@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Schedule eligible subjects across limited budgets. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
+
 - Compose subject handoffs and independent reviews. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
 
 - Bind neurology proofs to exact model assignments. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
