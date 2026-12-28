@@ -1,0 +1,34 @@
+from unittest import TestCase
+
+from lts_research.config import ConfigError
+from lts_research.procedures import packet, review, route_for
+
+
+def sample(key, verifier="lean", **values):
+    return dict(subject=key, target=key+"-01", route=route_for(key), verifier=verifier,
+                revision="r1", path="Proof.lean" if verifier == "lean" else "data.json",
+                released=True, stop=False, **values)
+
+
+class Procedures(TestCase):
+    def exercise(self, key, verifier="lean", **values):
+        a = sample(key, verifier, **values)
+        a["artifactSha256"] = "a" * 64
+        plan = packet(key, a)
+        receipt = dict(a, solver="A", reviewer="B", official=True, approved=True,
+                       verdict="accepted", reference="check-1")
+        self.assertFalse(review(plan, receipt)["publicationAuthorized"])
+        for change in (dict(reviewer="A"), dict(reviewer="a"), dict(revision="r2"), dict(official=False),
+                       dict(artifactSha256=None), dict(artifactSha256="b" * 64)):
+            with self.assertRaises(ConfigError):
+                review(plan, dict(receipt, **change))
+        for change in (dict(released=False), dict(stop=True), dict(path="../x"), dict(verifier="unknown")):
+            with self.assertRaises(ConfigError):
+                packet(key, dict(a, **change))
+        for flag in values:
+            with self.assertRaises(ConfigError):
+                packet(key, dict(a, **{flag: False}))
+
+    def test_math(self):
+        self.exercise("math")
+        self.assertEqual(route_for("math"), "formalize")
