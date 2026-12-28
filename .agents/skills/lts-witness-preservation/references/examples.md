@@ -68,11 +68,13 @@ boundary. Do not label the projected object as its original type.
 ## Exact accelerated Collatz words: minimum versus mere integrality
 
 For an exact word of positive valuations, write (D x=P n+S) for each
-prefix. The final quotient must be odd, so the genuine starting residue
+prefix. The final quotient must be odd, so the exact arithmetic residue
 is `n ≡ (D-S)P^(-1) (mod 2D)`, not just `Pn+S ≡ 0 (mod D)`. Prove
 prefix integrality and oddness from this final congruence before using
 the least realizer. Intersect the actual starting-class and lower-bound
-guards before identifying the least admissible instance.
+guards before identifying the least admissible instance. If 1 is terminal,
+exclude earlier hits. For (4,2), 5→1→1 is arithmetic only. The first
+active start is 133, giving 133→25→19.
 
 To test whether the whole word avoids descent, intersect all contracting
 prefix bounds `n ≤ floor(S/(D-P))`, using only prefixes with D>P.
@@ -82,5 +84,4 @@ For the R2.H2 ratio question use actual ordinary odd/even counts and
 split exact next valuations below the ratio threshold from the entire
 divisibility tail. Record all unresolved classes. The optional
 `lts_research.collatz_realizer` module implements these exact arithmetic
-checks; see `docs/collatz-minimum-realizers.md` for the proof, the pinned
-WST inspiration and the separately scoped pilot.
+checks. See [the proof and its scope](collatz.md).

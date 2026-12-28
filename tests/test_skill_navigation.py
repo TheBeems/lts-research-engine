@@ -48,7 +48,11 @@ class SkillNavigation(unittest.TestCase):
             self.assertFalse((source / name).exists())
 
     def test_witness_upgrade_adds_all_resources_and_respects_custom_files(self):
-        self.check_skill_upgrade("lts-witness-preservation")
+        self.check_skill_upgrade("lts-witness-preservation", "collatz.md")
+        files = skill_files.installed()
+        root = ".agents/skills/lts-witness-preservation/"
+        self.assertIn(b"](references/collatz.md)", files[root + "SKILL.md"])
+        self.assertIn(b"](collatz.md)", files[root + "references/examples.md"])
 
     def test_reconstruction_upgrade_adds_guides_and_respects_custom_files(self):
         self.check_skill_upgrade("lts-differential-reconstruction", "operators.md", "failure-modes.md")

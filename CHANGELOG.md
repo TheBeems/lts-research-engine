@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Ship the Collatz arithmetic and terminal proof with the skill. Pin direct chain witnesses and state the conditional third-step bound.
+
 - Specify nonnegative orbital flows and both uniformity checks. Distinguish the Herzog and Baddeley conclusions and clarify the Sylow kernel example.
 
 - Record an offline [skill evaluation baseline](docs/skill-evaluation.md) and separate development prompts from installed instructions.
