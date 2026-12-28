@@ -43,6 +43,42 @@ class DotVaultTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             dot_vault.restore(self.root, key, "catalogue/example", REV, inbox)
 
+    def test_deep_exact_target_roundtrip(self):
+        body = b"example : True := trivial\n"
+        (self.root / "proofs/x.lean").write_bytes(body)
+        (self.root / ".lts/project.json").write_bytes(b"{}")
+        root = "extra/arxiv-2509.13432"
+        dotted, slash = root + ".R1.H2" * 17, root + "/R1/H2" * 17
+        for target in (dotted, slash):
+            args = [sys.executable, "-B", "-m", "lts_research.dot_vault", "--project", str(self.root),
+                    "prepare", "--target", target, "--upstream", REV, "--engine", REV,
+                    "--file", "proofs/x.lean", "--claim", NOTES["claim"], "--blocker", NOTES["blocker"],
+                    "--next", NOTES["next"]]
+            packet = parse(subprocess.check_output(args))
+            raw = Path(packet["packet"]).read_bytes()
+            key = packet["sha256"]
+            inbox = f"vault/dot-connector/inbox/{key}.json"
+            f = self.root / inbox
+            f.parent.mkdir(exist_ok=True)
+            f.write_bytes(raw)
+            projection = dot_vault.project_round(self.root, key, inbox)
+            path = f"rounds/{projection['id']}/record.json"
+            record = shared.extract(path, projection["files"][path])
+            self.assertEqual(record["target"], target)
+            with self.assertRaises(ConfigError):
+                dot_vault.restore(self.root, key, root, REV, inbox)
+            result = dot_vault.restore(self.root, key, target, REV, inbox)
+            self.assertEqual(Path(result["path"]).read_bytes(), body)
+            self.assertFalse(result["verifiedProof"])
+        # Retain the existing shared archive bound, not a fixed path depth.
+        bound = root + ".R1.H2" * ((dot_vault.TARGET_LIMIT - len(root)) // 6)
+        bound += "1" * (dot_vault.TARGET_LIMIT - len(bound))
+        packet = dot_vault.prepare(self.root, bound, REV, REV, "proofs/x.lean", NOTES)
+        self.assertEqual(parse(Path(packet["packet"]).read_bytes())["target"], bound)
+        for invalid in (bound + "1", root + "..R1", root + "/../R1", root + "//H2"):
+            with self.assertRaises(ConfigError):
+                dot_vault.prepare(self.root, invalid, REV, REV, "proofs/x.lean", NOTES)
+
     def test_witness_contract_cli_roundtrip_and_projection(self):
         from tests.test_witness_contract import EXAMPLE
         (self.root / ".lts/project.json").write_bytes(b"{}")

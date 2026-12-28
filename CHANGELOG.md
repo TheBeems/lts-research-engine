@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Preserve deep registered targets in Dot checkpoint prepare, readback and restore, matching the existing shared archive target length limit instead of an arbitrary separator count. Artifact and packet bounds remain unchanged.
+
 - Reuse exact complete registered Git tree objects across delivery screens, and reconstruct changed flat registries from an authenticated bounded comparison only when the full target tree SHA matches. Preserve alias completeness, source and delivery authority checks, with one bounded cold read and no fallback after a denied or incomplete proof.
 
 - Add selective, local version-pinned CFSG and CFSG-applications theorem references for finite-group structural and witness-transfer gaps, with exact hypotheses, status, source and compatibility warnings; connect existing Method Strategist gap ranking and lead advice without introducing imports, network queries, dispatch or proof/submission gates.
