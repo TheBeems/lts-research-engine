@@ -12,7 +12,7 @@
   },
   "lts-certificate-design": {
     "category": "proof",
-    "when": ["finite-search", "certificate", "interval-certificate", "inequality-certificate", "analytic-tail", "remainder-bound", "dyadic-enclosure"],
+    "when": ["finite-search", "certificate", "interval-certificate", "inequality-certificate", "analytic-tail", "remainder-bound", "dyadic-enclosure", "weighted-matching", "orbital-flow"],
     "avoid": ["unbounded"],
     "roles": ["lead", "search_engineer", "lean_formalizer", "strategist"],
     "capabilities": ["assemble", "exact-linear-replay", "tail-certificate"],
@@ -210,7 +210,7 @@
   },
   "lts-structural-obstruction": {
     "category": "refutation",
-    "when": ["impossibility", "necessary-condition"],
+    "when": ["impossibility", "necessary-condition", "odd-group-order", "perfect-group", "simple-group-classification", "sylow-structure", "order-obstruction", "group-rank"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "strategist", "search_engineer"],
     "capabilities": ["exclude"],
@@ -232,7 +232,7 @@
   },
   "lts-symmetry-analysis": {
     "category": "structure",
-    "when": ["symmetry", "invariant", "dynamics", "symbolic-decomposition", "rational-symmetry-breaker", "degenerate-stratum", "exact-dimension-reduction"],
+    "when": ["symmetry", "invariant", "dynamics", "symbolic-decomposition", "rational-symmetry-breaker", "degenerate-stratum", "exact-dimension-reduction", "finite-group-action", "primitive-action", "normal-components", "outer-automorphism", "chief-factor", "sylow-kernel", "orbit-label", "two-arc-transitive", "multiply-transitive"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "strategist", "search_engineer"],
     "capabilities": ["decompose", "restore", "break", "conserve", "separate-strata"],
@@ -243,7 +243,7 @@
   },
   "lts-witness-preservation": {
     "category": "reconstruction",
-    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal"],
+    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal", "common-transversal", "double-coset", "complete-mapping", "perfect-code", "quotient-lift"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "proof_reviewer", "search_engineer", "strategist"],
     "capabilities": ["audit-map", "audit-transition", "audit-simulation", "exact-residue-class"],

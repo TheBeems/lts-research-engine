@@ -1,0 +1,561 @@
+{
+  "repositories": {
+    "cfsg": {
+      "name": "AxiomMath/CFSG",
+      "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+      "lean": "4.37.0",
+      "mathlib": "b19a33db3379b26e9dd8e640ee93c4f0548fca0a",
+      "tauCeti": "8da081f38942c3b2b4930ac863f772106d6ef9d8",
+      "license": "Apache-2.0"
+    },
+    "applications": {
+      "name": "AxiomMath/CFSG-applications",
+      "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+      "lean": "4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+      "tauCeti": "d91980bdc255e6e50506be147ad9bcb88eb9fcc0",
+      "cfsgRevision": "b74053fde8c09f763d5537cedc5270ef8a8676b0",
+      "license": "Apache-2.0"
+    }
+  },
+  "entries": [
+    {
+      "id": "odd-group-order",
+      "title": "Feit–Thompson: odd group order",
+      "tags": [
+        "odd-group-order",
+        "perfect-group",
+        "sylow-structure",
+        "order-obstruction"
+      ],
+      "skills": [
+        "lts-structural-obstruction",
+        "lts-symmetry-analysis"
+      ],
+      "hypotheses": "A finite group G has odd cardinality. For the perfect-subgroup corollary, Q is a subgroup of a finite group and equals its derived subgroup.",
+      "conclusion": "G is solvable; an odd-order perfect subgroup must be trivial.",
+      "limits": "Odd permutation degree or an odd number of graph components does not imply odd group order. Establish actual cardinality and perfection; these external declarations do not compile automatically in LTS.",
+      "sources": [
+        {
+          "repo": "cfsg",
+          "path": "CFSG/FeitThompson/OddOrderTheorem.lean",
+          "blob": "7e30f388eee21b6c686069fb5db442ad02a9a2ee",
+          "symbol": "CFSG.FeitThompson.isSolvable_of_odd_natCard",
+          "status": "unconditional"
+        },
+        {
+          "repo": "cfsg",
+          "path": "CFSG/FeitThompson/OddOrderTheorem.lean",
+          "blob": "7e30f388eee21b6c686069fb5db442ad02a9a2ee",
+          "symbol": "CFSG.GH74.Generic.S45.eq_bot_of_perfect_of_odd",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "simple-group-classification",
+      "title": "Classification of finite simple groups",
+      "tags": [
+        "simple-group-classification",
+        "normal-components",
+        "finite-group-action",
+        "order-obstruction"
+      ],
+      "skills": [
+        "lts-symmetry-analysis",
+        "lts-structural-obstruction"
+      ],
+      "hypotheses": "G is a finite simple group; the catalogue is TauCeti's indexed collection.",
+      "conclusion": "G admits a group isomorphism to one catalogue member.",
+      "limits": "Only classify after proving an actual simple factor or quotient. The full automorphism group, graph, or witness does not become simple just because a constituent is.",
+      "sources": [
+        {
+          "repo": "cfsg",
+          "path": "CFSG/Milestones/CFSG_classification.lean",
+          "blob": "79095e8fa44cf91bdd553b2364c58261e72ec386",
+          "symbol": "CFSG.Milestones.cfsg_classification",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "schreier-outer",
+      "title": "Schreier: soluble outer automorphisms",
+      "tags": [
+        "outer-automorphism",
+        "normal-components",
+        "chief-factor",
+        "simple-group-classification"
+      ],
+      "skills": [
+        "lts-symmetry-analysis",
+        "lts-structural-obstruction"
+      ],
+      "hypotheses": "X is finite nonabelian simple and belongs to the CFSG catalogue; Outer X is the automorphism group modulo inner automorphisms.",
+      "conclusion": "The outer automorphism group is solvable. To extend beyond catalogue membership, combine with the classification.",
+      "limits": "Establish normal component, simple quotient, catalogue membership and exact induced action. Solvable outer group is neither trivial nor a claim about all automorphisms.",
+      "sources": [
+        {
+          "repo": "cfsg",
+          "path": "CFSG/RankThree/PartOne/TCB/SchreierFinal.lean",
+          "blob": "eb485a9e60f1c342a37f908fcc07b4fc27bedada",
+          "symbol": "CFSG.RankThree.PartOne.TCB.schreierFor_inCatalog_holds",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/Corpus/Schreier.lean",
+          "blob": "989e465958feac3a770d98430ee5e1b3f7096b25",
+          "symbol": "CFSGOutside.Corpus.Schreier.schreierFor_inCatalog_holds",
+          "status": "conditional"
+        }
+      ]
+    },
+    {
+      "id": "primitive-normal-action",
+      "title": "Nontrivial normal subgroup in a primitive action",
+      "tags": [
+        "primitive-action",
+        "finite-group-action",
+        "normal-components",
+        "symmetry"
+      ],
+      "skills": [
+        "lts-symmetry-analysis"
+      ],
+      "hypotheses": "A nonempty G-set with faithful preprimitive action; N is a nontrivial normal subgroup of G.",
+      "conclusion": "N is pretransitive on the same set.",
+      "limits": "Do not upgrade vertex transitivity to primitivity; verify faithfulness and the block condition. Pretransitivity alone does not give a regular action or a witness.",
+      "sources": [
+        {
+          "repo": "cfsg",
+          "path": "CFSG/GroupActions/PrimitiveNormalTransitive.lean",
+          "blob": "78cc108f1207153b0681ce76f247b93178fc69ed",
+          "symbol": "CFSG.GroupActions.isPretransitive_of_normal_ne_bot",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "minimal-normal-factors",
+      "title": "Coordinate decomposition of a minimal normal subgroup",
+      "tags": [
+        "normal-components",
+        "chief-factor",
+        "finite-group-action",
+        "quotient-lift"
+      ],
+      "skills": [
+        "lts-symmetry-analysis",
+        "lts-witness-preservation"
+      ],
+      "hypotheses": "G is finite; N is a nontrivial normal subgroup minimal among nontrivial normal subgroups of G.",
+      "conclusion": "N is an internal direct product of conjugate simple subgroups, normal in N, with an explicit coordinate embedding.",
+      "limits": "The factors need not be nonabelian and G may permute them. Normality in N does not imply normality of each factor in G; establish legal coordinate transfer.",
+      "sources": [
+        {
+          "repo": "cfsg",
+          "path": "CFSG/GroupTheory/LocalCores/MinimalNormal.lean",
+          "blob": "07ac7131304e70fecc61c0fe0e6899b6b4f76fba",
+          "symbol": "CFSG.LocalCores.minimal_normal_simple_factors",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "component-direct-product",
+      "title": "Normal subgroups in a product of simple factors",
+      "tags": [
+        "normal-components",
+        "chief-factor",
+        "simple-group-classification",
+        "quotient"
+      ],
+      "skills": [
+        "lts-symmetry-analysis",
+        "lts-structural-obstruction"
+      ],
+      "hypotheses": "A finite family of normal, pairwise elementwise commuting nonabelian simple subgroups has join N. M lies in N and is normal there.",
+      "conclusion": "M is the join of a subfamily of those simple factors.",
+      "limits": "Not valid for arbitrary quasisimple factors with central intersections, or for unproved pairwise commutation/normality. Identify the actual action on factors.",
+      "sources": [
+        {
+          "repo": "cfsg",
+          "path": "CFSG/GroupTheory/ComponentDirectProduct.lean",
+          "blob": "7e281203dd5a375ca1739efe018268907a875cea",
+          "symbol": "CFSG.GroupTheory.exists_finset_sup_eq_of_normal",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "sylow-kernel",
+      "title": "Faithfulness from a Sylow subgroup",
+      "tags": [
+        "sylow-kernel",
+        "sylow-structure",
+        "finite-group-action",
+        "quotient-lift"
+      ],
+      "skills": [
+        "lts-symmetry-analysis",
+        "lts-structural-obstruction"
+      ],
+      "hypotheses": "f is a group homomorphism, its kernel is a p-group, S is a Sylow p-subgroup, and f detects identity on S.",
+      "conclusion": "f is injective.",
+      "limits": "Checking only a Sylow subgroup is insufficient unless the kernel is known to be a p-group. Does not by itself show an action is faithful.",
+      "sources": [
+        {
+          "repo": "cfsg",
+          "path": "CFSG/GroupTheory/SylowActionKernel.lean",
+          "blob": "abed79115ed38662796f1f4e61174e18a54a1eec",
+          "symbol": "CFSG.injective_of_isPGroup_ker_of_sylow",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "chief-factor-scalar",
+      "title": "Centralizing action on a chief factor",
+      "tags": [
+        "chief-factor",
+        "finite-group-action",
+        "normal-components",
+        "outer-automorphism"
+      ],
+      "skills": [
+        "lts-symmetry-analysis",
+        "lts-structural-obstruction"
+      ],
+      "hypotheses": "M/N is a chief factor under Y in the corpus sense; c centralizes Y and normalizes M and N.",
+      "conclusion": "Conjugation by c is either identity on M/N or has no nonidentity fixed point there.",
+      "limits": "Requires the exact irreducible chief-factor setting and both normalizer conditions. Not a dichotomy for arbitrary subgroup sections, or a scalar claim for arbitrary action.",
+      "sources": [
+        {
+          "repo": "cfsg",
+          "path": "CFSG/GroupTheory/ChiefFactorScalar.lean",
+          "blob": "593f47b79b6d248629e88bdc334bddc9b9425439",
+          "symbol": "CFSG.GroupTheory.trivial_or_fixedPointFree_of_isChiefFactorUnder",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "cyclic-sylow-complement",
+      "title": "Cyclic Sylow 2-subgroup and normal complement",
+      "tags": [
+        "sylow-structure",
+        "perfect-group",
+        "odd-group-order",
+        "order-obstruction"
+      ],
+      "skills": [
+        "lts-structural-obstruction",
+        "lts-symmetry-analysis"
+      ],
+      "hypotheses": "G is finite and S is a cyclic Sylow 2-subgroup.",
+      "conclusion": "There exists a normal subgroup complementary to S.",
+      "limits": "Do not infer the Sylow structure from the quotient degree. The complement theorem can screen an actual perfect group only after proving all relevant hypotheses.",
+      "sources": [
+        {
+          "repo": "cfsg",
+          "path": "CFSG/GroupTheory/CyclicSylowNormalOddComplement.lean",
+          "blob": "664e5025c15b84ae3774ff754e38852e9e93bbb8",
+          "symbol": "CFSG.exists_normal_isComplement'_of_isCyclic_sylow_two",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "rank-radical-free",
+      "title": "Finite group rank bounds a radical-free normal series",
+      "tags": [
+        "group-rank",
+        "normal-components",
+        "chief-factor",
+        "outer-automorphism"
+      ],
+      "skills": [
+        "lts-structural-obstruction",
+        "lts-symmetry-analysis"
+      ],
+      "hypotheses": "G is finite of rank r (every subgroup can be generated by at most r elements), with trivial solvable radical.",
+      "conclusion": "There are normal M ≤ T, M a direct product of at most r nonabelian simple groups, T/M solvable, and [G:T] ≤ r!.",
+      "limits": "A group generated by r elements need not have rank r. Prove radical-free and uniform subgroup rank first; conditional form also needs minimal-normal, odd-order, Schreier and classification inputs.",
+      "sources": [
+        {
+          "repo": "applications",
+          "path": "unconditional/CFSGOutsideClean/KurdachenkoShumyatsky.lean",
+          "blob": "c0fbe38eada755255eb041a11109cbe5a4681776",
+          "symbol": "CFSGOutsideClean.KurdachenkoShumyatsky.schrei",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/KurdachenkoShumyatsky/Paper.lean",
+          "blob": "5dde83112c8f146d359ace88d76d161b1c9637b3",
+          "symbol": "CFSGOutside.KurdachenkoShumyatsky.schrei",
+          "status": "conditional"
+        }
+      ]
+    },
+    {
+      "id": "three-prime-simple",
+      "title": "Herzog: simple groups with three distinct prime divisors",
+      "tags": [
+        "simple-group-classification",
+        "order-obstruction",
+        "sylow-structure",
+        "normal-components"
+      ],
+      "skills": [
+        "lts-structural-obstruction",
+        "lts-symmetry-analysis"
+      ],
+      "hypotheses": "G is finite, nonabelian, simple, and the cardinality of its set of prime divisors is exactly three.",
+      "conclusion": "Its order is among 60, 168, 360, 504, 2448, 5616, 6048, 25920; the isomorphism form identifies the catalogue factor.",
+      "limits": "Exactly three distinct primes, not three counted with multiplicity. Apply only to actual simple factors; the conditional form needs the classification, order tables and Zsigmondy support.",
+      "sources": [
+        {
+          "repo": "applications",
+          "path": "unconditional/CFSGOutsideClean/HerzogK3Groups.lean",
+          "blob": "a716543a5740b9486edc06d45248b919b4bd33e7",
+          "symbol": "CFSGOutsideClean.HerzogK3Groups.herzog_orders",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/HerzogK3Groups/Paper.lean",
+          "blob": "41577305f397a53fa488939ab95e2af64f4d3ca3",
+          "symbol": "CFSGOutside.HerzogK3Groups.herzog_orders",
+          "status": "conditional"
+        }
+      ]
+    },
+    {
+      "id": "hall-paige",
+      "title": "Hall–Paige: complete mappings of finite groups",
+      "tags": [
+        "complete-mapping",
+        "sylow-structure",
+        "common-transversal",
+        "witness-contract"
+      ],
+      "skills": [
+        "lts-witness-preservation",
+        "lts-structural-obstruction"
+      ],
+      "hypotheses": "G is a finite group; seek a bijection θ on G such that x maps to xθ(x) bijectively as well.",
+      "conclusion": "Such a complete mapping exists precisely when its Sylow 2-subgroups are trivial or not cyclic.",
+      "limits": "A complete mapping is not equivalent to a Faber sharp witness. Prove a legal quotient/coordinate correspondence, multiplicity, pins and lifting separately. Conditional proof requires the classification and corpus instances.",
+      "sources": [
+        {
+          "repo": "applications",
+          "path": "unconditional/CFSGOutsideClean/HallPaige.lean",
+          "blob": "a0025ed37c083572b9646a51302cc5c239cdaa91",
+          "symbol": "CFSGOutsideClean.HallPaige.hall_paige",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/HallPaige/Main.lean",
+          "blob": "3fd6c402e94c18eec5de1f028090d0dc1f9ed1b0",
+          "symbol": "CFSGOutside.HallPaige.hall_paige",
+          "status": "conditional"
+        }
+      ]
+    },
+    {
+      "id": "common-transversal",
+      "title": "Equal-order subgroup common transversal",
+      "tags": [
+        "common-transversal",
+        "double-coset",
+        "weighted-matching",
+        "quotient-lift"
+      ],
+      "skills": [
+        "lts-witness-preservation",
+        "lts-certificate-design"
+      ],
+      "hypotheses": "A and B are subgroups of the same finite group and have equal order.",
+      "conclusion": "A bijection of left coset sets exists, pairing each coset with a coset sharing a representative.",
+      "limits": "This is a two-part left transversal only; extra factor systems, pins, multiplication constraints, and simultaneous legal lifts are not supplied. Declaration is unconditional at its stated scope even in the conditional project.",
+      "sources": [
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/HallPaige/DoubleCosets.lean",
+          "blob": "0c57595583d715cb8231185c7ef50649351178a9",
+          "symbol": "CFSGOutside.HallPaige.exists_equiv_quotient_common_rep",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "double-coset-lift",
+      "title": "Cardinality-preserving double-coset lift",
+      "tags": [
+        "double-coset",
+        "complete-mapping",
+        "weighted-matching",
+        "quotient-lift"
+      ],
+      "skills": [
+        "lts-witness-preservation",
+        "lts-symmetry-analysis"
+      ],
+      "hypotheses": "H has a complete mapping; the CosetStatement ingredient holds; two permutations of H-double cosets preserve cardinalities; representatives have products in the prescribed double cosets.",
+      "conclusion": "The ambient finite group has a complete mapping.",
+      "limits": "Conditional lemma with explicit CosetStatement (proved in the cited Cosets file) and local product witnesses. A cardinality-preserving label permutation without product/lift evidence cannot supply a Faber witness.",
+      "sources": [
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/HallPaige/DoubleCosets.lean",
+          "blob": "0c57595583d715cb8231185c7ef50649351178a9",
+          "symbol": "CFSGOutside.HallPaige.hasCompleteMapping_of_doubleCoset_perms",
+          "status": "conditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/HallPaige/Cosets.lean",
+          "blob": "76d639cabaa232140faed7222f847a0da043c6ea",
+          "symbol": "CFSGOutside.HallPaige.cosetStatement",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "orbital-flow",
+      "title": "Weighted orbital matching to a permutation",
+      "tags": [
+        "weighted-matching",
+        "orbital-flow",
+        "orbit-label",
+        "common-transversal",
+        "certificate"
+      ],
+      "skills": [
+        "lts-certificate-design",
+        "lts-witness-preservation"
+      ],
+      "hypotheses": "Finite labelled relation, constant successor and predecessor counts for each label pair, integer flow with row and column totals equal to class sizes, and positive supported arcs on used pairs.",
+      "conclusion": "There is a permutation whose pointwise pairs lie in the relation.",
+      "limits": "A feasible weighted flow is an inspiration, not a sharp witness equivalence. Check actual relation, both uniformity counts, all class capacities and further coupled witness requirements. No CFSG premise in this lemma.",
+      "sources": [
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/HallPaige/OrbitalMatching.lean",
+          "blob": "a725f2937b635b6f5309d436a2c90279fbf14b96",
+          "symbol": "CFSGOutside.HallPaige.exists_equiv_of_flow",
+          "status": "unconditional"
+        }
+      ]
+    },
+    {
+      "id": "two-arc-normal",
+      "title": "Baddeley: regular minimal normal factor in special graph actions",
+      "tags": [
+        "two-arc-transitive",
+        "primitive-action",
+        "normal-components",
+        "finite-group-action"
+      ],
+      "skills": [
+        "lts-symmetry-analysis",
+        "lts-structural-obstruction"
+      ],
+      "hypotheses": "A connected finite simple undirected graph with a 2-arc-transitive automorphism group having a regular nonabelian minimal normal subgroup. For the transfer, a subgroup of that group is also special.",
+      "conclusion": "The regular nonabelian minimal normal subgroup is unique; it is contained and minimal normal in a special subgroup.",
+      "limits": "Not an arbitrary directed graph, vertex-transitive action, or arbitrary minimal normal subgroup. Conditional form assumes classification, Schreier, odd order and Glauberman Z-star.",
+      "sources": [
+        {
+          "repo": "applications",
+          "path": "unconditional/CFSGOutsideClean/Baddeley.lean",
+          "blob": "3f9c36b63c46d109af6a66bfe5639c0e01277d59",
+          "symbol": "CFSGOutsideClean.Baddeley.lemma_6_2",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/Baddeley/Paper.lean",
+          "blob": "df07bb4dd11c1f1c35d21d5c64f67b9e339f51d1",
+          "symbol": "CFSGOutside.Baddeley.lemma_6_2",
+          "status": "conditional"
+        }
+      ]
+    },
+    {
+      "id": "perfect-codes",
+      "title": "Subgroup perfect codes in Cayley graphs",
+      "tags": [
+        "perfect-code",
+        "sylow-structure",
+        "common-transversal",
+        "witness-contract"
+      ],
+      "skills": [
+        "lts-witness-preservation",
+        "lts-structural-obstruction"
+      ],
+      "hypotheses": "A finite group is code-perfect when every subgroup is a perfect code in some inverse-closed Cayley graph avoiding the identity.",
+      "conclusion": "CodePerfect G is equivalent to the absence of elements of order 4. The separate simple-group result classifies the code-perfect simple groups.",
+      "limits": "The graph may depend on the subgroup; independence and unique outside adjacency are not Faber's simultaneous sharp witness or a prescribed graph. The simple classification needs actual simple-group hypotheses.",
+      "sources": [
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/MaWallsWangZhou/Paper.lean",
+          "blob": "ff269efe679d7f259b4a8b865c9f3fa22259525d",
+          "symbol": "CFSGOutside.MaWallsWangZhou.codePerfect_iff",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "unconditional/CFSGOutsideClean/MaWallsWangZhou.lean",
+          "blob": "63effd2385d0d36291e19bd774d8b1f07de17d1f",
+          "symbol": "CFSGOutsideClean.MaWallsWangZhou.simple_codePerfect_iff_ree",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/MaWallsWangZhou/Paper.lean",
+          "blob": "ff269efe679d7f259b4a8b865c9f3fa22259525d",
+          "symbol": "CFSGOutside.MaWallsWangZhou.simple_codePerfect_iff_ree",
+          "status": "conditional"
+        }
+      ]
+    },
+    {
+      "id": "seven-transitive",
+      "title": "Nagao: highly transitive permutation groups",
+      "tags": [
+        "finite-group-action",
+        "multiply-transitive",
+        "simple-group-classification",
+        "outer-automorphism"
+      ],
+      "skills": [
+        "lts-symmetry-analysis",
+        "lts-structural-obstruction"
+      ],
+      "hypotheses": "A finite permutation group on Ω is k-transitive, with 7 ≤ k ≤ |Ω|.",
+      "conclusion": "The group contains the alternating group on Ω.",
+      "limits": "This is seven-fold transitivity, not two-arc, orbit-count, or vertex transitivity. The conditional theorem requires classification, Schreier and the indicated finite-degree corpus ingredients.",
+      "sources": [
+        {
+          "repo": "applications",
+          "path": "unconditional/CFSGOutsideClean/Nagao.lean",
+          "blob": "900fda595574ee423f62847354f8cbbbf96cf1be",
+          "symbol": "CFSGOutsideClean.Nagao.nagao_k_transitive",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/Nagao/SevenTransitive.lean",
+          "blob": "e22246d34a5f53372ffe4da2e4b8a60174ca6cbe",
+          "symbol": "CFSGOutside.Nagao.nagao_k_transitive",
+          "status": "conditional"
+        }
+      ]
+    }
+  ]
+}
