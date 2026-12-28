@@ -317,5 +317,16 @@
     "outcomes": ["review"],
     "stop": ["unsupported-contract"],
     "cost": "medium"
+  },
+  "lts-chemistry": {
+    "category": "workflow",
+    "when": ["chemistry"],
+    "avoid": ["scope-mismatch"],
+    "roles": ["lead", "strategist", "proof_reviewer"],
+    "capabilities": ["chemistry-review"],
+    "complements": ["lts-countercheck"],
+    "outcomes": ["review"],
+    "stop": ["unsupported-contract"],
+    "cost": "medium"
   }
 }

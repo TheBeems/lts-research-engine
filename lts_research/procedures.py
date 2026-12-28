@@ -29,6 +29,9 @@ PROCEDURES = {
     "cs": Procedure(("cs",), ("file", "lean"), "lts-computer-science",
                       ("invariant", "finite witness", "correctness proof"),
                       ("scopeChecked", "formatChecked")),
+    "chemistry": Procedure(("chemistry",), ("lean",), "lts-chemistry",
+                      ("graph invariant", "geometric symmetry"),
+                      ("structureChecked", "statementChecked")),
 }
 
 
