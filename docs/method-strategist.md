@@ -1051,3 +1051,55 @@ are not certificate-design candidates. Check applicable assumptions and
 exceptional parameters, distinguish finite fits from proofs, and record
 scope and the remaining obligation in the normal round handoff. No method
 changes verification, submission, budget, or permission policy.
+
+### Selective CFSG reference discovery
+
+The packaged `cfsg_sources.json` indexes a small set of exact public
+Lean declarations, not the entire CFSG library. [CFSG](https://github.com/AxiomMath/CFSG/tree/a41915e0ff87cecea74bdae2913db9b498a39c90)
+is pinned at `a41915e0ff87cecea74bdae2913db9b498a39c90`, Lean 4.37.0;
+[CFSG-applications](https://github.com/AxiomMath/CFSG-applications/tree/15cab20add0a9f7ebe69fa8907e8b8f20267049f)
+is pinned at `15cab20add0a9f7ebe69fa8907e8b8f20267049f`, Lean 4.36.0,
+with its separate corpus dependency `b74053fde8c09f763d5537cedc5270ef8a8676b0`.
+The cards retain the exact theorem identifier, Git blob and source pin,
+short independent summaries of assumptions, conclusion and limits, and
+conditional versus unconditional **at the cited declaration's scope**.
+The unconditional application variants supply the corpus inputs; a local
+lemma in the conditional project may itself require no corpus premise.
+LTS currently checks Lean 4.33.1: none of these declarations is assumed
+importable, and a reference card is never a local/official Lean verdict.
+
+Use an actual structural blocker, not a subject label alone:
+
+```shell
+lts-research strategy preview extra/arxiv-2509.13432/R1/H2 --gap normal-components outer-automorphism
+lts-research strategy preview extra/arxiv-2509.13432.R1.H2 --gap weighted-matching double-coset --cfsg-query "flow"
+lts-research strategy preview extra/arxiv-2509.13432 --cfsg-query "odd group order"
+```
+
+Explicit group-specific gap tags nominate existing symmetry-analysis,
+structural-obstruction, certificate-design or witness-preservation
+methods. Preview also ranks up to four matching source cards by actual
+gap and local query fit. Lead/adaptive starts outside controlled trials
+return matching advisory context; they do not change the lead's chosen
+methods. Supply the same selected public cards to a shadow replay only
+if they were already part of its frozen pre-work evidence. No automatic
+reference fetch or generic Collatz trigger is introduced.
+
+For Faber, confirm true group order, faithfulness, primitivity, exact
+normal/simple factor and Sylow structure before applying the theorems.
+Feit–Thompson concerns odd **group order**, not vertex degree or number
+of components; Schreier concerns the outer automorphism quotient of a
+nonabelian simple group. Hall–Paige, common transversals, double-coset
+permutations and weighted orbital matching suggest certificate routes,
+not an equivalence with Faber's sharp witness: prove the admissible
+coordinates, actual row/column capacities and simultaneous lift. A
+2-arc-transitive or Cayley perfect-code theorem also has specific
+stronger hypotheses.
+
+This optional local index uses only independently written summaries of
+public Apache-2.0 sources. It has no download, clone, installation,
+new Lean axiom, dependency, credential use, private query transfer or
+submission gate. Independently inspect and re-prove/compile any transfer
+under the actual target toolchain; preserve stated premises and explicit
+missing obligations. Update the curated public pin only after reviewing
+source versions again.

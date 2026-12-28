@@ -1,0 +1,103 @@
+"""Core behavior: selective public theorem advice is local and never proof authority."""
+from contextlib import redirect_stdout
+from copy import deepcopy
+from io import BytesIO, StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+from lts_research import cfsg_sources, methods, onboarding, strategy, strategy_policy
+from lts_research.cli import main, parser
+from lts_research.config import ConfigError, parse
+from lts_research.ledger import canonical
+
+FABER = "extra/arxiv-2509.13432/R1/H2"
+COLLATZ = "catalogue/CollatzConjecture.collatz_conjecture.R1.H2"
+
+
+class CfsgDiscovery(TestCase):
+    def test_precise_sources_scope_and_external_status(self):
+        with patch("urllib.request.urlopen", side_effect=AssertionError("no network")), \
+             patch("subprocess.run", side_effect=AssertionError("no clone or execute")):
+            odd = cfsg_sources.search(FABER, ["odd-group-order"], query="Feit Thompson")
+            ft = next(r for r in odd["entries"] if r["id"] == "odd-group-order")
+            self.assertIn("Odd permutation degree", ft["limits"])
+            paired = cfsg_sources.search(FABER, ["complete-mapping"], query="Hall Paige")
+            hp = next(r for r in paired["entries"] if r["id"] == "hall-paige")
+            self.assertIn("not equivalent", hp["limits"])
+            self.assertEqual({s["status"] for s in hp["sources"]}, {"conditional", "unconditional"})
+            flow = cfsg_sources.search(FABER, ["weighted-matching"], query="orbital flow")
+            self.assertIn("orbital-flow", {r["id"] for r in flow["entries"]})
+            self.assertFalse(cfsg_sources.search(COLLATZ, ["symmetry", "sylow-structure"])["entries"])
+            self.assertFalse(cfsg_sources.search(COLLATZ, query="Hall Paige")["entries"])
+            self.assertFalse(cfsg_sources.search("catalogue/other", ["symmetry"])["entries"])
+            self.assertTrue(cfsg_sources.search("catalogue/other", ["normal-components"])["entries"])
+        for result in (odd, paired, flow):
+            self.assertFalse(result["networkUsed"] or result["applied"])
+            self.assertIn("4.33.1", result["compatibility"])
+            for row in result["entries"]:
+                self.assertFalse(row["verified"])
+                self.assertTrue(row["reviewRequired"])
+                for source in row["sources"]:
+                    meta = result["repositories"][source["repo"]]
+                    self.assertIn("/blob/" + meta["revision"] + "/", source["url"])
+                    self.assertEqual(source["lean"], meta["lean"])
+        self.assertEqual(odd["repositories"]["cfsg"]["lean"], "4.37.0")
+        self.assertEqual(paired["repositories"]["applications"]["cfsgRevision"],
+                         "b74053fde8c09f763d5537cedc5270ef8a8676b0")
+        self.assertEqual(paired["repositories"]["applications"]["lean"], "4.36.0")
+        bad = deepcopy(cfsg_sources.catalogue())
+        bad["entries"][0]["sources"][0]["path"] = "CFSG/../secret.lean"
+        with self.assertRaises(ConfigError):
+            cfsg_sources.validate(bad)
+        with patch("lts_research.cfsg_sources.catalogue", side_effect=OSError("unavailable")):
+            self.assertEqual(cfsg_sources.optional(FABER, ["normal-components"])["cfsgDiscovery"]["status"],
+                             "unavailable")
+            self.assertEqual(cfsg_sources.optional(COLLATZ, ["normal-components"]), {})
+
+    def test_real_cli_preview_and_existing_method_ranking(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "project"
+            onboarding.install(root, {})
+            base = ["--project", str(root), "strategy", "preview", FABER,
+                    "--gap", "double-coset", "weighted-matching"]
+            def run(args):
+                out = StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(main(args), 0)
+                return parse(out.getvalue())
+            plain = run(base)
+            queried = run(base + ["--cfsg-query", "orbital flow"])
+            self.assertTrue(plain["cfsgDiscovery"]["entries"])
+            self.assertIn("orbital-flow", {x["id"] for x in queried["cfsgDiscovery"]["entries"]})
+            self.assertEqual(plain["advice"], queried["advice"])
+            self.assertFalse(queried["applied"] or queried["cfsgDiscovery"]["applied"])
+            for role, picks in methods.select(["double-coset", "weighted-matching"],
+                                              ["lead", "strategist"]).items():
+                self.assertEqual({r["name"] for r in picks},
+                                 {"lts-witness-preservation", "lts-certificate-design"}, role)
+            off = run(["--project", str(root), "strategy", "preview", COLLATZ, "--gap", "symmetry"])
+            self.assertNotIn("cfsgDiscovery", off)
+
+    def test_lead_context_only_not_shadow_or_trial(self):
+        # Actual CLI dispatch with existing plan writer mocked: we test the
+        # advisory augmentation rather than duplicate plan/storage tests.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "project"
+            onboarding.install(root, {})
+            ctx = dict(target="arxiv-2509.13432.R1.H2", domain="finite-groups", gap="normal-components")
+            data = canonical(dict(context=ctx, initial={}))
+            base = ["--project", str(root), "strategy", "start", "20261228-demo", "1"]
+            def run(mode, extra=()):
+                strategy_policy.configure(root, dict(mode=mode))
+                with patch("lts_research.strategy.log.start", return_value=dict(applied=False)) as start, \
+                     patch("lts_research.strategy.sys.stdin", SimpleNamespace(buffer=BytesIO(data))):
+                    result = strategy.execute(parser().parse_args(base + list(extra)))
+                    start.assert_called_once()
+                    return result
+            self.assertTrue(run("lead")["cfsgDiscovery"]["entries"])
+            self.assertTrue(run("adaptive")["cfsgDiscovery"]["entries"])
+            self.assertNotIn("cfsgDiscovery", run("shadow"))
+            self.assertNotIn("cfsgDiscovery", run("adaptive", ["--test", "AB"]))
