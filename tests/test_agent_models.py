@@ -25,7 +25,9 @@ class Models(TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(TemporaryDirectory())).resolve()
         self.root = self.home/"project"
-        self.enterContext(patch.dict(os.environ, CODEX_HOME=str(self.home), CODEX_THREAD_ID=PARENT))
+        # Replacing the Python mapping keeps the native Windows environment intact.
+        # Clearing it and restoring it drops empty Git config entries for later tests.
+        self.enterContext(patch("os.environ", dict(os.environ, CODEX_HOME=str(self.home), CODEX_THREAD_ID=PARENT)))
         onboarding.install(self.root, {})
         self.team = chat.execute(Namespace(project=self.root, action="status"))["team"]
         self.selected = models.roster(self.root, self.team)

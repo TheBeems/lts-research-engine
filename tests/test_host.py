@@ -1,3 +1,4 @@
+import os
 import sys
 import unittest
 from unittest.mock import patch
@@ -15,15 +16,15 @@ def page(key, efforts=("high",), cursor=None):
 class Host(unittest.TestCase):
     def test_isolated_preview_honors_the_selected_runtime_without_fallback(self):
         from lts_research.codex_preview import probe, runtime_binary
-        with patch.dict("os.environ", {"CODEX_APP_RUNTIME_CLI_PATH": sys.executable}), \
+        with patch("os.environ", dict(os.environ, CODEX_APP_RUNTIME_CLI_PATH=sys.executable)), \
                 patch("shutil.which", side_effect=AssertionError), patch("subprocess.Popen") as start, \
                 patch("lts_research.codex_preview.communicate"):
             probe({}, self.team)
             self.assertEqual(start.call_args.args[0][0], sys.executable)
-        with patch.dict("os.environ", {"CODEX_APP_RUNTIME_CLI_PATH": "relative"}), \
+        with patch("os.environ", dict(os.environ, CODEX_APP_RUNTIME_CLI_PATH="relative")), \
                 patch("shutil.which", side_effect=AssertionError), self.assertRaises(ConfigError):
             runtime_binary()
-        with patch.dict("os.environ", {}, clear=True), patch("shutil.which", return_value=sys.executable):
+        with patch("os.environ", {}), patch("shutil.which", return_value=sys.executable):
             self.assertEqual(runtime_binary(), sys.executable)
 
     def setUp(self):
@@ -83,7 +84,7 @@ class Host(unittest.TestCase):
             quota = {"rateLimits": {"credits": {"hasCredits": False}}}
             self.replies.append(quota)
             env = dict(CODEX_APP_RUNTIME_CLI_PATH=str(Path(sys.executable).absolute()), CODEX_HOME=home)
-            with patch.dict("os.environ", env, clear=True), patch("subprocess.Popen"), \
+            with patch("os.environ", env), patch("subprocess.Popen"), \
                  patch("lts_research.host.communicate", side_effect=communicate):
                 result = signed_in(self.team, read_limits=True)
             self.assertEqual(result["rateLimits"], quota)

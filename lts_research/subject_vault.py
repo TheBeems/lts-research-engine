@@ -113,6 +113,9 @@ def report(rows):
                            verifiedPerHour=counts["verified"]*3600/seconds if seconds else None,
                            originalPerHour=counts["original"]*3600/seconds if seconds else None,
                            costPerVerified=cost/counts["verified"] if cost is not None and counts["verified"] else None,
+                           acceptanceRate=counts["accepted"]/counts["submitted"] if counts["submitted"] else None,
+                           mergeRate=counts["merged"]/counts["submitted"] if counts["submitted"] else None,
+                           duplicateRate=counts["duplicate"]/len(items),
                            insights=[r["result"] for r in items if r["progress"]],
                            recommendations=[r["next"] for r in items if r.get("next")],
                            unused=[r["unused"] for r in items if r.get("unused")])
@@ -127,12 +130,23 @@ def execute(args, data):
     if args.action == "record":
         return record(root, data)
     rows = read(root)
+    if args.action == "cycle":
+        from .subject_cycle import decide
+        return decide(data, rows, legacy(root), evolve=access["learning"] == "evolve")
     if args.action == "screen":
         return screen(data, rows, legacy(root))
     if args.action == "search":
         return [r for r in rows if args.tag in r["tags"]]
     if args.action == "report":
         return dict(subjects=report(rows), historical=list(legacy(root)))
+    if args.action == "evaluate" or (args.action == "plan" and "experiment" in data):
+        from .subject_evolve import evaluate
+        check(access["learning"] == "evolve", "Evolve required.")
+        advice = evaluate(rows, data["experiment"])
+        if args.action == "evaluate":
+            return advice
+        from .subject_planner import plan
+        return dict(plan(dict(data, history=rows), changes=advice["changes"]), evaluation=advice)
     if args.action == "plan":
         from .subject_planner import plan
         return plan(dict(data, history=rows))

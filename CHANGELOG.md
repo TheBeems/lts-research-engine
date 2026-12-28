@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Evaluate bounded policy changes with advisory Shadow. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
+
 - Record private subject evidence and screen prior results. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
 
 - Schedule eligible subjects across limited budgets. See [multidisciplinary plan](docs/multidisciplinary-plan.md).

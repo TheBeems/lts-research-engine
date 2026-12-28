@@ -2,7 +2,6 @@
 from datetime import datetime, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
-import json
 from pathlib import Path
 import re
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -30,8 +29,8 @@ class Sections(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         data = dict(attrs)
-        if tag == "a" and "domain" in data.get("class", "").split():
-            path = data.get("href", "")
+        if tag == "a" and "domain" in (data.get("class") or "").split():
+            path = data.get("href") or ""
             if path in ("/", "/#problems", "#problems"):
                 self.keys.add("math")
             elif re.fullmatch("/[a-z][a-z0-9-]{0,47}", path):
@@ -122,7 +121,7 @@ def commands(groups):
     registry.add_argument("--previous", type=Path)
     registry.add_argument("--disable", action="append", default=[])
     actions.add_parser("handoff").add_argument("input", type=Path)
-    for action in ("plan", "record", "screen"):
+    for action in ("plan", "record", "screen", "evaluate", "shadow", "cycle"):
         actions.add_parser(action).add_argument("input", type=Path)
     actions.add_parser("search").add_argument("tag")
     actions.add_parser("report")
@@ -130,18 +129,26 @@ def commands(groups):
 
 
 def execute(args):
-    if args.action in ("record", "screen", "report", "search") or (args.action == "plan" and args.project):
+    from .config import check, parse
+    if hasattr(args, "input"):
+        data = parse(args.input.read_text(encoding="utf-8-sig"))
+        check(isinstance(data, dict), "Expected an object.")
+    if args.action == "shadow":
+        from .subject_evolve import shadow
+        return shadow(data["primary"], data["alternative"])
+    if args.action in ("record", "screen", "report", "search", "evaluate", "cycle") or (args.action == "plan" and args.project):
         from .subject_vault import execute as vault_action
-        from .config import parse
-        return vault_action(args, parse(args.input.read_bytes()) if hasattr(args, "input") else {})
+        return vault_action(args, data if hasattr(args, "input") else {})
     if args.action == "plan":
         from .subject_planner import plan
-        return plan(json.loads(args.input.read_text(encoding="utf-8-sig")))
+        return plan(data)
     if args.action == "handoff":
         from .procedures import handoff
-        return handoff(json.loads(args.input.read_text(encoding="utf-8-sig")))
+        return handoff(data)
     check_refresh(args)
-    prior = json.loads(args.previous.read_text(encoding="utf-8-sig")) if args.previous else {}
+    prior = parse(args.previous.read_text(encoding="utf-8-sig")) if args.previous else {}
+    check(isinstance(prior, dict) and all(isinstance(row, dict) for row in prior.values()),
+          "Invalid registry snapshot.")
     result = discover(fetch if args.refresh else lambda _: "", prior, args.disable)
     from .procedures import PROCEDURES
     for key, spec in PROCEDURES.items():

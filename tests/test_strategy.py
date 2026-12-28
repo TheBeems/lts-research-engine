@@ -1,5 +1,6 @@
 """Synthetic inputs only. No live assignments or model calls."""
 from copy import deepcopy
+import os
 from unittest import TestCase
 
 from lts_research import methods
@@ -100,7 +101,7 @@ class StrategyProject(TestCase):
         (self.root/"vault/chat").mkdir(exist_ok=True)
         journey.write(self.root, f"vault/chat/{key}.json", dict(items=[TRY], closed=True))
         from tests.test_agent_models import PARENT
-        self.enterContext(patch.dict("os.environ", CODEX_THREAD_ID=PARENT))
+        self.enterContext(patch("os.environ", dict(os.environ, CODEX_THREAD_ID=PARENT)))
         replay = call("replay")
         self.assertEqual(call("replay"), replay)
         self.assertEqual(set(replay), {"context", "since", "roles", "instance", "spawn", "roleFile", "role"})

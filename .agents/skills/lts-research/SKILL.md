@@ -12,6 +12,12 @@ This chat is the lead. Use English for evidence and the user's language for upda
 Never launch a background controller, app-server, nested Codex CLI, automatic campaign or local ranker.
 Opening a project, inspection, a trial or a request for ideas does not authorize research.
 
+## Multidisciplinary selection
+
+Only when the project or user explicitly enables multidisciplinary scheduling for authorized
+work, use [the subject cycle](references/subject-cycle.md) before the math route selector.
+Preserve explicit assignments and restrictions. A math-only project stays math-only.
+
 ## Keep authorized work moving
 
 The official desk allocates work. MCP, history and Evolve advise. For an authorized automatic
