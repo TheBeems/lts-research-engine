@@ -21,6 +21,14 @@ lift valid. Neither the external Lean version nor a matching title
 certifies the LTS statement. No import, private query, or new evidence in
 shadow replay; propose a precise transfer test or return no match.
 
+For a real normal/chief factor use `normal-series` or `component-action`
+with lts-normal-series; for a Sylow/Hall index or normalizer gap use
+`sylow-normalizer` or `hall-inheritance` with lts-sylow-hall-analysis.
+When a finite quotient/coset matching needs a legal return or pins, prefer
+`coset-witness-lift` or `pin-preserving-lift` with
+lts-coset-witness-lifting. Do not route a generic arithmetic problem to these
+specialists solely because it mentions a symmetry or a quotient.
+
 For a tail, rank-drop or reconstruction blocker, explicitly distinguish a
 proved remainder or symbolic relation from finite fitted data. Nominate the
 matching gap tag and least expensive falsifier: threshold enclosure for a

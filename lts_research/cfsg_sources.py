@@ -20,6 +20,8 @@ STRONG = frozenset({
     "group-rank", "complete-mapping", "common-transversal", "double-coset",
     "weighted-matching", "orbital-flow", "orbit-label", "two-arc-transitive",
     "perfect-code", "multiply-transitive", "quotient-lift",
+    "normal-series", "component-action", "hall-inheritance", "sylow-normalizer",
+    "coset-witness-lift", "deck-lift", "pin-preserving-lift",
 })
 FABER_GAPS = STRONG | {"symmetry", "quotient", "witness-contract", "certificate"}
 DOMAINS = {"finite-groups", "group-theory", "permutation-groups", "graph-theory",

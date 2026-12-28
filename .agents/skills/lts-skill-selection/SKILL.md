@@ -39,6 +39,15 @@ description: Choose research methods by the first missing implication, relevant 
    order is not odd graph degree. A Hall–Paige mapping or orbital flow is
    not a Faber sharp witness without a proved legal lift. Sources are
    external version-pinned references, not imports or verification.
+   For a normal or chief factor and extension obligation, nominate
+   [normal series](../lts-normal-series/SKILL.md) with `normal-series` or
+   `component-action`. For a prime/index, normalizer or Hall inheritance
+   obstruction, use [Sylow and Hall](../lts-sylow-hall-analysis/SKILL.md)
+   with `sylow-normalizer` or `hall-inheritance`. For an actual finite coset
+   or covering return, use [coset witness lifting](../lts-coset-witness-lifting/SKILL.md)
+   with `coset-witness-lift`, `deck-lift` or `pin-preserving-lift`. Prefer
+   these scoped methods only when that concrete gap exists; retain general
+   symmetry or witness preservation otherwise.
    Do not refresh or add evidence in a blind replay;
    use the same public snapshot and evidence supplied before the first decision.
 5. After independent analysis, inspect relevant earlier failures and local

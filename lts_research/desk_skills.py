@@ -18,7 +18,8 @@ OPTIONAL = ("lts-arithmetic-tensor", "lts-certificate-design", "lts-earlier-toge
             "lts-mathematical-research", "lts-pattern-to-proof", "lts-lemma-transfer",
             "lts-proof-architecture", "lts-countercheck", "lts-research-triage", "lts-dead-end-handoff",
             "lts-witness-preservation", "lts-differential-reconstruction",
-            "lts-symmetry-analysis", "lts-structural-obstruction")
+            "lts-symmetry-analysis", "lts-structural-obstruction", "lts-normal-series",
+            "lts-sylow-hall-analysis", "lts-coset-witness-lifting")
 ARMS = ("control", "candidate", "candidate", "control") * 2
 
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Coset Witness Lifting"
+  short_description: "Lift exact finite matchings and witnesses through verified covers"
+  default_prompt: "Use $lts-coset-witness-lifting to construct an exact quotient witness and verify its legal return, multiplicities and pins."

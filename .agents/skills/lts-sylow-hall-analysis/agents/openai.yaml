@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sylow and Hall Obstruction"
+  short_description: "Exploit exact group orders, indices, kernels and complements"
+  default_prompt: "Use $lts-sylow-hall-analysis to establish the relevant prime-power structure and an exact obstruction or smaller Hall extension."

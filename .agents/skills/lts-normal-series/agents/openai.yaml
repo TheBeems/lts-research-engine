@@ -1,0 +1,4 @@
+interface:
+  display_name: "Normal Series and Component Decomposition"
+  short_description: "Reduce finite group actions through verified normal factors"
+  default_prompt: "Use $lts-normal-series to isolate an actual normal or chief factor, its induced action and the exact lift obligation."
