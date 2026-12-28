@@ -40,3 +40,7 @@ class Procedures(TestCase):
     def test_biology(self):
         self.exercise("biology", "certificate", safeModelOnly=True, priorCompared=True, notesChecked=True)
         self.exercise("biology", "lean", safeModelOnly=True, priorCompared=True, notesChecked=True)
+
+    def test_cs(self):
+        self.exercise("cs", "file", scopeChecked=True, formatChecked=True)
+        self.exercise("cs", "lean", scopeChecked=True, formatChecked=True)
