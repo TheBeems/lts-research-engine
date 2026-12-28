@@ -184,6 +184,9 @@ GUIDED = {
 BEFORE_SHARED_BUDGET = {
     ".agents/skills/lts-research/SKILL.md": "2c9458bcb74b3ff307fab7836468474b6a10e759f5662f255357000a828d5818",
 }
+BEFORE_DESK_BUSY = {
+    ".agents/skills/lts-submit/SKILL.md": "347d120ae15c553ff1a41596df45c8de5de07d23fc09dd7bac4f9d5163354310",
+}
 BEFORE_VERDICT_FOLLOWUP = {
     ".agents/skills/lts-certificate-design/SKILL.md": "98d4921dc063d29ae4edf9be8c15659ce0c1c88cb5874e5046385afdcde553dd",
     ".agents/skills/lts-countercheck/SKILL.md": "fa99af71c5c48cfb9623f7a651d5dacffb8228642bdf4a5d043972a65c8efb39",
@@ -366,7 +369,7 @@ def migration_plan(source, changes):
                 BEFORE_SHADOW_EVIDENCE, BEFORE_CHAT, OLD, PREVIOUS,
                 BEFORE_SKILL_SELECTION, BEFORE_AGENT_DISCOVERY,
                 BEFORE_SHARED_BUDGET,
-                BEFORE_VERDICT_FOLLOWUP, GUIDED,
+                BEFORE_DESK_BUSY, BEFORE_VERDICT_FOLLOWUP, GUIDED,
                 BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
                 BEFORE_MIXED_DISCOVERY, BEFORE_STATEMENTS, BEFORE_OPTIONAL_CAP,
                 BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,

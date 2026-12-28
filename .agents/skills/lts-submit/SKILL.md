@@ -11,7 +11,7 @@ Research only forbids public writes. Saved Autonomous approval applies across ro
 
 For native desk work repeat the [full ancestor check](../lts-research/SKILL.md#ancestor-check)
 on fresh upstream main immediately before delivery. Stop on any hit, changed source or unknown result.
-Check the live lease, heartbeat and STOP signals, current exact upstream target and prerequisites,
+Check the live lease, heartbeat and STOP signals (or the explicit verified manual busy exception below), current exact upstream target and prerequisites,
 desk and competing open PRs (including relevant batches). Search the full leaf ID and inspect
 every changed path in returned candidates, not the entire repository's PR history.
 Check prior exact-path closed/merged work for attribution and equivalence; unrelated historic
@@ -40,7 +40,7 @@ base), author, reviewer (distinct role names only), review ("approved"), scope a
 Use only the independent decision on the exact bytes. Require archiveVerified, matching path,
 revision and SHA-256 and verified private main. A missing or stale receipt stops delivery.
 Do this again for every change. Only after the private check, refresh public evidence,
-permissions and the lease. A private merge cannot authorize public delivery.
+permissions and actual lease or verified manual busy observation. A private merge cannot authorize public delivery.
 Record the public PR URL, head SHA and approved digest in report.work.review. Recheck any edits. No personal fork Actions or changes to official checks. Where the current protocol requires a local
 check, use the explicit opt-in isolated CLI (`lean check`) against the exact current upstream revision and
 reviewed candidate path. If off, denied, unavailable or failed, stop delivery when required by the protocol.
@@ -50,7 +50,7 @@ existing PRs and record the exact remote head and PR. No batch, unrelated edits,
 credential material. Follow the current attribution and registration protocol. If unavailable, keep
 the draft pending. Never infer success from an upload.
 
-Track official upstream evidence, desk registration, Wiki receipts, merge and credit separately. Release the lease promptly. No skill or enabled setting grants authority to publish.
+Track official upstream evidence, desk registration, Wiki receipts, merge and credit separately. Release a genuine lease promptly; never invent or release a nonexistent lease. No skill or enabled setting grants authority to publish.
 
 Match the current PR, head, path and official attempt. An old rejection cannot justify a new
 repair. Check the tracker and upstream evidence independently. A complete search without a
@@ -67,9 +67,27 @@ API topology alternative to our local Git pre-push check. It authenticates
 actual official GitHub GETs, replays exact one-file regular-mode history and
 verifies the exact candidate. If main advances, verify the exact scoped target
 and dependency/collision evidence, not global SHA stability. Keep actual
-independent review, private archive, Lean, lease, protocol, workflow and
+independent review, private archive, Lean, real lease or verified manual busy observation, protocol, workflow and
 fresh target/duplicate checks. A standalone topology result is not public
 authorization; the complete handoff can select `delivery prepare ... --api-topology`.
 Existing local pre-push and repairs are unchanged. See `docs/api-prepush.md`.
 The offline `delivery remote-evidence PACKET --confirmed` remains advisory
 only; never substitute its output for either real topology gate.
+
+
+For the **documented HTTP 503 (busy)** exception only, require an actual
+direct exact named-step desk response explicitly reporting origin busy
+without a challenge, rate restriction, owner-action requirement or
+redirect. Unknown Cloudflare 503, other refusals, STOP/holds, missing or
+uncertain responses never count. Do not retry the claim to manufacture
+evidence. A real lease remains the ordinary path. The trusted manual
+coordinator may run `delivery desk-busy PACKET --confirmed` with exact
+private reviewed proof, actual local official guard and lint receipts,
+verified archive and actual raw response, following `docs/api-prepush.md`.
+This checks attribution, not authority. Only after all separately required
+source, duplicate, independent review, Lean, topology, approval, protocol
+and STOP/ownership checks may the authorized lead use `Lease: none`
+with actual Agent/Model; no beat, release or fabricated lease expiry.
+The full manual handoff explicitly selects
+`delivery prepare ... --api-topology --desk-busy`; automatic, repair,
+local pre-push and prospective routes are unchanged.

@@ -169,6 +169,38 @@ def metadata_missing_preview(value, problem):
     return True
 
 
+def read_desk_board(problem, fetch):
+    """Read the documented since=0 note range and verify its final watermark."""
+    def page(since):
+        value = fetch(since)
+        check(isinstance(value, dict) and value.get("problem") == problem
+              and isinstance(value.get("notes"), list)
+              and type(value.get("last_note")) is int and value["last_note"] >= since
+              and value.get("hasMore", False) is False
+              and all(value.get(key) is None for key in ("next", "notes_next", "next_cursor")),
+              "Incomplete desk response.")
+        return value
+
+    value = page(0)
+    notes, last = value["notes"], value["last_note"]
+    check(type(value.get("boardEnabled")) is bool
+          and all(isinstance(row, dict) and type(row.get("id")) is int
+                  and row["id"] > 0 and isinstance(row.get("note"), str)
+                  and row["note"].strip() and row.get("problem", problem) == problem
+                  for row in notes), "Incomplete desk response.")
+    ids = [row["id"] for row in notes]
+    check(len(ids) == len(set(ids)) and max(ids, default=0) == last,
+          "Incomplete desk note range.")
+    if last:
+        tail = page(last)
+        check(tail["last_note"] == last and tail["notes"] == [],
+              "Desk notes changed during capture.")
+    active = [row for row in notes if re.match(r"\s*STOP\b", text(row["note"]), re.I)]
+    check(not value["boardEnabled"] or isinstance(value.get("board"), (list, dict)),
+          "Missing active desk board.")
+    return value, active
+
+
 class PublicEvidence:
     def __init__(self, permissions, fetch=get, wiki=None, interval=3.1, *, attempt=None):
         self.attribution = ({"X-Agent": "codex", "X-Attempt": attempt["id"], "X-Model": attempt["model"]}
@@ -413,22 +445,8 @@ class PublicEvidence:
 
     def board(self, problem, revision):
         path = "/api/desk/board"
-        value = self.json(DESK, path, problem=problem, since=0)
-        notes = value["notes"]
-        last = value["last_note"]
-        check(value["problem"] == problem and type(value["boardEnabled"]) is bool
-              and isinstance(notes, list) and type(last) is int and last >= 0,
-              "Incomplete desk response.")
-        ids = [row["id"] for row in notes]
-        check(all(type(n) is int and n > 0 for n in ids) and len(ids) == len(set(ids))
-              and max(ids, default=0) == last, "Incomplete desk note range.")
-        if last:
-            tail = self.json(DESK, path, problem=problem, since=last)
-            check(tail["problem"] == problem and tail["last_note"] == last
-                  and tail["notes"] == [], "Desk notes changed during capture.")
-        active = [row for row in notes if re.match(r"\s*STOP\b", text(row["note"]), re.I)]
-        check(not value["boardEnabled"] or isinstance(value["board"], (list, dict)), "Missing active desk board.")
-        return dict(revision=revision, complete=True, matches=active, notes=notes, board=value.get("board"))
+        value, active = read_desk_board(problem, lambda since: self.json(DESK, path, problem=problem, since=since))
+        return dict(revision=revision, complete=True, matches=active, notes=value["notes"], board=value.get("board"))
 
     def previous(self, problem):
         self.permit("wiki-mcp", "problem.failures", "researcher")

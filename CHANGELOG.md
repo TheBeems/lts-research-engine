@@ -4,6 +4,9 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Verify the full exact desk note range and STOP instructions on the manual busy route, and preserve valid leading Lean comments and whitespace in checked-source binding.
+- Support the explicit documented named-desk HTTP 503 busy exception for an independently checked individual manual API contribution, with exact observed response classification, current protocol/ownership/holder checks and truthful Lease:none attribution; preserve real-lease, STOP, topology, archive and duplicate controls and reject unknown edge/proxy or access errors. No automatic acquisition, publication, retry or fabricated lease expiry. See [manual busy exception](docs/api-prepush.md#documented-http-503-busy-exception-manual-named-math-step-only).
+
 - Accept GitHub's sole verified self-pointer to the requested first immutable compare page without treating it as additional pagination; preserve exact cardinality and redirect refusal.
 - Add the authorized [live API topology gate](docs/api-prepush.md) for exact new single-file Lean additions, with authenticated bounded GitHub reads, complete regular-file diff replay and targeted source/collision checks across unrelated main advancement, including complete hash-verified registered module alias checks in the relevant flat subtrees. Keep local/repair, Lean, review, archive, lease, workflow, duplicate and public authorization checks distinct; caller-captured advisory remains non-authoritative.
 
