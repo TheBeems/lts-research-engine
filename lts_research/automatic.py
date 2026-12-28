@@ -125,10 +125,17 @@ def exact_file(raw, problem):
         r"^\s*(?:#|def\s+H\d|\x60{3})", code, re.M), "Unsupported individual proof file.")
     skeleton = problem["skeleton" if match[0] == "solution" else "disproofSkeleton"]
     template = preflight.uncomment(skeleton).strip()
-    check(template.startswith("import ") and code.splitlines()[0] == template.splitlines()[0]
-          and all(line == template.splitlines()[0] or re.fullmatch(r"import Mathlib(?:\.[\w.]+)?", line)
-                  for line in code.splitlines() if line.lstrip().startswith("import ")),
+    lines = [line.strip() for line in preflight.uncomment(
+        raw.decode(), preserve_separators=True).splitlines() if line.strip()]
+    check(template.startswith("import ") and lines and lines[0] == template.splitlines()[0],
           "Wrong registered import.")
+    in_body = False
+    for line in lines[1:]:
+        if re.match(r"import\b", line):
+            check(not in_body and re.fullmatch(r"import Mathlib(?:\.[A-Za-z0-9_]+)*", line),
+                  "Only Mathlib imports may follow the registered import, before the body.")
+        else:
+            in_body = True
     header = re.search(r"^theorem OMA\.(?:solution|disproof)\s*:[^\n]*?type_of% @[^\n]*?:=\s*by\b", template, re.M)
     check(header and re.search("^" + re.escape(header[0]) + r"\b", code, re.M)
           and "<your GitHub handle>" not in raw.decode(), "Keep the exact registered declaration and credit.")

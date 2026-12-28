@@ -487,6 +487,17 @@ class Delivery(unittest.TestCase):
                 else:
                     self.assertEqual(open_request.call_args.args[0].has_header("X-attempt"), tagged)
 
+    def test_registered_import_then_mathlib_only_before_body(self):
+        problem = dict(skeleton=SKELETON)
+        first, body = RAW.split(b"\n", 1)
+        automatic.exact_file(b"-- credit\n" + first + b"\nimport Mathlib.Data.Nat.Basic\n" + body, problem)
+        for extra in (first, b"import Examples.Other", b"import\tExamples.Other",
+                      b"import/- note -/Examples.Other", b"import Mathlib..Nat"):
+            with self.subTest(extra=extra), self.assertRaises(ConfigError):
+                automatic.exact_file(first + b"\n" + extra + b"\n" + body, problem)
+        with self.assertRaises(ConfigError):
+            automatic.exact_file(RAW + b"import Mathlib\n", problem)
+
     def test_wrong_statement_or_placeholder(self):
         for raw in (RAW.replace(b"demo", b"other"), SKELETON.encode(), b"theorem main : True := trivial"):
             with self.assertRaises(ConfigError):

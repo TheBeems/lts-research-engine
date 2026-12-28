@@ -49,9 +49,17 @@ independent certificate families as separately cacheable targets.
 
 ## Pre-generation gate
 
-Generate one representative row before producing the full family. Use only the official upstream LTS checker for Lean execution.
-Measure its source bytes, declaration count, elaboration time, peak memory, and
-kernel replay behavior, then project those quantities over the full domain.
+Generate one representative row before producing the full family. Count
+source bytes and declarations statically. Separate measured values from
+estimates when projecting to the full domain. For elaboration time, peak
+memory and kernel replay cite comparable existing measurements with their
+revision and scope. Mark unavailable metrics unknown. If feasibility depends
+on them, keep that risk open or reduce the proposed size.
+
+Never submit a probe or rerun CI for measurements. Only the lead may request
+diagnostics through an explicitly enabled, permitted isolated CLI under
+[Lean formalization](../lts-lean-formalization/SKILL.md). Only official
+upstream LTS checks establish acceptance.
 Compare at least the compact-row design against the naive per-witness design.
 If the compact encoding causes quadratic lookup or reduction, change the data
 structure or row size; do not fall back automatically to emitted proof
@@ -123,8 +131,10 @@ assumptions, variable domain and desired conclusion before receiving
 multipliers. Use the existing `verification freeze/check` family
 `farkas` if helpful; preserve the reviewer's plan digest separately. For
 a weighted conclusion c·x ≤ d, check λ≥0, λᵀA=c and λᵀb≤d exactly; for
-infeasibility, check λᵀA=0 and λᵀb<0. No zero-weight, missing-row,
-floating-point or truncated certificates. Do not conflate a weighted
+infeasibility, check λᵀA=0 and λᵀb<0. Give each frozen row an exact
+nonnegative weight, with at least one positive. For x ≤ 1 and x ≤ 2,
+weights (1,0) certify x ≤ 1. Reject (1) as incomplete, (0,0) as vacuous,
+and floating-point or negative weights. Do not conflate a weighted
 conclusion with a contradiction or infer the premises are feasible.
 
 A replay proves only the frozen linear system's algebra. Prove that the

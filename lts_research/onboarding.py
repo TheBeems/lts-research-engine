@@ -195,6 +195,19 @@ BEFORE_CFSG_SPECIALIST_SKILLS = {
 BEFORE_DESK_BUSY = {
     ".agents/skills/lts-submit/SKILL.md": "347d120ae15c553ff1a41596df45c8de5de07d23fc09dd7bac4f9d5163354310",
 }
+BEFORE_SKILL_CORRECTIONS = {
+    ".agents/skills/lts-coset-witness-lifting/SKILL.md": "b76db910ccc8587966d77fb6e0aebdca1e19edc816e0bc11dd7afad90ccf4626",
+    ".agents/skills/lts-coset-witness-lifting/references/examples.md": "b8121a57c77a312ccab15a44bcf64764c72799542847f306e123170d6266a0c8",
+    ".agents/skills/lts-coset-witness-lifting/references/sources.md": "3b2499c15c7d87eb47f3ce988dc9a90ba69c616e37acb4a0ba730d0c0107ac5e",
+    ".agents/skills/lts-normal-series/references/sources.md": "3256e422bc0e8f20fc08701c4a7ddfe881e4a1cea0f1e03ae6fbef1366890275",
+    ".agents/skills/lts-sylow-hall-analysis/references/examples.md": "c1a98579b758ae5cb0f676848e045ac3c785893f30974c51be782eacc809f1e3",
+    ".agents/skills/lts-sylow-hall-analysis/references/sources.md": "e6c37e1716a5d5dcddac9d597d41f2527c71654d4a7cb3a9229d23bf4b134508",
+    ".agents/skills/lts-witness-preservation/SKILL.md": "fb0ca417ac006a62dacf233a426e302bf62c77aa54277c1f5126ca6d3982c1ad",
+    ".agents/skills/lts-witness-preservation/references/examples.md": "95157a2924dab30e0b91374dd7984b7b5678a302683ea94995e8ba85a5a2ff44",
+    ".agents/skills/lts-certificate-design/SKILL.md": "0ab6b0ed1b3927f5306a9cd507f8b1f586678b67024d85a6903749685bf33428",
+    ".agents/skills/lts-countercheck/SKILL.md": "7e20cdbd5c159b7bf7f1806309bd3edd18cea35ea9d50988fbcf524099eaf2ce",
+    ".agents/skills/lts-lean-formalization/SKILL.md": "7e57abd4243c19a68030993ae7b4bf0ffc45e06472f3ca144c78b29c54ee2031",
+}
 BEFORE_SUBJECT_CYCLE = {
     ".agents/skills/lts-research/SKILL.md": "57944f14e214e57cf640f7e567abde3897e76936a8cf86d6e5476f2d5647e960",
 }
@@ -373,6 +386,7 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
+                BEFORE_SKILL_CORRECTIONS,
                 BEFORE_SUBJECT_CYCLE, BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,

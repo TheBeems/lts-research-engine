@@ -23,4 +23,12 @@ claim below. Preserve the first unsupported link even after successful reruns.
 
 Example: if a search verifies all routes up to size n, a valid rival is failure just outside the tested range. An admissible counterexample refutes the general claim; more successes at larger finite sizes do not establish it. A proof covering every admissible size would change the verdict.
 
-Use static inspection only. Only the official upstream LTS checkers determine acceptance. Respect any separate independent review requirement, and do not send private work to external search tools or publish anything on the strength of this skill.
+Default to static inspection and independent hand derivations. For a
+read-only assignment, report an unavailable computation as untested and
+give its proposed inputs and discriminating outcome. If the assignment
+separately authorizes a bounded computation, use an independently derived
+reference on trusted inputs. Reusing the solver's implementation is a
+rerun. This skill grants no execution permission. Refer Lean diagnostics
+to the lead under [Lean formalization](../lts-lean-formalization/SKILL.md).
+Only official upstream LTS checkers determine acceptance. Preserve separate
+review requirements and keep private work out of external search and publication.
