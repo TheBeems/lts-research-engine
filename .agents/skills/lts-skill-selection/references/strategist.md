@@ -12,6 +12,15 @@ Never use withdrawn results. Do not refresh the index or query an external
 service yourself. In shadow, consider only the same public source snapshot and
 evidence provided to the lead before its independent decision.
 
+For a structural finite-group gap, use the relevant pinned CFSG or
+CFSG-applications reference cards supplied by the lead. Distinguish the
+conditional declaration's premises from the corpus-backed version. Ask
+whether the action is actually faithful/primitive, the normal factor
+actually simple, the group order actually odd, and the quotient/witness
+lift valid. Neither the external Lean version nor a matching title
+certifies the LTS statement. No import, private query, or new evidence in
+shadow replay; propose a precise transfer test or return no match.
+
 For a tail, rank-drop or reconstruction blocker, explicitly distinguish a
 proved remainder or symbolic relation from finite fitted data. Nominate the
 matching gap tag and least expensive falsifier: threshold enclosure for a

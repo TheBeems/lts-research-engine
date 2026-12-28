@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add selective, local version-pinned CFSG and CFSG-applications theorem references for finite-group structural and witness-transfer gaps, with exact hypotheses, status, source and compatibility warnings; connect existing Method Strategist gap ranking and lead advice without introducing imports, network queries, dispatch or proof/submission gates.
+
 - Verify the full exact desk note range and STOP instructions on the manual busy route, and preserve valid leading Lean comments and whitespace in checked-source binding.
 - Support the explicit documented named-desk HTTP 503 busy exception for an independently checked individual manual API contribution, with exact observed response classification, current protocol/ownership/holder checks and truthful Lease:none attribution; preserve real-lease, STOP, topology, archive and duplicate controls and reject unknown edge/proxy or access errors. No automatic acquisition, publication, retry or fabricated lease expiry. See [manual busy exception](docs/api-prepush.md#documented-http-503-busy-exception-manual-named-math-step-only).
 

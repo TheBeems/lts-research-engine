@@ -37,6 +37,7 @@ def commands(groups):
     preview.add_argument("--source-query", help="optional local OpenAI Math literature query")
     preview.add_argument("--source-revision", help="use an exact cached public snapshot")
     preview.add_argument("--wst-query", help="optional local pinned WST Collatz lab query")
+    preview.add_argument("--cfsg-query", help="optional local pinned CFSG and applications reference query")
     preview.add_argument("--proof-progress", metavar="REVISION", help="optional private proof-progress advice for an exact public revision")
 
 
@@ -76,9 +77,16 @@ def execute(args):
             return signal(root, access, sid, payload)
         if args.action == "start":
             fields(payload, ("context", "initial"), ("proofRoute",))
-            return log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra,
-                             proof_route=payload.get("proofRoute", log.ABSENT),
-                             test=args.test, extended=args.extended, trigger=args.trigger, capacity=run["team"]["effectiveLimit"])
+            result = log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra,
+                               proof_route=payload.get("proofRoute", log.ABSENT),
+                               test=args.test, extended=args.extended, trigger=args.trigger, capacity=run["team"]["effectiveLimit"])
+            # Shadow must retain the original pre-work evidence, never introduce
+            # a fresh reference at replay/start after the independent choice.
+            if settings["mode"] in ("lead", "adaptive") and not args.test:
+                from . import cfsg_sources
+                c = payload["context"]
+                result.update(cfsg_sources.optional(c["target"], [c["gap"]], domain=c["domain"]))
+            return result
         if args.action == "replay":
             check("strategist" in roles, "No strategist slot.")
         return log.update(root, access, team, sid, args.action, payload,
@@ -110,6 +118,9 @@ def execute(args):
         wst = wst_sources.search(args.target, args.gap, query=wst_query)
         if wst_query is not None or wst["entries"]:
             sources["wstDiscovery"] = wst
+    from . import cfsg_sources
+    sources.update(cfsg_sources.optional(args.target, args.gap, domain=args.domain,
+                                         query=getattr(args, "cfsg_query", None)))
     progress_revision = getattr(args, "proof_progress", None)
     if progress_revision is not None:
         check(re.fullmatch("[a-f0-9]{40}", progress_revision), "Pin the exact proof-progress revision.")

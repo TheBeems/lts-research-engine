@@ -31,7 +31,15 @@ description: Choose research methods by the first missing implication, relevant 
    This searches locally and returns revision-pinned references, not approved
    lemmas. Do not send private work as a search query to any external service.
    Read the actual theorem, formalization scope and current withdrawal notices
-   before transferring it. Do not refresh or add evidence in a blind replay;
+   before transferring it. For an actual finite-group action, Sylow,
+   minimal normal/chief factor, outer automorphism or stabilizer-coset gap,
+   use the selective local CFSG cards from
+   `strategy preview TARGET --gap normal-components` or
+   `--cfsg-query "double coset"`. Match the exact premise; e.g. odd group
+   order is not odd graph degree. A Hall–Paige mapping or orbital flow is
+   not a Faber sharp witness without a proved legal lift. Sources are
+   external version-pinned references, not imports or verification.
+   Do not refresh or add evidence in a blind replay;
    use the same public snapshot and evidence supplied before the first decision.
 5. After independent analysis, inspect relevant earlier failures and local
    comparisons when allowed. Prefer comparable roots and distinguish
