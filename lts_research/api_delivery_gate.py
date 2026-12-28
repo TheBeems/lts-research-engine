@@ -4,7 +4,6 @@ The gate verifies topology, exact reviewed bytes and a pinned mathematical
 scope. It never creates a ref, PR, lease, review, Lean receipt or authorization.
 """
 import re
-from hashlib import sha1
 from time import time
 from urllib.parse import quote
 
@@ -13,13 +12,14 @@ from .ledger import canonical, digest
 from .project import local
 from .verification import UPSTREAM
 from . import remote_delivery_evidence as remote
+from . import registry_tree_cache as registry
 
 OBJ = "application/vnd.github.object+json"
 RAW = "application/vnd.github.raw+json"
 MAX_CATALOGUE = 16*1024*1024
 # The flat registry can exceed the recursive tree API limit. Read only the
 # root and relevant nonrecursive subtrees, with an independent byte bound.
-MAX_REGISTRY_TREE = 64*1024*1024
+MAX_REGISTRY_TREE = registry.MAX_TREE_BYTES
 MAX_SCOPE_FILES = 48
 MAX_READS = 2*remote.MAX_COMMITS+4*MAX_SCOPE_FILES+100
 REGISTRY_PATH = re.compile(r"(?:reductions|statements)/[A-Za-z0-9_][A-Za-z0-9_.-]*\.lean")
@@ -31,7 +31,7 @@ class Capture:
     Only status/media and body digests enter the evidence summary. No raw
     API bodies, Authorization headers, actor email or credentials are stored.
     """
-    def __init__(self,root,permissions,owner,clock=time,*,read=None):
+    def __init__(self,root,permissions,owner,clock=time,*,read=None,registry_acquisition="optimized"):
         from .github_backoff import Cooldown, gh
         self.permissions=permissions
         self.owner=owner
@@ -43,15 +43,33 @@ class Capture:
         self.facts=[]
         self.registry_cache={}
         self.repository_ids={}
+        self.root=root
+        self.registry_objects=registry.RegistryTreeCache(root)
+        self.registry_proofs={}
+        check(registry_acquisition in ("optimized","full"),"Unknown registry acquisition preference.")
+        self.registry_acquisition=registry_acquisition
+        self.full_registry_revisions=set()
+        self.full_registry_reasons={}
+        # Bind complete flat registry objects to authenticated revision/root
+        # evidence. This also serves trusted pre-claim callers of tree().
+        self.registry_roots={}
+        self.registry_bindings={}
+        self.tree_memory={}
         self.cooldown=Cooldown(local(root,"workspace/github-wait-v1.sqlite"),clock=clock)
         self.read=read or gh
 
-    def _request(self,endpoint,media,*,absent=False,max_size=remote.MAX_RESPONSE,first_page_repository=None):
+    def _admit(self):
         from .github_evidence import authorize_read
         authorize_read(self.permissions() if callable(self.permissions) else self.permissions)
         check(0<=self.clock()-self.started<=remote.MAX_AGE and self.offset<MAX_READS,
               "API evidence capture expired or reached its read bound.")
+
+    def _request(self,endpoint,media,*,absent=False,max_size=remote.MAX_RESPONSE,first_page_repository=None):
+        self._admit()
         options=dict(evidence=True,absent=absent)
+        if max_size==MAX_REGISTRY_TREE:
+            # One bounded cold request, never a retry or alternative route.
+            options["timeout"]=90
         if first_page_repository is not None:
             options["first_page_repository"]=first_page_repository
         raw,headers=self.cooldown.call(self.read,("--method","GET","-H","Accept: "+media,endpoint),**options)
@@ -100,6 +118,13 @@ class Capture:
         check(accept==remote.DIFF or isinstance(value,dict),"Expected an exact API response object.")
         if not route:
             self.repository_ids[repo]=remote.repository(value,repo)
+        elif repo==UPSTREAM and re.fullmatch(r"git/commits/[0-9a-f]{40}",route):
+            revision=route.rsplit("/",1)[1]
+            check(value.get("sha")==revision,"Pinned registry commit differs.")
+            root_oid=remote.oid(value["tree"]["sha"])
+            self.registry_roots[revision]=root_oid
+            if root_oid in self.tree_memory:
+                self._bind_registry_root(root_oid,self.tree_memory[root_oid])
         return value
 
     def actor(self):
@@ -134,49 +159,136 @@ class Capture:
         return dict(fcRevision=remote.oid(meta["upstreamCommit"]),
                     root=None if not matching else {k:matching[0][k] for k in ("id","decl","lean","file","kind")})
 
+    def _bind_registry_root(self,oid,entries):
+        for revision,root_oid in self.registry_roots.items():
+            if root_oid==oid:
+                self.registry_bindings[revision]={
+                    directory: entries[directory][2]
+                    for directory in ("reductions","statements")
+                    if directory in entries and entries[directory][:2]==("040000","tree")}
+
+    def _record_registry(self,oid,entries,body,method,**binding):
+        # Distinguish local verification from actual authenticated GETs.
+        self._admit()
+        self.registry_proofs[oid]=dict(tree=oid,method=method,entries=len(entries),
+                                       sha256=digest(body),**binding)
+        self.tree_memory[oid]=dict(entries)
+        return dict(entries)
+
+    def _persist_registry(self,oid,body):
+        try:
+            self.registry_objects.store(oid,body)
+        except OSError:
+            # A verified in-memory proof remains valid if optional cache
+            # persistence is unavailable. Do not swallow malformed objects
+            # or authority failures (ConfigError is not OSError).
+            return False
+        return True
+
+    def _cached_registry(self,oid):
+        if oid in self.tree_memory:
+            return dict(self.tree_memory[oid])
+        value=self.registry_objects.load(oid)
+        if value is not None:
+            entries,body=value
+            return self._record_registry(oid,entries,body,"verified-object-cache")
+        # Reuse a present object in the project's existing bare Git cache,
+        # with HTTPS/lazy fetch disabled. Absence does not initiate a fetch.
+        from .source_cache import SourceCache, DIRECTORY
+        body=SourceCache(local(self.root,DIRECTORY)).flat_tree_object(oid,MAX_REGISTRY_TREE)
+        if body is not None:
+            entries=registry.decode_tree(body,oid)
+            saved=self._persist_registry(oid,body)
+            return self._record_registry(oid,entries,body,"verified-local-git-object",
+                                         cachePersisted=saved)
+        return None
+
+    def _derive_registry(self,oid):
+        # Select a full acquisition BEFORE attempting a delta if an already
+        # authenticated topology reports broad drift, or the trusted caller
+        # selected that acquisition in advance. Exact cache hits still win.
+        if self.registry_acquisition=="full":
+            self.full_registry_reasons[oid]="explicit-upfront-full"
+            return None
+        if any(oid in self.registry_bindings.get(revision,{}).values()
+               for revision in self.full_registry_revisions):
+            self.full_registry_reasons[oid]="authenticated-broad-advance"
+            return None
+        # A previous authenticated root already bound the same directory to
+        # a complete object. Select a deterministic earlier bound revision;
+        # never fetch old missing trees solely to attempt a delta.
+        bindings=list(self.registry_bindings.items())
+        for index in range(len(bindings)-1,-1,-1):
+            revision,directories=bindings[index]
+            for directory,target in directories.items():
+                if target!=oid:
+                    continue
+                for prior,old_dirs in reversed(bindings[:index]):
+                    old_oid=old_dirs.get(directory)
+                    if old_oid is None or old_oid==oid:
+                        continue
+                    old=self._cached_registry(old_oid)
+                    if old is None:
+                        continue
+                    # Bounded authenticated comparison; this provides just a
+                    # proposal. Reconstruction must hash to the exact current
+                    # root-bound tree. Any error/denial/mismatch stops, never
+                    # triggers an automatic full-tree retry.
+                    comparison=self.get(UPSTREAM,f"compare/{prior}...{revision}?per_page=100&page=1")
+                    # A successful, well-formed compare may expressly reach
+                    # GitHub's documented 300-file cap. This is not an error
+                    # or evidence of absence; choose the one required full
+                    # object acquisition before attempting reconstruction.
+                    if registry.capped_flat_compare(comparison,prior,revision):
+                        self.full_registry_reasons[oid]="authenticated-file-cap"
+                        return None
+                    entries,body=registry.apply_flat_compare(old,comparison,prior,revision,directory,oid)
+                    saved=self._persist_registry(oid,body)
+                    return self._record_registry(oid,entries,body,"verified-flat-compare",
+                                                 previousTree=old_oid,base=prior,current=revision,
+                                                 cachePersisted=saved)
+        return None
+
     def tree(self,oid,*,large=False):
-        """Read one complete nonrecursive tree and authenticate its Git bytes."""
+        """Complete exact flat tree: reuse, reconstruct, or one cold GET."""
         oid=remote.oid(oid)
+        self._admit()
+        if large:
+            entries=self._cached_registry(oid)
+            if entries is not None:
+                return entries
+            entries=self._derive_registry(oid)
+            if entries is not None:
+                return entries
+        elif oid in self.tree_memory:
+            entries=dict(self.tree_memory[oid])
+            self._bind_registry_root(oid,entries)
+            return entries
         row=self._request("repos/"+UPSTREAM+"/git/trees/"+oid,remote.JSON,
                           max_size=MAX_REGISTRY_TREE if large else remote.MAX_RESPONSE)
-        check(isinstance(row,dict) and row.get("sha")==oid and row.get("truncated") is False
-              and isinstance(row.get("tree"),list),"Incomplete pinned registry tree.")
-        entries={}
-        items=[]
-        modes={"100644":"blob","100755":"blob","120000":"blob","040000":"tree","160000":"commit"}
-        for entry in row["tree"]:
-            check(isinstance(entry,dict),"Invalid pinned registry tree entry.")
-            name,mode,kind=entry.get("path"),entry.get("mode"),entry.get("type")
-            check(isinstance(name,str) and name not in ("",".","..") and "/" not in name and chr(0) not in name
-                  and name not in entries and isinstance(mode,str) and mode in modes and modes[mode]==kind,
-                  "Invalid or duplicate pinned registry tree entry.")
-            sha=remote.oid(entry.get("sha"))
-            entries[name]=(mode,kind,sha)
-            try:
-                raw=name.encode("utf-8")
-            except UnicodeError:
-                check(False,"Unsupported pinned registry tree path encoding.")
-            serialized=mode.lstrip("0").encode()+b" "+raw+b"\0"+bytes.fromhex(sha)
-            items.append((raw+(b"/" if kind=="tree" else b""),serialized))
-        # Match the canonical Git tree ordering, including directory trailing
-        # slash comparison. A falsely complete/partial listing cannot match.
-        length=sum(len(raw) for _,raw in items)
-        hashed=sha1(b"tree "+str(length).encode()+b"\0")
-        for _,raw in sorted(items):
-            hashed.update(raw)
-        check(hashed.hexdigest()==oid,"Pinned registry tree bytes differ.")
-        return entries
+        entries,body=registry.api_entries(row,oid)
+        if large:
+            saved=self._persist_registry(oid,body)
+            return self._record_registry(oid,entries,body,"authenticated-complete-tree",
+                                         acquisition=self.full_registry_reasons.get(oid,"cold-no-complete-object"),
+                                         cachePersisted=saved)
+        self.tree_memory[oid]=dict(entries)
+        self._bind_registry_root(oid,entries)
+        return dict(entries)
 
     def registry_scope(self,revision,directory,modules):
         """Complete alias projection of a single flat source directory."""
         from .collection_targets import registered_module
+        self._admit()
         revision=remote.oid(revision)
         check(directory in ("reductions","statements"),"Unexpected registered source directory.")
         root=self.registry_cache.get(("root",revision))
         if root is None:
-            commit=self.get(UPSTREAM,"git/commits/"+revision)
-            check(commit.get("sha")==revision,"Pinned registry commit differs.")
-            root_oid=remote.oid(commit["tree"]["sha"])
+            root_oid=self.registry_roots.get(revision)
+            if root_oid is None:
+                commit=self.get(UPSTREAM,"git/commits/"+revision)
+                check(commit.get("sha")==revision,"Pinned registry commit differs.")
+                root_oid=remote.oid(commit["tree"]["sha"])
             key=("root-tree",root_oid)
             if key not in self.registry_cache:
                 self.registry_cache[key]=self.tree(root_oid)
@@ -286,6 +398,10 @@ def compatible(capture,spec,target,reviewed,topology,dependencies=()):
           "Current main is not a verified forward advance of the exact screened base.")
     _,blob,_,_=remote.changed_file(comparison,spec["path"],"added")
     check(blob==topology["blob"],"The current-main topic comparison changed.")
+    # Already authenticated counts: a forward registry comparison would
+    # require multiple commit pages. Select full acquisition up front.
+    if comparison["behind_by"]>100:
+        capture.full_registry_revisions.add(current)
     absent=sorted(set(ancestors+[spec["path"]]))
     for path in absent:
         check(capture.contents(current,path,optional=True) is None,
@@ -325,8 +441,8 @@ def compatible(capture,spec,target,reviewed,topology,dependencies=()):
         modules.setdefault(registered_module(path),[]).append(path)
     # The selected dependency paths alone do not prove module uniqueness:
     # e.g. sample_R1.lean and sample.R1.lean normalize to the same module.
-    # Read each needed flat source subtree only once per immutable tree SHA
-    # and verify all aliases against *both* revisions.
+    # Verify complete flat tree evidence (cached or SHA-reconstructed) for
+    # both immutable revisions, not merely selected filenames.
     candidate_module=registered_module(spec["path"])
     if candidate_module is not None:
         check(candidate_module not in modules,"Candidate collides with a registered prerequisite module.")
@@ -423,6 +539,8 @@ def live_gate(root,spec,base,target,dependencies=(),*,clock=time,capture=None):
                 topologyMethod="authenticated-github-api-v1",target=target,scope=scoped,
                 holderId=actor,checkedAt=int(clock()),expiresAt=reader.first+remote.MAX_AGE,
                 captureDigest=digest(canonical(reader.facts)),totalReads=reader.offset,
+                registryProofs=getattr(reader,"registry_proofs",{}),
+                registryProofDigest=digest(canonical(getattr(reader,"registry_proofs",{}))),
                 localGitPrepushPerformed=False,publicAuthorized=False,submitted=False,
                 requiresIndependentReviewLeanLeaseDuplicateWorkflow=True,
                 nextAction="Before PR creation refresh exact live target, prerequisite/collision and duplicate screen if main moved; keep actual Lean, review, lease, workflow and authorization checks.")
