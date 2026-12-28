@@ -137,7 +137,7 @@ private archive, Lean/statement guard and official mathematical check
 where applicable, correct current exact target and prerequisites, fresh
 complete indexed competing PR search (including batches and history),
 workflow policy, protocol and a live real lease/STOP/authorization
-before the PR. If main has advanced since the checked pin, refresh
+before the PR (or the separately verified, explicitly chosen documented desk-busy exception below). If main has advanced since the checked pin, refresh
 **those targeted source/target/collision/duplicate checks** immediately
 before creating the PR, not an unconditional global-SHA stability
 requirement. If the exact topic or candidate changes, or the
@@ -171,3 +171,79 @@ Default `delivery prepare`, native automatic staging behavior, and
 repair/local Git pre-push remain unchanged. The separate offline
 prospective/research-only path remains held until its own protocol and
 authority requirements are satisfied.
+
+
+## Documented HTTP 503 busy exception (manual named math step only)
+
+Current official [join.txt](https://lefttosolve.com/join.txt) explicitly says
+that a checked proof may be filed when the desk answers **503 (busy)**, with
+`Lease: none` in the manual PR attribution. Opt in only for an exact existing
+named math step and one newly added proof or reduction, with an already
+independently reviewed and locally imported OMA-guard-checked exact file.
+This does not allow another claimant's target, STOP, a pending/settled/held
+step, access or rate restrictions, an ambiguous response, a timeout, a
+redirect, an error from a different endpoint, or an unverified Cloudflare
+error. The origin JSON must explicitly report `"error":"busy"`; unknown
+schemata, including ordinary Cloudflare 503 diagnostics, remain unconfirmed.
+A previously saved digest and key names alone cannot establish this.
+
+The trusted manual coordinator requests the genuine exact named lease once
+using the existing authorized transport, with redirects disabled; retain
+the actual bounded UTF-8 body, not a reconstructed response. A genuine
+normal lease takes priority and uses the ordinary workflow. If the actual
+response explicitly reports origin `busy`, capture it as a private project
+JSON packet in `experiments/` or `reports/`:
+
+- `version: 1`, exact `owner`, `agent`, `model`, canonical qualified
+  `target`, exact upstream `path`, project-relative Lean `file`, exact
+  `sha256`; `review` is the existing exact independent review object.
+- `response`: `method: "GET"`, exact `requestedUrl` and `finalUrl`
+  (equal), actual integer `observedAt` epoch seconds, actual `status: 503`,
+  `contentType`, exact UTF-8 `body` and `bodySha256`, selected actual
+  `retryAfter`, `location`, `cfMitigated` (each null only if absent).
+  The direct URL is `https://lefttosolve.com/api/desk/next` with exactly
+  `handle`, `agent`, `model`, `kind=step`, `problem=<exact dotted target>`
+  and `exact=1`, not force or a different target.
+- `lean`: project-relative `receiptFile`, `receiptSha256`,
+  `guardedFile`, `guardedSha256`, `bindingReviewed: true` only after
+  an actual independent audit of the official imported guard binding.
+  The actual isolated checker must exit zero, with exact source/readback
+  and `OMA guard: ok`, explicit standard-only axiom audit and no error or
+  sorry diagnostic. Include project-relative `lintFile` and exact
+  `lintSha256` for the official full lint receipt with the exact path.
+- `archive`: project-relative exact private ZIP `file`, its `sha256`,
+  and `member` containing the exact review-approved candidate bytes.
+  This validates previously retained evidence; it is not a new Vault store.
+
+```sh
+lts-research --project PROJECT delivery desk-busy experiments/busy.json --confirmed
+```
+
+This is a **coordinator-observed attribution check**, not a live lease
+acquisition, transport attestation, public grant, PR operation, or substitute
+for API topology. Confirm the direct response only when actually observed.
+The command checks the exact response and local proof/archive evidence,
+reads current official join instructions and exact open step, verifies
+empty team and unheld brief, and checks authenticated GitHub holder. It
+returns only selected digests, exact attribution and a short observation
+freshness window, not raw HTTP response, secrets, a fictitious lease ID
+or expiry. No retries, alternate providers or publication occur.
+
+For a native handoff that already has the full existing screened,
+reviewed, archived and authorized evidence, set `deskBusy` to the exact
+same observed packet, **omit** `leaseUntil`, retain actual `observedAt`,
+`deskClear`, `stop`, `protocolCurrent` and `workflowSafe`, then explicitly
+choose:
+
+```sh
+lts-research --project PROJECT delivery prepare SPEC EVIDENCE --api-topology --desk-busy
+```
+
+Ordinary lease evidence, native automatic scheduling, prospective, repair,
+local pre-push and other domains are unchanged. The supported manual API
+handoff still runs actual fresh source/topology/collision/duplicate checks,
+checks holder identity, and refuses stale or conflicting evidence. No
+beat/release can occur for a nonexistent lease. Use `Lease: none` only for
+this verified exception, retain the real Agent/Model, and reconcile the
+exact official PR/receipt and evaluation attempt. Do not retry a refused or
+unknown lease or issue a new claim merely to generate fresh evidence.
