@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Specify nonnegative orbital flows and both uniformity checks. Distinguish the Herzog and Baddeley conclusions and clarify the Sylow kernel example.
+
 - Record an offline [skill evaluation baseline](docs/skill-evaluation.md) and separate development prompts from installed instructions.
 
 - Evaluate bounded policy changes with advisory Shadow. See [multidisciplinary plan](docs/multidisciplinary-plan.md).

@@ -14,7 +14,9 @@ Lean dependencies. Verify their stated hypotheses and version before use.
 - **Three prime simple factors.** [HerzogK3Groups.lean](https://github.com/AxiomMath/CFSG-applications/blob/15cab20add0a9f7ebe69fa8907e8b8f20267049f/unconditional/CFSGOutsideClean/HerzogK3Groups.lean),
   `CFSGOutsideClean.HerzogK3Groups.herzog_orders` (corpus-backed, Lean 4.36.0);
   [conditional form](https://github.com/AxiomMath/CFSG-applications/blob/15cab20add0a9f7ebe69fa8907e8b8f20267049f/conditional/CFSGOutside/HerzogK3Groups/Paper.lean).
-  Restricts orders when a finite nonabelian simple group has exactly three
+  Use `herzog_orders` for membership in the order list and the separate
+  `herzog_iso` for existence of an isomorphism to a Herzog catalogue member.
+  Both require a finite nonabelian simple group with exactly three
   distinct prime divisors. This is not a theorem about every group of that
   order, nor about three prime factors counted with multiplicity.
 
