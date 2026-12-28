@@ -110,8 +110,16 @@ def checked_lean(root, item, raw_sha, raw, path):
     # The standard guarded wrapper preserves candidate imports and the full
     # original body; the trusted coordinator also independently audits the
     # insertion, exact target, and original public guard source.
-    imports = re.match(rb"(?:[ \t]*import[ \t]+[^\r\n]+\r?\n)+", raw)
-    check(imports and guard.startswith(imports[0]) and raw[imports.end():].strip() in guard
+    from .preflight import uncomment
+    source = raw.decode("utf-8")
+    code = uncomment(source, preserve_separators=True)
+    imports = re.match(r"\ufeff?(?:[ \t\r\n]*(?:(?:public|private|meta)[ \t]+)*import[ \t]+[^\r\n]+\r?\n)+", code)
+    check(imports is not None, "Missing reviewed import boundary.")
+    # Comment masking preserves character offsets, not necessarily byte
+    # offsets; recover the original UTF-8 prefix, including all header trivia.
+    prefix = source[:imports.end()].encode("utf-8")
+    body_bytes = raw[len(prefix):].strip()
+    check(guard.startswith(prefix) and body_bytes and body_bytes in guard[len(prefix):]
           and digest(raw) == raw_sha, "Guarded source does not contain exact reviewed candidate.")
     messages = receipt.get("messages", "")
     check(isinstance(messages, str) and not SORRY_DIAGNOSTIC.search(messages),
@@ -157,20 +165,24 @@ def current_scope(target, get):
           and all(k not in row or row[k] is False for k in
                   ("pending","flagged","misstated","editorialHold","stop")),
           "Exact step unavailable, held, occupied, settled or unconfirmed.")
-    board_raw = get("/api/desk/board?" + urlencode(dict(problem=dotted,since=0)))
-    board = parse(board_raw)
-    check(isinstance(board, dict) and board.get("team") == []
-          and board.get("stop", False) is False, "Exact desk ownership/STOP is not clear.")
-    board_target = board.get("problem")
-    check(board_target == dotted or isinstance(board_target,dict) and board_target.get("id")==dotted,
-          "Desk board does not identify this exact target.")
+    from .public_evidence import read_desk_board
+    board_hashes = []
+    def read_notes(since):
+        raw = get("/api/desk/board?" + urlencode(dict(problem=dotted,since=since)))
+        board = parse(raw)
+        check(isinstance(board, dict) and board.get("team") == []
+              and board.get("stop", False) is False, "Exact desk ownership/STOP is not clear.")
+        board_hashes.append(digest(raw))
+        return board
+    _, active = read_desk_board(dotted, read_notes)
+    check(not active, "Exact desk STOP instruction is active.")
     brief = get("/p/" + path + "/agent.txt")
     check(isinstance(brief, bytes) and dotted.encode() in brief
           and not any(flag in brief.upper() for flag in
                       (b"PROOF ON HOLD", b"REVIEW ONLY", b"REPORTED SOLVED ELSEWHERE, BEING CHECKED")),
           "Exact brief is missing or held.")
-    return dict(problemSha256=digest(problem_raw), boardSha256=digest(board_raw),
-                briefSha256=digest(brief))
+    return dict(problemSha256=digest(problem_raw), boardSha256=board_hashes[0],
+                boardNotePageSha256=board_hashes, briefSha256=digest(brief))
 
 
 def verify(root, packet, confirmed, *, clock=time, get=None, actor=None):

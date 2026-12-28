@@ -53,13 +53,15 @@ class Busy(TestCase):
                       guardedSha256=digest(guard),bindingReviewed=True,lintFile="reports/lint.json",lintSha256=digest(lint)),
             archive=dict(file="reports/archive.zip",sha256=digest(z.read_bytes()),member=PATH))
         self.problem=dict(id="sample.R1.H2",kind="step",solved=False,refuted=False,blocked=False,solution=None,liveAgents=0)
-        self.board=dict(problem="sample.R1.H2",team=[])
+        self.board=dict(problem="sample.R1.H2",team=[],boardEnabled=False,notes=[],last_note=0)
+        self.board_tail=None
         self.join=("WITHOUT tools/oma.sh\n"+desk_busy.BUSY+"\n"+desk_busy.LEASE).encode()
         self.brief=b"sample.R1.H2 exact open step"
     def get(self,path):
         if path=="/join.txt":return self.join
         if path.startswith("/api/problems/"):return canonical(self.problem)
-        if path.startswith("/api/desk/board?"):return canonical(self.board)
+        if path.startswith("/api/desk/board?"):
+            return canonical(self.board if path.endswith("since=0") else self.board_tail)
         if path.startswith("/p/"):return self.brief
         self.fail("Unexpected public read")
     def verify(self,packet=None):
@@ -112,6 +114,45 @@ class Busy(TestCase):
         (self.root/"reports/lean.json").write_bytes(raw)
         self.packet["lean"]["receiptSha256"]=digest(raw)
         with self.assertRaises(ConfigError):self.verify()
+    def test_complete_board_note_range_and_stop(self):
+        clean=self.board.copy()
+        note=dict(id=4,note="Prior dead end")
+        self.board=clean | dict(notes=[note],last_note=4)
+        self.board_tail=clean | dict(last_note=4)
+        self.assertEqual(len(self.verify()["scope"]["boardNotePageSha256"]),2)
+        for board,tail in (
+            (self.board | dict(notes=[dict(id=4,note="  sToP: do not submit")]),self.board_tail),
+            (self.board | dict(hasMore=True),self.board_tail),
+            (self.board | dict(last_note=5),self.board_tail),
+            (self.board | dict(notes=[note,note]),self.board_tail),
+            (self.board,self.board_tail | dict(notes=[dict(id=5,note="STOP: new instruction")],last_note=5)),
+            (self.board,self.board_tail | dict(problem="other")),
+            (self.board,self.board_tail | dict(team=[{"handle":"someone"}])),
+            ({k:v for k,v in clean.items() if k!="notes"},None),
+        ):
+            with self.subTest(board=board,tail=tail):
+                self.board,self.board_tail=board,tail
+                with self.assertRaises(ConfigError):self.verify()
+
+    def test_leading_lean_trivia_keeps_exact_binding(self):
+        header = "\n/- Copyright © 2026 /- nested -/ -/\n-- import Fake.Module\n\n".encode()
+        raw=header+RAW
+        guard=header+(self.root/"proofs/guarded.lean").read_bytes()
+        self.receipt.update(sourceSha256=digest(guard),sourceReadbackSha256=digest(guard))
+        checked=canonical(self.receipt)
+        (self.root/PATH).write_bytes(raw)
+        (self.root/"proofs/guarded.lean").write_bytes(guard)
+        (self.root/"reports/lean.json").write_bytes(checked)
+        item=self.packet["lean"] | dict(guardedSha256=digest(guard),receiptSha256=digest(checked))
+        self.assertEqual(desk_busy.checked_lean(self.root,item,digest(raw),raw,PATH)["leanReceiptSha256"],digest(checked))
+        altered=guard.replace("©".encode(),b"x",1)
+        self.receipt.update(sourceSha256=digest(altered),sourceReadbackSha256=digest(altered))
+        checked=canonical(self.receipt)
+        (self.root/"proofs/guarded.lean").write_bytes(altered)
+        (self.root/"reports/lean.json").write_bytes(checked)
+        with self.assertRaises(ConfigError):
+            desk_busy.checked_lean(self.root,item | dict(guardedSha256=digest(altered),receiptSha256=digest(checked)),digest(raw),raw,PATH)
+
     def test_manual_handoff_still_requires_explicit_api_and_actual_topology(self):
         spec=dict(origin="original",owner="TheBeems",branch="work/sample",head="b"*40,path=PATH,file=PATH,sha256=digest(RAW))
         evidence=dict(revision=BASE,observedAt=self.now,target=TARGET,review=self.packet["review"],
@@ -132,6 +173,13 @@ class Busy(TestCase):
                  patch("lts_research.api_delivery_gate.refresh_collisions") as duplicates, \
                  patch("lts_research.delivery_cli.inspect",return_value=("repeat-preflight",None)), \
                  patch("lts_research.public_evidence.desk_get",side_effect=self.get):
+                clean=self.board.copy()
+                self.board=clean | dict(notes=[dict(id=4,note="STOP: do not submit")],last_note=4)
+                self.board_tail=clean | dict(last_note=4)
+                with self.assertRaisesRegex(ConfigError,"STOP"):
+                    handoff(self.root,spec,evidence,get,clock=lambda:self.now,api_topology=True,desk_busy=True)
+                self.board,self.board_tail=clean,None
+                api_gate.reset_mock();duplicates.reset_mock()
                 result=handoff(self.root,spec,evidence,get,clock=lambda:self.now,api_topology=True,desk_busy=True)
             api_gate.assert_called_once();duplicates.assert_called_once()
             self.assertEqual(result["leaseLine"],"Lease: none")
