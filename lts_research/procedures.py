@@ -51,7 +51,10 @@ def packet(key, assignment):
     check(isinstance(path, str) and path and not PurePosixPath(path).is_absolute()
           and all(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", part) for part in path.split("/"))
           and (verifier != "lean" or path.endswith(".lean")), "Invalid assigned artifact.")
-    return dict(subject=key, target=target, route=route, guide=guide(key), contract=contract(key),
+    artifact = assignment.get("artifactSha256")
+    check(artifact is None or (isinstance(artifact, str) and re.fullmatch("[a-f0-9]{64}", artifact)),
+          "Invalid artifact digest.")
+    return dict(artifactSha256=artifact, subject=key, target=target, route=route, guide=guide(key), contract=contract(key),
                 path=path, verifier=verifier, skill=spec.skill, methods=spec.methods,
                 revision=identifier(assignment["revision"]), status="review-required",
                 verification="official-upstream-only", publicationAuthorized=False)
@@ -61,7 +64,10 @@ def review(plan, receipt):
     """Compare supplied evidence. This never issues an official verdict."""
     for key in ("subject", "target", "path", "revision", "verifier", "route"):
         check(plan[key] == receipt[key], "Different assignment or verifier.")
-    check(identifier(receipt["reviewer"]) != identifier(receipt["solver"]), "Independent review required.")
+    check(plan.get("artifactSha256") and plan["artifactSha256"] == receipt.get("artifactSha256"),
+          "Supply the same checked artifact digest.")
+    check(identifier(receipt["reviewer"]).casefold() != identifier(receipt["solver"]).casefold(),
+          "Independent review required.")
     check(receipt["approved"] is True and receipt["official"] is True
           and receipt["verdict"] == "accepted", "Unconfirmed outcome.")
     return dict(status="evidence-matches", reference=identifier(receipt["reference"]),
