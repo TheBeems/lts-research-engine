@@ -50,3 +50,20 @@ class Procedures(TestCase):
 
     def test_neurology(self):
         self.exercise("neurology", "lean", modelOnly=True, exactAssignment=True)
+
+    def test_team_and_drift(self):
+        from lts_research.procedures import handoff, PROCEDURES
+        from lts_research.skill_files import markdown
+        from lts_research.subjects import SUBJECTS
+        self.assertEqual(set(SUBJECTS), set(PROCEDURES))
+        for key, spec in PROCEDURES.items():
+            a = sample(key, spec.checks[0], **dict.fromkeys(spec.required, True))
+            data = dict(assignment=a, capacity=2, registry={key: dict(status="limited", digest="abc")},
+                        reviewedDigest="abc", transfer=True)
+            team = handoff(data)["team"]
+            self.assertNotEqual(team["slots"]["solver"], team["slots"]["reviewer"])
+            for skill in team["skills"]:
+                self.assertTrue(markdown(skill))
+            for change in (dict(capacity=1), dict(reviewedDigest="old")):
+                with self.assertRaises(ConfigError):
+                    handoff(dict(data, **change))

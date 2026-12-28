@@ -187,7 +187,11 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
         add("target" if target else "discovery", "required", "Current evidence required.",
             "Resolve the exact assignment and screen it." if target else "Rank the full pool and screen up to five paths.")
     else:
+        from .procedures import PROCEDURES
+        spec = PROCEDURES[subject]
         add("contract", "required", "Use the subject verifier.", contract(subject))
+        add("subject-procedure", "required", spec.skill, "Review " + ", ".join(spec.checks)
+            + " via subjects handoff with the exact assignment.")
         add("duplicates", "required", "Check desk, past results and all PR states including batches before work.",
             "Compare the strongest result and identify a new contribution.")
     tools = ["git", "gh", "codex"] + (["docker", "curl"] if subject != "math" else [])

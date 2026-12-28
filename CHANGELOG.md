@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Compose subject handoffs and independent reviews. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
+
 - Bind neurology proofs to exact model assignments. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
 
 - Gate chemistry proofs on released statements. See [multidisciplinary plan](docs/multidisciplinary-plan.md).

@@ -339,5 +339,27 @@
     "outcomes": ["review"],
     "stop": ["unsupported-contract"],
     "cost": "medium"
+  },
+  "lts-certified-computation": {
+    "category": "workflow",
+    "when": ["certified-computation"],
+    "avoid": ["scope-mismatch"],
+    "roles": ["lead", "strategist", "proof_reviewer"],
+    "capabilities": ["certified-computation-review"],
+    "complements": ["lts-countercheck"],
+    "outcomes": ["review"],
+    "stop": ["unsupported-contract"],
+    "cost": "medium"
+  },
+  "lts-interdisciplinary-review": {
+    "category": "review",
+    "when": ["interdisciplinary-review"],
+    "avoid": ["scope-mismatch"],
+    "roles": ["lead", "strategist", "proof_reviewer"],
+    "capabilities": ["interdisciplinary-review-review"],
+    "complements": ["lts-countercheck"],
+    "outcomes": ["review"],
+    "stop": ["unsupported-contract"],
+    "cost": "medium"
   }
 }
