@@ -64,6 +64,12 @@ regular mode 100644, complete raw textual changes, all intermediate
 blob hashes, and final remote Git blob bytes identical to the locally
 reviewed SHA-256. All raw response media, pagination, hunk-count and
 content-integrity checks use the same strict verifier as the advisory.
+The actual authenticated immutable compare may carry a sole GitHub
+`rel="first"` pointer to the very same requested first page. Only that
+exact API host, named or verified numeric repository identity, commit pair
+and page query are allowed; the pointer is not followed and all compare
+cardinality/file checks still apply. Multiple Link headers, any other
+relation, other request types or redirects remain unconfirmed.
 The holder and topic head are rechecked; a pre-existing branch PR
 requires reconciliation. Headers and raw response bodies are never
 emitted or persisted; only selected metadata and response digests bind

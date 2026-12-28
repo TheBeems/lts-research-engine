@@ -42,17 +42,22 @@ class Capture:
         self.offset=0
         self.facts=[]
         self.registry_cache={}
+        self.repository_ids={}
         self.cooldown=Cooldown(local(root,"workspace/github-wait-v1.sqlite"),clock=clock)
         self.read=read or gh
 
-    def _request(self,endpoint,media,*,absent=False,max_size=remote.MAX_RESPONSE):
+    def _request(self,endpoint,media,*,absent=False,max_size=remote.MAX_RESPONSE,first_page_repository=None):
         from .github_evidence import authorize_read
         authorize_read(self.permissions() if callable(self.permissions) else self.permissions)
         check(0<=self.clock()-self.started<=remote.MAX_AGE and self.offset<MAX_READS,
               "API evidence capture expired or reached its read bound.")
-        raw,headers=self.cooldown.call(self.read,("--method","GET","-H","Accept: "+media,endpoint),
-                                         evidence=True,absent=absent)
-        fields(headers,("status","contentType"))
+        options=dict(evidence=True,absent=absent)
+        if first_page_repository is not None:
+            options["first_page_repository"]=first_page_repository
+        raw,headers=self.cooldown.call(self.read,("--method","GET","-H","Accept: "+media,endpoint),**options)
+        fields(headers,("status","contentType"),("firstPageOnly",))
+        check("firstPageOnly" not in headers or (headers["firstPageOnly"] is True and first_page_repository is not None),
+              "Unexpected GitHub first-page pointer.")
         check(isinstance(raw,bytes) and 0<len(raw)<=max_size
               and headers.get("status") in ((200,404) if absent else (200,)),
               "Missing or oversized authenticated API response.")
@@ -68,8 +73,10 @@ class Capture:
         self.first=observed if self.first is None else self.first
         self.last=observed
         self.offset+=1
-        self.facts.append(dict(endpoint=endpoint,media=media,status=headers["status"],
-                               sha256=digest(raw),observedAt=observed))
+        fact=dict(endpoint=endpoint,media=media,status=headers["status"],sha256=digest(raw),observedAt=observed)
+        if headers.get("firstPageOnly"):
+            fact["firstPageOnly"]=True
+        self.facts.append(fact)
         if media in (remote.DIFF,RAW):
             return raw
         row=parse(raw)
@@ -84,8 +91,15 @@ class Capture:
 
     def get(self,repo,route,accept=remote.JSON):
         check(repo in (UPSTREAM,self.fork),"Unexpected API evidence repository.")
-        value=self._request("repos/"+repo+("/"+route if route else ""),accept)
+        # Only immutable compares with strict cardinality verification may
+        # admit GitHub's sole self-link to the already requested first page.
+        first_page_repository=(self.repository_ids.get(repo) if accept==remote.JSON and
+                               re.fullmatch(r"compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40}\?per_page=100&page=1",route) else None)
+        value=self._request("repos/"+repo+("/"+route if route else ""),accept,
+                            first_page_repository=first_page_repository)
         check(accept==remote.DIFF or isinstance(value,dict),"Expected an exact API response object.")
+        if not route:
+            self.repository_ids[repo]=remote.repository(value,repo)
         return value
 
     def actor(self):

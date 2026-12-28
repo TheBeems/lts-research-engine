@@ -27,6 +27,7 @@ class Transport:
         _,responses=fixture(now)
         self.rows={}
         self.reads=[]
+        self.first_pages=[]
         for item in responses:
             endpoint=item["url"].removeprefix("https://api.github.com/")
             key=(endpoint,item["accept"])
@@ -84,11 +85,13 @@ class Transport:
         self.put("repos/"+UP+"/contents/"+path+"?ref="+rev,
                  dict(message="Not Found") if raw is None else dict(path=path,type="file",**blob(raw)),
                  media=api.OBJ,status=404 if raw is None else 200)
-    def read(self,args,*,evidence,absent=False):
+    def read(self,args,*,evidence,absent=False,first_page_repository=None):
         assert evidence
         _,method,_,accept,endpoint=args
         assert method=="GET"
         self.reads.append(endpoint)
+        if first_page_repository is not None:
+            self.first_pages.append((endpoint,first_page_repository))
         raw,headers=self.rows[(endpoint,accept.removeprefix("Accept: "))].pop(0)
         assert headers["status"]==200 or absent
         return raw,headers
@@ -116,7 +119,12 @@ class LiveGate(TestCase):
         for drift in (False,True):
             with self.subTest(drift=drift):
                 transport=Transport(drift=drift)
+                # Actual single-page compare may carry a sole rel=first
+                # pointer to itself; only the verified repo ID is admitted.
+                compare="repos/"+UP+f"/compare/{BASE}...{HEAD}?per_page=100&page=1"
+                transport.rows[(compare,remote.JSON)][0][1]["firstPageOnly"]=True
                 result=self.run_gate(transport,"catalogue/sample.R1.H2")
+                self.assertIn((compare,17),transport.first_pages)
                 self.assertTrue(result["topologyVerified"])
                 self.assertFalse(result["publicAuthorized"] or result["submitted"] or result["localGitPrepushPerformed"])
                 self.assertEqual(result["target"],TARGET)
@@ -184,6 +192,47 @@ class LiveGate(TestCase):
             gh(("synthetic",),invoke=observed(raw.replace(b"200 OK",b"429 Too Many Requests"),1),evidence=True)
         missing=b'HTTP/2 404 Not Found\r\nContent-Type: application/json\r\n\r\n{"message":"Not Found"}'
         self.assertEqual(gh(("synthetic",),invoke=observed(missing,1),evidence=True,absent=True)[1]["status"],404)
+
+    def test_exact_first_only_compare_link_is_not_pagination(self):
+        from subprocess import CompletedProcess
+        from lts_research.github_backoff import gh
+        endpoint="repos/"+UP+f"/compare/{BASE}...{HEAD}?per_page=100&page=1"
+        numeric=f"https://api.github.com/repositories/17/compare/{BASE}...{HEAD}?per_page=100&page=1"
+        named="https://api.github.com/"+endpoint
+        def observed(header):
+            raw=b"HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n"+header.encode()+b"\r\n\r\n{}"
+            return lambda *a,**k:CompletedProcess(a,0,raw,b"")
+        def get(header,repo=17,route=endpoint):
+            return gh(("--method","GET",route),invoke=observed(header),evidence=True,first_page_repository=repo)
+        for url in (numeric,named):
+            self.assertEqual(get(f'Link: <{url}>; rel="first"'),
+                             (b"{}",dict(status=200,contentType="application/json",firstPageOnly=True)))
+        # Same real body counts still matter; the pagination relation never
+        # grants a topology receipt when compare completeness disagrees.
+        transport=Transport()
+        key=(endpoint,remote.JSON)
+        response=parse(transport.rows[key][0][0]);response["total_commits"]+=1
+        transport.rows[key][0]=(canonical(response),dict(status=200,contentType="application/json",firstPageOnly=True))
+        with self.assertRaises(ConfigError):
+            self.run_gate(transport)
+        exact=f'Link: <{numeric}>; rel="first"'
+        invalid=[
+            (exact,None,endpoint),
+            (exact,18,endpoint),
+            (exact,17,"repos/"+UP+"/pulls?per_page=100&page=1"),
+            (exact.replace("api.github.com","evil.example"),17,endpoint),
+            (exact.replace("page=1","page=2"),17,endpoint),
+            (exact.replace("per_page=100","per_page=99"),17,endpoint),
+            (exact.replace(HEAD,"d"*40),17,endpoint),
+            (exact.replace('rel="first"','rel="next"'),17,endpoint),
+            (exact+', <'+numeric+'>; rel="last"',17,endpoint),
+            (exact+'\r\nLink: <'+numeric+'>; rel="next"',17,endpoint),
+            (exact+'\r\nLocation: '+numeric,17,endpoint),
+            (exact.replace('>;','&page=1>;'),17,endpoint),
+        ]
+        for header,repo,route in invalid:
+            with self.subTest(header=header,repo=repo,route=route),self.assertRaises(ConfigError):
+                get(header,repo,route)
 
     def test_registry_alias_collision_on_pinned_main_advance(self):
         # Exact selected source bytes and all other topology evidence remain
