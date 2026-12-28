@@ -1,0 +1,65 @@
+"""Build private assignment packets from reviewed desk evidence, without acquiring leases."""
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+import re
+
+from .config import check
+from .desk_checks import DEFAULT_WEIGHTS, recommend
+from .subjects import guide, contract
+
+
+@dataclass(frozen=True)
+class Procedure:
+    routes: tuple
+    checks: tuple
+    skill: str
+    methods: tuple
+    required: tuple = ()
+
+
+PROCEDURES = {
+    "math": Procedure(tuple(DEFAULT_WEIGHTS), ("lean",), "lts-mathematical-research",
+                      ("proof", "reduction", "formalization")),
+}
+
+
+def route_for(key, history=None):
+    if key == "math":
+        return recommend(history or {}, tuple(DEFAULT_WEIGHTS), adaptive=True)["route"]
+    return PROCEDURES[key].routes[0]
+
+
+def identifier(value):
+    check(isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,180}", value)
+          and ".." not in value, "Invalid identifier.")
+    return value
+
+
+def packet(key, assignment):
+    spec = PROCEDURES[key]
+    target = identifier(assignment["target"])
+    route, verifier = assignment["route"], assignment["verifier"]
+    check(assignment["subject"] == key and route in spec.routes and verifier in spec.checks,
+          "Assignment does not match procedure.")
+    check(assignment.get("released") is True and assignment.get("stop") is False,
+          "Check release and STOP before proceeding.")
+    check(all(assignment.get(flag) is True for flag in spec.required), "Missing subject checks.")
+    path = assignment["path"]
+    check(isinstance(path, str) and path and not PurePosixPath(path).is_absolute()
+          and all(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", part) for part in path.split("/"))
+          and (verifier != "lean" or path.endswith(".lean")), "Invalid assigned artifact.")
+    return dict(subject=key, target=target, route=route, guide=guide(key), contract=contract(key),
+                path=path, verifier=verifier, skill=spec.skill, methods=spec.methods,
+                revision=identifier(assignment["revision"]), status="review-required",
+                verification="official-upstream-only", publicationAuthorized=False)
+
+
+def review(plan, receipt):
+    """Compare supplied evidence. This never issues an official verdict."""
+    for key in ("subject", "target", "path", "revision", "verifier", "route"):
+        check(plan[key] == receipt[key], "Different assignment or verifier.")
+    check(identifier(receipt["reviewer"]) != identifier(receipt["solver"]), "Independent review required.")
+    check(receipt["approved"] is True and receipt["official"] is True
+          and receipt["verdict"] == "accepted", "Unconfirmed outcome.")
+    return dict(status="evidence-matches", reference=identifier(receipt["reference"]),
+                publicationAuthorized=False)
