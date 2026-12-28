@@ -62,6 +62,14 @@ sources keyed by desk, notes, open, closed, merged and batches. Each source need
 subject and target, a reference, complete=true and a results array of precise claims. Absence
 of data is not an empty verified search. Compare prior work semantically even after exact checks.
 
+For CS file assignments use [file witness review](../../lts-file-witness/SKILL.md).
+During planning the packet lists requiredFiles. For a comparable integer record
+the optional assignment field `fileCheck` contains `files` (each required name
+mapped to its lowercase SHA-256), `direction` (above or below), `record` and
+`measured`. Supply the effective record for the same cell and the independently
+measured value. A strict comparison checks supplied numbers only. Hold if
+the record, cell, measurement or official evidence is unavailable.
+
 For receipt comparison supply the same lowercase artifactSha256 in assignment and receipt.
 An optional receipt repeats subject, target, revision, route, verifier and path with distinct
 reviewer and solver IDs, approved and official booleans, verdict and reference. Independently

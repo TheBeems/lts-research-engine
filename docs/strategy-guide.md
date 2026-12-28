@@ -8,7 +8,8 @@ follow the standard lts-research project CLI convention.
 
 ## Installation and controls
 
-New installs include 23 native skills and the offline method registry.
+New installs include the [native skill catalogue](../lts_research/templates/skills.json)
+and the offline method registry.
 Use the normal side-by-side upgrade for an existing project. Resolve local
 edits explicitly. No global configuration, credentials or agent files change.
 Check delivery settings separately if changing observer mode.

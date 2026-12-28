@@ -45,6 +45,29 @@ class Procedures(TestCase):
         self.exercise("cs", "file", scopeChecked=True, formatChecked=True)
         self.exercise("cs", "lean", scopeChecked=True, formatChecked=True)
 
+    def test_file_method_and_declared_record(self):
+        from lts_research.procedures import team
+        a = sample("cs", "file", scopeChecked=True, formatChecked=True)
+        plan = packet("cs", a)
+        self.assertEqual(team(plan, 3)["skills"],
+                         ["lts-computer-science", "lts-file-witness", "lts-countercheck"])
+        lean = sample("cs", scopeChecked=True, formatChecked=True)
+        self.assertEqual(team(packet("cs", lean), 3)["skills"],
+                         ["lts-computer-science", "lts-lean-formalization", "lts-lean-review"])
+        files = {"README.md": "a"*64, "answer.txt": "b"*64, "claim.json": "c"*64}
+        self.assertCountEqual(plan["requiredFiles"], files)
+        check = dict(files=files, direction="above", record=10, measured=11)
+        for direction, value in (("above", 11), ("below", 9)):
+            data = dict(check, direction=direction, measured=value)
+            self.assertFalse(packet("cs", dict(a, fileCheck=data))["publicationAuthorized"])
+        for change in (dict(measured=10), dict(measured=9), dict(direction="below"),
+                       dict(measured=True), dict(record=None), dict(direction="unknown"),
+                       dict(files={"answer.txt": "b"*64}), dict(files=dict(files, extra="a"*64))):
+            with self.subTest(change=change), self.assertRaises(ConfigError):
+                packet("cs", dict(a, fileCheck=dict(check, **change)))
+        with self.assertRaises(ConfigError):
+            packet("cs", dict(lean, fileCheck=check))
+
     def test_chemistry(self):
         self.exercise("chemistry", "lean", structureChecked=True, statementChecked=True)
 

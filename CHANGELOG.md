@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Route CS file answers to a dedicated witness review with a required inventory and strict record comparison. Keep Lean proof routing separate.
+
 - Align import preflight and Lean guidance with the registered first import and Mathlib-only additions. Clarify individual zero multipliers, optional diagnostics and independent checks.
 
 - Ship the Collatz arithmetic and terminal proof with the skill. Pin direct chain witnesses and state the conditional third-step bound.
