@@ -21,6 +21,8 @@ def parser():
     project.commands(root, groups)
     from . import guided
     guided.commands(groups)
+    from . import subjects
+    subjects.commands(groups)
     from . import chat
     chat.commands(groups)
     from . import strategy
@@ -189,6 +191,10 @@ def main(argv=None):
             return execute(args)
         if args.group == "strategy":
             from .strategy import execute
+            print(json.dumps(execute(args), ensure_ascii=False))
+            return 0
+        if args.group == "subjects":
+            from .subjects import execute
             print(json.dumps(execute(args), ensure_ascii=False))
             return 0
         if args.group == "chat":
