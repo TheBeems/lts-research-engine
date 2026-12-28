@@ -78,3 +78,31 @@ def review(plan, receipt):
           and receipt["verdict"] == "accepted", "Unconfirmed outcome.")
     return dict(status="evidence-matches", reference=identifier(receipt["reference"]),
                 publicationAuthorized=False)
+
+
+def team(plan, capacity, transfer=False):
+    check(type(capacity) is int and 2 <= capacity, "Reserve an independent reviewer.")
+    method = {"lean": "lts-lean-formalization", "certificate": "lts-certified-computation",
+              "file": "lts-certificate-design"}[plan["verifier"]]
+    roles = ["lead", "domain", "method", "solver"]
+    workers = min(capacity, len(roles) + 1)
+    slots = {role: index % (workers - 1) for index, role in enumerate(roles)}
+    slots["reviewer"] = workers - 1
+    skills = [plan["skill"], method, "lts-lean-review" if plan["verifier"] == "lean" else "lts-countercheck"]
+    if transfer:
+        skills.append("lts-interdisciplinary-review")
+    return dict(slots=slots, skills=skills)
+
+
+def handoff(data):
+    a = data["assignment"]
+    key = a["subject"]
+    plan = packet(key, a)
+    entry = data["registry"][key]
+    check(entry["status"] in ("ready", "limited") and entry.get("digest")
+          and entry["digest"] == data["reviewedDigest"] and not entry.get("pendingDigest"),
+          "Review current subject procedure.")
+    plan["team"] = team(plan, data["capacity"], data.get("transfer") is True)
+    if "receipt" in data:
+        plan["comparison"] = review(plan, data["receipt"])
+    return plan

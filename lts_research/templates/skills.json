@@ -12,6 +12,8 @@
     "lean4/review": "lts-lean-review"
   },
   "support": [
+    "lts-interdisciplinary-review",
+    "lts-certified-computation",
     "lts-neurology",
     "lts-chemistry",
     "lts-computer-science",

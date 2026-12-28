@@ -100,9 +100,19 @@ def commands(groups):
     registry.add_argument("--refresh", action="store_true")
     registry.add_argument("--previous", type=Path)
     registry.add_argument("--disable", action="append", default=[])
+    actions.add_parser("handoff").add_argument("input", type=Path)
     return actions
 
 
 def execute(args):
+    if args.action == "handoff":
+        from .procedures import handoff
+        return handoff(json.loads(args.input.read_text(encoding="utf-8-sig")))
     prior = json.loads(args.previous.read_text(encoding="utf-8-sig")) if args.previous else {}
-    return discover(fetch if args.refresh else lambda _: "", prior, args.disable)
+    result = discover(fetch if args.refresh else lambda _: "", prior, args.disable)
+    from .procedures import PROCEDURES
+    for key, spec in PROCEDURES.items():
+        result[key].update(routes=spec.routes, checks=spec.checks, skill=spec.skill,
+                           methods=spec.methods, required=spec.required,
+                           dependencies=["official desk", "assigned verifier"])
+    return result
