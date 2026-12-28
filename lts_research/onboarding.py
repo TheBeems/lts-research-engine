@@ -195,6 +195,9 @@ BEFORE_CFSG_SPECIALIST_SKILLS = {
 BEFORE_DESK_BUSY = {
     ".agents/skills/lts-submit/SKILL.md": "347d120ae15c553ff1a41596df45c8de5de07d23fc09dd7bac4f9d5163354310",
 }
+BEFORE_SUBJECT_CYCLE = {
+    ".agents/skills/lts-research/SKILL.md": "57944f14e214e57cf640f7e567abde3897e76936a8cf86d6e5476f2d5647e960",
+}
 BEFORE_VERDICT_FOLLOWUP = {
     ".agents/skills/lts-certificate-design/SKILL.md": "98d4921dc063d29ae4edf9be8c15659ce0c1c88cb5874e5046385afdcde553dd",
     ".agents/skills/lts-countercheck/SKILL.md": "fa99af71c5c48cfb9623f7a651d5dacffb8228642bdf4a5d043972a65c8efb39",
@@ -370,7 +373,7 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
+                BEFORE_SUBJECT_CYCLE, BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
                 BEFORE_VAULT_CONTINUITY, BEFORE_DESK_EVIDENCE, BEFORE_DESK_CHECKS, BEFORE_MCP_CORE, BEFORE_AGENT_MODELS, BEFORE_DESK_OBSERVER,

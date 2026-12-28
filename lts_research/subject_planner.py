@@ -19,31 +19,38 @@ def score(values):
     return sum(values[k]*w for k, w in FACTORS.items()) / 100
 
 
-def allocate(options, history, seconds):
+def allocate(options, history, seconds, changes=None):
     """Weighted deficit in agent seconds. History can include earlier rounds."""
     check(options and natural(seconds), "No capacity.")
-    spent, covered, exposure = Counter(), Counter(), Counter()
+    spent, covered, exposure, opportunity = Counter(), Counter(), Counter(), Counter()
     for item in history:
         key, bucket = item["subject"], item["bucket"]
         check(bucket in SHARES, "Unknown budget bucket.")
         duration = natural(item["agentSeconds"])
         spent[bucket] += duration
         exposure[key] += duration
+        if bucket == "opportunity":
+            opportunity[key] += duration
         if bucket == "coverage":
             covered[key] += duration
     horizon = sum(spent.values()) + seconds
-    bucket = max(SHARES, key=lambda b: horizon * SHARES[b] - 100 * spent[b])
+    ranked = {k: score(v["scores"]) for k, v in options.items() if v.get("scores") is not None}
+    shares = SHARES if ranked else dict(coverage=90, exploration=10)
+    bucket = max(shares, key=lambda b: horizon * shares[b] - 100 * spent[b])
     if bucket == "opportunity":
-        ranked = {k: score(v["scores"]) for k, v in options.items() if v.get("scores") is not None}
-        if ranked:
-            key = max(sorted(ranked), key=lambda k: (ranked[k], -exposure[k]))
-            return key, bucket
-        bucket = "coverage"
+        # Reserve at most five percent of this bucket for evidence-backed alternatives.
+        best = max(sorted(ranked), key=lambda k: ranked[k])
+        improved = [k for k in sorted(ranked) if (changes or {}).get(k) == 5 and k != best]
+        if improved:
+            champion = max(improved, key=lambda k: ranked[k])
+            if 100 * opportunity[champion] < 5 * (spent[bucket] + seconds):
+                return champion, bucket
+        return best, bucket
     load = covered if bucket == "coverage" else exposure
     return min(sorted(options), key=lambda k: load[k]), bucket
 
 
-def plan(data):
+def plan(data, *, changes=None):
     limits = data["remaining"]
     count = min(natural(limits["agents"]), natural(data["workers"]), 5)
     check(count >= 2, "No independent reviewer capacity.")
@@ -70,7 +77,7 @@ def plan(data):
         else:
             options[k] = offer
     check(options, "No eligible subject within budget.")
-    key, bucket = allocate(options, data.get("history", []), unit * count)
+    key, bucket = allocate(options, data.get("history", []), unit * count, changes)
     offer = options[key]
     route = data.get("route") or route_for(key, data.get("mathHistory"))
     check(route in PROCEDURES[key].routes and ("route" not in data or explicit == key),

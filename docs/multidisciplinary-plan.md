@@ -73,6 +73,15 @@ five percentage points of change per evaluation. Never exclude solely for perfor
 Version and explain changes, reverse regressions and never change permissions. Test sparse
 samples, deterministic replay, rollback and protected shares.
 
+## Implementation entry points
+
+See the [native subject cycle](../.agents/skills/lts-research/references/subject-cycle.md)
+for the reviewed inputs, CLI and rollback. The native lead supplies official evidence and
+resource counters. The cycle is an advisory coordinator. It cannot replace the official
+desk, verify the truth of supplied summaries, issue a lease or publish work. Unknown fields
+stay in discovery until a compatible procedure is tested and registered. The existing managed
+continuous command stays math-only. Do not enable a project override before pilot evaluation.
+
 ## Delivery and rollout
 
 Use eleven stacked PRs in order 1, 2A–2G, 3, 4, 5. Sprints 3 and 4 share the interface from 2.
