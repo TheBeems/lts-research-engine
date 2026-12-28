@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add three optional CFSG-informed research skills for normal series, Sylow/Hall obstruction and legal coset witness lifting, with pinned references, worked examples and targeted Method Strategist fit. Preserve ordinary research and submission gates.
+
 - Preserve deep registered targets in Dot checkpoint prepare, readback and restore, matching the existing shared archive target length limit instead of an arbitrary separator count. Artifact and packet bounds remain unchanged.
 
 - Reuse exact complete registered Git tree objects across delivery screens, and reconstruct changed flat registries from an authenticated bounded comparison only when the full target tree SHA matches. Preserve alias completeness, source and delivery authority checks, with one bounded cold read and no fallback after a denied or incomplete proof.

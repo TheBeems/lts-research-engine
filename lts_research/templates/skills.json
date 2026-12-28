@@ -12,17 +12,20 @@
     "lean4/review": "lts-lean-review"
   },
   "support": [
+    "lts-coset-witness-lifting",
     "lts-countercheck",
     "lts-dead-end-handoff",
     "lts-delegation",
     "lts-differential-reconstruction",
     "lts-install",
     "lts-lemma-transfer",
+    "lts-normal-series",
     "lts-pattern-to-proof",
     "lts-research",
     "lts-skill-selection",
     "lts-structural-obstruction",
     "lts-submit",
+    "lts-sylow-hall-analysis",
     "lts-symmetry-analysis",
     "lts-witness-preservation"
   ]

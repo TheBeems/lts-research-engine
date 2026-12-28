@@ -21,6 +21,17 @@
     "stop": ["incomplete-domain", "unproved-remainder"],
     "cost": "high"
   },
+  "lts-coset-witness-lifting": {
+    "category": "reconstruction",
+    "when": ["coset-witness-lift", "deck-lift", "pin-preserving-lift", "double-coset", "common-transversal", "complete-mapping", "weighted-matching", "orbital-flow"],
+    "avoid": ["syntax", "arithmetic-only"],
+    "roles": ["lead", "reducer", "strategist", "search_engineer", "lean_formalizer", "proof_reviewer"],
+    "capabilities": ["cover-lift", "coset-matching", "pin-preserving-return"],
+    "complements": ["lts-witness-preservation", "lts-certificate-design", "lts-normal-series"],
+    "outcomes": ["preservation", "witness", "reduction"],
+    "stop": ["missing-inverse-lift", "incompatible-pins"],
+    "cost": "medium"
+  },
   "lts-countercheck": {
     "category": "refutation",
     "when": ["questionable-claim", "certificate"],
@@ -142,6 +153,17 @@
     "stop": ["circularity"],
     "cost": "medium"
   },
+  "lts-normal-series": {
+    "category": "structure",
+    "when": ["normal-series", "normal-components", "chief-factor", "outer-automorphism", "primitive-action", "component-action", "simple-group-classification", "group-rank"],
+    "avoid": ["syntax", "arithmetic-only"],
+    "roles": ["lead", "reducer", "strategist", "search_engineer", "lean_formalizer", "proof_reviewer"],
+    "capabilities": ["normal-factor-decomposition", "extension-assembly", "induced-action"],
+    "complements": ["lts-sylow-hall-analysis", "lts-coset-witness-lifting", "lts-witness-preservation"],
+    "outcomes": ["reduction", "structural-lemma"],
+    "stop": ["no-proper-reduction", "unproved-return"],
+    "cost": "medium"
+  },
   "lts-pattern-to-proof": {
     "category": "proof",
     "when": ["pattern", "samples"],
@@ -229,6 +251,17 @@
     "outcomes": ["receipt"],
     "stop": ["missing-review"],
     "cost": "low"
+  },
+  "lts-sylow-hall-analysis": {
+    "category": "refutation",
+    "when": ["hall-inheritance", "sylow-normalizer", "sylow-structure", "sylow-kernel", "odd-group-order", "order-obstruction", "perfect-group", "simple-group-classification"],
+    "avoid": ["syntax", "arithmetic-only"],
+    "roles": ["lead", "reducer", "strategist", "search_engineer", "lean_formalizer", "proof_reviewer"],
+    "capabilities": ["prime-index-obstruction", "hall-extension", "kernel-detection"],
+    "complements": ["lts-normal-series", "lts-structural-obstruction", "lts-countercheck"],
+    "outcomes": ["exclusion", "structural-lemma"],
+    "stop": ["missing-group-order", "unproved-hall-premise"],
+    "cost": "medium"
   },
   "lts-symmetry-analysis": {
     "category": "structure",
