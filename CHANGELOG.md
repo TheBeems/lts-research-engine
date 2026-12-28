@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Align import preflight and Lean guidance with the registered first import and Mathlib-only additions. Clarify individual zero multipliers, optional diagnostics and independent checks.
+
 - Ship the Collatz arithmetic and terminal proof with the skill. Pin direct chain witnesses and state the conditional third-step bound.
 
 - Specify nonnegative orbital flows and both uniformity checks. Distinguish the Herzog and Baddeley conclusions and clarify the Sylow kernel example.

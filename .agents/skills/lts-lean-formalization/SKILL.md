@@ -37,9 +37,12 @@ with an independent proof where possible.
 
 Before editing, inspect the target file's role and every reused declaration's
 exact owner, signature, namespace and hypotheses. Keep the contribution in
-the one exact LTS file required by the current protocol. Use only permitted
-imports from the pinned Mathlib package or exact LTS source files already
-present on upstream main. A missing reusable lemma is a helper inside that file,
+the one exact LTS file required by the current protocol. For a proof or
+reduction, start with the exact import prescribed for the target. Every
+additional import must be `Mathlib` or a `Mathlib.*` module. A first
+statement imports only Mathlib or its modules. Put imports before the body.
+Presence on upstream main does not authorize another LTS import.
+A missing reusable lemma is a helper inside that file,
 or a separate registered obligation to solve first, not a new library,
 facade or auxiliary submission file. Use
 [proof architecture](../lts-proof-architecture/SKILL.md) to trace cases and

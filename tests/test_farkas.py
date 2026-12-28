@@ -67,6 +67,15 @@ class FarkasCertificate(unittest.TestCase):
         self.assertFalse(result["coefficientMatch"])
         self.assertFalse(result["passed"])
 
+    def test_individual_zero_is_a_present_weight(self):
+        question = dict(family="farkas", kind="weighted-conclusion",
+                        matrix=[[1], [1]], bounds=[1, 2],
+                        conclusion=dict(coefficients=[1], bound=1))
+        result = self.verify(self.freeze(question), [1, 0])
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["checked"], 2)
+        self.assertIsNone(result["official"])
+
     def test_infeasible_is_not_a_weighted_conclusion(self):
         plan = self.freeze(impossible())
         result = self.verify(plan, [1, 1])
