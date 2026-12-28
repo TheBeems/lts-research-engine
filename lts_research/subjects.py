@@ -122,10 +122,14 @@ def commands(groups):
     registry.add_argument("--previous", type=Path)
     registry.add_argument("--disable", action="append", default=[])
     actions.add_parser("handoff").add_argument("input", type=Path)
+    actions.add_parser("plan").add_argument("input", type=Path)
     return actions
 
 
 def execute(args):
+    if args.action == "plan":
+        from .subject_planner import plan
+        return plan(json.loads(args.input.read_text(encoding="utf-8-sig")))
     if args.action == "handoff":
         from .procedures import handoff
         return handoff(json.loads(args.input.read_text(encoding="utf-8-sig")))
