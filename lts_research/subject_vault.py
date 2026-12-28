@@ -34,6 +34,8 @@ def validate(row):
     for name in ("tags", "related"):
         check(isinstance(row[name], list) and all(isinstance(t, str) and t for t in row[name]),
               "Use string lists.")
+    check(not (row["accepted"] or row["merged"] or row["credited"]) or row["submitted"],
+          "A public outcome requires a submission.")
     return row
 
 
@@ -74,19 +76,23 @@ def legacy(root):
 
 def screen(data, rows, old=()):
     key, target = data["subject"], identifier(data["target"])
-    check(key in PROCEDURES and data["result"].strip(), "Missing proposed result.")
-    matches = [r for r in rows if (r["subject"], r["target"]) == (key, target) and not r["duplicate"]]
+    check(key in PROCEDURES and isinstance(data["result"], str) and data["result"].strip(), "Missing proposed result.")
+    matches = [r for r in rows if (r["subject"], r["target"]) == (key, target)]
+    check(isinstance(data["sources"], dict), "Expected source evidence.")
     incomplete = []
     for source in SOURCES:
         evidence = data["sources"].get(source, {})
-        if (evidence.get("subject") != key or evidence.get("target") != target
-                or evidence.get("complete") is not True or not evidence.get("reference")
-                or not isinstance(evidence.get("results"), list)):
+        if (not isinstance(evidence, dict) or evidence.get("subject") != key or evidence.get("target") != target
+                or evidence.get("complete") is not True or not isinstance(evidence.get("reference"), str)
+                or not evidence["reference"].strip()
+                or not isinstance(evidence.get("results"), list)
+                or not all(isinstance(r, str) and r.strip() for r in evidence["results"])):
             incomplete.append(source)
             continue
         matches.extend(dict(result=r, source=evidence["reference"]) for r in evidence["results"])
     history = [r for r in old if r["target"] == target and r["subject"] in (None, key)]
     duplicate = any(r["result"].strip() == data["result"].strip() for r in matches)
+    check(isinstance(data.get("difference", ""), str), "Describe the difference.")
     status = ("duplicate" if duplicate else "incomplete" if incomplete else
               "compare" if (matches or history) and not data.get("difference", "").strip() else "review")
     return dict(status=status, missing=incomplete, prior=matches, legacy=history,

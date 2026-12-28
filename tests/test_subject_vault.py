@@ -50,3 +50,14 @@ class Observations(TestCase):
         self.assertEqual(screen(data, rows)["status"], "compare")
         data["difference"] = "stronger bound"
         self.assertEqual(screen(data, rows)["status"], "review")
+
+    def test_repeated_duplicate_and_missing_evidence(self):
+        rows = [observation(duplicate=True)]
+        data = dict(subject="math", target="same-id", result="bound 1", sources={})
+        self.assertEqual(screen(data, rows)["status"], "duplicate")
+        for entry in (None, 1, dict(complete=True, subject="math", target="same-id",
+                                    results=[""], reference="ref")):
+            data["sources"]["open"] = entry
+            self.assertIn("open", screen(data, [])["missing"])
+        with TemporaryDirectory() as folder, self.assertRaises(ValueError):
+            record(Path(folder).resolve(), observation(credited=True))
