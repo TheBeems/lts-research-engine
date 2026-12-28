@@ -14,7 +14,7 @@ def natural(n):
 
 
 def score(values):
-    check(values.keys() == FACTORS.keys() and all(natural(v) <= 100 for v in values.values()),
+    check(isinstance(values, dict) and values.keys() == FACTORS.keys() and all(natural(v) <= 100 for v in values.values()),
           "Supply six scores from 0 to 100.")
     return sum(values[k]*w for k, w in FACTORS.items()) / 100
 
@@ -43,7 +43,7 @@ def allocate(options, history, seconds, changes=None):
         improved = [k for k in sorted(ranked) if (changes or {}).get(k) == 5 and k != best]
         if improved:
             champion = max(improved, key=lambda k: ranked[k])
-            if 100 * opportunity[champion] < 5 * (spent[bucket] + seconds):
+            if 100 * (opportunity[champion] + seconds) <= 5 * (spent[bucket] + seconds):
                 return champion, bucket
         return best, bucket
     load = covered if bucket == "coverage" else exposure
@@ -58,11 +58,15 @@ def plan(data, *, changes=None):
                natural(data["unitSeconds"]))
     check(unit > 0, "No time left.")
     explicit = data.get("subject")
+    check(isinstance(data["offers"], dict) and isinstance(data["registry"], dict), "Invalid registry.")
     options, excluded = {}, {}
     for k, row in data["registry"].items():
         offer = data["offers"].get(k, {})
         if explicit is not None and k != explicit:
             continue
+        check(isinstance(offer, dict) and isinstance(row, dict), "Invalid offer.")
+        if offer.get("maxCost") is not None:
+            natural(offer["maxCost"])
         if k not in PROCEDURES or row["status"] not in ("ready", "limited"):
             excluded[k] = "unsupported or inactive"
         elif not row.get("digest") or row.get("pendingDigest") or offer.get("reviewedDigest") != row["digest"]:
@@ -79,11 +83,12 @@ def plan(data, *, changes=None):
     check(options, "No eligible subject within budget.")
     key, bucket = allocate(options, data.get("history", []), unit * count, changes)
     offer = options[key]
-    route = data.get("route") or route_for(key, data.get("mathHistory"))
+    route = data["route"] if "route" in data else route_for(key, data.get("mathHistory"))
     check(route in PROCEDURES[key].routes and ("route" not in data or explicit == key),
           "An override requires the matching subject.")
     args = (["--problem", identifier(offer["authorizedTarget"])] if route == "exact"
             else ["--kind", route])
     return dict(subject=key, bucket=bucket, route=route, deskArguments=args, excluded=excluded,
                 wallSeconds=unit, workers=count, agentSeconds=unit * count, maxCost=offer.get("maxCost"),
-                shares=SHARES, claimAuthorized=False, publicationAuthorized=False)
+                shares=SHARES if any(v.get("scores") is not None for v in options.values())
+                else dict(coverage=90, exploration=10), claimAuthorized=False, publicationAuthorized=False)

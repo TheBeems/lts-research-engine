@@ -41,6 +41,9 @@ class Cycle(TestCase):
             for _ in range(200):
                 key, bucket = allocate(options, history, 1, {"physics": 5})
                 history.append(dict(subject=key, bucket=bucket, agentSeconds=1))
+                opportunities = [r for r in history if r["bucket"] == "opportunity"]
+                self.assertLessEqual(20 * sum(r["subject"] == "physics" for r in opportunities),
+                                     len(opportunities))
             self.assertEqual(sum(r["bucket"] == "exploration" for r in history), 20)
             self.assertEqual(sum(r["bucket"] == "opportunity" and r["subject"] == "physics"
                                  for r in history), 3 if scores else 0)

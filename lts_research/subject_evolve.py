@@ -13,7 +13,8 @@ STEP = 5
 def shadow(primary, alternative):
     for name in ("subject", "target", "revision"):
         check(identifier(primary[name]) == alternative[name], "Different Shadow scope.")
-    check(primary["subject"] in PROCEDURES and identifier(primary["author"]) != identifier(alternative["author"])
+    check(primary["subject"] in PROCEDURES
+          and identifier(primary["author"]).casefold() != identifier(alternative["author"]).casefold()
           and alternative["blind"] is True, "Require independent blind advice.")
     fields = ("method", "team", "alternative", "prospect", "transfer")
     for item in (primary, alternative):

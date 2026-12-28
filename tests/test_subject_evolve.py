@@ -39,7 +39,7 @@ class Evaluation(TestCase):
         result = shadow(primary, alternative)
         self.assertEqual(result["changed"], ["method"])
         self.assertIsNone(result["verdict"])
-        for edit in (dict(blind=False), dict(author="A"), dict(target="y")):
+        for edit in (dict(blind=False), dict(author="A"), dict(author="a"), dict(target="y")):
             with self.assertRaises(ValueError):
                 shadow(primary, dict(alternative, **edit))
 

@@ -53,7 +53,7 @@ class OptionalLean(TestCase):
         saved = self.enable()
         self.assertEqual(self.cli("lean", "status")[1]["status"], "setup required")
         self.assertEqual(self.cli("lean", "status", "--role", "scout")[1]["status"], "role or backend unavailable")
-        with patch.dict(os.environ, {"OMA_NO_LOCAL_CHECKS": "1"}):
+        with patch("os.environ", dict(os.environ, OMA_NO_LOCAL_CHECKS="1")):
             self.assertEqual(self.cli("lean", "status")[1]["status"], "blocked by host")
         with Store(project.settings(self.root)) as db:
             self.assertFalse(db.bind({})["permissions"]["localLean"]["effective"])
@@ -105,7 +105,7 @@ class OptionalLean(TestCase):
 
     def test_installer_rejects_credentialed_proxy(self):
         from lts_research.lean_install import network_env
-        with patch.dict(os.environ, {"HTTPS_PROXY": "https://user:secret@example.invalid"}):
+        with patch("os.environ", dict(os.environ, HTTPS_PROXY="https://user:secret@example.invalid")):
             with self.assertRaisesRegex(ConfigError, "Credentialed"):
                 network_env()
 
@@ -116,13 +116,19 @@ class OptionalLean(TestCase):
         for name in ("tools", "data", "reductions", "statements"):
             (base/name).mkdir()
         (base/"tools/check.sh").write_text("echo fake\n")
+        if os.name == "nt":
+            # Exercise the same real ls-tree check on a synthetic Windows checkout.
+            # The production wrapper deliberately requires Linux /usr/bin/git.
+            def fixture_git(directory, *args):
+                return subprocess.check_output(["git", "--no-replace-objects", "-C", str(directory), *args])
+            self.enterContext(patch.object(lean, "git", fixture_git))
         first = base/"reductions/x-y.R1.lean"
         other = base/"reductions/x_y.R1.lean"
         first.write_text("import Mathlib\n")
         other.write_text("import Mathlib\n")
         (base/"data/catalog.json").write_text("{}")
         subprocess.run(["git", "init", "-q", "--template=", str(base)], check=True)
-        subprocess.run(["git", "-C", str(base), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(base), "-c", "core.autocrlf=false", "add", "."], check=True)
         subprocess.run(["git", "-C", str(base), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                         "commit", "-qm", "synthetic"], check=True)
         revision = subprocess.check_output(["git", "-C", str(base), "rev-parse", "HEAD"]).decode().strip()

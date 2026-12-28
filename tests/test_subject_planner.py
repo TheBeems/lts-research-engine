@@ -40,3 +40,12 @@ class Budgets(unittest.TestCase):
                 plan(dict(data, remaining=dict(data["remaining"], **{name: 0})))
         with self.assertRaises(ValueError):
             plan(dict(data, subject="physics"))
+
+    def test_unknown_scores_and_invalid_override(self):
+        data = fixture()
+        self.assertEqual(plan(data)["shares"], dict(coverage=90, exploration=10))
+        with self.assertRaises(ValueError):
+            plan(dict(data, subject="math", route=""))
+        data["offers"]["math"]["scores"] = []
+        with self.assertRaises(ValueError):
+            plan(data)

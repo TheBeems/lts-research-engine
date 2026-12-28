@@ -53,6 +53,7 @@ def fetch(url):
 
 def discover(read=fetch, previous=None, disabled=()):
     previous = previous or {}
+    disabled = set(disabled) | {k for k, v in previous.items() if v.get("status") == "disabled"}
     page = Sections()
     try:
         page.feed(read(BASE + "/"))
@@ -75,6 +76,8 @@ def discover(read=fetch, previous=None, disabled=()):
                 row["contract"] = contract(key)
                 try:
                     data = read(guide(key))
+                    if contract(key) != guide(key):
+                        data += "\n" + read(contract(key))
                     if key != "neurology" and not data.startswith("YOUR FOCUS: " + NAMES[key].upper()):
                         raise ValueError("Unexpected guide")
                     if key == "neurology" and "tools/oma.sh next --problem" not in data:
@@ -91,6 +94,24 @@ def discover(read=fetch, previous=None, disabled=()):
         row["status"] = "disabled" if key in disabled else status
         result[key] = row
     return result
+
+
+def check_refresh(args):
+    """A public registry refresh must not override an offline profile."""
+    from . import project
+    from .config import check
+    from .store import Store
+    if not args.refresh:
+        return
+    root = args.project or Path.cwd()
+    if args.project or (root / ".lts/project.json").exists():
+        settings = project.settings(project.project_root(root))
+    elif args.config_dir:
+        settings = args.config_dir
+    else:
+        return
+    with Store(settings, readonly=True) as db:
+        check(db.bind({})["permissions"]["network"] is True, "Public network access is disabled.")
 
 
 def commands(groups):
@@ -124,6 +145,7 @@ def execute(args):
     if args.action == "handoff":
         from .procedures import handoff
         return handoff(data)
+    check_refresh(args)
     prior = parse(args.previous.read_text(encoding="utf-8-sig")) if args.previous else {}
     check(isinstance(prior, dict) and all(isinstance(row, dict) for row in prior.values()),
           "Invalid registry snapshot.")

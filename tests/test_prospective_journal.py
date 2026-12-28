@@ -1,5 +1,6 @@
 """Synthetic local SQLite transitions only; no transport or external authority."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -70,10 +71,10 @@ class Journal(unittest.TestCase):
 
     def test_tampered_or_missing_record_fails_closed(self):
         self.open()
-        with sqlite3.connect(self.path) as db:db.execute("UPDATE events SET body=? WHERE revision=1",(b'{}',))
+        with closing(sqlite3.connect(self.path)) as db, db:db.execute("UPDATE events SET body=? WHERE revision=1",(b'{}',))
         with self.assertRaises(ConfigError):j.load(self.root,ID)
         with self.assertRaises(ConfigError):self.open()
-        with sqlite3.connect(self.path) as db:db.execute("DELETE FROM events WHERE revision=1")
+        with closing(sqlite3.connect(self.path)) as db, db:db.execute("DELETE FROM events WHERE revision=1")
         with self.assertRaises(ConfigError):j.load(self.root,ID)
         self.path.unlink()
         with self.assertRaises(ConfigError):j.load(self.root,ID)
@@ -81,7 +82,7 @@ class Journal(unittest.TestCase):
 
     def test_rehashed_event_that_does_not_derive_state_rejected(self):
         self.open()
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             event=parse(db.execute("SELECT body FROM events WHERE revision=2").fetchone()[0])
             event['stateHash']='a'*64
             raw=canonical(event);new=digest(raw)
@@ -106,11 +107,11 @@ class Journal(unittest.TestCase):
             expected_hash=self.cursor.event_hash,operation='open_request',arguments=dict(current=current(101),now=101))
         self.assertEqual(j.load(self.root,ID),self.cursor)
         with self.assertRaises(ConfigError):j.initialize(self.root,'different-id',fresh_args())
-        with sqlite3.connect(self.path) as db:db.execute("UPDATE head SET attempt_id='different'")
+        with closing(sqlite3.connect(self.path)) as db, db:db.execute("UPDATE head SET attempt_id='different'")
         with self.assertRaises(ConfigError):j.load(self.root,ID)
 
     def test_schema_tamper_rejected_before_transition(self):
-        with sqlite3.connect(self.path) as db:db.execute('CREATE TABLE unexpected(a)')
+        with closing(sqlite3.connect(self.path)) as db, db:db.execute('CREATE TABLE unexpected(a)')
         with self.assertRaises(ConfigError):j.load(self.root,ID)
         with self.assertRaises(ConfigError):self.open()
 
