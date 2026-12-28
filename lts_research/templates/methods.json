@@ -284,5 +284,16 @@
     "outcomes": ["preservation"],
     "stop": ["lost-witness"],
     "cost": "medium"
+  },
+  "lts-physics": {
+    "category": "workflow",
+    "when": ["physics"],
+    "avoid": ["scope-mismatch"],
+    "roles": ["lead", "strategist", "proof_reviewer"],
+    "capabilities": ["physics-review"],
+    "complements": ["lts-countercheck"],
+    "outcomes": ["review"],
+    "stop": ["unsupported-contract"],
+    "cost": "medium"
   }
 }
