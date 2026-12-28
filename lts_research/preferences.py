@@ -1,5 +1,6 @@
 """Show operator choices and bind consent to the reviewed local configuration."""
 from . import journey, onboarding, project, shared
+from .subjects import SUBJECTS
 from .config import MODES, STRATEGIES, check, fingerprint, parse
 
 MODES_SUBMISSION = ("research-only", "autonomous")
@@ -87,7 +88,7 @@ def overview(root, db):
                 vault=journey.vault(root), paidCredits=False, localLean=run["permissions"]["localLean"]["enabled"],
                 choices=dict(profiles=db.listing("profile"), teams=db.listing("team"),
                              modes=MODES, strategies=STRATEGIES, delivery=MODES_SUBMISSION,
-                             subjects=["math", "physics", "biology"]),
+                             subjects=list(SUBJECTS)),
                 examples=["Use Quick mode with Quick Wins.", "Keep 40% of my week and stop after 30 minutes.",
                           "Cap the entire round at 50000 tokens.", "Keep the results private."])
 

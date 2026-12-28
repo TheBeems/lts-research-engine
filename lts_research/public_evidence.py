@@ -298,7 +298,8 @@ class PublicEvidence:
             if subject != "math":
                 raise
         if subject != "math":
-            result["contract"] = self.request(DESK, f"/{subject}/verify").decode("utf-8")
+            from .subjects import BASE, contract
+            result["contract"] = self.request(DESK, contract(subject).removeprefix(BASE)).decode("utf-8")
         for value in result.values():
             text(value)
         return result

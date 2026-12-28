@@ -11,7 +11,7 @@ from .ledger import canonical
 from .reuse import STARTUP, startup_observations
 from .store import Store
 
-SUBJECTS = ("math", "physics", "biology")
+from .subjects import SUBJECTS, contract
 
 
 def commands(groups):
@@ -187,7 +187,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
         add("target" if target else "discovery", "required", "Current evidence required.",
             "Resolve the exact assignment and screen it." if target else "Rank the full pool and screen up to five paths.")
     else:
-        add("contract", "required", "Use the subject verifier.", f"https://lefttosolve.com/{subject}/verify")
+        add("contract", "required", "Use the subject verifier.", contract(subject))
         add("duplicates", "required", "Check desk, past results and all PR states including batches before work.",
             "Compare the strongest result and identify a new contribution.")
     tools = ["git", "gh", "codex"] + (["docker", "curl"] if subject != "math" else [])

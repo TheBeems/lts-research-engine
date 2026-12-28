@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Register scientific subjects and detect guide drift. See [multidisciplinary plan](docs/multidisciplinary-plan.md).
+
 - Add three optional CFSG-informed research skills for normal series, Sylow/Hall obstruction and legal coset witness lifting, with pinned references, worked examples and targeted Method Strategist fit. Preserve ordinary research and submission gates.
 
 - Preserve deep registered targets in Dot checkpoint prepare, readback and restore, matching the existing shared archive target length limit instead of an arbitrary separator count. Artifact and packet bounds remain unchanged.

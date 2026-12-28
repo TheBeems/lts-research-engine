@@ -9,6 +9,7 @@ from time import time
 
 from . import scope, intake, managed, onboarding, project, screen, statements, desk_only_mode, desk_scope
 from .collection_targets import catalogue, desk_bound_catalogue, desk_bound_extra, exact_extra_catalogue, key_for, locate, pinned_url, rank_pool, tree_rows
+from .subjects import SUBJECTS, contract
 from .config import ConfigError, check, fingerprint
 from .github_evidence import authorize_read
 from .ledger import digest
@@ -213,7 +214,7 @@ def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, 
 def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original",
             exclude=(), mixed=False, discovery_seconds=FRESH, agent_first=False, desk_only=False):
     """Build a pinned packet. For an open managed session pass stage=False."""
-    check(subject in ("math", "physics", "biology"), "Unknown preparation subject.")
+    check(subject in SUBJECTS, "Unknown preparation subject.")
     marker = desk_only_mode.selection(desk_only, target, subject=subject, origin=origin,
                                       discovery=mixed or agent_first or bool(exclude))
     root = project.project_root(Path(root))
@@ -226,7 +227,7 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     if subject != "math":
         guides = public.guides(subject)
         return dict(status="subject-handoff", subject=subject, target=target,
-                    contract=f"https://lefttosolve.com/{subject}/verify",
+                    contract=contract(subject),
                     contractDigest=digest(guides["contract"].encode()),
                     firstQuestion="What is new compared with the strongest prior result for the exact subject ID?")
     check(origin in ("original", "wiki-frontier", "wiki-reuse"), "Unresolved contribution provenance.")
@@ -609,7 +610,7 @@ def commands(groups):
                      help="reconstruct an exact public tree through bounded authenticated connector comparisons")
     cmd.add_argument("--connector-check-prs", action="store_true",
                      help="verify matching PR identities and all changed paths only; do not stage")
-    cmd.add_argument("--subject", choices=("math", "physics", "biology"))
+    cmd.add_argument("--subject", choices=SUBJECTS)
     cmd.add_argument("--origin", choices=("original", "wiki-frontier", "wiki-reuse"), default="original",
                      help="provenance of an assigned target")
 
