@@ -6,6 +6,7 @@ import re
 import sqlite3
 import subprocess
 from time import time
+from urllib.parse import parse_qsl, urlsplit
 
 from .config import ConfigError, check
 
@@ -52,21 +53,48 @@ def refusal(stderr, headers, now):
     return RateLimited(max(until))
 
 
-def gh(args, *, invoke=subprocess.run, evidence=False, absent=False):
+def first_compare_page(link, endpoint, repository_id):
+    """A sole self-pointer to the first, already requested immutable compare.
+
+    GitHub can attach rel=first to a one-commit compare without another page.
+    Only a verified repository ID and the exact fixed compare GET qualify;
+    never follow the URL or accept a next/last/prev, redirect or other query.
+    """
+    if type(repository_id) is not int or repository_id <= 0:
+        return False
+    requested = re.fullmatch(
+        r"repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40})"
+        r"\?per_page=100&page=1", endpoint)
+    pointer = re.fullmatch(r'<([^<>\s]+)>;\s*rel="first"', link)
+    if requested is None or pointer is None:
+        return False
+    try:
+        url = urlsplit(pointer[1])
+        query = parse_qsl(url.query, keep_blank_values=True, strict_parsing=True)
+    except ValueError:
+        return False
+    repo, comparison = requested.groups()
+    return (url.scheme == "https" and url.netloc == "api.github.com" and not url.fragment
+            and url.path in (f"/repos/{repo}/{comparison}", f"/repositories/{repository_id}/{comparison}")
+            and sorted(query) == [("page","1"),("per_page","100")])
+
+
+def gh(args, *, invoke=subprocess.run, evidence=False, absent=False, first_page_repository=None):
     """Split gh --include headers from the exact original response bytes."""
     try:
         result = invoke(["gh", "api", "--hostname", "github.com", "--include", *args],
                         capture_output=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ConfigError("GitHub connection unavailable. Evidence remains unconfirmed.") from exc
-    raw, headers = result.stdout, {}
+    raw, headers, pairs = result.stdout, {}, []
     if raw.startswith(b"HTTP/"):
         split = re.search(br"\r?\n\r?\n", raw[:65536])
         check(split, "Invalid GitHub response headers.")
         first, *lines = raw[:split.start()].decode("iso-8859-1").splitlines()
         status = re.match(r"HTTP/\S+ (\d{3})\b", first)
         check(status, "Invalid GitHub response status.")
-        headers = {k.lower(): v.strip() for line in lines if ":" in line for k, v in [line.split(":", 1)]}
+        pairs = [(k.lower(),v.strip()) for line in lines if ":" in line for k,v in [line.split(":",1)]]
+        headers = dict(pairs)
         headers[":status"] = status[1]
         raw = raw[split.end():]
     denied = refusal(result.stderr, headers, time())
@@ -90,10 +118,17 @@ def gh(args, *, invoke=subprocess.run, evidence=False, absent=False):
         check((result.returncode == 0 and status == "200")
               or (absent and status == "404"),
               "Exact GitHub GET status unavailable.")
-        check("location" not in headers and "link" not in headers
+        link = headers.get("link")
+        first_only = (link is not None and status=="200"
+                      and sum(k=="link" for k,_ in pairs)==1
+                      and first_compare_page(link,args[-1],first_page_repository))
+        check("location" not in headers and (link is None or first_only)
               and isinstance(headers.get("content-type"),str),
               "Incomplete, redirected or unknown-media GitHub GET.")
-        return raw,dict(status=int(status),contentType=headers["content-type"])
+        selected = dict(status=int(status),contentType=headers["content-type"])
+        if first_only:
+            selected["firstPageOnly"] = True
+        return raw,selected
     check(result.returncode == 0 and (not headers or headers[":status"].startswith("2")),
           "GitHub read unavailable. Evidence remains unconfirmed.")
     return raw
