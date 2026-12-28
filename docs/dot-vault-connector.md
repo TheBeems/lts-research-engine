@@ -23,6 +23,9 @@ not change public delivery or start background jobs.
    proof silently. Use this only for an eligible, explicitly scoped checkpoint;
    never select or send a whole folder. Run
    `python -I -B -m lts_research.dot_vault --project PROJECT prepare --target TARGET --upstream SHA --engine SHA --file FILE --claim TEXT --blocker TEXT --next TEXT`.
+   Supply the exact registered target (nested dot or slash notation, up to the
+   existing shared archive limit of 2048 ASCII characters); no fixed depth limit
+   or empty/traversal segments. The 70 KiB packet and 48 KiB artifact limits remain.
    The prepared packet is local, content-addressed, and contains exact bytes and
    its evidence scope. Preparation is not a publication or verification receipt.
    For a complex witness abstraction, optionally add

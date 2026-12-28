@@ -23,7 +23,9 @@ PREFIX = "dot-checkpoints/v1/"
 LIMIT = 48 * 1024
 PACKET_LIMIT = 70 * 1024
 HEX64 = re.compile(r"[0-9a-f]{64}")
-TARGET = re.compile(r"(?:catalogue|extra|proofs|reductions|statements)/[A-Za-z0-9_-]+(?:[./][A-Za-z0-9_-]+){0,24}")
+# Match the existing shared archive, observer and navigation target limit.
+TARGET_LIMIT = 2048
+TARGET = re.compile(r"(?:catalogue|extra|proofs|reductions|statements)/[A-Za-z0-9_-]+(?:[./][A-Za-z0-9_-]+)*")
 ARTIFACT = re.compile(r"(?:proofs/([A-Za-z0-9_.-]+\.lean)|experiments/([A-Za-z0-9_.-]+\.json))")
 NOTES = ("claim", "blocker", "next")
 SENSITIVE = re.compile(r"(?i)(?:gh[pousr]_|github[_-]pat_|bearer\s|sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{12,}|"
@@ -90,7 +92,8 @@ def checked_packet(raw, cfg, expected=None):
            ("witnessContract",))
     check(row["version"] == 1 and row["vault"] == cfg and canonical(row) + b"\n" == raw,
           "Unrecognized checkpoint encoding or Vault.")
-    check(isinstance(row["target"], str) and TARGET.fullmatch(row["target"]), "Use an exact target path.")
+    check(isinstance(row["target"], str) and len(row["target"]) <= TARGET_LIMIT
+          and TARGET.fullmatch(row["target"]), "Use an exact target path.")
     oid(row["upstream"])
     oid(row["engine"])
     summary(row["notes"])
