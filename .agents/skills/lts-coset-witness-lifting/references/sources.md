@@ -22,8 +22,10 @@ not verified LTS imports. Match each exact statement and its premises.
   cardinality-preserving permutations and local product witnesses.
 - **Weighted orbital matching.** [OrbitalMatching.lean](https://github.com/AxiomMath/CFSG-applications/blob/15cab20add0a9f7ebe69fa8907e8b8f20267049f/conditional/CFSGOutside/HallPaige/OrbitalMatching.lean),
   `CFSGOutside.HallPaige.exists_equiv_of_flow` (unconditional at its scope).
-  Finite labelled relation, both uniformity counts, supported integer
-  weights and exact row/column capacities yield a permitted permutation,
+  On a finite labelled relation, check the two uniformity counts for
+  every label pair. The flow F has nonnegative integer entries and exact
+  row and column capacities. F(i,j) > 0 requires that each member of
+  i has a successor in j. Together these give a permitted permutation,
   not automatically a coupled family of permutations.
 
 Use the local cards `hall-paige`, `common-transversal`,

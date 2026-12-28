@@ -342,15 +342,29 @@
         "lts-symmetry-analysis"
       ],
       "hypotheses": "G is finite, nonabelian, simple, and the cardinality of its set of prime divisors is exactly three.",
-      "conclusion": "Its order is among 60, 168, 360, 504, 2448, 5616, 6048, 25920; the isomorphism form identifies the catalogue factor.",
+      "conclusion": "herzog_orders gives membership in {60, 168, 360, 504, 2448, 5616, 6048, 25920}. The separate herzog_iso gives an isomorphism to a member of the Herzog catalogue.",
       "limits": "Exactly three distinct primes, not three counted with multiplicity. Apply only to actual simple factors; the conditional form needs the classification, order tables and Zsigmondy support.",
       "sources": [
         {
           "repo": "applications",
           "path": "unconditional/CFSGOutsideClean/HerzogK3Groups.lean",
           "blob": "a716543a5740b9486edc06d45248b919b4bd33e7",
+          "symbol": "CFSGOutsideClean.HerzogK3Groups.herzog_iso",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "unconditional/CFSGOutsideClean/HerzogK3Groups.lean",
+          "blob": "a716543a5740b9486edc06d45248b919b4bd33e7",
           "symbol": "CFSGOutsideClean.HerzogK3Groups.herzog_orders",
           "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/HerzogK3Groups/Paper.lean",
+          "blob": "41577305f397a53fa488939ab95e2af64f4d3ca3",
+          "symbol": "CFSGOutside.HerzogK3Groups.herzog_iso",
+          "status": "conditional"
         },
         {
           "repo": "applications",
@@ -478,7 +492,7 @@
         "lts-certificate-design",
         "lts-witness-preservation"
       ],
-      "hypotheses": "Finite labelled relation, constant successor and predecessor counts for each label pair, integer flow with row and column totals equal to class sizes, and positive supported arcs on used pairs.",
+      "hypotheses": "A finite labelled relation with uniform successor and predecessor counts for every label pair. Nonnegative integer flow with row and column totals equal to class sizes. F(i,j) > 0 requires each member of class i to have a successor in class j.",
       "conclusion": "There is a permutation whose pointwise pairs lie in the relation.",
       "limits": "A feasible weighted flow is an inspiration, not a sharp witness equivalence. Check actual relation, both uniformity counts, all class capacities and further coupled witness requirements. No CFSG premise in this lemma.",
       "sources": [
@@ -507,15 +521,29 @@
         "lts-structural-obstruction"
       ],
       "hypotheses": "A connected finite simple undirected graph with a 2-arc-transitive automorphism group having a regular nonabelian minimal normal subgroup. For the transfer, a subgroup of that group is also special.",
-      "conclusion": "The regular nonabelian minimal normal subgroup is unique; it is contained and minimal normal in a special subgroup.",
+      "conclusion": "lemma_6_1 gives existence and uniqueness of the regular nonabelian minimal normal subgroup M in G. For a special subgroup H, lemma_6_2 gives M ≤ H and minimal normality in H.",
       "limits": "Not an arbitrary directed graph, vertex-transitive action, or arbitrary minimal normal subgroup. Conditional form assumes classification, Schreier, odd order and Glauberman Z-star.",
       "sources": [
         {
           "repo": "applications",
           "path": "unconditional/CFSGOutsideClean/Baddeley.lean",
           "blob": "3f9c36b63c46d109af6a66bfe5639c0e01277d59",
+          "symbol": "CFSGOutsideClean.Baddeley.lemma_6_1",
+          "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "unconditional/CFSGOutsideClean/Baddeley.lean",
+          "blob": "3f9c36b63c46d109af6a66bfe5639c0e01277d59",
           "symbol": "CFSGOutsideClean.Baddeley.lemma_6_2",
           "status": "unconditional"
+        },
+        {
+          "repo": "applications",
+          "path": "conditional/CFSGOutside/Baddeley/Paper.lean",
+          "blob": "df07bb4dd11c1f1c35d21d5c64f67b9e339f51d1",
+          "symbol": "CFSGOutside.Baddeley.lemma_6_1",
+          "status": "conditional"
         },
         {
           "repo": "applications",

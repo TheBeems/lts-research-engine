@@ -18,6 +18,29 @@ COLLATZ = "catalogue/CollatzConjecture.collatz_conjecture.R1.H2"
 
 
 class CfsgDiscovery(TestCase):
+    def test_flow_domain_and_distinct_conclusions(self):
+        from itertools import permutations
+        cards = {r["id"]: r for r in cfsg_sources.catalogue()["entries"]}
+        self.assertIn("nonnegative integer", cards["orbital-flow"]["hypotheses"].lower())
+        for key, names in (("three-prime-simple", {"herzog_orders", "herzog_iso"}),
+                           ("two-arc-normal", {"lemma_6_1", "lemma_6_2"})):
+            for status in ("conditional", "unconditional"):
+                self.assertEqual({s["symbol"].split(".")[-1] for s in cards[key]["sources"]
+                                  if s["status"] == status}, names)
+
+        # Independent matching check for the worked examples.
+        def matches(matrix):
+            return any(all(matrix[i][j] for i, j in enumerate(p))
+                       for p in permutations(range(len(matrix))))
+
+        signed = [[1, 0, 0], [1, 0, 0], [-1, 1, 1]]
+        self.assertEqual(list(map(sum, signed)), [1] * 3)
+        self.assertEqual(list(map(sum, zip(*signed))), [1] * 3)
+        self.assertFalse(matches(signed))
+        self.assertTrue(matches([[1, 0, 0], [0, 1, 0], [0, 0, 1]]))
+        self.assertFalse(matches([[1, 0], [1, 0]]))
+        self.assertFalse(matches([[1, 1], [0, 0]]))
+
     def test_precise_sources_scope_and_external_status(self):
         with patch("urllib.request.urlopen", side_effect=AssertionError("no network")), \
              patch("subprocess.run", side_effect=AssertionError("no clone or execute")):

@@ -16,8 +16,11 @@ simulation with no finite covering use witness preservation instead.
    directed cover, prove existence and uniqueness of the outgoing lift
    from every source and of the incoming lift at every destination. For
    subgroup cosets, establish actual cardinalities and common
-   representatives. For orbital flow, require integer supported weights
-   and both source and target class totals.
+   representatives. For orbital flow require nonnegative integer weights.
+   For each label pair (i,j) every source in i must have the same number
+   of successors in j, and every target in j the same number of predecessors
+   in i. A positive weight requires a positive successor count. Row and
+   column sums must equal the corresponding class sizes.
 3. Select one construction from [sources](references/sources.md):
    common transversals, cardinality-preserving double-coset products,
    complete mappings, or a weighted matching. Use the cheapest
