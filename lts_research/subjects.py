@@ -101,11 +101,18 @@ def commands(groups):
     registry.add_argument("--previous", type=Path)
     registry.add_argument("--disable", action="append", default=[])
     actions.add_parser("handoff").add_argument("input", type=Path)
-    actions.add_parser("plan").add_argument("input", type=Path)
+    for action in ("plan", "record", "screen"):
+        actions.add_parser(action).add_argument("input", type=Path)
+    actions.add_parser("search").add_argument("tag")
+    actions.add_parser("report")
     return actions
 
 
 def execute(args):
+    if args.action in ("record", "screen", "report", "search") or (args.action == "plan" and args.project):
+        from .subject_vault import execute as vault_action
+        from .config import parse
+        return vault_action(args, parse(args.input.read_bytes()) if hasattr(args, "input") else {})
     if args.action == "plan":
         from .subject_planner import plan
         return plan(json.loads(args.input.read_text(encoding="utf-8-sig")))
