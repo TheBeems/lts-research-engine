@@ -5,6 +5,9 @@ description: Derive a necessary condition to rule out a target, candidate family
 
 # Structural obstruction
 
+Before declaring impossibility, see
+[which proposition failed](references/boundary.md).
+
 Write the original target with quantifiers. Name the assertion A being
 tested and its relationship to the target. Separate an existence claim,
 a restricted family, a proposed lemma and a choice of proof technique.

@@ -5,6 +5,9 @@ description: Design, generate, and replay large bounded Lean certificates using 
 
 # Finite Certificates
 
+When a certificate relies on a numerical optimum, see
+[an exact dual check](references/boundary.md).
+
 Read the live obligation, the exact consumer theorem, and the project's Lean
 style and proof-architecture guidance before designing certificate output.
 

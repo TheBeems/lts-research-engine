@@ -5,6 +5,9 @@ description: Use repeated configurations, transformations or dynamics to reduce 
 
 # Symmetry analysis
 
+Before dividing by an orbit size, see
+[a fixed stratum survives averaging](references/boundary.md).
+
 Pin the target, domain, quantifiers and available side information. Identify
 the costly step or lost distinction. Skip this method without a relevant
 transformation or evolution rule. Choose one cheap test that could fail.

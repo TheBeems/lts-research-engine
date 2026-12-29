@@ -229,6 +229,15 @@ BEFORE_K15 = {
     ".agents/skills/lts-lemma-transfer/SKILL.md": "f33f183190b40f7f17746b8ba3fe99f65d783aef91d5d9f0af6e63aa215fea9f",
     ".agents/skills/lts-pattern-to-proof/SKILL.md": "dea9576f1f1818699369323c363291dedee6bb9bd20d88c453ff42385be96e55",
 }
+BEFORE_K16 = {
+    ".agents/skills/lts-differential-reconstruction/SKILL.md": "4d738ce68cc064783494593d9de1a510fc988556555a5943a09af3d83d3be442",
+    ".agents/skills/lts-earlier-together-inside/SKILL.md": "646a65bb4d77cdcf9eac524f68d1a7893ee1f6b8668fac891719a11a97edd031",
+    ".agents/skills/lts-symmetry-analysis/SKILL.md": "4d1230381a99ad78d7bf0bd61c6848692eb99c6c2b2070bbf8da341d804b37c1",
+    ".agents/skills/lts-structural-obstruction/SKILL.md": "5b002f9235554c6cadb5fb5e6734c9d8bb09c6210da8d7d71d30143c121fb238",
+    ".agents/skills/lts-arithmetic-tensor/SKILL.md": "882e402a2dd754f4f4e8a47bc3163dff70d5d6df1aac2ef10efa00b9ac377204",
+    ".agents/skills/lts-certificate-design/SKILL.md": "6988d3998ca71f4435543ca3c94ebd90eec40e79cc70cfad1c17e5cd5d143286",
+    ".agents/skills/lts-arithmetic-tensor/references/index.md": "e2df9bf56d77a69d9493954f02cfa83c8562a5005b93a9360c85968bfcb7ad0f",
+}
 BEFORE_SUBJECT_CYCLE = {
     ".agents/skills/lts-research/SKILL.md": "57944f14e214e57cf640f7e567abde3897e76936a8cf86d6e5476f2d5647e960",
 }
@@ -413,6 +422,7 @@ def migration_plan(source, changes):
                 BEFORE_K12,
                 BEFORE_K14,
                 BEFORE_K15,
+                BEFORE_K16,
                 BEFORE_SUBJECT_CYCLE, BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,

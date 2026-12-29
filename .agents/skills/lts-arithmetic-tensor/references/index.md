@@ -6,6 +6,7 @@ Do not treat a heading, example or template as evidence of a theorem.
 
 | If the current argument needs… | Start with | Then, if applicable |
 | --- | --- | --- |
+| Transfer across fields or cost models | [Field and measure](boundary.md#field-and-measure-matter) | Verify the exact theorem scope |
 | The definitions, hypotheses or format of a source theorem | [Identify the theorem](design.md#identify-the-theorem-being-used) | [Exact lower and upper bounds](costs.md#exact-lower-and-upper-bounds) |
 | A spectral witness, or a rank bound that really uses the local maps | [Construct a witness](design.md#construct-a-witness-before-searching-for-prescribed-prices) | [Rank comparison on a cut](costs.md#check-a-rank-comparison-on-a-cut), [site count](design.md#check-the-site-count-before-using-a-spectral-point) |
 | A tensor encoding with shared labels, selectors or overlapping reads | [Check readers](design.md#check-which-sites-read-the-output) | [Shared information](design.md#build-candidates-from-shared-information), [shared-label networks](costs.md#screen-shared-label-networks), [selector and output](design.md#price-a-shared-selector-and-its-output-together) |
