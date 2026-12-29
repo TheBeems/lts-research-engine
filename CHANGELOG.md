@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an optional Activity profile check for private desk guards. A complete check can support a one-time incident counter reset before a new authorized round.
+
 - Add two optional WST Hodge-lab-informed methods for graded operators and symbolic rank certificates, strengthen the legal witness return/section and boundary-residual guidance, and expose precise Method Strategist gap tags. External claims remain conditional; existing proof and submission controls are unchanged.
 
 - Record uncertain desk requests separately from assignments and empty responses. Allow ten attempts with increasing delays for Cloudflare 1102 streaks. Keep the three-incident limit otherwise and close incident-only rounds locally.
