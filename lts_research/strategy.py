@@ -31,6 +31,7 @@ def commands(groups):
     preview = actions.add_parser("preview")
     preview.add_argument("target")
     preview.add_argument("--domain")
+    preview.add_argument("--evidence", action="store_true", help="bounded public theorem packet")
     preview.add_argument("--gap", nargs="+", default=[])
     preview.add_argument("--failed", nargs="*", default=[])
     preview.add_argument("--role", choices=methods.ROLES)
@@ -125,6 +126,9 @@ def execute(args):
     from . import cfsg_sources
     sources.update(cfsg_sources.optional(args.target, args.gap, domain=args.domain,
                                          query=getattr(args, "cfsg_query", None)))
+    if getattr(args, "evidence", False):
+        from .strategy_evidence import packet
+        sources["theoremEvidence"] = packet(sources)
     progress_revision = getattr(args, "proof_progress", None)
     if progress_revision is not None:
         check(re.fullmatch("[a-f0-9]{40}", progress_revision), "Pin the exact proof-progress revision.")

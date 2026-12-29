@@ -75,6 +75,10 @@ class StrategyProject(TestCase):
         ctx = {k: TRY[k] for k in ("target", "kind", "route", "revision")}
         ctx.update(gap="invariant", domain="algebra", phase="blocker", budget=900, mix="fixed")
         args = self.root, ACCESS, sid, ctx, pick, ["lead"]
+        if route:
+            with self.assertRaises(ConfigError):
+                log.start(self.root, ACCESS, sid, dict(ctx, theoremDigest="draft"), pick, ["lead"])
+            ctx["theoremDigest"] = "a" * 64
         with self.assertRaises(ConfigError):
             log.start(self.root, dict(ACCESS, learning="off"), *args[2:])
         if route:
