@@ -22,7 +22,7 @@ WORKERS = {"wiki_scout": "scout", "reducer": "researcher", "search_engineer": "r
            "strategist": "researcher", "ci_reader": None}
 ROLES = {"lead", "researcher", "formalizer", "reviewer", "scout"}
 # Reviewed example combinations, not a claim about a user's subscription.
-MODELS = {"gpt-6.3-astra": ("high", "max"), "gpt-6.2-sol": ("low", "medium", "high", "max"),
+MODELS = {"gpt-6.3-astra": ("medium", "high", "max"), "gpt-6.2-sol": ("low", "medium", "high", "max"),
           "gpt-6-luna": ("medium", "high")}
 MODES = ("quick", "focused", "persistent")
 STRATEGIES = ("quick-wins", "one-proof-away", "counterexample", "finite-certified",

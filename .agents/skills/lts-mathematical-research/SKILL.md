@@ -8,9 +8,8 @@ description: Investigate a mathematical claim, trace an argument to its first un
 When a finite pattern suggests a universal claim, check the
 [uniformity and compactness tests](references/generalization.md).
 
-State the live target in one sentence. Include the quantifiers, hypotheses,
-domain and conclusion. If a proof already exists in part, name its exact
-declaration and owner. For an open choice of problem start with
+State the target with quantifiers, hypotheses, domain and conclusion.
+For a partial proof name its exact declaration and owner. For an open choice start with
 [research triage](../lts-research-triage/SKILL.md).
 
 ## Start with the actual problem
@@ -20,7 +19,7 @@ exact contribution path. Keep private experiments separate from the single
 intended submission file. Read the current handoff, statement and required
 definitions first. Preserve unrelated edits.
 
-Check the live statement, recorded dependencies and planned use against the pinned source. Inspect definitions for assumptions missing from the handoff.
+Check live statements and dependencies against the pinned source, including missing assumptions.
 
 ## Cover the whole claim
 
@@ -43,9 +42,10 @@ check when a method fails or the work resumes.
   general step. A counterexample to the original claim can settle it.
   A separately requested special case or reduction has its own scope.
 
-Use the [worked case split](references/proof-review.md#check-a-case-split)
-to record and review the plan. Recheck the target after a branch change.
-Only verified branch arguments and their combination finish the proof.
+Use the [worked case split](references/proof-review.md#check-a-case-split) and
+[root-first composition](references/root-composition.md) for difficult full proofs.
+Recheck the target after a branch change. Only verified branches and their
+combination finish the proof.
 
 For repeated configurations or dynamics, consider [symmetry analysis](../lts-symmetry-analysis/SKILL.md).
 For a necessary condition that could exclude a family or invalidate a required
@@ -54,9 +54,9 @@ Check the implication back to the target with the [proof coverage audit](../lts-
 
 ## Record sources as you use them
 
-Record the author, stable identifier, version and exact theorem or page.
-State which step uses it and what you changed. Distinguish the original
-result from later expositions and implementations. Before copying text,
+Record author, stable identifier, version and exact theorem or page, its
+use and any change. Distinguish original results from later expositions and
+implementations. Before copying text,
 code, figures or data, check the applicable license or permission and
 retain required notices. If reuse rights are unclear, cite the source
 without redistributing the material.
@@ -115,9 +115,9 @@ check appropriate to the claim. Numerical exploration needs no Lean edit.
 For a stalled bound use [Earlier, Together, Inside](../lts-earlier-together-inside/SKILL.md).
 For constraints on shared arithmetic labels, test
 [arithmetic tensor geometry](../lts-arithmetic-tensor/SKILL.md).
-For each distinct route, name the mechanism, its hardest implication, a
-falsification test and the condition for abandoning that route. Pursue one
-at a time.
+Name each mechanism, hardest implication, falsifier and stop condition.
+Use [root-first composition](references/root-composition.md) for genuinely
+independent complementary work when capacity allows; otherwise one route at a time.
 
 Stop using an unsupported step. State the missing lemma, the evidence
 available and what the caller needs. Continue authorized research from the

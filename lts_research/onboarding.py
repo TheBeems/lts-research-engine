@@ -18,6 +18,16 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+# Exact stock guides shipped before root-first compositional research.
+BEFORE_ROOT_COMPOSITION = {
+    ".agents/skills/lts-mathematical-research/SKILL.md": "8a8727517f36e68ddecdb3d50344db123369bdbc718a26d0651f68c860724a1e",
+    ".agents/skills/lts-research/SKILL.md": "601ca13772315eb69a7ed055ceec90ce047f1292b08c8b066838537484d8e024",
+    ".agents/skills/lts-install/references/dot.md": "1274d80c9ff4205711d2a72d452022dc6f702cbc75e94bbc0337739a86a9a50c",
+    ".agents/skills/lts-delegation/SKILL.md": "e28785c049dbc0f07f9197d0bbba8cb9097c5d02489b89725106f8d9edbc41b6",
+    ".agents/skills/lts-skill-selection/SKILL.md": "c93ec8aa19c7d5f09a70a603d9048040f90aba0fbd50d1a23d786a593c4eaad9",
+    ".agents/skills/lts-skill-selection/references/strategist.md": "0b4370a7018901b79d2c32b4b811eaa6bd2e30a843e025a2f20b9654aecc64d3",
+    ".agents/skills/lts-lean-review/references/coverage.md": "c668779ecce800dea7f9904d01b08f528c37fef9e1268b011151d681d2687b85",
+}
 BEFORE_HOST_ROUTING = {
     ".agents/skills/lts-research/SKILL.md": "788d5e31de57ef44deff235d80fa5a7d3d5c72a2533e2f53b8d33e35d3fd1789",
 }
@@ -454,6 +464,7 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
+                BEFORE_ROOT_COMPOSITION,
                 BEFORE_WST_HODGE_METHODS,
                 BEFORE_SKILL_CORRECTIONS,
                 BEFORE_FILE_WITNESS,

@@ -4,6 +4,10 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Allow an explicitly selected GPT-6.3-astra Medium reasoning effort in saved teams and generated lead configuration, subject to the existing actual host capability checks. Keep all template defaults and other effort choices unchanged.
+
+- Make difficult full-proof research root-first and compositional: genuinely complementary mechanisms with exact shared witness interfaces, real bounded independent work when available, lead synthesis, and review of the assembled proof. Keep sequential fallback, original scope, existing delivery/Lean checks and observational telemetry unchanged.
+
 - Add explicit opt-in individual GitHub-first delivery with a single eligible provider-confirmed retry after 120 seconds and official SSH-signed site fallback (one same-nonce site retry only for exact documented nonreceipt). Bind durable exact dispatch receipts, retain existing candidate/lease/source checks, reconcile unknown writes, and support the current persisted public receipt GET format. No rate-limit bypass or automatic campaign changes.
 
 - Require a persisted one-shot 120-second named desk busy retry (or later actual Retry-After) before manual Lease:none attribution. Recognize only the actual direct explicit origin busy or maintainer-confirmed exact plain HTTP503/1102 body, bind both observed responses and one retry intent, allow either qualifying busy type on the unchanged retry request, and stop on uncertain or nonbusy outcomes. Preserve real-lease, source, review, archive, authorized API topology, duplicate and STOP controls; no automatic fallback or dispatch.
