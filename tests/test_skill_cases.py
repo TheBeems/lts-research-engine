@@ -58,6 +58,25 @@ class Cases(TestCase):
         self.assertNotEqual(2, -2)
         self.assertEqual(2**2, (-2)**2)
 
+    def test_target_check(self):
+        data = skill_files.installed()
+        for name in ("computer-science", "file-witness", "chemistry", "neurology"):
+            root = f".agents/skills/lts-{name}/"
+            self.assertIn(b"references/target-check.md", data[root + "SKILL.md"])
+            self.assertTrue(data[root + "references/target-check.md"])
+        def order(values):
+            return (all(type(x) is int for x in values) and sorted(values) == [0, 1, 2]
+                    and all(values.index(i) < values.index(2) for i in (0, 1)))
+        self.assertTrue(order([1, 0, 2]))
+        for bad in ([1, 1, 2], [2, 1, 3], [1, 0, 2, 2], [True, 0, 2], [0, 2, 1]):
+            self.assertFalse(order(bad))
+        self.assertFalse(0 < 1 < 1 and 1 < 1 < 2)
+        self.assertTrue(0 <= 1 <= 1 and 1 <= 1 <= 2)
+        edges = [(0, 1), (0, 1), (1, 2)]
+        reverse = [(2-y, 2-x) for x, y in edges]
+        self.assertEqual(set(edges), set(reverse))
+        self.assertNotEqual(sorted(edges), sorted(reverse))
+
     def test_generalization(self):
         data = skill_files.installed()
         path = ".agents/skills/lts-mathematical-research/references/generalization.md"
