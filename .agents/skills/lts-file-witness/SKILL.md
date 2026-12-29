@@ -5,6 +5,9 @@ description: Review a benign CS file answer against the assigned format, indepen
 
 # Check a finite file witness
 
+When arithmetic and serialization can disagree, see
+[a correct order in the wrong file](references/target-check.md).
+
 Honor the CS scope exclusions, STOP and current official brief. Never execute
 a candidate or untrusted checker. This skill grants no action or publication
 authority. Compare the current contract with the [reviewed checker](https://github.com/lefttosolve2/open-math-agents/blob/ed1bc026788d114bafaa5f5048c509b5a833ec04/tools/cs_check.py)

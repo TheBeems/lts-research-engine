@@ -252,6 +252,12 @@ BEFORE_K18 = {
     ".agents/skills/lts-biology/SKILL.md": "54e4ac5b2ac551f328c65397d6cb2fc61e1ed768db77daaf47f1840dd4f0c828",
     ".agents/skills/lts-interdisciplinary-review/SKILL.md": "6852b189fe31c8d75530ab575312882f4dc12dc9ffad7d178bf4b27a53f4d765",
 }
+BEFORE_K19 = {
+    ".agents/skills/lts-computer-science/SKILL.md": "b59cb93ba5d240f6e5145dfab614a086ef0a8013ba9a12cb95c0bcc471f8b223",
+    ".agents/skills/lts-file-witness/SKILL.md": "eee21cb3fb28960494f4d0b22cef9c0820065610e39ac68cab3f2190d119de2d",
+    ".agents/skills/lts-chemistry/SKILL.md": "36044aedc845365edac42650b3abc308e5621958ea9e16a3b3563a032a34eebc",
+    ".agents/skills/lts-neurology/SKILL.md": "76250cb1905d21bed74eb42406ce7d41b7439386cee19d70044742a2036b915b",
+}
 BEFORE_SUBJECT_CYCLE = {
     ".agents/skills/lts-research/SKILL.md": "57944f14e214e57cf640f7e567abde3897e76936a8cf86d6e5476f2d5647e960",
 }
@@ -439,6 +445,7 @@ def migration_plan(source, changes):
                 BEFORE_K16,
                 BEFORE_K17,
                 BEFORE_K18,
+                BEFORE_K19,
                 BEFORE_SUBJECT_CYCLE, BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,

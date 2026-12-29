@@ -1,10 +1,13 @@
 ---
 name: lts-neurology
-description: Review formal neuron dynamics for an explicitly assigned model.
+description: Review explicitly assigned abstract neural codes, convex realizations or neuron dynamics within the mathematical statement.
 ---
 
-# Review formal neuron dynamics for an explicitly assigned model
+# Review an explicitly assigned mathematical model or neural code
 
-Use only an authorized exact problem ID. There is no generic neurology kind in this procedure. Check the model equations, time convention, initial data and parameter ranges. Distinguish local from global stability, including boundary and equality cases. Require a proof for any extension beyond the stated domain. No clinical, diagnostic or treatment conclusions.
+When the assigned target concerns neural codes or dynamics, see
+[realizations and trajectories](references/target-check.md).
+
+Use only an authorized exact problem ID. There is no generic neurology kind in this procedure. For codes check the ambient space, atoms and open or closed convention. For dynamics check the model equations, time convention, initial data and parameter ranges. Distinguish local from global stability, including boundary and equality cases. Require a proof for any extension beyond the stated domain. No clinical, diagnostic or treatment conclusions.
 
 Return the exact claim, assumptions, remaining gap and independent check. Respect the current official brief, STOP instructions and project permissions. This guidance grants no claim or publication authority.
