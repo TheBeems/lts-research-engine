@@ -95,7 +95,12 @@ def start(root, access, sid, context, proposal, roles, *, proof_route=ABSENT,
     check(enabled(access) and policy["mode"] != "off", "Enable selection and private observation first.")
     _, key, number = sid.split("/")
     check(session(key, int(number)) == sid, "Invalid selection ID.")
-    fields(context, ("route", "kind", "target", "revision", "domain", "gap", "phase", "budget", "mix"))
+    fields(context, ("route", "kind", "target", "revision", "domain", "gap", "phase", "budget", "mix"),
+           ("theoremDigest",))
+    if "theoremDigest" in context:
+        value = context["theoremDigest"]
+        check(isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value),
+              "Use the original theorem packet digest.")
     check(context["route"] in DESK and context["phase"] in ("opening", "blocker")
           and context["mix"] in ("fixed", "adaptive") and type(context["budget"]) is int
           and 0 < context["budget"] <= 31536000, "Invalid assignment context.")

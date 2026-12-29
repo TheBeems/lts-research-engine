@@ -51,3 +51,17 @@ Lean project. Both entries remain manuscript claims.
 Unknown revisions, stale or historical records and excluded papers provide
 no current theorem advice. A null scope says nothing about truth or other
 formalizations. Update cards only after rechecking both documents.
+
+## Sharing evidence
+
+Add `--evidence` to a strategy preview. Pass just `theoremEvidence` with
+the public assignment to the Strategist. It contains up to three cards
+within 8 KiB. Order follows reviewed papers, principles, lab, then groups.
+Narrow the query if cards were omitted. Empty means abstain.
+
+Keep the pre-decision packet with the original private inputs. Optionally
+set `context.theoremDigest` at start to its `sha256` (canonical JSON excluding
+that field). It becomes part of the frozen context. The digest binds the
+declared input. It cannot attest what an agent read. Before shadow replay
+compare the original packet digest with that context. Abstain on mismatch
+or missing material. Never rerun retrieval to reconstruct missing input.

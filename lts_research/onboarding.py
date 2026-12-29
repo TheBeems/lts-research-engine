@@ -216,6 +216,9 @@ BEFORE_CS_PACKAGE = {
     ".agents/skills/lts-research/references/subject-cycle.md": "750a718210601033c2eefc5a4075f79fa0fce3e6855fe69efe25aca664e6864d",
     ".agents/skills/lts-file-witness/SKILL.md": "ef071b51c4ec840ceaa562bad22635b22e75c978cf147ab70bf386ea439e5258",
 }
+BEFORE_K12 = {
+    ".agents/skills/lts-skill-selection/references/strategist.md": "b31ab6ddc3b643d4cffb68a197b536318420adce18ef87859dd6ea87479f0c0c",
+}
 BEFORE_SUBJECT_CYCLE = {
     ".agents/skills/lts-research/SKILL.md": "57944f14e214e57cf640f7e567abde3897e76936a8cf86d6e5476f2d5647e960",
 }
@@ -397,6 +400,7 @@ def migration_plan(source, changes):
                 BEFORE_SKILL_CORRECTIONS,
                 BEFORE_FILE_WITNESS,
                 BEFORE_CS_PACKAGE,
+                BEFORE_K12,
                 BEFORE_SUBJECT_CYCLE, BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
