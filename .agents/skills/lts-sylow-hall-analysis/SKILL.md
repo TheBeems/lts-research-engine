@@ -5,6 +5,9 @@ description: Use actual prime-power orders, Sylow and Hall subgroups, normalizer
 
 # Sylow and Hall obstruction
 
+If a prime divides the subgroup order, see
+[worked handoffs](../lts-skill-selection/references/handoffs.md).
+
 Choose this method for an actual finite group with a prime-power kernel,
 index, odd Hall subgroup, perfectness, or group-order restriction. Do not
 use a prime graph degree as a group-order assertion.

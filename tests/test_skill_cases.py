@@ -26,6 +26,20 @@ class Cases(TestCase):
         self.assertTrue(path[0].isdisjoint(path[2]))
         self.assertFalse(any(path[1].isdisjoint(e) for e in path))
 
+    def test_handoffs(self):
+        from itertools import permutations
+        data = skill_files.installed()
+        root = ".agents/skills/lts-"
+        for name in ("normal-series", "sylow-hall-analysis", "coset-witness-lifting", "countercheck", "dead-end-handoff", "skill-selection"):
+            self.assertIn(b"references/handoffs.md", data[root + name + "/SKILL.md"])
+        self.assertTrue(data[root + "skill-selection/references/handoffs.md"])
+        lifts = [p for p in permutations(range(4)) if p[0] == 2 and
+                 all(i % 2 == x % 2 for i, x in enumerate(p))]
+        self.assertIn((2, 1, 0, 3), lifts)
+        self.assertFalse(any(p[2] == 2 for p in lifts))
+        swap, other = [1, 0, 2], [0, 2, 1]
+        self.assertNotEqual(swap[other[0]], other[swap[0]])
+
     def test_generalization(self):
         data = skill_files.installed()
         path = ".agents/skills/lts-mathematical-research/references/generalization.md"

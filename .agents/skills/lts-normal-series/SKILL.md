@@ -5,6 +5,9 @@ description: Decompose an actual finite group or permutation action into normal,
 
 # Normal series and component decomposition
 
+If the quotient is abelian, see
+[worked handoffs](../lts-skill-selection/references/handoffs.md).
+
 Use when the missing implication concerns a normal subgroup structure, a
 primitive action, simple components, or an outer action. Not for arithmetic
 recurrences or for graph symmetry without an established group action.
