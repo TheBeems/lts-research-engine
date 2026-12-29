@@ -37,6 +37,7 @@ def commands(groups):
     preview.add_argument("--source-query", help="optional local OpenAI Math literature query")
     preview.add_argument("--source-revision", help="use an exact cached public snapshot")
     preview.add_argument("--wst-query", help="optional local pinned WST Collatz lab query")
+    preview.add_argument("--principle-query", help="general witness preservation principles")
     preview.add_argument("--cfsg-query", help="optional local pinned CFSG and applications reference query")
     preview.add_argument("--proof-progress", metavar="REVISION", help="optional private proof-progress advice for an exact public revision")
 
@@ -112,6 +113,9 @@ def execute(args):
     if query is not None:
         from .math_sources import search
         sources["sourceDiscovery"] = search(root, query, pin=pin)
+    if getattr(args, "principle_query", None) is not None:
+        from . import witness_principles
+        sources["principleDiscovery"] = witness_principles.search(args.principle_query)
     from . import wst_sources
     wst_query = getattr(args, "wst_query", None)
     if wst_query is not None or (args.gap and wst_sources.COLLATZ.fullmatch(args.target)):

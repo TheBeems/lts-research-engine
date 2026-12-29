@@ -20,3 +20,18 @@ In particular the order list alone cannot identify a group. The conditional
 Schreier projection consumes a typeclass instance. The separate catalogue
 theorem still needs membership. A changed revision or blob requires review
 and regeneration of the corresponding excerpt.
+
+## General witness questions
+
+Use `strategy preview example --gap quotient --principle-query observation`.
+The ten principles are local and independent of the target name. Search for
+exactness, shared-witness, composition, cancellation, typed-zero, leading-term,
+transition, finite-signature or bounded-evidence. Lab discovery remains scoped
+to the exact Collatz target family. Neither changes the proposed methods.
+
+Page numbers refer to PDF positions in the combined revision 57 identified
+by [its receipt](https://github.com/theblobinc/Witness-State-Theory/blob/13a091b69ba54aaa2946d7d44f739b412a96578d/revisions/rev57/RELEASE_RECEIPTS57.txt).
+Adaptations paraphrase ideas. For engine exercises the page is conceptual
+background only. Examples and checks are our own. For related distinctions see
+[Lean quotients](https://lean-lang.org/theorem_proving_in_lean4/Axioms-and-Computation/)
+and [van Glabbeek on bisimulation](https://cgi.cse.unsw.edu.au/~rvg/pub/Bisimulation.pdf).
