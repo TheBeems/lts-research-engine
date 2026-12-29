@@ -6,7 +6,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Add two optional WST Hodge-lab-informed methods for graded operators and symbolic rank certificates, strengthen the legal witness return/section and boundary-residual guidance, and expose precise Method Strategist gap tags. External claims remain conditional; existing proof and submission controls are unchanged.
 
-- Record uncertain desk requests separately from assignments and empty responses. Close on the third consecutive incident reported by the guard. Keep incident-only rounds local.
+- Record uncertain desk requests separately from assignments and empty responses. Allow ten attempts with increasing delays for Cloudflare 1102 streaks. Keep the three-incident limit otherwise and close incident-only rounds locally.
 
 - Treat a contiguous chain of command-scoped Lean options before `theorem main` as part of the theorem rather than the final reduction hypothesis; retain all intervening declaration and official verification checks.
 
