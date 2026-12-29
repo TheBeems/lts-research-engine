@@ -35,3 +35,19 @@ Adaptations paraphrase ideas. For engine exercises the page is conceptual
 background only. Examples and checks are our own. For related distinctions see
 [Lean quotients](https://lean-lang.org/theorem_proving_in_lean4/Axioms-and-Computation/)
 and [van Glabbeek on bisimulation](https://cgi.cse.unsw.edu.au/~rvg/pub/Bisimulation.pdf).
+
+## Results in manuscripts
+
+A cached paper listing, a family's Lean page and a checked declaration are
+three different things. Search returns a nullable `formalScope` per candidate.
+At the reviewed OpenAI Math revision,
+[family 382](https://github.com/openai/math/blob/d8a83e95f2784780115951f4e26343f0de305676/lean/docs/382.md)
+excludes general tensor bounds from its Comparator statements.
+[Family 385](https://github.com/openai/math/blob/d8a83e95f2784780115951f4e26343f0de305676/lean/docs/385.md)
+does not cover the simultaneous adelic comparison theorem. Follow the source
+locator and find the exact TeX label. The version describes the external
+Lean project. Both entries remain manuscript claims.
+
+Unknown revisions, stale or historical records and excluded papers provide
+no current theorem advice. A null scope says nothing about truth or other
+formalizations. Update cards only after rechecking both documents.

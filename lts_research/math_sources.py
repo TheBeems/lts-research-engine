@@ -319,6 +319,22 @@ def tokens(value):
     return set(norm(value).split()) - STOP_WORDS
 
 
+def theorem_scope(pin, row, family):
+    """Only a reviewed paper and scope pair can supply a result-level card."""
+    from .theorem_cards import knowledge, paper
+    data = knowledge("papers")
+    item = data["papers"].get(row["path"])
+    if not item or data["revision"] != pin or row["family"] != item["family"]:
+        return None
+    scope = "lean/docs/" + item.pop("family") + ".md"
+    if family.get("leanScope") != scope:
+        return None
+    return dict(scopeDocument=link(pin, scope), lean="4.34.1",
+                coverage=item.pop("coverage"), formalizedHere=False,
+                locator=link(pin, row["path"]).removesuffix("paper.pdf") + "build/main.tex",
+                label=item.pop("label"), theorem=paper(row["path"], pin, **item))
+
+
 def search(root, query, limit=5, pin=None, now=None):
     check(isinstance(query, str) and 1 <= len(query) <= 300 and query.strip()
           and type(limit) is int and 1 <= limit <= 10, "Use a short local query and limit 1–10.")
@@ -354,6 +370,9 @@ def search(root, query, limit=5, pin=None, now=None):
                       independentVerification=False, withdrawn=withdrawn, removedFromCurrent=removed,
                       matchedTerms=sorted(matched), match="all-terms" if matched == words else "partial",
                       catalogueNote=row.get("catalogueNote"))
+        result["formalScope"] = None
+        if not (historical or stale or is_trace or withdrawn or removed):
+            result["formalScope"] = theorem_scope(snap["revision"], row, family)
         (excluded if withdrawn or removed else candidates).append((-len(matched), -score, row["path"], result))
     # Explicit withdrawals may have disappeared from the current contents altogether.
     for row in latest["withdrawals"]:

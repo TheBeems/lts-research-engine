@@ -59,6 +59,32 @@ class MathSources(TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
         (self.root/"workspace").mkdir()
 
+    def test_tensor_claims_are_scoped_per_paper_and_snapshot(self):
+        pin = "d8a83e95f2784780115951f4e26343f0de305676"
+        path = "preprints/Arithmetic-tensor-geometry-December-11-2026/paper.pdf"
+        source = PublicFixture(pin)
+        source.data["CONTENTS.md"] = CONTENTS.replace(PAPER, path).replace("001", "382")
+        source.data["lean/formalization.yaml"] = FORMAL.replace(PAPER, path)
+        math.refresh(self.root, ACCESS, get=source, now=100)
+        result = math.search(self.root, "action", now=101)
+        claim = next(r for r in result["candidates"] if r["kind"] == "manuscript")
+        scope = claim["formalScope"]
+        self.assertTrue(claim["formalizationListed"])
+        self.assertFalse(scope["formalizedHere"])
+        self.assertEqual(scope["theorem"]["evidenceStatus"], "manuscript")
+        self.assertEqual(scope["label"], "thm:geometric-cost")
+        self.assertIn("α + β < 1", scope["theorem"]["hypotheses"])
+        self.assertTrue(all(r["formalScope"] is None for r in
+                            math.search(self.root, "action", now=100 + math.MAX_AGE)["candidates"]))
+        row = dict(path="preprints/Simultaneous-adelic-comparison-and-arithmetic-tensor-geometry-December-14-2026/paper.pdf", family="385")
+        family = dict(leanScope="lean/docs/385.md")
+        self.assertEqual(math.theorem_scope(pin, row, family)["label"], "thm:A3")
+        self.assertIsNone(math.theorem_scope(FIRST, row, family))
+        self.assertIsNone(math.theorem_scope(pin, row, dict(leanScope="lean/docs/382.md")))
+        math.refresh(self.root, ACCESS, get=PublicFixture(SECOND), now=102)
+        old = math.search(self.root, "action", pin=pin, now=103)
+        self.assertIsNone(old["removed"][0]["formalScope"])
+
     def test_explicit_fixed_revision_and_offline_local_search(self):
         self.assertEqual(math.status(self.root)["status"], "absent")
         source = PublicFixture()

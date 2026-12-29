@@ -1,0 +1,27 @@
+{
+  "revision": "d8a83e95f2784780115951f4e26343f0de305676",
+  "papers": {
+    "preprints/Arithmetic-tensor-geometry-December-11-2026/paper.pdf": {
+      "family": "382",
+      "label": "thm:geometric-cost",
+      "coverage": "The listed Comparator statements exclude general tensor bounds.",
+      "hypotheses": "Shared-index product Y on a nonempty finite planar set. Write Y = Z + G + L with entrywise dyadic Z and divisible G at integer scales b ≥ 0 and q ≥ 1. Require α + β < 1.",
+      "conclusion": "Bounds the drop in planar spectral price from Y to Z by geometric and two-error terms.",
+      "mechanism": "Separate the normalized Frobenius residual α = log(1 + 3‖L‖/‖Y‖) from the precision cost β = b/(b+q).",
+      "applicability": "Check a planar product with Z in 2^(−b)ℤ and G in 2^qℤ.",
+      "failureCases": "A generic low-rank matrix or a large residual supplies no positive margin.",
+      "transferObligations": "Reconstruct the normalization, all entry counts including zeros and the exact price inequality."
+    },
+    "preprints/Simultaneous-adelic-comparison-and-arithmetic-tensor-geometry-December-14-2026/paper.pdf": {
+      "family": "385",
+      "label": "thm:A3",
+      "coverage": "The family formalization concerns Beal and excludes the main results of the simultaneous comparison paper.",
+      "hypotheses": "Nonzero integral placed tensor over the specified algebraic setting and positive real scale.",
+      "conclusion": "The paper asserts local domination on the support and a height bound on the sum of expected deficits.",
+      "mechanism": "Compare a common geometric functional with scaled local functionals under the paper's place laws.",
+      "applicability": "Use only with the stated probability law, normalization and archimedean height.",
+      "failureCases": "An expectation bound does not bound every sampled deficit by that same bound.",
+      "transferObligations": "Verify integrality, the support quantifier, the scale law and all prime and height weights."
+    }
+  }
+}
