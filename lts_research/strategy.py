@@ -39,6 +39,7 @@ def commands(groups):
     preview.add_argument("--source-revision", help="use an exact cached public snapshot")
     preview.add_argument("--wst-query", help="optional local pinned WST Collatz lab query")
     preview.add_argument("--principle-query", help="general witness preservation principles")
+    preview.add_argument("--structural-query", help="optional local pinned structural atlas query")
     preview.add_argument("--cfsg-query", help="optional local pinned CFSG and applications reference query")
     preview.add_argument("--proof-progress", metavar="REVISION", help="optional private proof-progress advice for an exact public revision")
 
@@ -85,9 +86,10 @@ def execute(args):
             # Shadow must retain the original pre-work evidence, never introduce
             # a fresh reference at replay/start after the independent choice.
             if settings["mode"] in ("lead", "adaptive") and not args.test:
-                from . import cfsg_sources
+                from . import cfsg_sources, structural_sources
                 c = payload["context"]
                 result.update(cfsg_sources.optional(c["target"], [c["gap"]], domain=c["domain"]))
+                result.update(structural_sources.optional([c["gap"]]))
             return result
         if args.action == "replay":
             check("strategist" in roles, "No strategist slot.")
@@ -126,6 +128,8 @@ def execute(args):
     from . import cfsg_sources
     sources.update(cfsg_sources.optional(args.target, args.gap, domain=args.domain,
                                          query=getattr(args, "cfsg_query", None)))
+    from . import structural_sources
+    sources.update(structural_sources.optional(args.gap, query=getattr(args, "structural_query", None)))
     if getattr(args, "evidence", False):
         from .strategy_evidence import packet
         sources["theoremEvidence"] = packet(sources)

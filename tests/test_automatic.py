@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from lts_research import automatic, collector, individual, journey, preferences, runtime
+from lts_research import automatic, collector, individual, journey, preferences, runtime, network
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import digest
 from lts_research.verification import UPSTREAM
@@ -278,7 +278,22 @@ class Delivery(unittest.TestCase):
         return files
 
     def test_auto_through_verified_individual_receipt(self):
-        events = self.cli("start", "--auto")
+        # Exercise the actual CLI's research scope, then the post-review
+        # automatic delivery boundary; all public endpoints remain fixtures.
+        self.cli("network", "configure", "observe")
+        seen=[]
+        def github(endpoint, payload=None):
+            current=network.ACTIVE.get()
+            seen.append((endpoint,payload is None,current.purpose,current.id,current.project))
+            return self.github(endpoint,payload)
+        with patch.object(individual,"github",github), patch.object(network,"default_path",return_value=self.root.parent/"network-test"/"requests.sqlite"):
+            events = self.cli("start", "--auto")
+        self.assertTrue(any(read and purpose=="research" for _,read,purpose,_,_ in seen))
+        self.assertTrue(any("git/matching-refs/heads/" in endpoint and read and purpose=="delivery"
+                            for endpoint,read,purpose,_,_ in seen))
+        self.assertTrue(all(purpose=="delivery" for _,read,purpose,_,_ in seen if not read))
+        self.assertEqual(len({(scope,project) for *_,scope,project in seen}),1)
+        self.assertIsNone(network.ACTIVE.get())
         self.assertTrue(events[0]["deliveryTransport"])
         self.assertTrue(events[-1]["closed"])
         self.assertEqual(events[-2]["delivery"]["pr"], 7)

@@ -5,6 +5,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import re
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from .network import attempt
 
 BASE = "https://lefttosolve.com"
 NAMES = dict(math="Mathematics", physics="Physics", biology="Biology",
@@ -44,7 +45,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 def fetch(url):
     request = Request(url, headers={"User-Agent": "lts-research-engine/0.1 (public subject discovery)"})
-    with build_opener(NoRedirect).open(request, timeout=10) as response:
+    with attempt("desk","read",10) as measured, build_opener(NoRedirect).open(request, timeout=10) as response:
+        measured.http(response)
         body = response.read(4_000_001)
         if len(body) > 4_000_000 or not body.strip():
             raise ValueError("Invalid response")

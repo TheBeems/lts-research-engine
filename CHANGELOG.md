@@ -6,6 +6,12 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Require a persisted one-shot 120-second named desk busy retry (or later actual Retry-After) before manual Lease:none attribution. Recognize only the actual direct explicit origin busy or maintainer-confirmed exact plain HTTP503/1102 body, bind both observed responses and one retry intent, allow either qualifying busy type on the unchanged retry request, and stop on uncertain or nonbusy outcomes. Preserve real-lease, source, review, archive, authorized API topology, duplicate and STOP controls; no automatic fallback or dispatch.
 
+- Check Dot Vault JSON artifacts and witness metadata in decoded keys and values, distinguishing escaped line breaks from real Windows paths while rejecting credential fields, malformed JSON and sensitive content. Keep the exact selected bytes unchanged.
+
+- Add a selective offline GLN/DUO structural method atlas and exact gap routing for the existing ATG and Witness Preservation skills. Include gluing, charged corrections, joint constraints and temporal distinguishing witnesses, with scoped Faber/Collatz examples and a manual Riemann-8K reference. No new source fetch, proof gate, Evolve change or shadow replay evidence.
+
+- Add opt-in local request observation and same-machine per-provider admission across research projects. Keep existing proof eligibility, source-cache and submission controls; no background requests, automatic retries, or inferred external traffic.
+
 - Add an optional Activity profile check for private desk guards. A complete check can support a one-time incident counter reset before a new authorized round.
 
 - Use small GraphQL alias groups for exact shortlisted PRs, reuse complete in-response changed-file lists and refresh all identities after collection; retain REST pagination for long lists and renames.

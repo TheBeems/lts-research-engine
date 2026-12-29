@@ -1,5 +1,5 @@
 """Resumable public PR pages. Prove coverage from fresh identities, never from a cursor."""
-from concurrent.futures import ThreadPoolExecutor
+from .network import Pool as ThreadPoolExecutor
 from contextlib import closing
 import sqlite3
 

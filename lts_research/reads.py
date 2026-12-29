@@ -1,6 +1,7 @@
 """Session-local, bounded sharing. Cancelling a subscription never cancels the source."""
 from collections import OrderedDict
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future
+from .network import Pool as ThreadPoolExecutor
 from copy import deepcopy
 from threading import RLock
 

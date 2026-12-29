@@ -10,6 +10,7 @@ from .ledger import canonical
 from .public_evidence import DESK, WIKI
 from .screen import sha
 from .verification import UPSTREAM
+from .network import github_cli, attempt as network_attempt, Deferred
 
 # Audited workflow blobs have no create trigger. Their pushes are confined to main and feat/**.
 # Check both the fork default branch and the complete workflow set inherited by the new ref.
@@ -52,7 +53,7 @@ def github(endpoint, payload=None):
     if payload is not None:
         command.extend(["--input", "-"])
     try:
-        result = subprocess.run(command, input=None if payload is None else canonical(payload),
+        result = github_cli(command,invoke=subprocess.run,operation="read" if payload is None else "write", input=None if payload is None else canonical(payload),
                                 timeout=15, capture_output=True, check=True)
     except (OSError, subprocess.SubprocessError):
         raise ConfigError("GitHub request unconfirmed. Reconcile before retrying.") from None
@@ -76,28 +77,45 @@ def request(host, endpoint, *, query=None, attempt=None):
             path = "/api/attempt"
             headers.update({"Content-Type": "application/json", "X-Attempt": attempt["id"],
                             "X-Agent": "codex", "X-Model": attempt["model"]})
-        conn.request("GET" if endpoint == "next" else "POST", path,
-                     body=canonical(attempt) if attempt else None, headers=headers)
-        reply = conn.getresponse()
-        if endpoint == "next" and reply.status == 409:
-            raise DeskStop("Desk refused the exact claim. Skip pending work.")
-        if endpoint == "beat" and reply.status == 410:
-            raise DeskStop("Desk STOP. Problem settled.")
-        check(200 <= reply.status < 300, f"{endpoint} not confirmed (HTTP {reply.status}).")
-        raw = reply.read(2_000_001)
-        check(len(raw) <= 2_000_000, "Invalid delivery response size.")
-        if endpoint == "release" and not raw:
-            return {}
-        result = parse(raw)
-        check(isinstance(result, dict) and not result.get("error") and result.get("ok", True) is True,
-              f"{endpoint} refused.")
-        return result
-    except DeskStop:
+        operation={"next":"claim","beat":"beat","release":"release","attempt":"attempt"}[endpoint]
+        with network_attempt("desk" if host==DESK else "wiki",operation,15) as measured:
+            conn.request("GET" if endpoint == "next" else "POST", path,
+                         body=canonical(attempt) if attempt else None, headers=headers)
+            reply = conn.getresponse()
+            measured.http(reply)
+            result=read_reply(reply,endpoint)
+            if (endpoint=="next" and isinstance(result.get("lease"),str)
+                    and re.fullmatch(r"[a-zA-Z0-9._-]{9,512}",result["lease"])
+                    and not result["lease"].lower().startswith("offline-")
+                    and result.get("degraded",False) is False
+                    and not result.get("stop") and not result.get("STOP")
+                    and isinstance(result.get("problem"),dict)
+                    and (query or {}).get("problem") is not None
+                    and result["problem"].get("id")==query["problem"]):
+                measured.accepted_claim()
+            return result
+    except (DeskStop,Deferred):
         raise
     except (OSError, HTTPException, ValueError):
         raise ConfigError(f"{endpoint} not confirmed. Inspect delivery status.") from None
     finally:
         conn.close()
+
+
+def read_reply(reply, endpoint):
+    if endpoint == "next" and reply.status == 409:
+        raise DeskStop("Desk refused the exact claim. Skip pending work.")
+    if endpoint == "beat" and reply.status == 410:
+        raise DeskStop("Desk STOP. Problem settled.")
+    check(200 <= reply.status < 300, f"{endpoint} not confirmed (HTTP {reply.status}).")
+    raw = reply.read(2_000_001)
+    check(len(raw) <= 2_000_000, "Invalid delivery response size.")
+    if endpoint == "release" and not raw:
+        return {}
+    result = parse(raw)
+    check(isinstance(result, dict) and not result.get("error") and result.get("ok", True) is True,
+          f"{endpoint} refused.")
+    return result
 
 
 class Fork:

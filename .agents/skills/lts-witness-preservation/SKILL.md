@@ -53,6 +53,17 @@ proved equivalence/simulation for the relevant terminal condition.
   input in each class. Separate witnesses per input can fail this test.
   For a finite cutoff identify the argument covering every omitted case.
 
+For `joint-observation`, `distinguishing-witness`, `temporal-observability`
+or `witness-descent`, open
+[joint and temporal observations](references/joint-observation.md).
+Refine actual fibers only as far as the named consumer needs; prove
+sufficiency and justify minimality by omission tests if claimed. Preserve
+enabled words and guards. The dimension n−rank(M) applies to the kernel of
+an actual finite-dimensional linear map over one field; affine reductions
+require the actual direction space, and nonlinear or restricted states
+require fiber/witness tests. No whole-state reconstruction follows just
+from two observations or sampled agreement.
+
 ## Explicit return, section and residual
 
 When a proof travels to another witness space, write down the forward map
