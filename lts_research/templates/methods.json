@@ -1,9 +1,9 @@
 {
   "lts-arithmetic-tensor": {
     "category": "structure",
-    "when": ["tensor", "tensor-rank", "arithmetic-tensor", "spectral-price"],
+    "when": ["tensor", "tensor-rank", "arithmetic-tensor", "spectral-price", "exact-gluing", "shared-boundary", "seam-correction", "residual-complexity", "joint-rank", "exact-intersection", "defect-budget", "spectral-filtration"],
     "avoid": ["syntax"],
-    "roles": ["reducer", "strategist", "search_engineer"],
+    "roles": ["lead", "reducer", "strategist", "search_engineer"],
     "capabilities": ["rank-bounds"],
     "complements": ["lts-symmetry-analysis"],
     "outcomes": ["bound"],
@@ -243,7 +243,7 @@
   },
   "lts-structural-obstruction": {
     "category": "refutation",
-    "when": ["impossibility", "necessary-condition", "odd-group-order", "perfect-group", "simple-group-classification", "sylow-structure", "order-obstruction", "group-rank"],
+    "when": ["impossibility", "necessary-condition", "odd-group-order", "perfect-group", "simple-group-classification", "sylow-structure", "order-obstruction", "group-rank", "normalized-failure"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "strategist", "search_engineer"],
     "capabilities": ["exclude"],
@@ -265,7 +265,7 @@
   },
   "lts-symbolic-rank-certificates": {
     "category": "proof",
-    "when": ["symbolic-rank", "nonzero-minor", "generic-avoidance", "simultaneous-nonvanishing"],
+    "when": ["symbolic-rank", "nonzero-minor", "generic-avoidance", "simultaneous-nonvanishing", "rank-minor", "minimal-polynomial-degree"],
     "avoid": ["syntax", "unrealized-parameterization", "incompatible-field"],
     "roles": ["lead", "reducer", "strategist", "search_engineer", "lean_formalizer", "proof_reviewer"],
     "capabilities": ["symbolic-minor", "specialization-check", "rank-lower-bound"],
@@ -298,7 +298,7 @@
   },
   "lts-witness-preservation": {
     "category": "reconstruction",
-    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal", "common-transversal", "double-coset", "complete-mapping", "perfect-code", "quotient-lift", "collatz-periodic", "collatz-infinite", "return-section", "boundary-transport", "residual-return"],
+    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal", "common-transversal", "double-coset", "complete-mapping", "perfect-code", "quotient-lift", "collatz-periodic", "collatz-infinite", "return-section", "boundary-transport", "residual-return", "joint-observation", "distinguishing-witness", "temporal-observability", "witness-descent"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "proof_reviewer", "search_engineer", "strategist"],
     "capabilities": ["audit-map", "audit-transition", "audit-simulation", "exact-residue-class", "section-return", "boundary-obstruction"],

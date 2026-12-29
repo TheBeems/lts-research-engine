@@ -6,6 +6,14 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Add explicit opt-in individual GitHub-first delivery with a single eligible provider-confirmed retry after 120 seconds and official SSH-signed site fallback (one same-nonce site retry only for exact documented nonreceipt). Bind durable exact dispatch receipts, retain existing candidate/lease/source checks, reconcile unknown writes, and support the current persisted public receipt GET format. No rate-limit bypass or automatic campaign changes.
 
+- Require a persisted one-shot 120-second named desk busy retry (or later actual Retry-After) before manual Lease:none attribution. Recognize only the actual direct explicit origin busy or maintainer-confirmed exact plain HTTP503/1102 body, bind both observed responses and one retry intent, allow either qualifying busy type on the unchanged retry request, and stop on uncertain or nonbusy outcomes. Preserve real-lease, source, review, archive, authorized API topology, duplicate and STOP controls; no automatic fallback or dispatch.
+
+- Check Dot Vault JSON artifacts and witness metadata in decoded keys and values, distinguishing escaped line breaks from real Windows paths while rejecting credential fields, malformed JSON and sensitive content. Keep the exact selected bytes unchanged.
+
+- Add a selective offline GLN/DUO structural method atlas and exact gap routing for the existing ATG and Witness Preservation skills. Include gluing, charged corrections, joint constraints and temporal distinguishing witnesses, with scoped Faber/Collatz examples and a manual Riemann-8K reference. No new source fetch, proof gate, Evolve change or shadow replay evidence.
+
+- Add opt-in local request observation and same-machine per-provider admission across research projects. Keep existing proof eligibility, source-cache and submission controls; no background requests, automatic retries, or inferred external traffic.
+
 - Add an optional Activity profile check for private desk guards. A complete check can support a one-time incident counter reset before a new authorized round.
 
 - Use small GraphQL alias groups for exact shortlisted PRs, reuse complete in-response changed-file lists and refresh all identities after collection; retain REST pagination for long lists and renames.
@@ -91,7 +99,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Add selective, local version-pinned CFSG and CFSG-applications theorem references for finite-group structural and witness-transfer gaps, with exact hypotheses, status, source and compatibility warnings; connect existing Method Strategist gap ranking and lead advice without introducing imports, network queries, dispatch or proof/submission gates.
 
 - Verify the full exact desk note range and STOP instructions on the manual busy route, and preserve valid leading Lean comments and whitespace in checked-source binding.
-- Support the explicit documented named-desk HTTP 503 busy exception for an independently checked individual manual API contribution, with exact observed response classification, current protocol/ownership/holder checks and truthful Lease:none attribution; preserve real-lease, STOP, topology, archive and duplicate controls and reject unknown edge/proxy or access errors. No automatic acquisition, publication, retry or fabricated lease expiry. See [manual busy exception](docs/api-prepush.md#documented-http-503-busy-exception-manual-named-math-step-only).
+- Support the explicit documented named-desk HTTP 503 busy exception for an independently checked individual manual API contribution, with exact observed response classification, current protocol/ownership/holder checks and truthful Lease:none attribution; preserve real-lease, STOP, topology, archive and duplicate controls and reject unknown edge/proxy or access errors. No automatic acquisition or publication, and no fabricated lease expiry. See [manual busy exception](docs/api-prepush.md#documented-http-503-busy-exception-manual-named-math-step-only).
 
 - Accept GitHub's sole verified self-pointer to the requested first immutable compare page without treating it as additional pagination; preserve exact cardinality and redirect refusal.
 - Add the authorized [live API topology gate](docs/api-prepush.md) for exact new single-file Lean additions, with authenticated bounded GitHub reads, complete regular-file diff replay and targeted source/collision checks across unrelated main advancement, including complete hash-verified registered module alias checks in the relevant flat subtrees. Keep local/repair, Lean, review, archive, lease, workflow, duplicate and public authorization checks distinct; caller-captured advisory remains non-authoritative.

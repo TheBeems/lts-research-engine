@@ -30,9 +30,16 @@ def commands(groups):
     api.add_argument("--base", required=True, help="exact screened topic base SHA")
     api.add_argument("--target", required=True, help="exact screened root or qualified leaf")
     api.add_argument("--dependency", action="append", default=[], help="additional exact registered import path")
-    busy = actions.add_parser("desk-busy", help="verify documented manual 503 busy attribution, not authority")
-    busy.add_argument("packet", help="project-relative exact observation JSON in experiments/ or reports/")
-    busy.add_argument("--confirmed", action="store_true", help="trusted coordinator confirms actual direct official response")
+    for name, description in (
+        ("desk-busy-first", "record actual first busy response and schedule one retry"),
+        ("desk-busy-retry", "issue the one due exact named retry intent"),
+        ("desk-busy", "verify actual second busy response for manual attribution, not authority"),
+    ):
+        busy = actions.add_parser(name, help=description)
+        busy.add_argument("packet", help="project-relative exact observation JSON in experiments/ or reports/")
+        busy.add_argument("--confirmed", action="store_true", help="trusted coordinator confirms actual direct official response")
+        if name == "desk-busy-retry":
+            busy.add_argument("--authorized", action="store_true", help="explicit user authority for the one actual desk retry")
     prep = actions.add_parser("prepare", help="verify an individual PR handoff without publishing")
     prep.add_argument("spec", type=Path)
     prep.add_argument("evidence", type=Path)
@@ -207,6 +214,8 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
     check(not api_topology or verify_main is None, "Select the explicit individual API handoff, not a native transport override.")
     check(not desk_busy or api_topology and verify_main is None,
           "The documented busy exception is only for an explicit individual manual API handoff.")
+    check(not (route_dispatch and desk_busy),
+          "The routed GitHub/site operation requires a real lease, not busy attribution.")
     expected = blob(root, spec)
     if not route_dispatch:
         from .delivery_route import reserved
@@ -370,13 +379,17 @@ def execute(args):
         check(INPUT.fullmatch(args.spec),"Use a project-relative exact spec JSON in reports/ or experiments/.")
         spec=parse(bounded(local(args.project,args.spec),131072))
         return live_gate(args.project,spec,args.base,args.target,args.dependency)
-    if args.action == "desk-busy":
-        from .desk_busy import verify
+    if args.action in ("desk-busy-first","desk-busy-retry","desk-busy"):
+        from . import desk_busy
         from .remote_delivery_evidence import INPUT
         from .dot_vault import bounded
         check(INPUT.fullmatch(args.packet),"Use project-relative exact packet JSON in reports/ or experiments/.")
-        packet=parse(bounded(local(args.project,args.packet),131072))
-        return verify(args.project,packet,args.confirmed)
+        packet=parse(bounded(local(args.project,args.packet),262144))
+        if args.action == "desk-busy-first":
+            return desk_busy.start(args.project,packet,args.confirmed)
+        if args.action == "desk-busy-retry":
+            return desk_busy.retry(args.project,packet,args.confirmed,args.authorized)
+        return desk_busy.verify(args.project,packet,args.confirmed)
     if args.action == "remote-evidence":
         from .remote_delivery_evidence import execute as advisory
         return advisory(args.project,args.packet,args.confirmed)

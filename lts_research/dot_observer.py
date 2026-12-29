@@ -12,7 +12,7 @@ import re
 from uuid import uuid4
 
 from . import dot_vault, observer_store, project, round_index, shared, proof_progress
-from .config import check, fields, fingerprint, parse
+from .config import ConfigError, check, fields, fingerprint, parse
 from .ledger import canonical, digest
 from .store import Store
 
@@ -547,8 +547,21 @@ def status(root, access):
         return dict(origin=ORIGIN, enabled=False, applied=False)
     with observer_store.database(root) as db:
         rows, events, pending = observations(db)
-    return dict(origin=ORIGIN, enabled=True, pendingRounds=pending, metrics=metrics(rows, events),
+    result=dict(origin=ORIGIN, enabled=True, pendingRounds=pending, metrics=metrics(rows, events),
                 comparisons=comparisons(rows, events) if access["learning"] == "evolve" else [], applied=False)
+    # Separate local observed network traffic from proof/verdict and token
+    # metrics. This does not invent events, change comparisons or persist a
+    # scientific result; no data is available from external/native MCPs.
+    from . import network
+    try:
+        policy=network.policy(root)
+        if policy and policy["mode"]!="off":
+            data=network.Coordinator(None).summary(policy["project"])
+            result["networkObservation"]=dict(mode=policy["mode"],totals=data["totals"],applied=False,
+                                               scope="local instrumented transports; unknown external traffic")
+    except (OSError,sqlite3.Error,ConfigError):
+        result["networkObservation"]=dict(totals=None,applied=False,status="unavailable")
+    return result
 
 
 def progress_advice(root, access, target, revision):

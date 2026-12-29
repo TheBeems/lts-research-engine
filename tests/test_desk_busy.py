@@ -1,10 +1,11 @@
 
-"""Synthetic evidence for the explicit manual 503 origin-busy exception."""
+"""Synthetic two-observation evidence and one-shot named desk retry tests."""
 from contextlib import redirect_stdout, redirect_stderr
 from io import BytesIO, StringIO, TextIOWrapper
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
+from email.utils import formatdate
 from unittest import TestCase
 from unittest.mock import patch
 from urllib.parse import urlencode
@@ -43,10 +44,10 @@ class Busy(TestCase):
         url="https://lefttosolve.com/api/desk/next?"+urlencode(dict(handle="TheBeems",agent="codex",
             model="gpt-6.2-sol",kind="step",problem="sample.R1.H2",exact=1))
         body=canonical(dict(error="busy"))
-        self.packet=dict(version=1,owner="TheBeems",agent="codex",model="gpt-6.2-sol",target=TARGET,path=PATH,file=PATH,
+        self.packet=dict(version=2,owner="TheBeems",agent="codex",model="gpt-6.2-sol",target=TARGET,path=PATH,file=PATH,
             sha256=digest(RAW),review=dict(path=PATH,sha256=digest(RAW),revision=BASE,author="lead",reviewer="peer",
             review="approved",scope="exact",verification="guard-reviewed"),
-            response=dict(method="GET",requestedUrl=url,finalUrl=url,observedAt=self.now,status=503,
+            response=dict(method="GET",requestedUrl=url,finalUrl=url,observedAt=self.now-120,status=503,headersCaptured=True,
                           contentType="application/json",body=body.decode(),bodySha256=digest(body),
                           retryAfter=None,location=None,cfMitigated=None),
             lean=dict(receiptFile="reports/lean.json",receiptSha256=digest(checked),guardedFile="proofs/guarded.lean",
@@ -64,9 +65,20 @@ class Busy(TestCase):
             return canonical(self.board if path.endswith("since=0") else self.board_tail)
         if path.startswith("/p/"):return self.brief
         self.fail("Unexpected public read")
+    def prepare(self):
+        if "retryIntent" in self.packet:
+            return
+        at=self.packet["response"]["observedAt"]
+        desk_busy.start(self.root,self.packet,True,clock=lambda:at,get=self.get,actor=lambda:17)
+        with patch("lts_research.onboarding.policy",return_value={"publicSubmission":True}):
+            intent=desk_busy.retry(self.root,self.packet,True,True,clock=lambda:self.now,get=self.get,actor=lambda:17)
+        self.packet.update(retryIntent=intent["retryIntent"],retryResponse=self.packet["response"] | {"observedAt":self.now})
     def verify(self,packet=None):
+        if packet is None:
+            self.prepare()
         return desk_busy.verify(self.root,packet or self.packet,True,clock=lambda:self.now,get=self.get,actor=lambda:17)
     def test_actual_shape_and_non_authoritative_cli(self):
+        self.prepare()
         (self.root/"reports/busy.json").write_bytes(canonical(self.packet))
         buffer=BytesIO()
         with patch("lts_research.api_delivery_gate.Capture") as capture, \
@@ -91,14 +103,16 @@ class Busy(TestCase):
         for body in bad_bodies:
             b=canonical(body)
             with self.subTest(body=body),self.assertRaises(ConfigError):
-                self.verify(self.packet | {"response":response | {"body":b.decode(),"bodySha256":digest(b)}})
+                desk_busy.classification(response | {"body":b.decode(),"bodySha256":digest(b)},
+                                         TARGET,"TheBeems","codex","gpt-6.2-sol",clock=lambda:self.now)
         for change in (dict(status=404),dict(status=429),dict(status=502),dict(location="redirect"),dict(cfMitigated="challenge"),
-                       dict(retryAfter="30"),dict(observedAt=self.now-301),dict(finalUrl="https://evil.example/"),
+                       dict(retryAfter="invalid"),dict(headersCaptured=False),dict(observedAt=self.now-301),dict(finalUrl="https://evil.example/"),
                        dict(bodySha256="f"*64),dict(requestedUrl=response["requestedUrl"]+"&force=1",
                                                   finalUrl=response["finalUrl"]+"&force=1")):
             with self.subTest(change=change),self.assertRaises(ConfigError):
                 self.verify(self.packet | {"response":response | change})
     def test_fail_closed_current_scope_and_private_lean(self):
+        self.prepare()
         for key,value in (("blocked",True),("solved",True),("refuted",True),("liveAgents",1)):
             prior=self.problem[key];self.problem[key]=value
             with self.subTest(key=key),self.assertRaises(ConfigError):self.verify()
@@ -115,6 +129,7 @@ class Busy(TestCase):
         self.packet["lean"]["receiptSha256"]=digest(raw)
         with self.assertRaises(ConfigError):self.verify()
     def test_complete_board_note_range_and_stop(self):
+        self.prepare()
         clean=self.board.copy()
         note=dict(id=4,note="Prior dead end")
         self.board=clean | dict(notes=[note],last_note=4)
@@ -154,6 +169,7 @@ class Busy(TestCase):
             desk_busy.checked_lean(self.root,item | dict(guardedSha256=digest(altered),receiptSha256=digest(checked)),digest(raw),raw,PATH)
 
     def test_manual_handoff_still_requires_explicit_api_and_actual_topology(self):
+        self.prepare()
         spec=dict(origin="original",owner="TheBeems",branch="work/sample",head="b"*40,path=PATH,file=PATH,sha256=digest(RAW))
         evidence=dict(revision=BASE,observedAt=self.now,target=TARGET,review=self.packet["review"],
                       screen=dict(main=BASE,inventories={TARGET:dict(path=PATH,pulls=[])},desk={}),
@@ -162,6 +178,7 @@ class Busy(TestCase):
         with patch("lts_research.onboarding.policy",return_value={"publicSubmission":True}):
             for e,kw in ((evidence,{"api_topology":True}),
                          (evidence,{"desk_busy":True}),
+                         (evidence,{"api_topology":True,"desk_busy":True,"route_dispatch":True}),
                          (evidence | {"leaseUntil":self.now+300},{"api_topology":True,"desk_busy":True}),
                          (evidence | {"stop":True},{"api_topology":True,"desk_busy":True})):
                 with self.assertRaises(ConfigError):handoff(self.root,spec,e,get,clock=lambda:self.now,**kw)
@@ -185,3 +202,129 @@ class Busy(TestCase):
             self.assertEqual(result["leaseLine"],"Lease: none")
             self.assertFalse(result["submitted"])
             self.assertEqual(journal(self.root,"status")[0]["deskBusyAttribution"],busy)
+
+
+    def test_exact_1102_and_retry_after_due_intent(self):
+        response=self.packet["response"]
+        raw=b"error code: 1102\n"
+        named="https://lefttosolve.com/api/desk/next?"+urlencode(dict(handle="TheBeems",agent="dot",
+            model="gpt-6.2-sol",kind="open",problem="sample.R1.H2"))
+        self.packet["agent"]="dot"
+        response.update(requestedUrl=named,finalUrl=named,contentType="text/plain; charset=utf-8",
+                        body=raw.decode(),bodySha256=digest(raw),retryAfter="600",observedAt=self.now)
+        plan=desk_busy.start(self.root,self.packet,True,clock=lambda:self.now,get=self.get,actor=lambda:17)
+        self.assertEqual((plan["kind"],plan["retryAt"],plan["retryBudget"]),("affirmed-1102-503",self.now+600,1))
+        no_reads=lambda *_:self.fail("Early retry checking must remain local.")
+        with patch("lts_research.onboarding.policy",return_value={"publicSubmission":True}):
+            with self.assertRaises(ConfigError):
+                desk_busy.retry(self.root,self.packet,True,False,clock=lambda:self.now+600,get=self.get,actor=lambda:17)
+            waiting=desk_busy.retry(self.root,self.packet,True,True,clock=lambda:self.now+120,get=no_reads,actor=no_reads)
+            self.assertEqual((waiting["status"],waiting["remainingSeconds"]),("desk-busy-wait",480))
+            intent=desk_busy.retry(self.root,self.packet,True,True,clock=lambda:self.now+600,get=self.get,actor=lambda:17)
+            self.assertEqual((intent["method"],intent["url"],intent["retryBudget"]),("GET",response["requestedUrl"],0))
+            with self.assertRaises(ConfigError):
+                desk_busy.retry(self.root,self.packet,True,True,clock=lambda:self.now+601,get=no_reads,actor=no_reads)
+        self.packet.update(retryIntent=intent["retryIntent"],retryResponse=response | {"observedAt":self.now+601})
+        self.now+=601
+        result=self.verify()
+        self.assertEqual((result["kind"],result["leaseLine"],result["retryBudget"]),("affirmed-1102-503","Lease: none",0))
+        self.assertEqual(result["firstObservedAt"],self.now-601)
+        self.assertEqual(self.verify(),result)
+        self.assertNotIn("leaseUntil",result)
+        self.assertNotIn("retryAt",result)
+        self.assertFalse(result["publicAuthorized"])
+
+    def test_1102_requires_exact_plain_body_and_captured_headers(self):
+        response=self.packet["response"] | {"contentType":"text/plain","body":"error code: 1102\n",
+                                              "bodySha256":digest(b"error code: 1102\n")}
+        for content,body,extra in (
+            ("text/html","error code: 1102\n",{}),
+            ("text/plain","error code: 1102",{}),
+            ("text/plain","error code: 1102\r\n",{}),
+            ("text/plain","error code: 1101\n",{}),
+            ("text/plain","error code: 1102\n",{"status":429}),
+            ("text/plain","error code: 1102\n",{"cfMitigated":"challenge"}),
+            ("text/plain","error code: 1102\n",{"headersCaptured":False}),
+        ):
+            bad=response | {"contentType":content,"body":body,"bodySha256":digest(body.encode())} | extra
+            with self.subTest(bad=bad),self.assertRaises(ConfigError):
+                desk_busy.classification(bad,TARGET,"TheBeems","codex","gpt-6.2-sol",clock=lambda:self.now)
+        self.assertEqual(desk_busy.retry_at(self.now,formatdate(self.now+480,usegmt=True)),self.now+480)
+        self.assertEqual(desk_busy.retry_at(self.now,"5"),self.now+120)
+
+    def test_terminal_nonbusy_retry_cannot_be_replaced(self):
+        self.prepare()
+        good=self.packet["retryResponse"]
+        self.packet["retryResponse"]=good | {"status":429}
+        with self.assertRaises(ConfigError):
+            self.verify()
+        self.packet["retryResponse"]=good
+        with self.assertRaisesRegex(ConfigError,"already recorded"):
+            self.verify()
+
+    def test_one_observation_never_grants_busy_attribution(self):
+        with self.assertRaises(ConfigError):
+            desk_busy.verify(self.root,self.packet,True,clock=lambda:self.now,get=self.get,actor=lambda:17)
+        with self.assertRaises(ConfigError):
+            desk_busy.start(self.root,self.packet | {"version":1},True,clock=lambda:self.now,get=self.get,actor=lambda:17)
+        self.prepare()
+        wrong=self.packet | {"retryIntent":"0"*32}
+        with self.assertRaises(ConfigError):
+            self.verify(wrong)
+
+    def test_origin_busy_then_1102_both_qualify(self):
+        from copy import deepcopy
+        self.prepare()
+        original=deepcopy(self.packet)
+        self.packet["retryResponse"] |= {"contentType":"text/plain","body":"error code: 1102\n",
+                                          "bodySha256":digest(b"error code: 1102\n")}
+        result=self.verify()
+        self.assertEqual((result["kind"],result["leaseLine"],result["retryBudget"]),
+                         ("affirmed-1102-503","Lease: none",0))
+        self.assertFalse(result["publicAuthorized"])
+        with self.assertRaisesRegex(ConfigError,"already recorded"):
+            self.verify(original)
+
+    def test_1102_then_origin_busy_both_qualify(self):
+        origin=self.packet["response"]
+        self.packet["response"]=origin | {"contentType":"text/plain","body":"error code: 1102\n",
+                                             "bodySha256":digest(b"error code: 1102\n")}
+        self.prepare()
+        self.packet["retryResponse"]=origin | {"observedAt":self.packet["retryResponse"]["observedAt"]}
+        result=self.verify()
+        self.assertEqual((result["kind"],result["leaseLine"],result["retryBudget"]),
+                         ("origin-busy-503","Lease: none",0))
+        self.assertFalse(result["publicAuthorized"])
+
+    def test_changed_exact_request_stops_even_if_busy(self):
+        from copy import deepcopy
+        self.prepare()
+        original=deepcopy(self.packet)
+        url=self.packet["response"]["requestedUrl"]
+        base,query=url.split("?",1)
+        different=base+"?"+"&".join(reversed(query.split("&")))
+        self.packet["retryResponse"] |= {"requestedUrl":different,"finalUrl":different}
+        with self.assertRaisesRegex(ConfigError,"exact same named request"):
+            self.verify()
+        with self.assertRaisesRegex(ConfigError,"already recorded"):
+            self.verify(original)
+
+    def test_no_budget_reset_from_changed_binding(self):
+        at=self.packet["response"]["observedAt"]
+        desk_busy.start(self.root,self.packet,True,clock=lambda:at,get=self.get,actor=lambda:17)
+        different=self.packet | {"model":"gpt-other"}
+        different["response"]=self.packet["response"] | {
+            "requestedUrl":self.packet["response"]["requestedUrl"].replace("gpt-6.2-sol","gpt-other"),
+            "finalUrl":self.packet["response"]["finalUrl"].replace("gpt-6.2-sol","gpt-other")}
+        with self.assertRaisesRegex(ConfigError,"matching exact persisted"):
+            desk_busy.start(self.root,different,True,clock=lambda:at,get=self.get,actor=lambda:17)
+
+    def test_normal_lease_is_not_busy_exception(self):
+        self.prepare()
+        self.packet["retryResponse"] |= {"status":200,"contentType":"application/json",
+            "body":'{"lease":"synthetic-normal-lease"}',"bodySha256":digest(b'{"lease":"synthetic-normal-lease"}')}
+        with self.assertRaises(ConfigError):
+            self.verify()
+        # The journal does not retain the raw lease body or issue a new intent.
+        db=(self.root/"workspace/desk-busy-retry-v2.sqlite").read_bytes()
+        self.assertNotIn(b"synthetic-normal-lease",db)

@@ -11,7 +11,7 @@ from unittest.mock import patch
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
-from lts_research import delivery_route as route, onboarding, rehearsal, site_transport as site
+from lts_research import delivery_route as route, network, onboarding, rehearsal, site_transport as site
 from lts_research.cli import main
 from lts_research.config import ConfigError, parse
 from lts_research.github_backoff import GitHubCliUnavailable, GitHubLoginRequired, GitHubTransient, RateLimited, GitHubLocalCaptureFailure, GitHubReadUnavailable, gh
@@ -300,6 +300,94 @@ class Route(TestCase):
         self.assertEqual(self.dispatch(probe=busy)["stage"],"site-received")
         self.assertEqual(self.calls,before)
 
+    def test_shared_actual_github_cooldown_is_not_a_fallback_or_third_retry(self):
+        from types import SimpleNamespace
+        self.enterContext(patch("lts_research.managed.time",side_effect=self.clock))
+        self.authorize()
+        c=network.Coordinator(self.base/"shared"/"requests.sqlite",clock=self.clock,elapsed=self.clock,
+                              pause=lambda dt:setattr(self,"now",self.now+dt))
+        token=network.ACTIVE.set(network.Scope("a"*32,"coordinate","delivery",c))
+        self.addCleanup(network.ACTIVE.reset,token)
+        def busy(*_):
+            self.calls.append("github-read")
+            return gh(("--method","GET","user"),invoke=lambda *a,**k:SimpleNamespace(
+                returncode=1,stdout=b"HTTP/2 503\r\nContent-Type: application/json\r\n\r\n{}",stderr=b""))
+        first=self.dispatch(probe=busy)
+        self.assertEqual(first["attempts"],1)
+        self.assertGreaterEqual(first["retryAt"],self.now+900)
+        self.assertEqual(self.dispatch(probe=busy),first)
+        self.assertEqual(self.calls,["github-read"])
+        self.now=first["retryAt"]
+        self.screen["observedAt"]=self.now
+        route.refresh(self.root,self.packet,True,clock=self.clock)
+        held=self.dispatch(probe=busy)
+        self.assertEqual((held["stage"],held["reason"],held["attempts"]),("blocked","github-retry-after",2))
+        self.assertGreaterEqual(held["retryAt"],self.now+1800)
+        self.now=held["retryAt"]
+        self.screen["observedAt"]=self.now
+        route.refresh(self.root,self.packet,True,clock=self.clock)
+        result=self.dispatch(probe=busy)
+        self.assertEqual((result["stage"],result["attempts"]),("site-received",2))
+        self.assertEqual(self.calls.count("github-read"),2)
+        self.assertEqual(self.calls.count("post"),1)
+        self.assertEqual(c.summary("a"*32)["observedAttempts"],2)
+
+    def test_local_capture_after_real_incident_respects_shared_hold(self):
+        from types import SimpleNamespace
+        self.enterContext(patch("lts_research.managed.time",side_effect=self.clock))
+        self.authorize()
+        c=network.Coordinator(self.base/"shared"/"requests.sqlite",clock=self.clock,elapsed=self.clock,
+                              pause=lambda dt:setattr(self,"now",self.now+dt))
+        token=network.ACTIVE.set(network.Scope("a"*32,"coordinate","delivery",c))
+        self.addCleanup(network.ACTIVE.reset,token)
+        def probe(*_):
+            self.calls.append("github-read")
+            reply=(SimpleNamespace(returncode=1,stdout=b"HTTP/2 503\r\n\r\n{}",stderr=b"")
+                   if self.calls.count("github-read")==1 else
+                   SimpleNamespace(returncode=0,stdout=b"HTTP/2 200\r\ninvalid",stderr=b""))
+            return gh(("--method","GET","user"),invoke=lambda *a,**k:reply,evidence=True)
+        first=self.dispatch(probe=probe)
+        self.now=first["retryAt"]
+        self.screen["observedAt"]=self.now
+        route.refresh(self.root,self.packet,True,clock=self.clock)
+        held=self.dispatch(probe=probe)
+        self.assertEqual((held["stage"],held["attempts"],held["githubFailure"]),
+                         ("site-ready",2,"local-http-capture-unavailable"))
+        self.assertGreaterEqual(held["retryAt"],self.now+1800)
+        self.assertNotIn("post",self.calls)
+        self.now=held["retryAt"]
+        self.screen["observedAt"]=self.now
+        route.refresh(self.root,self.packet,True,clock=self.clock)
+        self.assertEqual(self.dispatch(probe=probe)["stage"],"site-received")
+        self.assertEqual(self.calls.count("github-read"),2)
+        self.assertEqual(self.calls.count("post"),1)
+
+    def test_only_pre_post_admission_deferral_can_rollback_unsent_site(self):
+        self.authorize()
+        def deferred_post(_):
+            raise network.Deferred("desk",self.now+120)
+        first=self.dispatch(post=deferred_post)
+        self.assertEqual((first["stage"],first["submitted"]),("site-ready",False))
+        self.assertNotIn("submission",first)
+        self.assertNotIn("siteAttempts",first)
+        self.assertNotIn("post",self.calls)
+        old=list(self.calls)
+        self.assertEqual(self.dispatch(post=deferred_post),first)
+        self.assertEqual(self.calls,old)
+        self.now=first["retryAt"]
+        def deferred_readback(path):
+            if path.startswith("/api/submissions/"):
+                raise network.Deferred("desk",self.now+120)
+            return self.get(path)
+        unknown=self.dispatch(get=deferred_readback)
+        self.assertEqual((unknown["stage"],unknown["submitted"],unknown["siteAttempts"]),("site-unknown",None,1))
+        self.assertIn("submission",unknown)
+        self.assertEqual(self.calls.count("post"),1)
+        self.assertEqual(self.dispatch()["stage"],"site-unknown")
+        self.assertEqual(self.calls.count("post"),1)
+        with self.assertRaises(ConfigError):
+            route.refresh(self.root,self.packet,True,clock=self.clock)
+
     def test_pending_receipt_stop_and_changed_file_do_not_dispatch(self):
         self.authorize()
         self.pending={"alpha":{"why":"site"}}
@@ -371,6 +459,30 @@ class Route(TestCase):
 
 
 class TypedRead(TestCase):
+    def test_enabled_real_transport_preserves_typed_capture_and_counts_site_write(self):
+        from types import SimpleNamespace
+        base=Path(self.enterContext(TemporaryDirectory())).resolve()
+        c=network.Coordinator(base/"private"/"requests.sqlite")
+        token=network.ACTIVE.set(network.Scope("a"*32,"observe","delivery",c))
+        self.addCleanup(network.ACTIVE.reset,token)
+        malformed=SimpleNamespace(returncode=0,stdout=b"HTTP/2 200\r\ninvalid",stderr=b"")
+        with self.assertRaises(GitHubLocalCaptureFailure) as error:
+            gh(("--method","GET","user"),invoke=lambda *a,**k:malformed,evidence=True)
+        self.assertEqual(error.exception.status,200)
+        self.assertEqual(malformed.stdout,b"HTTP/2 200\r\ninvalid")
+        response=SimpleNamespace(status=503,read=lambda n:b'{"ok":false}',
+            getheader=lambda name:"300" if name=="Retry-After" else None,
+            getheaders=lambda:[("Retry-After","300"),("Authorization","SYNTHETIC_NOT_STORED")])
+        with patch.object(site,"HTTPSConnection") as conn:
+            conn.return_value.getresponse.return_value=response
+            self.assertEqual(site.post(b"synthetic request")[:2],(503,{"ok":False}))
+            conn.return_value.request.assert_called_once()
+            conn.return_value.close.assert_called_once()
+        totals=c.summary("a"*32)["totals"]
+        self.assertEqual({(x["provider"],x["operation"],x["outcome"]) for x in totals},
+                         {("github","read","http-200-incomplete"),("desk","write","http-503")})
+        self.assertNotIn(b"SYNTHETIC_NOT_STORED",c.path.read_bytes())
+
     def test_genuine_typed_cli_and_http_failures(self):
         from types import SimpleNamespace
         def result(status,stderr=b"",headers=b""):

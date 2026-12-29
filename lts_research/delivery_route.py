@@ -7,7 +7,7 @@ import sqlite3
 from time import sleep, time
 from urllib.parse import quote, urlencode, urlsplit, parse_qs
 
-from . import delivery_cli, onboarding, project, site_transport
+from . import delivery_cli, network, onboarding, project, site_transport
 from .config import ConfigError, check, fields, fingerprint, parse
 from .ledger import canonical, digest
 from .verification import UPSTREAM
@@ -117,6 +117,12 @@ def update(root, state, **changes):
     if "stage" in changes and changes["stage"] in ("ready","site-ready","github-check","github-received","site-received"):
         if "reason" not in changes and "reason" in next_state:
             next_state["lastFailure"]=next_state.pop("reason")
+    return replace_state(root,state,next_state)
+
+
+def replace_state(root,state,next_state):
+    # Used for exact rollback to a prior unsent snapshot only when admission
+    # explicitly confirms no transport was invoked. CAS retains the journal fence.
     with closing(sqlite3.connect(dbpath(root))) as db, db:
         changed = db.execute("UPDATE routed SET data=? WHERE path=? AND data=?",
                              (canonical(next_state),state["path"],canonical(state)))
@@ -223,10 +229,16 @@ def packet_check(root, packet, confirmed, clock=time):
     return raw,claim,run
 
 
-def fresh(root, packet, claim, *, get, request, clock=time, site=False):
-    """Fresh official named status, no pending receipt, original lease heartbeat."""
+def local_current(root,packet,clock):
     permissions(root)
     check(0<=clock()-packet["screen"]["observedAt"]<=300, "Evidence expired before dispatch.")
+    from .desk_busy import source_file
+    source_file(root,packet["file"],packet["sha256"],524288)
+
+
+def fresh(root, packet, claim, *, get, request, clock=time, site=False):
+    """Fresh official named status, no pending receipt, original lease heartbeat."""
+    local_current(root,packet,clock)
     node=claim["problem"]["id"]
     if site:
         problem=parse(get("/api/problems/"+quote(node,safe="")))
@@ -305,8 +317,9 @@ def _gh_create(packet,claim,payload):
     body=f"Lease: {claim['lease'][:8]}\nAgent: {packet['agent']}\nModel: {packet['model']}"
     request=dict(title=claim["problem"]["id"],body=body,head=payload["head"],base="main")
     try:
-        result=subprocess.run(["gh","api","--hostname","github.com","--include","--method","POST",
+        result=network.github_cli(["gh","api","--hostname","github.com","--include","--method","POST",
                                "repos/"+UPSTREAM+"/pulls","--input","-"],
+                              invoke=subprocess.run,operation="write",preserve_include=True,
                               input=canonical(request),capture_output=True,timeout=30)
     except FileNotFoundError:
         raise GitHubCliUnavailable() from None  # No process, no write.
@@ -346,7 +359,10 @@ def gh_create(root,packet,claim,payload):
         permissions(root)
         check(0<=time()-packet["screen"]["observedAt"]<=300 and time()<packet["pr"]["evidence"]["leaseUntil"],
               "Exact authority expired before PR creation.")
-        return _gh_create(packet,claim,payload)
+        with network.guarded(lambda: check(
+            permissions(root) and 0<=time()-packet["screen"]["observedAt"]<=300
+            and time()<packet["pr"]["evidence"]["leaseUntil"],"Exact authority expired during local admission.")):
+            return _gh_create(packet,claim,payload)
     return wait.call(send)
 
 
@@ -405,7 +421,7 @@ def dispatch(root,packet,confirmed,public_key,*,wait=False,clock=time,pause=slee
         return state | dict(nextAction="Prepare the exact single-file GitHub branch first.")
     if state["stage"] in HOLD_STAGES or state["submitted"] is True:
         return state | dict(nextAction="Reconcile existing delivery; do not send again.")
-    if state["stage"] in ("github-wait","site-wait"):
+    if state["stage"] in ("github-wait","site-wait") or (state["stage"]=="site-ready" and "retryAt" in state):
         if clock()<state["retryAt"]:
             delay=state["retryAt"]-clock()
             if not wait or delay>RETRY or state["retryAt"]>=packet["screen"]["observedAt"]+300:
@@ -419,10 +435,16 @@ def dispatch(root,packet,confirmed,public_key,*,wait=False,clock=time,pause=slee
         check(0<=clock()-packet["screen"]["observedAt"]<=300,"Refresh exact evidence before retry.")
         state=update(root,state,stage="github-check",attempts=state["attempts"]+1)
         try:
-            probe(root,packet)
-            payload=prepare(root,packet)
+            with network.guarded(lambda:local_current(root,packet,clock)), network.retrying(state["attempts"]>1):
+                probe(root,packet)
+                payload=prepare(root,packet)
             if payload is None:
                 return update(root,state,stage="github-preparation-required",attempts=state["attempts"]-1)
+        except network.Deferred as exc:
+            # The shared coordinator did not dispatch the deferred transport.
+            # A deferral is not another actual failure or a fallback trigger.
+            return update(root,state,stage="github-wait",attempts=state["attempts"]-1,
+                          retryAt=ceil(max(clock(),exc.until or 0)))
         except GitHubCliUnavailable:
             # No HTTP access refusal, and no public dispatch yet.
             state=update(root,state,stage="site-ready",githubFailure="cli-unavailable")
@@ -430,7 +452,7 @@ def dispatch(root,packet,confirmed,public_key,*,wait=False,clock=time,pause=slee
             state=update(root,state,stage="site-ready",githubFailure="local-http-capture-unavailable",**http_status(exc))
         except RateLimited as exc:
             return update(root,state,stage="blocked",reason="github-rate-limit",
-                          retryAt=max(clock()+900,exc.until),**http_status(exc))
+                          retryAt=max(clock()+900,exc.until,ceil(network.provider_hold("github"))),**http_status(exc))
         except GitHubTransient as exc:
             now=clock()
             if exc.status is None:
@@ -439,18 +461,18 @@ def dispatch(root,packet,confirmed,public_key,*,wait=False,clock=time,pause=slee
                 # required; no artificial provider cooldown.
                 state=update(root,state,stage="site-ready",githubFailure="local-read-transport-unavailable")
             elif state["attempts"]==1:
-                retry_at=max(now+RETRY,ceil(exc.retry_at or 0))
+                retry_at=max(now+RETRY,ceil(exc.retry_at or 0),ceil(network.provider_hold("github")))
                 state=update(root,state,stage="github-wait",retryAt=retry_at,**http_status(exc))
                 if wait and retry_at<=now+RETRY and retry_at<packet["screen"]["observedAt"]+300:
                     return dispatch(root,packet,confirmed,public_key,wait=True,clock=clock,pause=pause,
                                     probe=probe,prepare=prepare,create=create,read_pr=read_pr,
                                     signer=signer,post=post,get=get,request=request)
                 return state
-            elif exc.retry_at is not None and exc.retry_at>now+RETRY:
-                # A longer real server hold after the one retry is not bypassed.
-                return update(root,state,stage="blocked",reason="github-retry-after",
-                              retryAt=ceil(exc.retry_at),**http_status(exc))
             else:
+                shared_hold=network.provider_hold("github")
+                if shared_hold>now or (exc.retry_at is not None and exc.retry_at>now+RETRY):
+                    return update(root,state,stage="blocked",reason="github-retry-after",
+                                  retryAt=ceil(max(shared_hold,exc.retry_at or 0)),**http_status(exc))
                 state=update(root,state,stage="site-ready",githubFailure="two-technical-read-failures",**http_status(exc))
         except (GitHubLoginRequired,GitHubReadUnavailable) as exc:
             return update(root,state,stage="blocked",reason="github-preflight-not-clear",**http_status(exc))
@@ -458,21 +480,31 @@ def dispatch(root,packet,confirmed,public_key,*,wait=False,clock=time,pause=slee
             return update(root,state,stage="blocked",reason="github-preflight-not-clear")
         else:
             try:
-                fresh(root,packet,claim,get=get,request=request,clock=clock)
+                with network.guarded(lambda:local_current(root,packet,clock)):
+                    fresh(root,packet,claim,get=get,request=request,clock=clock)
+            except network.Deferred as exc:
+                return update(root,state,stage="github-wait",attempts=state["attempts"]-1,
+                              retryAt=ceil(max(clock(),exc.until or 0)))
             except (ConfigError,OSError,ValueError,KeyError,TypeError):
                 return update(root,state,stage="blocked",reason="current-target-or-lease-not-clear")
             # Write the unknown state first; no retry/site route even after a crashed POST.
+            unsent=state
             state=update(root,state,stage="github-unknown",submitted=None,
                          branch=packet["pr"]["spec"]["branch"],head=packet["pr"]["spec"]["head"])
             try:
-                number=create(root,packet,claim,payload)
+                with network.guarded(lambda:local_current(root,packet,clock)), network.retrying(state["attempts"]>1):
+                    number=create(root,packet,claim,payload)
+            except network.Deferred as exc:
+                # Admission specifically proves this POST did not run.
+                return replace_state(root,state,unsent | dict(stage="github-wait",attempts=unsent["attempts"]-1,
+                                                              retryAt=ceil(max(clock(),exc.until or 0))))
             except GitHubCliUnavailable:
                 # Observed local login prompt or missing executable, not HTTP denial.
-                # This is the only post-intent exception that proves no POST was sent.
+                # The actual local login prompt proves no POST was sent.
                 state=update(root,state,stage="site-ready",submitted=False,githubFailure="cli-unavailable")
             except RateLimited as exc:
                 return update(root,state,stage="blocked",submitted=False,reason="github-rate-limit",
-                              retryAt=max(clock()+900,exc.until),**http_status(exc))
+                              retryAt=max(clock()+900,exc.until,ceil(network.provider_hold("github"))),**http_status(exc))
             except GitHubWriteRefused as exc:
                 return update(root,state,stage="blocked",submitted=False,reason="github-write-refused",**http_status(exc))
             except GitHubWriteUnknown as exc:
@@ -489,7 +521,14 @@ def dispatch(root,packet,confirmed,public_key,*,wait=False,clock=time,pause=slee
                 if result:
                     return _release(root,update(root,state,**result),claim,request)
                 return state
+    # A local capture/launch failure is not a new provider incident. But it
+    # cannot bypass an already-active, separately configured coordination hold.
+    if state["stage"]=="site-ready":
+        hold=network.provider_hold("github")
+        if hold>clock():
+            return update(root,state,retryAt=ceil(max(hold,state.get("retryAt",0))))
     # Site-only fallback requires fresh complete common evidence, not a GitHub branch comparison.
+    unsent=state
     try:
         permissions(root)
         check("siteKeySha256" in packet and public_key is not None
@@ -513,8 +552,11 @@ def dispatch(root,packet,confirmed,public_key,*,wait=False,clock=time,pause=slee
               "Signer differs from the independently confirmed registered public key.")
         payload=site_transport.body(identity,signature,packet["path"],raw)
         # Sign first; check STOP and current authority immediately before the actual request.
-        fresh(root,packet,claim,get=get,request=request,clock=clock,site=True)
+        with network.guarded(lambda:local_current(root,packet,clock)):
+            fresh(root,packet,claim,get=get,request=request,clock=clock,site=True)
         permissions(root)
+    except network.Deferred as exc:
+        return replace_state(root,state,unsent | dict(retryAt=ceil(max(clock(),exc.until or 0,unsent.get("retryAt",0)))))
     except (ConfigError,OSError,ValueError,KeyError,TypeError):
         return update(root,state,stage="blocked",reason="current-site-evidence-or-signer-not-clear")
     state=update(root,state,stage="site-unknown",submitted=None,submission=identity["submission"],
@@ -526,14 +568,23 @@ def dispatch(root,packet,confirmed,public_key,*,wait=False,clock=time,pause=slee
     except ConfigError:
         return update(root,state,stage="blocked",submitted=False,reason="public-authority-revoked")
     try:
-        response=post(payload)
+        def site_current():
+            local_current(root,packet,clock)
+            check(0<=clock()-identity["signedAt"]<900,"Signed manifest expired during local admission.")
+        try:
+            with network.guarded(site_current), network.retrying(state["siteAttempts"]>1):
+                response=post(payload)
+        except network.Deferred as exc:
+            # Only this pre-POST admission proves no write. A later receipt
+            # GET deferral must leave the actual write unknown.
+            return replace_state(root,state,unsent | dict(retryAt=ceil(max(clock(),exc.until or 0,unsent.get("retryAt",0)))))
         code,reply=response[:2]
         retry_at=response[2] if len(response)==3 else None
         hint=site_transport.receipt_hint(code,reply,state)
         if hint["stage"]=="site-retryable":
             reason=hint["reason"]
             if state["siteAttempts"]==1 and retry_at is not False:
-                retry=max(clock()+RETRY,ceil(retry_at or 0))
+                retry=max(clock()+RETRY,ceil(retry_at or 0),ceil(network.provider_hold("desk")))
                 state=update(root,state,stage="site-wait",submitted=False,retryAt=retry,
                              siteHttpStatus=code,siteNonreceiptReason=reason)
                 if wait and retry<=clock()+RETRY and retry<packet["screen"]["observedAt"]+300:
@@ -579,7 +630,7 @@ def refresh(root, packet, confirmed, *, clock=time):
                   "Need a verified pre-dispatch technical failure.")
             stage="site-wait" if state.get("siteAttempts")==1 and state.get("siteNonreceiptReason") else "site-ready"
         elif reason=="github-rate-limit":
-            check(state["attempts"]==1 and clock()>=state["retryAt"],
+            check(state["attempts"]==1 and clock()>=max(state["retryAt"],network.provider_hold("github")),
                   "Provider cooldown or retry budget still blocks this route.")
             stage="github-wait"
         elif reason=="github-retry-after":
@@ -588,7 +639,8 @@ def refresh(root, packet, confirmed, *, clock=time):
             # would exceed our budget. Fresh independent site checks still
             # run at dispatch, including key registration and the lease beat.
             check(state["attempts"]==2 and state.get("githubHttpStatus") in (502,503,504)
-                  and clock()>=state["retryAt"] and not any(k in state for k in ("branch","head","submission")),
+                  and clock()>=max(state["retryAt"],network.provider_hold("github"))
+                  and not any(k in state for k in ("branch","head","submission")),
                   "Provider cooldown or prior dispatch still blocks this route.")
             stage="site-ready"
             changes["githubFailure"]="two-technical-read-failures"

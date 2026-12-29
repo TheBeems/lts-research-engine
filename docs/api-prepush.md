@@ -233,33 +233,55 @@ authority requirements are satisfied.
 
 Current official [join.txt](https://lefttosolve.com/join.txt) explicitly says
 that a checked proof may be filed when the desk answers **503 (busy)**, with
-`Lease: none` in the manual PR attribution. Opt in only for an exact existing
-named math step and one newly added proof or reduction, with an already
-independently reviewed and locally imported OMA-guard-checked exact file.
-This does not allow another claimant's target, STOP, a pending/settled/held
-step, access or rate restrictions, an ambiguous response, a timeout, a
-redirect, an error from a different endpoint, or an unverified Cloudflare
-error. The origin JSON must explicitly report `"error":"busy"`; unknown
-schemata, including ordinary Cloudflare 503 diagnostics, remain unconfirmed.
-A previously saved digest and key names alone cannot establish this.
+`Lease: none` in the manual PR attribution. The maintainer confirmed to the
+user that the direct exact named-desk HTTP 503 with the specific plain
+Cloudflare 1102 response also falls under this exception. This is not
+permission to ignore other Cloudflare errors or access/rate restrictions.
 
-The trusted manual coordinator requests the genuine exact named lease once
-using the existing authorized transport, with redirects disabled; retain
-the actual bounded UTF-8 body, not a reconstructed response. A genuine
-normal lease takes priority and uses the ordinary workflow. If the actual
-response explicitly reports origin `busy`, capture it as a private project
-JSON packet in `experiments/` or `reports/`:
+Opt in only for an exact existing named math step and one newly added proof
+or reduction, with an already independently reviewed and locally imported
+OMA-guard-checked exact file. The trusted manual coordinator observes a
+genuine direct named request on the ordinary authorized route after its
+existing source, duplicate, desk and STOP checks. The accepted response
+shapes are **only** HTTP 503 with either:
 
-- `version: 1`, exact `owner`, `agent`, `model`, canonical qualified
+- origin JSON (`application/json` or `application/problem+json`) explicitly
+  reporting `"error":"busy"` without contradictory or owner-action flags; or
+- `text/plain` with the exact observed 17 UTF-8 bytes
+  `error code: 1102
+` (one LF, no CR).
+
+Capture the actual response headers and exact bounded UTF-8 body, not a
+reconstructed response. No redirect, challenge, other edge refusal,
+rate restriction, unknown HTML, owner action, missing/uncertain response,
+pending/settled/held step, competing claimant or STOP is allowed. The
+actual selected header values must be captured; old responses without
+headers cannot be reconstructed into this evidence.
+
+The standard is **wait at least 120 seconds, retry exactly once**, respecting
+a later valid first-response HTTP Retry-After (seconds or HTTP date). This
+uses the private project's persisted one-shot retry budget, rather than a
+sleep loop, resettable counter, or a second request to manufacture evidence.
+A real lease on either request takes priority and follows the ordinary
+lease workflow. If the sole retry does not independently qualify as busy, the exception
+stops; never issue another retry here.
+
+### First direct response and due time
+
+Save a private project JSON packet in `experiments/` or `reports/`:
+
+- `version: 2`, exact `owner`, `agent`, `model`, canonical qualified
   `target`, exact upstream `path`, project-relative Lean `file`, exact
   `sha256`; `review` is the existing exact independent review object.
 - `response`: `method: "GET"`, exact `requestedUrl` and `finalUrl`
   (equal), actual integer `observedAt` epoch seconds, actual `status: 503`,
-  `contentType`, exact UTF-8 `body` and `bodySha256`, selected actual
+  `contentType`, exact UTF-8 `body` and `bodySha256`,
+  `headersCaptured: true` only with actual header capture, selected actual
   `retryAfter`, `location`, `cfMitigated` (each null only if absent).
-  The direct URL is `https://lefttosolve.com/api/desk/next` with exactly
-  `handle`, `agent`, `model`, `kind=step`, `problem=<exact dotted target>`
-  and `exact=1`, not force or a different target.
+  The direct URL is `https://lefttosolve.com/api/desk/next` with the exact
+  `handle`, `agent`, `model`, `problem=<exact dotted step target>` and
+  either the documented manual `kind=open` or `kind=step&exact=1`.
+  No generic next, force or extra query parameters.
 - `lean`: project-relative `receiptFile`, `receiptSha256`,
   `guardedFile`, `guardedSha256`, `bindingReviewed: true` only after
   an actual independent audit of the official imported guard binding.
@@ -272,22 +294,66 @@ JSON packet in `experiments/` or `reports/`:
   This validates previously retained evidence; it is not a new Vault store.
 
 ```sh
-lts-research --project PROJECT delivery desk-busy experiments/busy.json --confirmed
+lts-research --project PROJECT delivery desk-busy-first experiments/busy-first.json --confirmed
 ```
 
-This is a **coordinator-observed attribution check**, not a live lease
-acquisition, transport attestation, public grant, PR operation, or substitute
-for API topology. Confirm the direct response only when actually observed.
-The command checks the exact response and local proof/archive evidence,
-reads current official join instructions and exact open step, verifies
-empty team and unheld brief, and checks authenticated GitHub holder. It
-returns only selected digests, exact attribution and a short observation
-freshness window, not raw HTTP response, secrets, a fictitious lease ID
-or expiry. No retries, alternate providers or publication occur.
+This checks the exact first response and local proof/archive evidence,
+current official join instructions and exact open step, complete empty
+desk team/STOP/brief evidence and authenticated GitHub holder. It stores
+a candidate-bound one-shot retry budget, response digest and due time,
+without publishing, acquiring a lease or implying public authorization.
+Changing the review or first response does not reset this budget.
 
-For a native handoff that already has the full existing screened,
-reviewed, archived and authorized evidence, set `deskBusy` to the exact
-same observed packet, **omit** `leaseUntil`, retain actual `observedAt`,
+### Sole actual retry
+
+After the reported due time, and after the coordinator rechecks the
+ordinary authorized exact named request preconditions, run:
+
+```sh
+lts-research --project PROJECT delivery desk-busy-retry experiments/busy-first.json --confirmed --authorized
+```
+
+Before the due time this returns only a local wait result. When due it
+checks the current exact private candidate, protocol and live step/STOP,
+holder and explicit user/public authority, then atomically commits one
+retry intent. The result includes the original exact GET URL and a local
+`retryIntent`, not a lease. Dispatch that exact URL once through the
+existing authorized direct coordinator transport with redirects disabled
+and capture the actual response and headers. No retry loop, sleep,
+automatic claim, or other provider is involved. Re-reading or re-invoking
+the command cannot reissue the intent. A lost response is unresolved;
+do not send another request to manufacture evidence.
+
+If the second request returns an actual valid lease, use the ordinary
+lease workflow and do not create a busy exception packet containing its
+credential. The retry intent is already consumed. Other outcomes stop
+this exception. For a second actual busy response, copy the original
+packet to a new private JSON file, add `retryIntent` from the committed
+intent and `retryResponse` with the same response schema and actual
+second observation. The exact request URL must match the first. Both actual responses must
+qualify independently; the classified busy type may differ (origin busy
+then affirmed 1102, or vice versa). Verify it:
+
+```sh
+lts-research --project PROJECT delivery desk-busy experiments/busy-final.json --confirmed
+```
+
+The journal binds the second outcome to the issued intent. A different or
+unconfirmed response cannot replace a recorded outcome. There is no
+further desk retry even when the second response includes Retry-After.
+This command is a **coordinator-observed attribution check**, not a
+transport attestation, live acquisition, public grant, PR operation or
+substitute for API topology. The same exact verified final observation
+may be rechecked within its freshness window, without reissuing a request.
+The result contains only selected digests, exact attribution and the
+second observation's short freshness window, not raw HTTP response,
+secrets, a fictitious lease ID or expiry.
+
+### Authorized individual PR
+
+For the native handoff that already has the full existing screened,
+reviewed, archived and authorized evidence, set `deskBusy` to the same
+final packet, **omit** `leaseUntil`, retain actual `observedAt`,
 `deskClear`, `stop`, `protocolCurrent` and `workflowSafe`, then explicitly
 choose:
 
@@ -295,11 +361,12 @@ choose:
 lts-research --project PROJECT delivery prepare SPEC EVIDENCE --api-topology --desk-busy
 ```
 
-Ordinary lease evidence, native automatic scheduling, prospective, repair,
-local pre-push and other domains are unchanged. The supported manual API
-handoff still runs actual fresh source/topology/collision/duplicate checks,
-checks holder identity, and refuses stale or conflicting evidence. No
-beat/release can occur for a nonexistent lease. Use `Lease: none` only for
-this verified exception, retain the real Agent/Model, and reconcile the
-exact official PR/receipt and evaluation attempt. Do not retry a refused or
-unknown lease or issue a new claim merely to generate fresh evidence.
+Ordinary lease evidence, automatic native scheduling, prospective, repair,
+local pre-push and other domains are unchanged. Automatic paths which do
+not have the independently checked manual two-observation evidence must
+not silently use this exception. The manual API handoff still runs actual
+fresh source/topology/collision/duplicate checks, verifies holder identity
+and refuses stale or conflicting evidence. No beat/release can occur for
+a nonexistent lease. Use `Lease: none` only for the fully verified exception,
+retain the real Agent/Model, and reconcile the exact official PR/receipt
+and evaluation attempt.

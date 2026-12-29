@@ -1,5 +1,5 @@
 """Read problem PRs or explicitly enumerate the complete upstream connection."""
-from concurrent.futures import ThreadPoolExecutor
+from .network import Pool as ThreadPoolExecutor, guarded, cache_hit
 from functools import lru_cache
 import re
 from time import monotonic
@@ -70,9 +70,10 @@ class PublicGitHub:
 
     def remote(self, operation, *args, **kwargs):
         self.authorize()
-        if self.cooldown:
-            return self.cooldown.call(operation, *args, **kwargs)
-        return operation(*args, **kwargs)
+        with guarded(self.authorize):
+            if self.cooldown:
+                return self.cooldown.call(operation, *args, **kwargs)
+            return operation(*args, **kwargs)
 
     def metadata(self, *args, **kwargs):
         return self.remote(self._metadata, *args, **kwargs)
@@ -241,6 +242,7 @@ class PublicGitHub:
         head, base = sha(row["headRefOid"]), sha(row["baseRefOid"])
         key = (number, base, head, count)
         if key in self.cache:
+            cache_hit("github")
             return self.cache[key]
         nodes = []
         if "files" in row:

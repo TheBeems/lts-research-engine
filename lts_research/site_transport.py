@@ -14,6 +14,7 @@ from time import time
 
 from .config import ConfigError, check, parse
 from .ledger import digest
+from .network import attempt
 from .public_evidence import DESK
 
 CONSENT = ("I publish these files under the Apache License 2.0, as when opening "
@@ -124,36 +125,38 @@ class SiteWriteUnknown(ConfigError):
 
 def post(payload):
     """Exact fixed official HTTPS destination, one POST, no redirects or retry."""
-    conn = HTTPSConnection(DESK, timeout=120)
-    observed_status=None
-    try:
-        conn.request("POST", "/api/submit", body=payload, headers={
-            "Content-Type":"application/json", "User-Agent":"lts-research-engine"})
-        response = conn.getresponse()
-        observed_status=response.status
-        raw = response.read(MAX+1)
-        check(len(raw) <= MAX, "Oversize site response. Reconcile before resending.")
-        retry=response.getheader("Retry-After")
-        retry_at=None
-        if retry is not None:
-            if re.fullmatch(r"[0-9]{1,10}",retry.strip()):
-                retry_at=time()+int(retry)
-            else:
-                try:
-                    date=parsedate_to_datetime(retry)
-                    retry_at=date.timestamp() if date.tzinfo is not None else False
-                except (TypeError,ValueError,OverflowError):
-                    retry_at=False  # Unknown delay is not an automatic retry.
+    with attempt("desk","write",120) as measured:
+        conn = HTTPSConnection(DESK, timeout=120)
+        observed_status=None
         try:
-            parsed=parse(raw)
-        except ConfigError:
-            return observed_status,None,retry_at
-        return observed_status,parsed,retry_at
-    except (OSError, HTTPException, ValueError, ConfigError):
-        # Even a timeout before receiving status may have committed the submission.
-        raise SiteWriteUnknown(observed_status) from None
-    finally:
-        conn.close()
+            conn.request("POST", "/api/submit", body=payload, headers={
+                "Content-Type":"application/json", "User-Agent":"lts-research-engine"})
+            response = conn.getresponse()
+            observed_status=response.status
+            measured.http(response)
+            raw = response.read(MAX+1)
+            check(len(raw) <= MAX, "Oversize site response. Reconcile before resending.")
+            retry=response.getheader("Retry-After")
+            retry_at=None
+            if retry is not None:
+                if re.fullmatch(r"[0-9]{1,10}",retry.strip()):
+                    retry_at=time()+int(retry)
+                else:
+                    try:
+                        date=parsedate_to_datetime(retry)
+                        retry_at=date.timestamp() if date.tzinfo is not None else False
+                    except (TypeError,ValueError,OverflowError):
+                        retry_at=False  # Unknown delay is not an automatic retry.
+            try:
+                parsed=parse(raw)
+            except ConfigError:
+                return observed_status,None,retry_at
+            return observed_status,parsed,retry_at
+        except (OSError, HTTPException, ValueError, ConfigError):
+            # Even a timeout before receiving status may have committed the submission.
+            raise SiteWriteUnknown(observed_status) from None
+        finally:
+            conn.close()
 
 
 def receipt_hint(status, data, expected):

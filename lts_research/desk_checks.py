@@ -142,7 +142,7 @@ def screen(data, route, target, revision, response=None):
 
 def statement_screen(data, target, revision, client, additional=()):
     """Return independent evidence for the lead. Never decide ownership or release."""
-    from concurrent.futures import ThreadPoolExecutor
+    from .network import Pool as ThreadPoolExecutor
     from time import monotonic
     from .problem_inventory import scoped_pairs
     from .screen import overlap, sha

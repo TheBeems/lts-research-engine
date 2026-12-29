@@ -14,6 +14,7 @@ from .config import ConfigError, check, parse
 from .discovery import NoWikiRedirect, PublicWiki, UnknownSubject, page_check
 from .screen import sha
 from .targets import text
+from .network import attempt, guarded, retrying
 
 DESK = "lefttosolve.com"
 WIKI = "wiki.lefttosolve.com"
@@ -63,7 +64,8 @@ def desk_get(path):
     # Never follow redirects, change providers or retry a desk read.
     request = public_request(DESK, path)
     try:
-        with build_opener(NoWikiRedirect()).open(request, timeout=15) as reply:
+        with attempt("desk","read",15) as measured, build_opener(NoWikiRedirect()).open(request, timeout=15) as reply:
+            measured.http(reply)
             check(reply.status == 200, f"Public desk unavailable (HTTP {reply.status}).")
             raw = reply.read(MAX+1)
             check(0 < len(raw) <= MAX, "Empty or oversized public response.")
@@ -85,7 +87,8 @@ def get(host, path, *, attribution=None):
     location = host + endpoint if problem_read else host
     request = public_request(host, path, attribution)
     try:
-        with build_opener(NoWikiRedirect()).open(request, timeout=15) as reply:
+        with attempt("wiki" if host==WIKI else "stackexchange","read",15) as measured, build_opener(NoWikiRedirect()).open(request, timeout=15) as reply:
+            measured.http(reply)
             check(reply.status == 200, f"Public evidence unavailable from {location} (HTTP {reply.status}).")
             raw = reply.read(MAX + 1)
             check(0 < len(raw) <= MAX, "Empty or oversized public response.")
@@ -249,16 +252,17 @@ class PublicEvidence:
                 raise Refresh("Public evidence expired during capture.")
 
     def request(self, host, path):
-        for delay in (*WIKI_DELAYS, None):
+        for index, delay in enumerate((*WIKI_DELAYS, None)):
             check(self.permissions["network"] is True, "Public network access is disabled.")
             if host == WIKI and (self.wiki_failures >= 5 or monotonic() < self.wiki_after):
                 raise WikiOffline("Wiki unavailable. Continue with pinned sources.")
             self.rate()
             try:
-                if self.attribution and host == WIKI:
-                    value = self.fetch(host, path, attribution=self.attribution)
-                else:
-                    value = self.fetch(host, path)
+                with guarded(self.recheck), retrying(index>0):
+                    if self.attribution and host == WIKI:
+                        value = self.fetch(host, path, attribution=self.attribution)
+                    else:
+                        value = self.fetch(host, path)
                 if host == WIKI:
                     self.wiki_failures = 0
                 return value
@@ -277,13 +281,20 @@ class PublicEvidence:
                 # Keep the shared rate lock free for other reads during backoff.
                 sleep(delay)
 
+    def recheck(self):
+        from .scope import Refresh
+        check(self.permissions["network"] is True, "Public network access is disabled.")
+        if self.deadline is not None and monotonic() >= self.deadline:
+            raise Refresh("Public evidence expired during admission.")
+
     def wiki_request(self, path, data=None):
         if data is None:
             return self.request(WIKI, path)
         self.rate()
-        if self.attribution:
-            return PublicWiki.request(path, data, attribution=self.attribution)
-        return PublicWiki.request(path, data)
+        with guarded(self.recheck):
+            if self.attribution:
+                return PublicWiki.request(path, data, attribution=self.attribution)
+            return PublicWiki.request(path, data)
 
     def json(self, host, path, **params):
         return parse(self.request(host, path + ("?" + urlencode(params) if params else "")))

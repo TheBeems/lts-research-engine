@@ -84,10 +84,12 @@ def observe(root, team, requested, network, blocked, active):
 
 
 def github_main():
-    with closing(HTTPSConnection("api.github.com", timeout=10)) as connection:
+    from .network import attempt
+    with attempt("github","read",10) as measured, closing(HTTPSConnection("api.github.com", timeout=10)) as connection:
         connection.request("GET", f"/repos/{UPSTREAM}/git/ref/heads/main",
                            headers={"User-Agent": "lts-research-engine", "Accept": "application/vnd.github+json"})
         response = connection.getresponse()
+        measured.http(response)
         check(response.status == 200, "GitHub revision unavailable.")
         raw = response.read(65537)
         check(len(raw) <= 65536, "GitHub response too large.")

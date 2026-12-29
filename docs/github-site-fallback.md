@@ -15,7 +15,10 @@ evidence and authorization for disclosure, not a flag produced by an untrusted
 worker. Existing public-submission, private-storage and verification-read
 permissions still apply. Re-read the current official instructions.
 The engine does not acquire, invent or renew ownership; a real named desk
-claim from the authorized original request is required. Keep the Wiki claim,
+claim from the authorized original request is required. The independent
+named-desk busy procedure can establish manual GitHub attribution with
+`Lease: none`, but never substitutes for a real lease in this routed
+GitHub/site operation. Keep the Wiki claim,
 attempt reporting and other responsibilities in the current official workflow.
 
 ## One packet with exact evidence already used for delivery
@@ -67,6 +70,15 @@ unavailable, do not send the file by either route.
 | Exact documented site HTTP503 main-index/busy/storage reply explicitly proves nothing was received | One retry after 120 seconds or longer actual Retry-After, with the same manifest, nonce and submission ID; recheck current target/lease and valid manifest age. A 503 or error token alone is unknown, never retry. |
 | Site explicitly refuses/queues a duplicate, site is in shadow mode, or second explicit nonreceipt | No new confirmed live receipt. Preserve the actual reason; do not send a second copy by PR or another account. |
 | Exact live site receipt readback | Record official receipt identity/time only; subsequent checker/credit/merge are separate. Release the existing lease once and report only the actual result. |
+
+When shared local network coordination is separately enabled, its actual
+provider cooldown can be longer than 120 seconds and remains binding across
+projects. The GitHub read/write and signed-site write transports use its
+existing admission and safe metrics. A locally deferred transport does not
+consume a provider retry or trigger fallback. Only a definite pre-POST
+deferral restores the unsent journal state; a deferred receipt read after
+an actual POST leaves the write unknown. With coordination off, no shared
+coordinator storage or additional network call is used.
 
 The already-reviewed local official guide bytes are checked, not fetched
 again. The normal GitHub handoff retains its own current topology/source
