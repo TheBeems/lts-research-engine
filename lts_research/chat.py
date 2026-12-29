@@ -15,6 +15,7 @@ from .store import Store
 
 DESK = {"next": [], "level-warmup": ["--level", "warmup"],
         **{k: ["--kind", k] for k in ("step", "formalize", "open", "warmup")}}
+INCIDENT_LIMIT = 3
 NO_VERDICT = ("checker_fault", "infrastructure", "awaiting-run")
 OUTCOMES = ("pending", "accepted", "rejected", "merged", *NO_VERDICT)
 COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "tokens", "stage", "reason")
@@ -60,13 +61,17 @@ def commands(groups):
     plan.add_argument("--skill", choices=desk_observer.METHODS)
     plan.add_argument("--fit", nargs="+", choices=desk_skills.OPTIONAL,
                       help="optional methods judged suitable by the lead for this specific problem")
-    for name in ("empty", "reflect", "record", "close", "outcome"):
+    for name in ("incident", "empty", "reflect", "record", "close", "outcome"):
         cmd = actions.add_parser(name)
         cmd.add_argument("round")
         if name == "reflect":
             cmd.add_argument("--observer", nargs=2, metavar=("THREAD", "SINCE"))
             continue
-        if name == "empty":
+        if name == "incident":
+            cmd.add_argument("route", choices=DESK)
+            cmd.add_argument("request_id", help="random local request ID, 32 lowercase hex digits")
+            cmd.add_argument("--consecutive", type=int, choices=range(1, INCIDENT_LIMIT+1))
+        elif name == "empty":
             cmd.add_argument("route", choices=DESK)
             cmd.add_argument("--seconds", type=int, required=True)
         elif name == "close":
@@ -219,7 +224,20 @@ def update(root, args, access, team=None):
     data = parse(path.read_bytes()) if path.exists() else dict(items=[], outcomes={}, closed=False, binding=cfg)
     items = data["items"]
     result = dict(round=key)
-    if args.action == "empty":
+    closing_round = args.action == "close"
+    if args.action == "incident":
+        check(not data["closed"], "Round closed.")
+        check(args.route in DESK and re.fullmatch("[0-9a-f]{32}", args.request_id),
+              "Use a local desk request ID and route.")
+        incidents = data.setdefault("incidents", {})
+        check(incidents.setdefault(args.request_id, args.route) == args.route, "Conflicting incident route.")
+        streak = getattr(args, "consecutive", None)
+        if streak is not None:
+            check(type(streak) is int and 1 <= streak <= INCIDENT_LIMIT, "Invalid incident streak.")
+            check(data.setdefault("streaks", {}).setdefault(args.request_id, streak) == streak,
+                  "Conflicting incident streak.")
+            closing_round = streak == INCIDENT_LIMIT
+    elif args.action == "empty":
         check(observing and not data["closed"], "Observer disabled or round closed.")
         wait = dict(route=args.route, seconds=args.seconds)
         validate_wait(wait)
@@ -294,9 +312,11 @@ def update(root, args, access, team=None):
                 if value is not None:
                     check(field != "points" or value >= 0, "Invalid points.")
                     official[field] = value
-    else:
-        check(items or data.get("empty"), "No desk activity recorded.")
-        if args.archive:
+    if closing_round:
+        check(items or data.get("empty") or data.get("incidents"), "No desk activity recorded.")
+        if args.action == "incident" or (not items and not data.get("empty")):
+            data["interrupted"] = True
+        if args.action == "close" and args.archive and (items or data.get("empty")):
             check(cfg and cfg["autoPR"] and cfg == data["binding"], "Automatic private archive unavailable.")
         if not data["closed"]:
             outcomes = {n: v for n, v in data["outcomes"].items() if items[int(n)-1]["observed"]}
@@ -316,12 +336,15 @@ def update(root, args, access, team=None):
         except shared.SAFE:
             result["warning"] = "Observer unavailable. Research record saved."
     result.update(assignments=len(items), closed=data["closed"])
-    if args.action == "close" and args.archive:
+    if data.get("incidents"):
+        result.update(incidents=len(data["incidents"]), interrupted=bool(data.get("interrupted")))
+    archive_round = args.action == "close" and args.archive and (items or data.get("empty"))
+    if archive_round:
         row = bundle(key, data, bool(cfg.get("researchNotes")))
         result["archive"] = archive(root, cfg, access, row)
     if (getattr(args, "native", False) and cfg and cfg.get("autoMerge") and cfg.get("researchNotes")
             and data["closed"] and data["binding"] == cfg and
-            (args.action == "outcome" or args.action == "close" and args.archive)):
+            (args.action == "outcome" or archive_round)):
         from . import vault_events
         from .verification import UPSTREAM
         selected = items if args.action == "close" else [items[args.number-1]]
@@ -397,7 +420,8 @@ def execute(args):
         check(access["learning"] != "off" and access["storage"] == "vault", "Observer unavailable.")
         check(re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", args.round), "Use YYYYMMDD-suffix.")
         data = parse(project.local(root, f"vault/chat/{args.round}.json").read_bytes())
-        report = desk_observer.breakdown(desk_observer.observed(data), data.get("empty", []))
+        report = desk_observer.breakdown(desk_observer.observed(data), data.get("empty", []),
+                                         len(data.get("incidents", {})))
         report["observerModel"] = data.get("observerModel")
         return {k: report[k] for k in ("total", "route", "roles", "skills", "models", "byLead", "observerModel", "mcp",
                                        "byRouteAndKind", "skillCombinations") if k in report}
