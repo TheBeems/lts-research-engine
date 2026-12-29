@@ -13,7 +13,9 @@ materials retain their own terms. References do not imply endorsement.
   [Apache 2.0](licenses/Apache-2.0.txt).
 - **[Hugh Armstrong – ThEbLoBiNc, Witness State Theory](https://github.com/theblobinc/Witness-State-Theory/tree/13a091b69ba54aaa2946d7d44f739b412a96578d)**.
   Copyright © 2026 Hugh Armstrong - ThEbLoBiNc. We condensed and reorganized
-  selected Collatz research into a searchable index, method prompts and
+  general witness principles into review prompts and original exercises,
+  with page references to revision 57. We also adapted selected Collatz
+  research into a searchable index, method prompts and
   examples, adding status labels and checks. The index records source paths
   and symbols. Inclusion does not certify a claim. The [upstream notice](https://github.com/theblobinc/Witness-State-Theory/blob/13a091b69ba54aaa2946d7d44f739b412a96578d/COPYRIGHT.md)
   distinguishes [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

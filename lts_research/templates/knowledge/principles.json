@@ -1,0 +1,162 @@
+[
+  {
+    "id": "observation-descent",
+    "tags": [
+      "quotient",
+      "observation",
+      "invariant"
+    ],
+    "pages": "9–11",
+    "kind": "adaptation",
+    "hypotheses": "States equivalent under E are compared with the same side information.",
+    "conclusion": "An observation factors through the quotient iff it is constant on each class.",
+    "mechanism": "Define the output on representatives and show independence.",
+    "applicability": "Recover parity from a residue modulo four.",
+    "failureCases": "Zero and two agree modulo two but have distinct squares.",
+    "transferObligations": "Prove E is an equivalence and check every observed output."
+  },
+  {
+    "id": "exactness",
+    "tags": [
+      "compression",
+      "exact",
+      "recovery"
+    ],
+    "pages": "9–11",
+    "kind": "engine exercise",
+    "hypotheses": "The code is constant on E-classes.",
+    "conclusion": "The induced code on classes is injective iff equal codes also imply E.",
+    "mechanism": "Prove the reverse implication separately.",
+    "applicability": "Recover a class from its code on the image.",
+    "failureCases": "A constant code descends even for equality.",
+    "transferObligations": "Specify whether only one implication is needed."
+  },
+  {
+    "id": "shared-witness",
+    "tags": [
+      "realizer",
+      "uniform",
+      "witness"
+    ],
+    "pages": "9–11",
+    "kind": "engine exercise",
+    "hypotheses": "The consumer chooses a witness knowing only the class.",
+    "conclusion": "A witness per class must work on all its members.",
+    "mechanism": "Intersect the admissible witness sets within each class.",
+    "applicability": "Pick a common bound for each finite nonempty fiber.",
+    "failureCases": "With the constant code on two bits, returning the hidden bit needs two different answers.",
+    "transferObligations": "Show existence on each fiber and justify any simultaneous or computable choice."
+  },
+  {
+    "id": "composition",
+    "tags": [
+      "lipschitz",
+      "error",
+      "composition"
+    ],
+    "pages": "14",
+    "kind": "adaptation",
+    "hypotheses": "Two maps are Lipschitz with constants L and M on compatible metric domains.",
+    "conclusion": "Their composite has Lipschitz bound M times L.",
+    "mechanism": "Apply both inequalities with the intermediate output inside the next domain.",
+    "applicability": "Propagate an input perturbation through two stages.",
+    "failureCases": "A second map restricted away from zero cannot control a first stage reaching zero.",
+    "transferObligations": "Track domains and any new additive error separately."
+  },
+  {
+    "id": "cancellation",
+    "tags": [
+      "projection",
+      "cancellation",
+      "linear"
+    ],
+    "pages": "23",
+    "kind": "adaptation",
+    "hypotheses": "Q is linear with Qu=v+w, Qv=z and Qw=−z.",
+    "conclusion": "Q²u vanishes while QPQu=z if P retains v and kills w linearly.",
+    "mechanism": "Compare the two composites before deleting a coordinate.",
+    "applicability": "Test a projected recurrence at the next step.",
+    "failureCases": "With nonzero z the removed term changes the observable.",
+    "transferObligations": "Check the actual downstream operator and whether z vanishes there."
+  },
+  {
+    "id": "typed-zero",
+    "tags": [
+      "zero",
+      "loss",
+      "operation"
+    ],
+    "pages": "426–430",
+    "kind": "adaptation",
+    "hypotheses": "A specified operation maps a state to its zero output.",
+    "conclusion": "Only membership in the zero fiber follows in general.",
+    "mechanism": "Name the spaces, map and forgotten coordinates.",
+    "applicability": "A zero vector projects to zero.",
+    "failureCases": "A nonzero vector can also project to zero.",
+    "transferObligations": "Prove injectivity or a suitable restriction before reflecting zero."
+  },
+  {
+    "id": "leading-term",
+    "tags": [
+      "derivative",
+      "order",
+      "vanishing"
+    ],
+    "pages": "433",
+    "kind": "adaptation",
+    "hypotheses": "A real polynomial vanishes at zero.",
+    "conclusion": "Its value alone need not determine the leading term.",
+    "mechanism": "Compare coefficients or the first nonzero derivative.",
+    "applicability": "Differentiate x and x² at zero to distinguish their orders.",
+    "failureCases": "Both values at zero coincide.",
+    "transferObligations": "Justify regularity and existence of a finite leading order."
+  },
+  {
+    "id": "transition",
+    "tags": [
+      "state",
+      "enabled",
+      "simulation"
+    ],
+    "pages": "9–11",
+    "kind": "engine exercise",
+    "hypotheses": "For a deterministic labelled system, E-equivalent states have equal observations, identical enabled labels and E-related matching successors.",
+    "conclusion": "Each finite labelled trace has the same availability and observations.",
+    "mechanism": "Induct on trace length.",
+    "applicability": "Compare two encodings under each legal step.",
+    "failureCases": "Equal output now can hide a disabled next label.",
+    "transferObligations": "For nondeterminism quantify matches in each needed direction. One-way simulation may suffice for inclusion."
+  },
+  {
+    "id": "finite-signature",
+    "tags": [
+      "finite",
+      "observation",
+      "compression"
+    ],
+    "pages": "9–11",
+    "kind": "engine exercise",
+    "hypotheses": "A fixed list contains m Boolean observations.",
+    "conclusion": "At most 2^m distinct observation vectors occur.",
+    "mechanism": "Count possible vectors before attempting reconstruction.",
+    "applicability": "More than four states force a collision for two bits.",
+    "failureCases": "Four vectors need not all occur.",
+    "transferObligations": "Show a collision matters to the specific consumer."
+  },
+  {
+    "id": "bounded-evidence",
+    "tags": [
+      "bounded",
+      "infinite",
+      "terminal"
+    ],
+    "pages": "426–430",
+    "kind": "engine exercise",
+    "hypotheses": "Only a finite prefix or a finite state table has been checked.",
+    "conclusion": "The check covers exactly its declared cases until a coverage argument extends it.",
+    "mechanism": "Separate terminal acceptance from closure and progress.",
+    "applicability": "An exhaustive table can prove a property on its finite domain.",
+    "failureCases": "A loop can satisfy every prefix safety test without termination.",
+    "transferObligations": "Supply a cover plus induction, or a well-founded descent for termination."
+  }
+]

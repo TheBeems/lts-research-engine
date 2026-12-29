@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Offer ten general witness principles with failure cases and revision 57 page references independently of the Collatz lab.
+
 - Attach 32 pinned Lean declaration excerpts and per-result limits to all 18 CFSG families on demand.
 
 - Introduce a versioned, advisory theorem-card view over existing local catalogues.
