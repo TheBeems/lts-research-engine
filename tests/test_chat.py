@@ -60,8 +60,15 @@ class Chat(TestCase):
         self.assertEqual(stats["skipReasons"], {"missing source": 1})
         self.assertEqual(len(list((self.root/"vault/chat").glob("*.md"))), 1)
 
+    def test_v2_contract(self):
+        from tests.test_witness_contract import EXTENDED
+        self.check_contract(EXTENDED)
+
     def test_private_witness_contract_survives_native_round_and_recall(self):
         from tests.test_witness_contract import EXAMPLE
+        self.check_contract(EXAMPLE)
+
+    def check_contract(self, EXAMPLE):
         source = Vault()
         report = dict(TRY["report"], witnessContract=EXAMPLE)
         with patch.object(shared, "remote", return_value=source):

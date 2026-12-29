@@ -24,22 +24,43 @@ def rows(value, required, *, optional=()):
 
 def validate(contract):
     """Validate the record, not its mathematical assertions or their provenance."""
+    extended = isinstance(contract, dict) and contract.get("version") == 2
+    context = ("consumer", "sideInformation", "equivalence", "horizon") if extended else ()
+    if extended and contract.get("horizon") == "unbounded":
+        context += ("bridgeClaim",)
     fields(contract, ("version", "witnessSpace", "observations", "transformations",
-                     "proofObligations", "scope"), ("sourceSha256", "resultSha256"))
-    check(type(contract["version"]) is int and contract["version"] == 1,
+                     "proofObligations", "scope", *context), ("sourceSha256", "resultSha256"))
+    check(type(contract["version"]) is int and contract["version"] in (1, 2),
           "Unknown witness contract version.")
     fields(contract["witnessSpace"], ("type", "domain"))
     for value in contract["witnessSpace"].values():
         text(value)
     text(contract["scope"])
     rows(contract["observations"], ("name", "definition", "range", "rangeEvidence"))
-    rows(contract["transformations"], ("name", "kind", "rule", "guard", "loss"))
+    edges = ("direction", "dependsOn", "interface") if extended else ()
+    rows(contract["transformations"], ("name", "kind", "rule", "guard", "loss", *edges))
     rows(contract["proofObligations"], ("claim", "status", "evidence"))
+    if extended:
+        for key in context:
+            text(contract[key])
+        check(contract["horizon"] in ("single", "bounded", "unbounded"), "Unknown horizon.")
+        prior = {"input"}
+        for step in contract["transformations"]:
+            check(step["name"] != "input" and step["dependsOn"] in prior,
+                  "Reference the input or an earlier transformation.")
+            prior.add(step["name"])
+            directions = ("both",) if step["kind"] == "equivalence" else ("forward", "backward")
+            check(step["direction"] in directions, "Declare the implication direction.")
+        if contract["horizon"] == "unbounded":
+            bridge = [r for r in contract["proofObligations"] if r["claim"] == contract["bridgeClaim"]]
+            check(len(bridge) == 1 and bridge[0]["status"] != "bounded-verified",
+                  "Record the unbounded bridge, even if open.")
     check(all(row["range"] in RANGES for row in contract["observations"]),
           "Unknown observation range.")
     check(all(row["kind"] in ("equivalence", "reduction") for row in contract["transformations"]),
           "Distinguish equivalences and reductions.")
-    check(all(row["status"] in STATUSES for row in contract["proofObligations"]),
+    statuses = STATUSES + (("conditional", "imported") if extended else ())
+    check(all(row["status"] in statuses for row in contract["proofObligations"]),
           "Unknown declared evidence class.")
     for key in ("observations", "transformations"):
         names = [row["name"] for row in contract[key]]

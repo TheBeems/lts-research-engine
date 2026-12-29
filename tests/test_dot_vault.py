@@ -79,8 +79,15 @@ class DotVaultTests(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 dot_vault.prepare(self.root, invalid, REV, REV, "proofs/x.lean", NOTES)
 
+    def test_v2_contract(self):
+        from tests.test_witness_contract import EXTENDED
+        self.check_contract(EXTENDED)
+
     def test_witness_contract_cli_roundtrip_and_projection(self):
         from tests.test_witness_contract import EXAMPLE
+        self.check_contract(EXAMPLE)
+
+    def check_contract(self, EXAMPLE):
         (self.root / ".lts/project.json").write_bytes(b"{}")
         (self.root / "proofs/x.lean").write_text("example : True := trivial\n")
         (self.root / "experiments/contract.json").write_bytes(canonical(EXAMPLE))

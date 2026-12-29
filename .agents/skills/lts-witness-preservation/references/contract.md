@@ -53,3 +53,31 @@ not the external Hodge claims or its custom number representation. Finite
 observation count, finite support, and transition-stable quotient are
 distinct proof obligations. Treat all proposed invariance and comparison
 theorems as claims to check, not imported facts.
+
+## Optional version 2
+
+Keep all version 1 fields. Set `version` to 2 and name the `consumer`,
+available `sideInformation` (write "none" if absent), state `equivalence`
+and `horizon` (single, bounded or unbounded). Each transformation also
+needs a typed `interface`, `dependsOn` (input or one earlier step name)
+and `direction` (both for equivalence, forward or backward for reduction).
+For example, consider the update x ↦ x+1 then observe parity. With equal
+input parity, the successor parity agrees. Absolute position is lost.
+
+```json
+{"name":"shift","kind":"reduction","rule":"add one","guard":"integer",
+ "loss":"exact input hidden by parity","interface":"integer to parity",
+ "dependsOn":"input","direction":"forward"}
+```
+
+Forward means the source claim implies the image claim. To solve the
+source from an image proof, justify the reverse direction. Check that
+one stage supplies the next guard, preserves cancellations and carries
+any error budget. If two Lipschitz stages add errors e and f and the
+second has constant M, propagate M e + f. State the metric and domains.
+For unbounded work record the induction, compactness or descent bridge,
+even when open. Set `bridgeClaim` to the exact claim of that one obligation
+only for the unbounded horizon. A finite prefix cannot close it. Use conditional
+for a pending premise and imported for an external dependency. State
+each dependency in evidence. Validation checks structure and privacy.
+It cannot establish the bridge, theorem status or direction.
