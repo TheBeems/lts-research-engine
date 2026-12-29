@@ -37,6 +37,9 @@ class Remote:
             self.requests.append("details")
             row = dict(number=7, baseRefName="main", baseRefOid=MAIN, headRefOid=self.head,
                        changedFiles=len(self.paths), state=self.state)
+            if "files(first:10)" in args[-1]:
+                row["files"] = dict(totalCount=len(self.paths), nodes=[
+                    dict(path=f["filename"], changeType=f["status"].upper()) for f in self.paths[:10]])
             return dict(data=dict(repository=dict(nameWithOwner=UPSTREAM, p0=row)))
         assert "search/issues" in args
         self.requests.append(next(a for a in args if a.startswith("q=")))
@@ -92,7 +95,7 @@ class Scoped(unittest.TestCase):
         from threading import Barrier
         from lts_research import desk_checks
         self.remote.ids = []
-        self.remote.paths = [dict(filename="statements/example.lean", status="added")]
+        self.remote.paths = [dict(filename="statements/example.lean", status="renamed", previous_filename="statements/old.lean")]
         barrier = Barrier(2, timeout=5)
         def live(*args):
             barrier.wait()
@@ -128,6 +131,22 @@ class Scoped(unittest.TestCase):
         self.assertEqual(self.pulls()[0]["filesHead"], CLOSED)
         self.assertEqual(self.remote.requests.count(page), 2)
 
+    def test_scoped_complete_files_use_bounded_alias_groups_and_stable_identity(self):
+        from unittest.mock import patch
+        api = self.api()
+        def detail(numbers, request, *, paths):
+            groups.append((list(numbers), paths))
+            return [dict(number=n, state="OPEN", baseRefName="main", baseRefOid=MAIN,
+                         headRefOid=HEAD, changedFiles=1) for n in numbers]
+        groups = []
+        with patch("lts_research.public_github.changed_files", detail):
+            self.assertEqual([r["number"] for r in api.scoped_details(list(range(1, 13)), api.metadata)],
+                             list(range(1, 13)))
+        self.assertEqual([len(g) for g, _ in groups], [5, 5, 2])
+        self.pulls()
+        self.assertFalse(any("/files?" in request for request in self.remote.requests))
+        self.assertEqual(self.remote.requests.count("details"), 2)
+
     def test_no_negative_cache_and_changed_state(self):
         self.remote.ids = []
         self.assertEqual(self.pulls(), [])
@@ -139,6 +158,7 @@ class Scoped(unittest.TestCase):
             self.pulls()
 
     def test_drift_during_file_read_is_not_cached(self):
+        self.remote.paths = [dict(filename=PATH, status="renamed", previous_filename="proofs/old.lean")]
         read = self.remote.get
 
         def drift(path, **kwargs):
@@ -189,10 +209,11 @@ class Scoped(unittest.TestCase):
             self.assertEqual(get.call_args.args[-1], f"repos/{UPSTREAM}/git/blobs/{HEAD}")
 
     def test_different_base_invalidates_cached_files(self):
+        self.remote.paths = [dict(filename=PATH, status="renamed", previous_filename="proofs/old.lean")]
         self.pulls()
         request = self.remote.request
         reduction = "reductions/example.R1.H2.R2.lean"
-        self.remote.paths = [dict(filename=reduction, status="added")]
+        self.remote.paths = [dict(filename=reduction, status="renamed", previous_filename="reductions/old.R1.lean")]
         def older_base(*args):
             result = request(*args)
             if args[0] == "graphql":
