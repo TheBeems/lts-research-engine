@@ -36,6 +36,32 @@ background only. Examples and checks are our own. For related distinctions see
 [Lean quotients](https://lean-lang.org/theorem_proving_in_lean4/Axioms-and-Computation/)
 and [van Glabbeek on bisimulation](https://cgi.cse.unsw.edu.au/~rvg/pub/Bisimulation.pdf).
 
+## Structural method atlas (GLN, DUO and manual evaluation)
+
+Use `strategy preview TARGET --gap exact-gluing --evidence` or
+`--gap temporal-observability --structural-query "duo temporal"`.
+The curated Python catalogue retains exact repository/commit/file/blob
+identities and independently summarized hypotheses, mechanism, failures
+and transfer obligations. GLN references concern actual paired-leg weighted
+gluing, spectral filtrations, embedded surface-map cuts, normalized
+three-circles estimates, columnwise nonzero determinant descent and
+minimal-polynomial degree certificates; DUO references
+concern refined joint observation fibers and legal temporal tests.
+See the [ATG gluing reference](../.agents/skills/lts-arithmetic-tensor/references/gluing.md)
+and [joint/temporal observation reference](../.agents/skills/lts-witness-preservation/references/joint-observation.md).
+A matching source is not an approved import, verified local Lean theorem or
+solution. No whole-corpus retrieval, execution or source refresh occurs.
+
+For manual discovery/evaluation only, `--structural-query "Riemann 8K"`
+points to [Riemann-8K](https://github.com/waltonfuture/Riemann-8K/blob/bfcf9a353d70a5b3301780161053ec2871b336e9/README.md)
+(blob `27e28d98edcab74117f653b592bcd7d139a564da`, paper arXiv:2612.32252).
+The reported 8058 demonstrations, 4782 exercises and 4139 intermediate
+theorems are corpus counts, not proof acceptance counts or observed gains.
+Verify a complete proof and its axioms before reuse. For a prospective
+comparison, separate entire theorem families between development and
+holdout, including intermediate/derived results, not individual rows.
+No training, dataset fetch or automated experiment is implemented.
+
 ## Results in manuscripts
 
 A cached paper listing, a family's Lean page and a checked declaration are
@@ -56,7 +82,7 @@ formalizations. Update cards only after rechecking both documents.
 
 Add `--evidence` to a strategy preview. Pass just `theoremEvidence` with
 the public assignment to the Strategist. It contains up to three cards
-within 8 KiB. Order follows reviewed papers, principles, lab, then groups.
+within 8 KiB. Order follows reviewed papers, principles, lab, groups, then the selective structural atlas.
 Narrow the query if cards were omitted. Empty means abstain.
 
 Keep the pre-decision packet with the original private inputs. Optionally

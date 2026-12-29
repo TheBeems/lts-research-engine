@@ -23,6 +23,9 @@ def candidates(sources):
     for row in sources.get("cfsgDiscovery", {}).get("entries", []):
         for ref in row["sources"]:
             yield cards.cfsg(row, ref)
+    for row in sources.get("structuralDiscovery", {}).get("entries", []):
+        # Rebuild the exact curated card, never transfer caller-provided fields.
+        yield cards.structural(row)
 
 
 def packet(sources):

@@ -43,6 +43,11 @@ without a journal, experiment or independent consultation.
    Use `strategy preview TARGET --domain algebra --gap quotient lost-information`
    after initial analysis. Supply --failed with exhausted methods. Confirm every
    assumption and check the current target even on a historical match.
+   On an actual shared boundary, correction-cost, joint-rank or observation
+   blocker, preview its explicit structural gap. Optional
+   `--structural-query "paired legs"` searches only the local pinned atlas;
+   add `--evidence` for a bounded public packet. No fresh retrieval for
+   shadow or control A, and no automatic skill dispatch.
 4. In adaptive mode a blocker or an explicit --trigger ambiguous, costly,
    unfamiliar, repeated-gap or conflict can open an advice window. Only with
    a positive allowance, an available slot and authorized budget, follow the

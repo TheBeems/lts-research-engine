@@ -50,3 +50,37 @@ Counts cover canonical response bodies. The new project skill adds 346 tokens wh
 On 17 December 2026 the read-only public query Nat.Prime returned three results via each adapter on Wiki build 2026-12-17T12:40:46.227Z at commit 9b75ed6af8c3e706d2224caff2a4d20ea7b0b25a. One replay per route including retrieval and local preparation took 1.36 s via MCP and 0.47 s via HTTP. These observations cannot establish a speed ranking. The complete response with a synthetic checkpoint measured 515 compact vs 1,162 expanded tokens via MCP and 518 vs 1,328 via HTTP. Requesting both costs 1,677 or 1,846 respectively, before host overhead. MCP text headings retain private markers and are explicitly partial. Unrecognized formats retain the full response.
 
 A real local Hawktalktech 0.1.4 backup and prime query on the 4,000-row synthetic corpus returned three results in 380 ms and 809 tokens. The adapter refused 0.1.3. No user history or model usage was collected. The offline suite blocks real Wiki clients and tests stale evidence, a missing artifact, denied providers, an older repeated mechanism, role grants and separate review. A fresh-process rehearsal reproduced empty, matched and revalidate states. No scientific result, usage saving or live team performance is inferred.
+
+
+## Selective structural method extension
+
+Expected behavior: a concrete boundary/gluing/repair/rank gap nominates
+ATG, while a concrete joint/temporal observation gap nominates Witness
+Preservation. Both lead and Strategist can select them. Normalized
+failure and rank-minor use existing dedicated routes. The highest-risk
+failure is giving a generic target a trusted theorem or reconstructing
+fresh shadow/control evidence; neither is allowed.
+
+The local GLN/DUO atlas returns bounded pinned advisory cards only, with
+an optional manual Riemann-8K source pointer. See
+[Method Strategist](method-strategist.md#selective-glnduo-structural-reference-discovery).
+Evidence is tested through actual installed-project CLI preview and
+lead/adaptive start dispatch, unrelated/explicit queries, public-only
+bounded packet reconstruction and frozen shadow/trial paths. The existing
+historical evaluation inputs remain unchanged. No new scientific result,
+performance gain or model cost saving is inferred; no live run is started.
+
+An in-process synthetic catalogue check on 29 Dec 2026 (one first
+call, five warmups, 100 repetitions with other local work active; peak
+Python allocation measured separately) returned the following canonical response sizes. The baseline
+without this adapter has no atlas result; no end-to-end speed comparison
+or token saving is inferred.
+
+| Adapter operation | First ms | Warm p95 ms | Peak bytes | Response bytes |
+|---|---:|---:|---:|---:|
+| Unrelated gap, no atlas output | 0.558 | 0.333 | 10,672 | 2 |
+| Three exact gluing/repair/complexity gaps | 0.184 | 2.276 | 10,918 | 2,702 |
+| Same query, bounded theorem packet | 2.796 | 3.425 | 13,042 | 2,495 |
+
+No model, transport, private research data or external source query was
+used. Complete agent token costs and observed scientific impact are unknown.

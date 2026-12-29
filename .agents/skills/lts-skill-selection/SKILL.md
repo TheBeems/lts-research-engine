@@ -33,6 +33,18 @@ When a specialist needs a concrete handoff, see
    `return-section`, `boundary-transport` or `residual-return` with
    witness preservation. Distinguish a proven generic condition from a
    legal specialization and a word operation from an actual witness map.
+   For `exact-gluing`, `shared-boundary`, `seam-correction`,
+   `residual-complexity`, `joint-rank`, `exact-intersection`,
+   `defect-budget` or `spectral-filtration`, nominate [ATG](../lts-arithmetic-tensor/SKILL.md):
+   check an actual shared label, legal repair, decreasing measure and cost.
+   For `joint-observation`, `distinguishing-witness`,
+   `temporal-observability` or `witness-descent`, use witness preservation.
+   For `normalized-failure` use structural obstruction and for
+   `rank-minor` or `minimal-polynomial-degree` use symbolic rank certificates,
+   distinguishing a determinant from a minimal-polynomial certificate. The optional local
+   `strategy preview TARGET --gap exact-gluing --structural-query "paired legs"`
+   returns pinned GLN and DUO methodological references, not proof authority.
+   These routes require a concrete gap, not a subject-name match.
    Do not nominate a tail certificate if the missing step is convergence or
    an unbounded theorem with no justified remainder bound. Treat these as
    optional advice, not automatic dispatch or proof of applicability.

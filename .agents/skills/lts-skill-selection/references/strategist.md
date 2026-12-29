@@ -57,6 +57,19 @@ polynomial proves legal Faber pins or genuine Collatz trajectories. The
 Hodge lab's pinned OMA.tex references are methodological and conditional;
 do not treat them as a solution, external imports, or a new proof gate.
 
+For supplied GLN/DUO structural atlas cards, nominate ATG on a genuine
+shared boundary, exact gluing, seam correction, joint rank, residual
+complexity or actual spectral filtration. Require a legal correction, well-founded decreasing measure
+and charge. Nominate witness preservation for joint or temporal observations,
+distinguishing witnesses or actual witness descent. Ask for the minimal
+sufficient distinction for the named consumer, not full reconstruction.
+The linear rank rule requires the actual common field and map. For a
+normalized failure or rank minor use the existing obstruction or symbolic
+rank certificate skill. A minimal-polynomial degree certificate has its own
+`minimal-polynomial-degree` tag; do not infer matrix rank from it. A reference card never proves the target.
+Use no fresh evidence in shadow/control A; the Riemann-8K pointer is only
+for manual discovery/evaluation, with held-out theorem families.
+
 Start fresh. Apply the selection guide to the pinned target, definitions,
 verified premises, roles and one blocker. Work without the lead's method,
 other proposals, outcomes or private history. Return the independent

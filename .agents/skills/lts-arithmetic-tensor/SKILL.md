@@ -113,6 +113,18 @@ constraint inside a coefficient. See
 Recalculate both sides. A new wire, extra precision or enlarged ambient space
 may consume the improvement.
 
+For explicit gaps `exact-gluing`, `shared-boundary`, `exact-intersection`,
+`seam-correction`, `residual-complexity`, `defect-budget` or `joint-rank`,
+open [exact gluing and charged residuals](references/gluing.md).
+Specify the common label, prove compatible weighted contraction, and prove
+a legal correction strictly decreases a well-founded measure with a total
+charge. Simultaneous constraints need one joint map and a legal return,
+not a sum of individual ranks. Use those tests only for a real shared
+interface, not any mention of a tensor or symmetry. For an actual spectral
+filtration choose `spectral-filtration`; confirm its representation and
+prime-power premises instead of transferring monotonicity to an unrelated
+rank or descent.
+
 ## 5. Stress-test and report
 
 Use the [worked transfer and failure drills](references/examples.md) before
