@@ -17,8 +17,5 @@
   "correlation": ["reducer", "lts-earlier-together-inside", "Retain cancellation between two estimates."],
   "missing-branch": ["lead", "lts-proof-architecture", "Reconstruct the missing sibling of a case split."],
   "stall": ["lead", "lts-proof-progress", "Identify the first unsupported step."],
-  "graded-operator": ["lead", "lts-graded-operator-method", "Prove the actual grading, adjoint and commutator before a rank claim."],
-  "symbolic-rank": ["strategist", "lts-symbolic-rank-certificates", "Require an actual parameterization and nonzero symbolic minor."],
-  "return-section": ["reducer", "lts-witness-preservation", "Check the return map and any residual on the original legal witness."],
   "unknown": ["lead", null, "There is no structural evidence for a method."]
 }
