@@ -178,6 +178,7 @@ class Busy(TestCase):
         with patch("lts_research.onboarding.policy",return_value={"publicSubmission":True}):
             for e,kw in ((evidence,{"api_topology":True}),
                          (evidence,{"desk_busy":True}),
+                         (evidence,{"api_topology":True,"desk_busy":True,"route_dispatch":True}),
                          (evidence | {"leaseUntil":self.now+300},{"api_topology":True,"desk_busy":True}),
                          (evidence | {"stop":True},{"api_topology":True,"desk_busy":True})):
                 with self.assertRaises(ConfigError):handoff(self.root,spec,e,get,clock=lambda:self.now,**kw)

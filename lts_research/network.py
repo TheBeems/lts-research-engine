@@ -397,6 +397,7 @@ class Sample:
         self.clock,self.headers,self.status,self.rate,self.complete = clock,(None,None,None),None,False,False
         self.process = None
         self.claim_accepted = False
+        self.capture_complete = True
 
     def response(self, status, headers=None):
         if type(status) is int and 100 <= status <= 599:
@@ -481,7 +482,7 @@ def attempt(provider, operation, timeout=30):
     started=c.elapsed()
     try:
         yield sample
-        sample.complete=True
+        sample.complete=sample.capture_complete
     except HTTPError as exc:
         sample.response(exc.code,exc.headers)
         raise
@@ -528,11 +529,44 @@ def split_include(raw):
     return raw[split.end():],int(status[1]),dict((k.lower(),v.strip()) for line in lines if ":" in line for k,v in [line.split(":",1)])
 
 
-def github_cli(command, *, invoke=subprocess.run, operation="read", **kwargs):
+def provider_hold(provider):
+    """Honor a longer active local coordination hold without a provider probe."""
+    scope=ACTIVE.get()
+    if scope is None or scope.mode!="coordinate":
+        return 0
+    scope.authorize()
+    check(provider in PROVIDERS,"Unknown network provider.")
+    return next((r["cooldown"] for r in scope.coordinator.summary(scope.project)["providers"]
+                 if r["name"]==provider),0)
+
+
+def capture_include(raw,sample,preserve):
+    """Measure only observed metadata; an exact-envelope caller owns validation."""
+    try:
+        body,status,headers=split_include(raw)
+    except ConfigError:
+        if not preserve:
+            raise
+        # A malformed envelope may still expose a definite first-line status.
+        # Retain its original bytes for the caller's typed response parser.
+        match=re.match(br"HTTP/\S+ ([1-5][0-9]{2})\b",raw[:256] or b"")
+        body,status,headers=raw,int(match[1]) if match else None,{}
+        sample.capture_complete=False
+    else:
+        if preserve and raw and raw.startswith(b"HTTP/"):
+            split=re.search(br"\r?\n\r?\n",raw[:65536])
+            if split and any(b":" not in line for line in raw[:split.start()].splitlines()[1:]):
+                sample.capture_complete=False
+    sample.response(status,headers)
+    return body
+
+
+def github_cli(command, *, invoke=subprocess.run, operation="read", preserve_include=False, **kwargs):
     """Observe actual gh responses without changing existing response bodies."""
     if ACTIVE.get() is None:
         return invoke(command,**kwargs)
     original_include="--include" in command
+    check(not preserve_include or original_include,"Only an explicit raw-envelope caller can preserve malformed capture.")
     command=list(command)
     if not original_include:
         command.insert(2,"--include")
@@ -540,14 +574,12 @@ def github_cli(command, *, invoke=subprocess.run, operation="read", **kwargs):
         try:
             result=invoke(command,**kwargs)
         except subprocess.CalledProcessError as exc:
-            body,status,headers=split_include(exc.stdout)
-            sample.response(status,headers)
+            body=capture_include(exc.stdout,sample,preserve_include)
             sample.result(exc)
             if not original_include:
                 exc.stdout=body
             raise
-        body,status,headers=split_include(result.stdout)
-        sample.response(status,headers)
+        body=capture_include(result.stdout,sample,preserve_include)
         sample.result(result)
         if not original_include:
             result.stdout=body

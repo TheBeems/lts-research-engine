@@ -44,3 +44,13 @@ For reductions include a second `reductionInventory` in EVIDENCE. Check the actu
 For an already reviewed file restored from another round, `lts-research --project . delivery candidate UPSTREAM_PATH PROJECT_FILE REVIEW_JSON` emits only its exact intended public destination, digest and reviewed revision. Use this local disclosure manifest to identify the file for applicable authorization and the current documented manual route; it never starts a metered session, writes to GitHub, or grants authority. The trusted lead still verifies current source, duplicate status, actual authority, lease, independent review and reporting before the official submission.
 
 For a supported new individual math addition, explicitly select `delivery prepare SPEC EVIDENCE --api-topology` to use the [authenticated live API topology gate](api-prepush.md). The standalone gate does not authorize publication. The engine checks the saved policy, scope, static draft, review, fresh screen and GitHub comparison. It rechecks the fork head and draft after comparison. It returns an individual PR handoff. The authorized lead performs the public action under the current protocol. Preflight writes local recovery records only. Use the returned recovery key with delivery resume before any retry. Treat registration, official file verdict, merge and credit separately. Wiki-origin assignments remain held.
+
+
+For an explicitly authorized individual reviewed file, the optional
+[GitHub-first/site fallback](github-site-fallback.md) command can dispatch
+a prepared ordinary PR or use the official live signed site receipt after
+a genuine local/pre-write technical failure. This is separate from the
+existing automatic controller and default manual `delivery prepare`;
+unknown, pending, refused and received paths must be reconciled before
+another route. Preserve the exact credential-free routed journal with
+the existing approved private recovery workflow.

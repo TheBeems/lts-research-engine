@@ -51,3 +51,18 @@ Set thread to null only for a reservation before started. Record the request att
 ## Static extraction
 
 Place all helper declarations before H1. Use consecutive H1 through H2, H3 or H4 followed by theorem main (optionally preceded by a contiguous chain of command-scoped `set_option … in` lines). Run `research preflight FILE --reduction` before independent review. This conservative text check cannot establish official acceptance or correct registration of a child step.
+
+
+## Explicit GitHub-first/site fallback
+
+Extend individual delivery recovery for the opt-in manual route only.
+Expected behavior is one ordinary PR, or a verified live site receipt
+after the documented eligible technical failure with one 60-second retry.
+The decisive failure case is sending both paths after an ambiguous write,
+or treating rate/access refusal or shadow receipt as permission. Verify
+the exact per-path journal, official deterministic signed manifest and
+current readback, retry timing, stale/held/pending/denied evidence,
+private recovery and old default behavior with synthetic adapters only.
+See [the explicit protocol and decision table](github-site-fallback.md).
+No live delivery, credential use, model cost or performance gain is
+measured by the release tests.
