@@ -12,3 +12,11 @@ including conditional, bounded, open and refuted material. Neither presence
 in a repository nor a matching filename verifies a target. Compatibility
 records the external toolchain when known. No external imports are implied.
 There is no network refresh or model call in these adapters.
+
+CFSG details are opt-in. Read the exact source header with its enclosing
+section and the definitions it references. These are excerpts, without
+proofs or elaborated implicit arguments. Group summaries describe a family.
+In particular the order list alone cannot identify a group. The conditional
+Schreier projection consumes a typeclass instance. The separate catalogue
+theorem still needs membership. A changed revision or blob requires review
+and regeneration of the corresponding excerpt.

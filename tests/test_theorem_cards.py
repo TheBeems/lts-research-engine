@@ -21,6 +21,26 @@ class CardViews(TestCase):
                 self.assertFalse(r["verified"] or r["compatibility"]["importApproved"])
                 self.assertTrue(r["reviewRequired"])
 
+    def test_every_header_and_pin(self):
+        data = cfsg_sources.catalogue()
+        count = 0
+        for row in data["entries"]:
+            for raw in row["sources"]:
+                repo = data["repositories"][raw["repo"]]
+                ref = dict(raw, repository=repo["name"], revision=repo["revision"], lean=repo["lean"])
+                view = cards.cfsg(dict(row, sources=[ref]), ref)
+                self.assertTrue(all(view[k] for k in cards.DETAILS))
+                self.assertIn(ref["symbol"].split(".")[-1], view["signature"])
+                if ".Corpus.Schreier." in ref["symbol"]:
+                    self.assertIn("Class field", view["hypotheses"])
+                if ref["symbol"].endswith("herzog_orders"):
+                    self.assertNotIn("isomorphic", view["conclusion"])
+                count += 1
+                ref["blob"] = "0"*40
+                with self.assertRaises(ConfigError):
+                    cards.cfsg(dict(row, sources=[ref]), ref)
+        self.assertEqual(count, 32)
+
     def test_bad_source_identity(self):
         for path in ("../a", "a//b", "/etc", "c:/x", "https://example.org"):
             with self.assertRaises(ConfigError):

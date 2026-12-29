@@ -1,0 +1,480 @@
+{
+  "odd-group-order": {
+    "mechanism": "Odd cardinality forces solvability",
+    "applicability": "Use for a finite group order obstruction",
+    "failureCases": "Odd action degree leaves the group order open",
+    "declarations": {
+      "CFSG.FeitThompson.isSolvable_of_odd_natCard": {
+        "repo": "cfsg",
+        "path": "CFSG/FeitThompson/OddOrderTheorem.lean",
+        "blob": "7e30f388eee21b6c686069fb5db442ad02a9a2ee",
+        "symbol": "CFSG.FeitThompson.isSolvable_of_odd_natCard",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": null,
+        "signature": "theorem isSolvable_of_odd_natCard (G : Type*) [Group G] [Finite G] (hG : Odd (Nat.card G)) :\n    Group.IsSolvable G",
+        "conclusion": "G is solvable."
+      },
+      "CFSG.GH74.Generic.S45.eq_bot_of_perfect_of_odd": {
+        "repo": "cfsg",
+        "path": "CFSG/FeitThompson/OddOrderTheorem.lean",
+        "blob": "7e30f388eee21b6c686069fb5db442ad02a9a2ee",
+        "symbol": "CFSG.GH74.Generic.S45.eq_bot_of_perfect_of_odd",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": null,
+        "signature": "theorem eq_bot_of_perfect_of_odd {U : Type} [Group U] [Finite U] {Q : Subgroup U}\n    (hQ : ⁅Q, Q⁆ = Q) (hodd : Odd (Nat.card Q)) : Q = ⊥",
+        "conclusion": "Q is the trivial subgroup."
+      }
+    }
+  },
+  "simple-group-classification": {
+    "mechanism": "Match a simple group to the indexed catalogue",
+    "applicability": "Reduce to catalogue cases after proving simplicity",
+    "failureCases": "An arbitrary characteristically simple product need not be simple",
+    "declarations": {
+      "CFSG.Milestones.cfsg_classification": {
+        "repo": "cfsg",
+        "path": "CFSG/Milestones/CFSG_classification.lean",
+        "blob": "79095e8fa44cf91bdd553b2364c58261e72ec386",
+        "symbol": "CFSG.Milestones.cfsg_classification",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": null,
+        "signature": "theorem _root_.CFSG.Milestones.cfsg_classification\n    (G : Type) [Group G] [Finite G] [IsSimpleGroup G] :\n    ∃ i : TauCeti.CFSGIndex, Nonempty (G ≃* i.Group)",
+        "conclusion": "G admits a group isomorphism to one catalogue member."
+      }
+    }
+  },
+  "schreier-outer": {
+    "mechanism": "Pass from catalogue membership to solvable outer automorphisms",
+    "applicability": "Separate the catalogue bridge from the Outer quotient",
+    "failureCases": "Solvable Outer does not make Aut solvable",
+    "declarations": {
+      "CFSG.RankThree.PartOne.TCB.schreierFor_inCatalog_holds": {
+        "repo": "cfsg",
+        "path": "CFSG/RankThree/PartOne/TCB/SchreierFinal.lean",
+        "blob": "eb485a9e60f1c342a37f908fcc07b4fc27bedada",
+        "symbol": "CFSG.RankThree.PartOne.TCB.schreierFor_inCatalog_holds",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": null,
+        "signature": "theorem schreierFor_inCatalog_holds\n    : SchreierFor CFSG.Assembly.InCatalog",
+        "conclusion": "The outer automorphism group is solvable. To extend beyond catalogue membership, combine with the classification."
+      },
+      "CFSGOutside.Corpus.Schreier.schreierFor_inCatalog_holds": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/Corpus/Schreier.lean",
+        "blob": "989e465958feac3a770d98430ee5e1b3f7096b25",
+        "symbol": "CFSGOutside.Corpus.Schreier.schreierFor_inCatalog_holds",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "schreierFor_inCatalog_holds : ∀ (X : Type) [Group X] [Finite X] [IsSimpleGroup X],\n    (∃ a b : X, a * b ≠ b * a) → Assembly.InCatalog X →\n      Group.IsSolvable (ComponentClassification.OuterAutomorphisms.Outer X)",
+        "conclusion": "The outer automorphism group is solvable. To extend beyond catalogue membership, combine with the classification."
+      }
+    }
+  },
+  "primitive-normal-action": {
+    "mechanism": "Use the invariant partition by normal orbits",
+    "applicability": "Collapse orbits under primitivity and faithfulness",
+    "failureCases": "Transitivity alone allows multiple normal orbits",
+    "declarations": {
+      "CFSG.GroupActions.isPretransitive_of_normal_ne_bot": {
+        "repo": "cfsg",
+        "path": "CFSG/GroupActions/PrimitiveNormalTransitive.lean",
+        "blob": "78cc108f1207153b0681ce76f247b93178fc69ed",
+        "symbol": "CFSG.GroupActions.isPretransitive_of_normal_ne_bot",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": null,
+        "signature": "theorem isPretransitive_of_normal_ne_bot\n    {G Ω : Type*} [Group G] [MulAction G Ω] [Nonempty Ω]\n    [FaithfulSMul G Ω] [MulAction.IsPreprimitive G Ω]\n    (N : Subgroup G) [N.Normal] (hN : N ≠ ⊥) :\n    MulAction.IsPretransitive N Ω",
+        "conclusion": "N is pretransitive on the same set."
+      }
+    }
+  },
+  "minimal-normal-factors": {
+    "mechanism": "Transport minimal normal factors by conjugation",
+    "applicability": "Track the embedded coordinate subgroups",
+    "failureCases": "A minimal normal subgroup need not itself be simple",
+    "declarations": {
+      "CFSG.LocalCores.minimal_normal_simple_factors": {
+        "repo": "cfsg",
+        "path": "CFSG/GroupTheory/LocalCores/MinimalNormal.lean",
+        "blob": "07ac7131304e70fecc61c0fe0e6899b6b4f76fba",
+        "symbol": "CFSG.LocalCores.minimal_normal_simple_factors",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": "{G : Type*} [Group G]",
+        "signature": "theorem minimal_normal_simple_factors [Finite G] {N : Subgroup G} (hN : N.Normal) (hN1 : N ≠ ⊥)\n    (hmin : ∀ M : Subgroup G, M.Normal → M ≤ N → M = ⊥ ∨ M = N) :\n    ∃ (r : ℕ) (S : Fin r → Subgroup G), 1 ≤ r ∧ (∀ i, S i ≤ N) ∧ (∀ i, IsSimpleGroup (S i)) ∧\n      (∀ i j, ∃ g : G, S j = conjugate (S i) g) ∧ (∀ i, ((S i).subgroupOf N).Normal) ∧\n      ∃ e : ((i : Fin r) → S i) ≃* N,\n        ∀ (i : Fin r) (x : (j : Fin r) → S j), (∀ j, j ≠ i → x j = 1) → (e x : G) = x i",
+        "conclusion": "N is an internal direct product of conjugate simple subgroups, normal in N, with an explicit coordinate embedding."
+      }
+    }
+  },
+  "component-direct-product": {
+    "mechanism": "Detect a normal subgroup by its simple coordinates",
+    "applicability": "Recover a subfamily under ambient normality",
+    "failureCases": "Diagonal subgroups need not be normal",
+    "declarations": {
+      "CFSG.GroupTheory.exists_finset_sup_eq_of_normal": {
+        "repo": "cfsg",
+        "path": "CFSG/GroupTheory/ComponentDirectProduct.lean",
+        "blob": "7e281203dd5a375ca1739efe018268907a875cea",
+        "symbol": "CFSG.GroupTheory.exists_finset_sup_eq_of_normal",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": "{G : Type*} [Group G]",
+        "signature": "theorem exists_finset_sup_eq_of_normal (𝒜 : Finset (Subgroup G))\n    (hAn : ∀ A ∈ 𝒜, A.Normal) (hAs : ∀ A ∈ 𝒜, IsSimpleGroup ↥A)\n    (hAnab : ∀ A ∈ 𝒜, ¬ IsMulCommutative ↥A)\n    (hcomm : ∀ A ∈ 𝒜, ∀ B ∈ 𝒜, A ≠ B → ∀ a ∈ A, ∀ b ∈ B, Commute a b)\n    (N : Subgroup G) (hsup : 𝒜.sup id = N) :\n    ∀ M : Subgroup G, M ≤ N → (M.subgroupOf N).Normal →\n      ∃ s : Finset (Subgroup G), s ⊆ 𝒜 ∧ M = s.sup id",
+        "conclusion": "M is the join of a subfamily of those simple factors."
+      }
+    }
+  },
+  "sylow-kernel": {
+    "mechanism": "Localize a p-kernel inside Sylow data",
+    "applicability": "Reduce injectivity to identity detection",
+    "failureCases": "Identity detection on a non-Sylow sample misses the kernel",
+    "declarations": {
+      "CFSG.injective_of_isPGroup_ker_of_sylow": {
+        "repo": "cfsg",
+        "path": "CFSG/GroupTheory/SylowActionKernel.lean",
+        "blob": "abed79115ed38662796f1f4e61174e18a54a1eec",
+        "symbol": "CFSG.injective_of_isPGroup_ker_of_sylow",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": null,
+        "signature": "theorem injective_of_isPGroup_ker_of_sylow\n    {G : Type u} {A : Type v} [Group G] [Group A]\n    {p : ℕ} (S : Sylow p G) (f : G →* A) (hker : IsPGroup p f.ker)\n    (hfaithful : ∀ g ∈ (S : Subgroup G), f g = 1 → g = 1) :\n    Function.Injective f",
+        "conclusion": "f is injective."
+      }
+    }
+  },
+  "chief-factor-scalar": {
+    "mechanism": "Use the fixed subfactor and minimality",
+    "applicability": "Split the action of one centralizing element",
+    "failureCases": "The dichotomy supplies no scalar formula",
+    "declarations": {
+      "CFSG.GroupTheory.trivial_or_fixedPointFree_of_isChiefFactorUnder": {
+        "repo": "cfsg",
+        "path": "CFSG/GroupTheory/ChiefFactorScalar.lean",
+        "blob": "593f47b79b6d248629e88bdc334bddc9b9425439",
+        "symbol": "CFSG.GroupTheory.trivial_or_fixedPointFree_of_isChiefFactorUnder",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": "{G : Type*} [Group G]",
+        "signature": "theorem trivial_or_fixedPointFree_of_isChiefFactorUnder {G : Type*} [Group G]\n    {r : ℕ} {Y N M : Subgroup G} (hchief : CFSG.ABGLocalTools.IsChiefFactorUnder r Y M N)\n    {c : G} (hcY : Y ≤ Subgroup.centralizer ({c} : Set G))\n    (hcM : c ∈ Subgroup.normalizer (M : Set G)) (hcN : c ∈ Subgroup.normalizer (N : Set G)) :\n    (∀ m ∈ M, c * m * c⁻¹ * m⁻¹ ∈ N) ∨ (∀ m ∈ M, c * m * c⁻¹ * m⁻¹ ∈ N → m ∈ N)",
+        "conclusion": "Conjugation by c is either identity on M/N or has no nonidentity fixed point there."
+      }
+    }
+  },
+  "cyclic-sylow-complement": {
+    "mechanism": "Exploit cyclic Sylow two structure",
+    "applicability": "Extract a normal complement",
+    "failureCases": "A complement need not be a direct factor",
+    "declarations": {
+      "CFSG.exists_normal_isComplement'_of_isCyclic_sylow_two": {
+        "repo": "cfsg",
+        "path": "CFSG/GroupTheory/CyclicSylowNormalOddComplement.lean",
+        "blob": "664e5025c15b84ae3774ff754e38852e9e93bbb8",
+        "symbol": "CFSG.exists_normal_isComplement'_of_isCyclic_sylow_two",
+        "status": "unconditional",
+        "revision": "a41915e0ff87cecea74bdae2913db9b498a39c90",
+        "section": "{G : Type*} [Group G] [Finite G]",
+        "signature": "theorem exists_normal_isComplement'_of_isCyclic_sylow_two (S : Sylow 2 G)\n    (hS : IsCyclic S) : ∃ N : Subgroup G, N.Normal ∧ N.IsComplement' S",
+        "conclusion": "There exists a normal subgroup complementary to S."
+      }
+    }
+  },
+  "rank-radical-free": {
+    "mechanism": "Bound the permutation action on simple factors",
+    "applicability": "Control the index after removing the solvable radical",
+    "failureCases": "Matrix rank supplies no subgroup generator bound",
+    "declarations": {
+      "CFSGOutsideClean.KurdachenkoShumyatsky.schrei": {
+        "repo": "applications",
+        "path": "unconditional/CFSGOutsideClean/KurdachenkoShumyatsky.lean",
+        "blob": "c0fbe38eada755255eb041a11109cbe5a4681776",
+        "symbol": "CFSGOutsideClean.KurdachenkoShumyatsky.schrei",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem CFSGOutsideClean.KurdachenkoShumyatsky.schrei {G : Type} [Group G] [Finite G]\n    {r : ℕ} (hr : rank G = r)\n    (hrad : ∀ N : Subgroup G, N.Normal → Group.IsSolvable N → N = ⊥) :\n    ∃ (M T : Subgroup G) (_ : M.Normal) (_ : T.Normal), M ≤ T ∧\n      (∃ (ι : Type) (_ : Fintype ι) (S : ι → Type) (_ : ∀ i, Group (S i)),\n        Fintype.card ι ≤ r ∧ (∀ i, IsSimpleGroup (S i)) ∧\n        (∀ i, ∃ a b : S i, a * b ≠ b * a) ∧ Nonempty (M ≃* ((i : ι) → S i))) ∧\n      Group.IsSolvable (T ⧸ M.subgroupOf T) ∧ Nat.card (G ⧸ T) ≤ r.factorial",
+        "conclusion": "There are normal M ≤ T, M a direct product of at most r nonabelian simple groups, T/M solvable, and [G:T] ≤ r!."
+      },
+      "CFSGOutside.KurdachenkoShumyatsky.schrei": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/KurdachenkoShumyatsky/Paper.lean",
+        "blob": "5dde83112c8f146d359ace88d76d161b1c9637b3",
+        "symbol": "CFSGOutside.KurdachenkoShumyatsky.schrei",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem schrei [MinimalNormalSimpleFactors.{0}] [OddOrder.{0}] [Schreier]\n    (hCFSG : TauCeti.ClassificationStatement.{0}) {G : Type} [Group G] [Finite G]\n    {r : ℕ} (hr : rank G = r)\n    (hrad : ∀ N : Subgroup G, N.Normal → Group.IsSolvable N → N = ⊥) :\n    ∃ (M T : Subgroup G) (_ : M.Normal) (_ : T.Normal), M ≤ T ∧\n      (∃ (ι : Type) (_ : Fintype ι) (S : ι → Type) (_ : ∀ i, Group (S i)),\n        Fintype.card ι ≤ r ∧ (∀ i, IsSimpleGroup (S i)) ∧\n        (∀ i, ∃ a b : S i, a * b ≠ b * a) ∧ Nonempty (M ≃* ((i : ι) → S i))) ∧\n      Group.IsSolvable (T ⧸ M.subgroupOf T) ∧ Nat.card (G ⧸ T) ≤ r.factorial",
+        "conclusion": "There are normal M ≤ T, M a direct product of at most r nonabelian simple groups, T/M solvable, and [G:T] ≤ r!."
+      }
+    }
+  },
+  "three-prime-simple": {
+    "mechanism": "Restrict the simple catalogue by prime support",
+    "applicability": "Distinguish the order test from identification",
+    "failureCases": "Three factors counted with multiplicity are insufficient",
+    "declarations": {
+      "CFSGOutsideClean.HerzogK3Groups.herzog_iso": {
+        "repo": "applications",
+        "path": "unconditional/CFSGOutsideClean/HerzogK3Groups.lean",
+        "blob": "a716543a5740b9486edc06d45248b919b4bd33e7",
+        "symbol": "CFSGOutsideClean.HerzogK3Groups.herzog_iso",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem CFSGOutsideClean.HerzogK3Groups.herzog_iso (G : Type) [Group G] [Finite G] [IsSimpleGroup G]\n    (hnonab : ∃ a b : G, a * b ≠ b * a) (h3 : (Nat.card G).primeFactors.card = 3) :\n    ∃ i : TauCeti.CFSGIndex, CFSGOutside.HerzogK3Groups.HerzogCatalog i ∧ Nonempty (G ≃* i.Group)",
+        "conclusion": "G is isomorphic to a member of the Herzog catalogue."
+      },
+      "CFSGOutsideClean.HerzogK3Groups.herzog_orders": {
+        "repo": "applications",
+        "path": "unconditional/CFSGOutsideClean/HerzogK3Groups.lean",
+        "blob": "a716543a5740b9486edc06d45248b919b4bd33e7",
+        "symbol": "CFSGOutsideClean.HerzogK3Groups.herzog_orders",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem CFSGOutsideClean.HerzogK3Groups.herzog_orders (G : Type) [Group G] [Finite G] [IsSimpleGroup G]\n    (hnonab : ∃ a b : G, a * b ≠ b * a) (h3 : (Nat.card G).primeFactors.card = 3) :\n    Nat.card G ∈ CFSGOutside.HerzogK3Groups.herzogOrders",
+        "conclusion": "herzog_orders gives membership in {60, 168, 360, 504, 2448, 5616, 6048, 25920}."
+      },
+      "CFSGOutside.HerzogK3Groups.herzog_iso": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/HerzogK3Groups/Paper.lean",
+        "blob": "41577305f397a53fa488939ab95e2af64f4d3ca3",
+        "symbol": "CFSGOutside.HerzogK3Groups.herzog_iso",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": "[SL2MinimalFaithfulZsigmondy]",
+        "signature": "theorem herzog_iso [CfsgClassification] [LieOrderBridgeHolds] [SporadicOrdersTableHolds]\n    (G : Type) [Group G] [Finite G] [IsSimpleGroup G]\n    (hnonab : ∃ a b : G, a * b ≠ b * a) (h3 : (Nat.card G).primeFactors.card = 3) :\n    ∃ i : TauCeti.CFSGIndex, HerzogCatalog i ∧ Nonempty (G ≃* i.Group)",
+        "conclusion": "G is isomorphic to a member of the Herzog catalogue."
+      },
+      "CFSGOutside.HerzogK3Groups.herzog_orders": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/HerzogK3Groups/Paper.lean",
+        "blob": "41577305f397a53fa488939ab95e2af64f4d3ca3",
+        "symbol": "CFSGOutside.HerzogK3Groups.herzog_orders",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": "[SL2MinimalFaithfulZsigmondy]",
+        "signature": "theorem herzog_orders [CfsgClassification] [LieOrderBridgeHolds] [SporadicOrdersTableHolds]\n    (G : Type) [Group G] [Finite G] [IsSimpleGroup G]\n    (hnonab : ∃ a b : G, a * b ≠ b * a) (h3 : (Nat.card G).primeFactors.card = 3) :\n    Nat.card G ∈ herzogOrders",
+        "conclusion": "herzog_orders gives membership in {60, 168, 360, 504, 2448, 5616, 6048, 25920}."
+      }
+    }
+  },
+  "hall-paige": {
+    "mechanism": "Convert complete mappings to the Sylow two criterion",
+    "applicability": "Test existence in a finite group",
+    "failureCases": "This gives no chosen executable mapping",
+    "declarations": {
+      "CFSGOutsideClean.HallPaige.hall_paige": {
+        "repo": "applications",
+        "path": "unconditional/CFSGOutsideClean/HallPaige.lean",
+        "blob": "a0025ed37c083572b9646a51302cc5c239cdaa91",
+        "symbol": "CFSGOutsideClean.HallPaige.hall_paige",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem hall_paige (G : Type u) [Group G] [Finite G] :\n    HasCompleteMapping G ↔ IsGood G",
+        "conclusion": "Such a complete mapping exists precisely when its Sylow 2-subgroups are trivial or not cyclic."
+      },
+      "CFSGOutside.HallPaige.hall_paige": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/HallPaige/Main.lean",
+        "blob": "3fd6c402e94c18eec5de1f028090d0dc1f9ed1b0",
+        "symbol": "CFSGOutside.HallPaige.hall_paige",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem hall_paige\n    [Corpus.Exc.RootPred]\n    [Corpus.Exc.Ops]\n    [Corpus.ExcTw.LabelPerm]\n    [Corpus.Ree.ReeTag.ReeAut]\n    [Corpus.Co1.Orbits]\n    [Corpus.Co2.FiniteCardLe]\n    [Corpus.Co3.FiniteCardLe]\n    [Corpus.Fi22.FiniteCardLe]\n    [Corpus.Fi23.Setup]\n    [Corpus.Fi23.Theorems]\n    [Corpus.Fi24Prime.FiniteCardLe]\n    [Corpus.HN.FiniteCardLe]\n    [Corpus.J4.Bridge]\n    [Corpus.J4.Cover]\n    [Corpus.J4.Stab]\n    [Corpus.Ly.Theorems]\n    [Corpus.Th.Theorems]\n    [Corpus.Th.Generic.{0, 0}]\n    [Corpus.B.Theorems]\n    [Corpus.M.Theorems]\n    [Corpus.Exc.ParameterAddition]\n    [Corpus.Exc.Liftable]\n    [Corpus.Exc.Descent]\n    [Corpus.Exc.BorelNormal]\n    [Corpus.Exc.Chevalley]\n    [Corpus.Exc.TorusElt]\n    [Corpus.Exc.SylowTwo]\n    [Corpus.Exc.Bridges]\n    [Corpus.ExcTw.GraphFixed]\n    [Corpus.ExcTw.Bridges]\n    [Corpus.Ree.FiniteWeylGroup]\n    [Corpus.Ree.ReeTag.FixedOrbits]\n    [Corpus.Ree.ReeGammaCat]\n    [Corpus.Lie.OrthEquivs]\n    [Corpus.Ree.ReeModel]\n    [Corpus.Lie.SuzukiOmega]\n    [Corpus.Lie.SuzukiOvoid]\n    [Corpus.Lie.SymplecticEquivs]\n    [Corpus.Lie.TypeAEquiv]\n    [Corpus.Lie.UnitaryEquiv]\n    [Corpus.Mathieu.Bridges]\n    [Corpus.McL.FiniteCardLe]\n    [Corpus.ONan.FiniteCardLe]\n    [Corpus.Ru.FiniteCardLe]\n    [Corpus.Bounds]\n    [Corpus.Simple]\n    [Corpus.Suz.FiniteCardLe]\n    [Corpus.Tits.Theorems] (hCFSG : ClassificationStatement.{0}) \n    (G : Type u) [Group G] [Finite G] :\n    HasCompleteMapping G ↔ IsGood G",
+        "conclusion": "Such a complete mapping exists precisely when its Sylow 2-subgroups are trivial or not cyclic."
+      }
+    }
+  },
+  "common-transversal": {
+    "mechanism": "Match equal-index coset spaces by shared representatives",
+    "applicability": "Build a simultaneous transversal",
+    "failureCases": "This is no quotient group isomorphism",
+    "declarations": {
+      "CFSGOutside.HallPaige.exists_equiv_quotient_common_rep": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/HallPaige/DoubleCosets.lean",
+        "blob": "0c57595583d715cb8231185c7ef50649351178a9",
+        "symbol": "CFSGOutside.HallPaige.exists_equiv_quotient_common_rep",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": "{K : Type*} [Group K]",
+        "signature": "theorem exists_equiv_quotient_common_rep [Finite K] (A B : Subgroup K)\n    (hAB : Nat.card A = Nat.card B) :\n    ∃ f : K ⧸ A ≃ K ⧸ B, ∀ c, ∃ h : K, (h : K ⧸ A) = c ∧ (h : K ⧸ B) = f c",
+        "conclusion": "A bijection of left coset sets exists, pairing each coset with a coset sharing a representative."
+      }
+    }
+  },
+  "double-coset-lift": {
+    "mechanism": "Lift compatible double coset permutations",
+    "applicability": "Build an ambient mapping from subgroup and coset data",
+    "failureCases": "Cardinality alone omits product compatibility",
+    "declarations": {
+      "CFSGOutside.HallPaige.hasCompleteMapping_of_doubleCoset_perms": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/HallPaige/DoubleCosets.lean",
+        "blob": "0c57595583d715cb8231185c7ef50649351178a9",
+        "symbol": "CFSGOutside.HallPaige.hasCompleteMapping_of_doubleCoset_perms",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": "{G : Type u} [Group G] [Finite G]",
+        "signature": "theorem hasCompleteMapping_of_doubleCoset_perms (hcos : CosetStatement.{u}) (H : Subgroup G)\n    (hH : HasCompleteMapping H) (φ ψ : Quotient (H : Set G) H ≃ Quotient (H : Set G) H)\n    (hφ : ∀ q, Nat.card (quotToDoubleCoset H H (φ q)) = Nat.card (quotToDoubleCoset H H q))\n    (hψ : ∀ q, Nat.card (quotToDoubleCoset H H (ψ q)) = Nat.card (quotToDoubleCoset H H q))\n    (hmul : ∀ q, ∃ a b : G, mk H H a = q ∧ mk H H b = φ q ∧ mk H H (a * b) = ψ q) :\n    HasCompleteMapping G",
+        "conclusion": "The ambient finite group has a complete mapping."
+      },
+      "CFSGOutside.HallPaige.cosetStatement": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/HallPaige/Cosets.lean",
+        "blob": "76d639cabaa232140faed7222f847a0da043c6ea",
+        "symbol": "CFSGOutside.HallPaige.cosetStatement",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem cosetStatement : CosetStatement.{u}",
+        "conclusion": "The auxiliary CosetStatement holds."
+      }
+    }
+  },
+  "orbital-flow": {
+    "mechanism": "Turn integral class flow into a matching",
+    "applicability": "Lift a supported balanced flow to point pairs",
+    "failureCases": "Class totals alone miss pointwise degree constraints",
+    "declarations": {
+      "CFSGOutside.HallPaige.exists_equiv_of_flow": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/HallPaige/OrbitalMatching.lean",
+        "blob": "a725f2937b635b6f5309d436a2c90279fbf14b96",
+        "symbol": "CFSGOutside.HallPaige.exists_equiv_of_flow",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": "{α ι : Type*} [Fintype α] [Fintype ι] [DecidableEq ι]",
+        "signature": "theorem exists_equiv_of_flow (R : α → α → Prop) [DecidableRel R] (lab : α → ι)\n    (F : ι → ι → ℕ) (hrow : ∀ j, ∑ l, F j l = (fiber lab j).card)\n    (hcol : ∀ l, ∑ j, F j l = (fiber lab l).card)\n    (a b : ι → ι → ℕ) (ha : ∀ p l, ((fiber lab l).filter (R p)).card = a (lab p) l)\n    (hb : ∀ q j, ((fiber lab j).filter fun p => R p q).card = b j (lab q))\n    (hpos : ∀ j l, 0 < F j l → 0 < a j l) : ∃ f : α ≃ α, ∀ p, R p (f p)",
+        "conclusion": "There is a permutation whose pointwise pairs lie in the relation."
+      }
+    }
+  },
+  "two-arc-normal": {
+    "mechanism": "Use regular minimal normal structure of a special pair",
+    "applicability": "Track the unique subgroup across special pairs",
+    "failureCases": "An arbitrary subgroup can lose specialness",
+    "declarations": {
+      "CFSGOutsideClean.Baddeley.lemma_6_1": {
+        "repo": "applications",
+        "path": "unconditional/CFSGOutsideClean/Baddeley.lean",
+        "blob": "3f9c36b63c46d109af6a66bfe5639c0e01277d59",
+        "symbol": "CFSGOutsideClean.Baddeley.lemma_6_1",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": "{V : Type} [Finite V] {Γ : SimpleGraph V}",
+        "signature": "theorem lemma_6_1 {G : Subgroup (Equiv.Perm V)} (hG : IsSpecialPair Γ G) :\n    ∃! M : Subgroup (Equiv.Perm V), IsMinimalNormalIn M G ∧ IsNonabelian M ∧ IsRegular V M",
+        "conclusion": "There is a unique regular nonabelian minimal normal subgroup in G."
+      },
+      "CFSGOutsideClean.Baddeley.lemma_6_2": {
+        "repo": "applications",
+        "path": "unconditional/CFSGOutsideClean/Baddeley.lean",
+        "blob": "3f9c36b63c46d109af6a66bfe5639c0e01277d59",
+        "symbol": "CFSGOutsideClean.Baddeley.lemma_6_2",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": "{V : Type} [Finite V] {Γ : SimpleGraph V}",
+        "signature": "theorem lemma_6_2 {G H M : Subgroup (Equiv.Perm V)} (hG : IsSpecialPair Γ G)\n    (hM : IsMinimalNormalIn M G) (hMna : IsNonabelian M) (hMreg : IsRegular V M) (hHG : H ≤ G)\n    (hH : IsSpecialPair Γ H) : M ≤ H ∧ IsMinimalNormalIn M H",
+        "conclusion": "M is contained and minimal normal in the special subgroup H."
+      },
+      "CFSGOutside.Baddeley.lemma_6_1": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/Baddeley/Paper.lean",
+        "blob": "df07bb4dd11c1f1c35d21d5c64f67b9e339f51d1",
+        "symbol": "CFSGOutside.Baddeley.lemma_6_1",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": "{V : Type} [Finite V] {Γ : SimpleGraph V}",
+        "signature": "theorem lemma_6_1 [Schreier] [OddOrder.{0}] [GlaubermanZStar]\n    (hCFSG : TauCeti.ClassificationStatement.{0}) {G : Subgroup (Equiv.Perm V)}\n    (hG : IsSpecialPair Γ G) :\n    ∃! M : Subgroup (Equiv.Perm V), IsMinimalNormalIn M G ∧ IsNonabelian M ∧ IsRegular V M",
+        "conclusion": "There is a unique regular nonabelian minimal normal subgroup in G."
+      },
+      "CFSGOutside.Baddeley.lemma_6_2": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/Baddeley/Paper.lean",
+        "blob": "df07bb4dd11c1f1c35d21d5c64f67b9e339f51d1",
+        "symbol": "CFSGOutside.Baddeley.lemma_6_2",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": "{V : Type} [Finite V] {Γ : SimpleGraph V}",
+        "signature": "theorem lemma_6_2 [Schreier] [OddOrder.{0}] [GlaubermanZStar]\n    (hCFSG : TauCeti.ClassificationStatement.{0}) {G H M : Subgroup (Equiv.Perm V)}\n    (hG : IsSpecialPair Γ G) (hM : IsMinimalNormalIn M G) (hMna : IsNonabelian M)\n    (hMreg : IsRegular V M) (hHG : H ≤ G) (hH : IsSpecialPair Γ H) :\n    M ≤ H ∧ IsMinimalNormalIn M H",
+        "conclusion": "M is contained and minimal normal in the special subgroup H."
+      }
+    }
+  },
+  "perfect-codes": {
+    "mechanism": "Detect the order-four obstruction",
+    "applicability": "Test the universal subgroup property before simple classification",
+    "failureCases": "A single perfect code gives no universal statement",
+    "declarations": {
+      "CFSGOutside.MaWallsWangZhou.codePerfect_iff": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/MaWallsWangZhou/Paper.lean",
+        "blob": "ff269efe679d7f259b4a8b865c9f3fa22259525d",
+        "symbol": "CFSGOutside.MaWallsWangZhou.codePerfect_iff",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem codePerfect_iff (G : Type*) [Group G] [Finite G] :\n    CodePerfect G ↔ ∀ g : G, orderOf g ≠ 4",
+        "conclusion": "CodePerfect G iff G has no element of order four."
+      },
+      "CFSGOutsideClean.MaWallsWangZhou.simple_codePerfect_iff_ree": {
+        "repo": "applications",
+        "path": "unconditional/CFSGOutsideClean/MaWallsWangZhou.lean",
+        "blob": "63effd2385d0d36291e19bd774d8b1f07de17d1f",
+        "symbol": "CFSGOutsideClean.MaWallsWangZhou.simple_codePerfect_iff_ree",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem CFSGOutsideClean.MaWallsWangZhou.simple_codePerfect_iff_ree\n    (G : Type) [Group G] [Finite G] [IsSimpleGroup G] :\n    CodePerfect G ↔\n      (∃ p : ℕ, p.Prime ∧ Nonempty (G ≃* Multiplicative (ZMod p))) ∨\n      (∃ e : ℕ, 2 ≤ e ∧ Nonempty (G ≃* PSL(2, GaloisField 2 e))) ∨\n      (∃ p f : ℕ, ∃ _hp : Fact p.Prime, Odd p ∧ 0 < f ∧ 5 ≤ p ^ f ∧\n        (p ^ f % 8 = 3 ∨ p ^ f % 8 = 5) ∧ Nonempty (G ≃* PSL(2, GaloisField p f))) ∨\n      (∃ f : ℕ, Odd f ∧ 3 ≤ f ∧ ReeTitsModel G .twistedG2 3 f) ∨\n      Nonempty (G ≃* walterJ1)",
+        "conclusion": "The displayed list criterion characterizes code-perfect simple groups."
+      },
+      "CFSGOutside.MaWallsWangZhou.simple_codePerfect_iff_ree": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/MaWallsWangZhou/Paper.lean",
+        "blob": "ff269efe679d7f259b4a8b865c9f3fa22259525d",
+        "symbol": "CFSGOutside.MaWallsWangZhou.simple_codePerfect_iff_ree",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem simple_codePerfect_iff_ree [WalterSplit] [CardOfReeTitsModelTwistedG2] [ElementaryOfClauses]\n    (G : Type) [Group G] [Finite G] [IsSimpleGroup G] :\n    CodePerfect G ↔\n      (∃ p : ℕ, p.Prime ∧ Nonempty (G ≃* Multiplicative (ZMod p))) ∨\n      (∃ e : ℕ, 2 ≤ e ∧ Nonempty (G ≃* PSL(2, GaloisField 2 e))) ∨\n      (∃ p f : ℕ, ∃ _hp : Fact p.Prime, Odd p ∧ 0 < f ∧ 5 ≤ p ^ f ∧\n        (p ^ f % 8 = 3 ∨ p ^ f % 8 = 5) ∧ Nonempty (G ≃* PSL(2, GaloisField p f))) ∨\n      (∃ f : ℕ, Odd f ∧ 3 ≤ f ∧ ReeTitsModel G .twistedG2 3 f) ∨\n      Nonempty (G ≃* walterJ1)",
+        "conclusion": "The displayed list criterion characterizes code-perfect simple groups."
+      }
+    }
+  },
+  "seven-transitive": {
+    "mechanism": "Force alternating containment from high transitivity",
+    "applicability": "Use the actual permutation action and its degree",
+    "failureCases": "A vacuous tuple test above the degree gives no containment",
+    "declarations": {
+      "CFSGOutsideClean.Nagao.nagao_k_transitive": {
+        "repo": "applications",
+        "path": "unconditional/CFSGOutsideClean/Nagao.lean",
+        "blob": "900fda595574ee423f62847354f8cbbbf96cf1be",
+        "symbol": "CFSGOutsideClean.Nagao.nagao_k_transitive",
+        "status": "unconditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem CFSGOutsideClean.Nagao.nagao_k_transitive\n    {Ω : Type} [Fintype Ω] [DecidableEq Ω] (G : Subgroup (Equiv.Perm Ω)) {k : ℕ} (hk : 7 ≤ k)\n    (hn : k ≤ Fintype.card Ω) (hG : MulAction.IsMultiplyPretransitive G Ω k) :\n    alternatingGroup Ω ≤ G",
+        "conclusion": "The group contains the alternating group on Ω."
+      },
+      "CFSGOutside.Nagao.nagao_k_transitive": {
+        "repo": "applications",
+        "path": "conditional/CFSGOutside/Nagao/SevenTransitive.lean",
+        "blob": "e22246d34a5f53372ffe4da2e4b8a60174ca6cbe",
+        "symbol": "CFSGOutside.Nagao.nagao_k_transitive",
+        "status": "conditional",
+        "revision": "15cab20add0a9f7ebe69fa8907e8b8f20267049f",
+        "section": null,
+        "signature": "theorem nagao_k_transitive\n    [CFSGOutside.Corpus.AlternatingGroupLeOfNontrivialSupportLeSix]\n    [CFSGOutside.Corpus.FixedDegreeCases]\n    [CFSGOutside.Corpus.SubgroupCardClassificationOfCardLeEighty]\n    [CFSGOutside.Corpus.Schreier] (hCFSG : TauCeti.ClassificationStatement.{0})\n    {Ω : Type} [Fintype Ω] [DecidableEq Ω] (G : Subgroup (Equiv.Perm Ω)) {k : ℕ} (hk : 7 ≤ k)\n    (hn : k ≤ Fintype.card Ω) (hG : MulAction.IsMultiplyPretransitive G Ω k) :\n    alternatingGroup Ω ≤ G",
+        "conclusion": "The group contains the alternating group on Ω."
+      }
+    }
+  }
+}

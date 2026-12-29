@@ -33,13 +33,40 @@ def card(repository, revision, path, *, status, declaration=None, signature=None
                 verified=False, reviewRequired=True, **(dict.fromkeys(DETAILS) | details))
 
 
+def knowledge(name):
+    from pathlib import Path
+    from .config import parse
+    return parse((Path(__file__).with_name("templates") / "knowledge" / (name + ".json")).read_bytes())
+
+
 def cfsg(row, ref):
-    """The status and version belong to one exact source, never the whole family."""
+    """Check the excerpt identity separately from the search result."""
+    from .cfsg_sources import catalogue
     check(ref in row["sources"], "Unrelated CFSG source.")
+    info = knowledge("cfsg")[row["id"]]
+    item = info["declarations"].get(ref["symbol"])
+    repo = catalogue()["repositories"][ref["repo"]]
+    check(item and all(ref[key] == item[key] for key in
+                       ("repo", "revision", "path", "blob", "symbol", "status")) and
+          repo["name"] == ref["repository"] and repo["lean"] == ref["lean"] and
+          repo["revision"] == ref["revision"], "Stale CFSG excerpt.")
+    signature = item["signature"]
+    scope = "Check every binder and the upstream definitions."
+    if item["section"]:
+        scope += " Section context to inspect " + item["section"] + "."
+    if ref["status"] == "conditional":
+        scope += " Supply all corpus assumptions independently."
+    if not signature.startswith("theorem "):
+        scope += " Class field assumed via [Schreier]."
+    if ref["symbol"].endswith(".cosetStatement"):
+        scope += " Inspect CosetStatement at the same revision."
+    else:
+        scope += " Family context only. " + row["hypotheses"]
     return card(ref["repository"], ref["revision"], ref["path"], blob=ref["blob"],
                 status=ref["status"], declaration=ref["symbol"], lean=ref["lean"],
-                hypotheses=row["hypotheses"], conclusion=row["conclusion"],
-                transferObligations=row["limits"])
+                signature=signature, hypotheses=scope, conclusion=item["conclusion"],
+                mechanism=info["mechanism"], applicability=info["applicability"],
+                failureCases=info["failureCases"], transferObligations=row["limits"])
 
 
 def collatz(row, revision):

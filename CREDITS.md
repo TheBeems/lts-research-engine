@@ -29,6 +29,8 @@ materials retain their own terms. References do not imply endorsement.
 - **[AxiomMath, CFSG](https://github.com/AxiomMath/CFSG/tree/a41915e0ff87cecea74bdae2913db9b498a39c90) and [CFSG-applications](https://github.com/AxiomMath/CFSG-applications/tree/15cab20add0a9f7ebe69fa8907e8b8f20267049f)**.
   The selective offline catalogue contains independently written theorem
   summaries, explicit applicability limits and pinned declaration pointers.
+  The expanded view includes declaration headers and one class field from
+  those revisions, with separate section context and commentary.
   It does not bundle or require the proof corpus. The source repositories
   use [Apache 2.0](licenses/Apache-2.0.txt).
 
