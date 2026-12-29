@@ -144,6 +144,20 @@ def evaluate(rows, limit):
                 abstained=observed-proposed, historical=True, applied=False)
 
 
+def output_accuracy(rows):
+    predicted = known = matches = 0
+    for row in rows:
+        actual = row.get("assessment", {}).get("methodOutputs", {})
+        for role, by_name in row.get("chosen", {}).get("methodPredictions", {}).items():
+            for name, expected in by_name.items():
+                predicted += 1
+                value = actual.get(role, {}).get(name)
+                if value is not None:
+                    known += 1
+                    matches += value == expected
+    return dict(predicted=predicted, known=known, matches=matches)
+
+
 def reporting(rows):
     from .strategy_log import progress_samples
     from .proof_progress import metrics as progress_metrics
@@ -157,6 +171,7 @@ def reporting(rows):
         known = [r["assessment"][key] for r in rows if r.get("assessment", {}).get(key) is not None]
         diagnostics[key] = dict(known=len(known), flagged=sum(known), rate=sum(known)/len(known) if known else None)
     return dict(verdicts=verdicts, accepted=accepted, diagnostics=diagnostics,
+                methodPredictions=output_accuracy(rows),
                 proofProgress=progress_metrics(progress_samples(rows)),
                 acceptedPerMillion=accepted*1_000_000/tokens if tokens and
                 sum(verdicts[k] for k in ("accepted", "merged", "rejected")) == len(rows) else None,

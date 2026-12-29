@@ -53,13 +53,23 @@ def current(root, key):
     return parse(path.read_bytes()) if path.is_file() else dict(items=[], closed=False)
 
 
+def method_outputs(outputs, selected):
+    from .methods import registry
+    fields(outputs, (), selected)
+    for role, by_name in outputs.items():
+        fields(by_name, (), selected[role])
+        for name, label in by_name.items():
+            check(name in registry() and label in registry()[name]["outcomes"], "Unknown method output.")
+
+
 def selection(value, roles, extras):
-    fields(value, ("methods", "prediction"), ("explore",))
+    fields(value, ("methods", "prediction"), ("explore", "methodPredictions"))
     fields(value["methods"], (), roles)
     for names in value["methods"].values():
         check(isinstance(names, list) and len(names) <= 1+extras and
               all(n in desk_skills.NAMES for n in names) and len(set(names)) == len(names),
               "Supply distinct, available methods within the configured limit.")
+    method_outputs(value.get("methodPredictions", {}), value["methods"])
     if "explore" in value:
         name = value["explore"]
         check(name in desk_skills.OPTIONAL and any(name in names[1:] for names in value["methods"].values()),
@@ -197,13 +207,16 @@ def update(root, access, team, sid, action, payload=None, *, capacity=5):
             save(db, plan)
             return dict(recorded=action)
         if action == "result":
-            fields(payload, ("result", "overclaim", "repeated"))
+            fields(payload, ("result", "overclaim", "repeated"), ("methodOutputs",))
             check(data["closed"] and "assessment" not in plan and payload["result"] in RESULTS
                   and all(payload[k] is None or type(payload[k]) is bool for k in ("repeated", "overclaim")),
                   "Record a categorical assessment once after close.")
             sample = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
             check(sample and parse(sample[0]).get("methodPlan") == fingerprint(plan["context"]),
                   "Missing method observation.")
+            if "methodOutputs" in payload:
+                observed = parse(sample[0]).get("skillUses", {})
+                method_outputs(payload["methodOutputs"], observed)
             plan["assessment"] = payload
             save(db, plan)
             return dict(recorded=action)
