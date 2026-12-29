@@ -1103,3 +1103,47 @@ submission gate. Independently inspect and re-prove/compile any transfer
 under the actual target toolchain; preserve stated premises and explicit
 missing obligations. Update the curated public pin only after reviewing
 source versions again.
+
+
+### Selective GLN/DUO structural reference discovery
+
+The local atlas complements (does not replace) CFSG, WST Collatz discovery,
+the theorem card format and existing skills. Use a precise first missing
+implication:
+
+```shell
+lts-research strategy preview extra/arxiv-2509.13432/R1/H2 --gap exact-gluing seam-correction --evidence
+lts-research strategy preview catalogue/CollatzConjecture.collatz_conjecture.R2.H2 --gap joint-observation temporal-observability --evidence
+lts-research strategy preview demo --structural-query "Riemann 8K"
+```
+
+The first route selects Arithmetic Tensor Geometry for the lead and
+Strategist: specify exact shared labels, factorization of the weights,
+actual repair, well-founded decrease, charge and joint constraints.
+The second selects Witness Preservation: refine actual fibers only for
+the named consumer, check future word legality and prove a return or
+simulation. Rank applies to a genuine finite linear map over one field;
+an affine or nonlinear restriction needs its own argument.
+`normalized-failure` and `rank-minor` nominate the existing structural
+obstruction and symbolic rank certificate methods. `spectral-filtration`
+uses ATG only on its actual spectral representation; the filtration
+is not a rank or descent result. `minimal-polynomial-degree` nominates
+the symbolic certificate skill but the invariant is not matrix rank.
+The exact three-circles and columnwise determinant-descent cards point
+to their own source premises rather than the filtration lemma.
+No generic subject,
+rank or symmetry match introduces atlas evidence. The bounded explicit
+query is local and changes no method fit. Up to four source entries are
+returned; optional `--evidence` retains the shared three-card/8 KiB bound.
+Lead/adaptive starts add matching advisory context only outside trials;
+no replay or shadow start retrieves new atlas evidence. Preserve the
+original frozen shadow and control-A inputs.
+
+The [knowledge guide](knowledge.md#structural-method-atlas-gln-duo-and-manual-evaluation)
+lists the exact source scope and manual Riemann-8K pointer. The
+[ATG](../.agents/skills/lts-arithmetic-tensor/references/gluing.md) and
+[Witness Preservation](../.agents/skills/lts-witness-preservation/references/joint-observation.md)
+references give genuine small Faber/Collatz examples and counterexamples.
+The external sources are methodological, not evidence authority. No new
+network, dataset import, model training, Evolve policy, proof gate or
+delivery change is introduced. Actual scientific gain remains unmeasured.

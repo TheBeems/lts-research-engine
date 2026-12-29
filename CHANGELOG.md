@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add a selective offline GLN/DUO structural method atlas and exact gap routing for the existing ATG and Witness Preservation skills. Include gluing, charged corrections, joint constraints and temporal distinguishing witnesses, with scoped Faber/Collatz examples and a manual Riemann-8K reference. No new source fetch, proof gate, Evolve change or shadow replay evidence.
+
 - Add opt-in local request observation and same-machine per-provider admission across research projects. Keep existing proof eligibility, source-cache and submission controls; no background requests, automatic retries, or inferred external traffic.
 
 - Add an optional Activity profile check for private desk guards. A complete check can support a one-time incident counter reset before a new authorized round.

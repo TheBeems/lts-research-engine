@@ -42,6 +42,18 @@ determinant alone is not a fit.
    operator identity provides rank without a minor use
    [graded operators](../lts-graded-operator-method/SKILL.md).
 
+For `rank-minor` on a columnwise determinant descent, inspect the
+[GLN reference](../lts-arithmetic-tensor/references/gluing.md).
+Prove the actual nonzero determinant and the allowed linear maps from
+the extension to the base; a separate map for each column does not imply
+a common map or a legal simultaneous witness. For
+`minimal-polynomial-degree`, verify the exact nonzero polynomial and
+the theorem giving its invariant consequence at a specialization.
+That invariant is not matrix rank, and the polynomial need not be a minor.
+Use the same admissible-parameter and nonvanishing checks; report a
+minimal-polynomial degree bound only, unless an independent bridge proves
+the requested rank or witness claim.
+
 Return the field, genuinely admissible parameterization, row/column selection,
 nonzero certificate, specialization domain, exact rank consequence and
 remaining witness/legality obligation. Stop on an identically vanishing minor,

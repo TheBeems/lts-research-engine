@@ -4,7 +4,7 @@ import re
 from .config import check, fields
 
 REPOS = {"AxiomMath/CFSG", "AxiomMath/CFSG-applications", "theblobinc/Witness-State-Theory",
-         "openai/math"}
+         "openai/math", "constantterm/gln", "waltonfuture/Riemann-8K"}
 STATUSES = {"conditional", "unconditional", "external-formal-claim", "external-analytic-claim",
             "external-computational", "external-open", "external-refuted", "manuscript"}
 DETAILS = ("hypotheses", "conclusion", "mechanism", "applicability", "failureCases",
@@ -78,3 +78,10 @@ def collatz(row, revision):
 def paper(path, revision, **details):
     check(path.startswith("preprints/") and path.endswith(".pdf"), "Expected a paper.")
     return card("openai/math", revision, path, status="manuscript", **details)
+
+
+def structural(row):
+    from .structural_sources import catalogue
+    item = next((item for item in catalogue() if item["id"] == row["id"]), None)
+    check(item is not None, "Unknown structural atlas entry.")
+    return dict(item["card"], id=item["id"])
