@@ -76,14 +76,21 @@ only; never substitute its output for either real topology gate.
 
 
 For the **documented HTTP 503 (busy)** exception only, require an actual
-direct exact named-step desk response explicitly reporting origin busy
-without a challenge, rate restriction, owner-action requirement or
-redirect. Unknown Cloudflare 503, other refusals, STOP/holds, missing or
-uncertain responses never count. Do not retry the claim to manufacture
-evidence. A real lease remains the ordinary path. The trusted manual
-coordinator may run `delivery desk-busy PACKET --confirmed` with exact
-private reviewed proof, actual local official guard and lint receipts,
-verified archive and actual raw response, following `docs/api-prepush.md`.
+direct exact named-step HTTP 503, either explicit origin JSON busy or the
+maintainer-confirmed exact 17-byte plain 1102 response, with actual header
+capture and no challenge, redirect, rate restriction or owner action.
+Unknown edge errors and other refusals, STOP/holds and uncertain responses
+never count. A real lease always follows the ordinary route. Use the
+private version-2 packet and existing exact proof/guard/lint/archive checks:
+`delivery desk-busy-first PACKET --confirmed`, then after the reported
+minimum 120-second due time (or later actual Retry-After),
+`delivery desk-busy-retry PACKET --confirmed --authorized`. Dispatch its
+one committed exact named GET intent once through the authorized direct
+coordinator transport. Never retry a lost acknowledgement, reconstruct
+headers, or manufacture evidence. If a valid lease is returned, use the
+ordinary lease route. Only if another qualifying busy response is received, record
+the actual second response and intent in the final packet and run
+`delivery desk-busy FINAL --confirmed` following `docs/api-prepush.md`.
 This checks attribution, not authority. Only after all separately required
 source, duplicate, independent review, Lean, topology, approval, protocol
 and STOP/ownership checks may the authorized lead use `Lease: none`
