@@ -1,5 +1,15 @@
 # LTS Research Engine implementation plan
 
+## Mathematical knowledge and skills
+
+K07–K10 add [versioned theorem cards](knowledge.md), finite-group sources,
+general preservation principles and scoped paper results. K11–K13 improve
+method fit, lead-supplied evidence and prediction records. K14–K17 cover
+composition, generalization, specialist checks and example handoffs. K18–K20
+cover subject review and guidance loaded on demand. K21–K22 add reference
+patterns and offline evaluation. Use synthetic inputs, preserve permissions
+and independently check any later scientific claims.
+
 ## Skill evaluation and correctness
 
 Start with [K01](skill-evaluation.md). Review finite group premises (K02),
