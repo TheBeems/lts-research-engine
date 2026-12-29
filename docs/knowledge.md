@@ -65,3 +65,15 @@ that field). It becomes part of the frozen context. The digest binds the
 declared input. It cannot attest what an agent read. Before shadow replay
 compare the original packet digest with that context. Abstain on mismatch
 or missing material. Never rerun retrieval to reconstruct missing input.
+
+## Method predictions
+
+`predict` lists possible method outputs. `contributionOptions` suggests
+possible contribution categories. Keep choosing a single `prediction`
+independently, including `unknown` when necessary. For example, the next
+test can be useful even if no lemma results. In start or choose include
+`"methodPredictions":{"lead":{"lts-proof-progress":"next-test"}}`
+optionally. After closure record `methodOutputs` with the same shape for
+observed uses only. Reporting compares role and method pairs. Missing
+labels stay unknown. These declarations cannot establish correctness,
+alter permissions or promote a method.

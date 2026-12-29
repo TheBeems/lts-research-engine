@@ -12,6 +12,22 @@ CATEGORIES = (*FIXED, "structure", "proof", "reconstruction", "refutation", "for
 TAGS = ("when", "avoid", "roles", "capabilities", "complements", "outcomes", "stop")
 
 
+# Candidate contribution categories. The lead predicts one separately.
+CONTRIBUTIONS = {
+    "bound": ("bound",), "certificate": ("proof", "bound", "counterexample"),
+    "preservation": ("lemma", "reduction"), "witness": ("proof", "counterexample"),
+    "reduction": ("reduction",), "discrepancy": ("obstruction", "counterexample"),
+    "identity": ("lemma",), "candidate": ("lemma", "proof"), "declaration": ("statement", "lemma"),
+    "lemma": ("lemma",), "structural-lemma": ("lemma", "reduction"),
+    "coverage": ("proof", "reduction"), "exclusion": ("obstruction", "counterexample"),
+    "invariant": ("lemma", "reduction"),
+}
+
+
+def contributions(outputs):
+    return sorted({kind for output in outputs for kind in CONTRIBUTIONS.get(output, ("unknown",))})
+
+
 def validate(data):
     fields(data, skill_files.NAMES)
     for name, rule in data.items():
@@ -65,6 +81,7 @@ def select(tags, roles, *, failed=(), evidence=None):
             rule = data[name]
             covered = pool.pop(name)
             picks.append(dict(name=name, fit=sorted(covered), predict=rule["outcomes"], stop=rule["stop"],
+                              contributionOptions=contributions(rule["outcomes"]),
                               evidence=(evidence or {}).get(role, {}).get(name, dict(level="EXPLORATORY"))))
             # Order alone supports two distinct checks. Show the other eligible
             # route when there are no uncovered gaps.

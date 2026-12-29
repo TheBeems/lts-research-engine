@@ -409,7 +409,8 @@ class StrategyProject(TestCase):
         key = "20261226-native"
         ctx = {k: TRY[k] for k in ("target", "kind", "route", "revision")}
         ctx.update(gap="invariant", domain="algebra", phase="opening", budget=300, mix="fixed")
-        pick = dict(methods={"lead": [PRIMARY]}, prediction="reduction")
+        output = dict(lead={PRIMARY: methods.registry()[PRIMARY]["outcomes"][0]})
+        pick = dict(methods={"lead": [PRIMARY]}, prediction="reduction", methodPredictions=output)
         roles = dict(lead=dict(effect="continue", skill=PRIMARY, value="helped"), proof_reviewer=dict(effect="clean"))
         obs = dict(roles=roles, contribution="reduction")
         with patch("lts_research.agent_models.verify", return_value=MATCH):
@@ -419,7 +420,10 @@ class StrategyProject(TestCase):
             self.assertTrue(cli(f"chat record {key} 1", item)["measurement"]["usable"])
         cli(f"chat close {key}")
         self.assertEqual(cli("strategy history b")["selections"][0]["result"], "reduction")
-        cli(f"strategy result {key} 1", dict(result="reduction", overclaim=False, repeated=None))
+        cli(f"strategy result {key} 1", dict(result="reduction", overclaim=False, repeated=None,
+                                             methodOutputs=output))
+        stats = cli("observer strategy")["modes"]["adaptive"]["methodPredictions"]
+        self.assertEqual(stats, dict(predicted=1, known=1, matches=1))
         diagnostics = cli("observer strategy")["modes"]["adaptive"]["diagnostics"]
         self.assertIsNone(diagnostics["repeated"]["rate"])
         self.assertEqual(diagnostics["overclaim"]["rate"], 0)

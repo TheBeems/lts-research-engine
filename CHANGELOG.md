@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Separate optional role-specific method outputs from contribution predictions and report coverage and matches independently.
+
 - Build a bounded public theorem packet on request and bind its optional digest to the pre-work context.
 
 - Disambiguate rank and certificate gaps, cover periodic and infinite realizers and retain eligible odd-order alternatives.
