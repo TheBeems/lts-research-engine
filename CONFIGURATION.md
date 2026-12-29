@@ -38,3 +38,79 @@ public submission. Never remove existing safeguards to make it start.
 If the coordinator cannot reliably cancel workers, stop after planning.
 Separate [observer](docs/dot-observer.md) and [checkpoint](docs/dot-vault-connector.md)
 operations require their own authorization.
+
+## Optional local request measurement and coordination
+
+This first rollout implements observation and admission only. Existing projects
+start off; enabling either mode changes no research/profile/provider or
+publication permission. Close active research before changing the setting.
+
+```sh
+lts-research --project /private/Faber network configure observe
+lts-research --project /private/Collatz network configure observe
+lts-research --project /private/Faber network status
+# Only after evaluating observations, enable same-machine admission on both:
+lts-research --project /private/Faber network configure coordinate
+lts-research --project /private/Collatz network configure coordinate
+# Optional actual local round association (use the existing observer ID):
+lts-research --project /private/Faber --network-round <actual-round-id> prepare ...
+lts-research --project /private/Faber network status --round <actual-round-id>
+# Reversible: preserve previous local observations; no coordinator I/O when off.
+lts-research --project /private/Faber network configure off
+```
+
+The project-local mode and opaque project ID are retained by side-by-side
+upgrades. `observe` records actual supported transport attempts without admission
+waits; `coordinate` additionally uses one private SQLite coordinator under the
+current OS user's engine configuration home, shared across projects using that
+same location and host. No new service, quota query, connection probe, fallback
+route, credential read, or network request is introduced. Disabled projects do
+not start the coordinator. This is not cross-machine or cross-account control.
+
+Status contains bounded 30-day local aggregates and recent command/actual-round
+scopes, observed HTTP code or explicit unknown-HTTP class, actual attempt
+duration (excluding admission waits), existing numeric rate headers, retries
+marked by the existing Wiki retry loop, actual validated cache-hit counts and
+admission deferrals, not computed quota or estimated external traffic. No
+endpoint, query, request/response bytes, credentials, lease IDs, private path,
+GitHub account or mathematical target are persisted; round IDs are hashed.
+`dot-observer status` exposes the optional separate aggregate when enabled, not
+new scientific evidence events, learning comparisons or fabricated model costs.
+
+Covered engine-controlled transports: native fixed GitHub REST/GraphQL `gh`
+reads and individual/private archive writes, GitHub direct HTTPS and public
+source Git fetch, fixed Wiki and desk HTTPS including claim/beat/release and
+attempt reporting, Wiki MCP over the engine HTTP path, public Stack Exchange
+reads, public subject-guide HTTPS and engine Activity `curl` profile read. Git
+and `curl` status may be unknown where the tool did not return HTTP headers;
+no extra fetch occurs to fill a metric. Existing exact registry tree and
+selected validated GitHub cache hits are observed, not changed. External
+Codex/standalone MCP, browser, direct shell/other CLI tools and external
+connectors are not instrumented or coordinated; their counts and quota remain
+unknown. For the existing approved Dot manual procedure, Python callers can
+wrap already-authorized engine transport calls with
+`lts_research.network.project_scope(project, "delivery", actual_round_id)`.
+This binds telemetry/admission only, never grants permission to claim or
+publish and never executes a request itself. Preserve all original current
+source, identity, duplicate, eligibility, STOP, lease, exact proof and
+publication checks.
+
+Admission serializes each provider independently, with desk admissions at
+least 3.1 seconds apart, prioritizing authorized heartbeat/release, then
+delivery, with aged background waiters eligible for fair progress. Transactions
+do not span transport or sleep. A live in-flight request cannot be stolen;
+a dead expired owner leaves a new conservative cooldown and an unknown result,
+not an automatic replay. A 429/503 refusal applies a same-provider hold (first
+5 minutes, repeat at least 15 minutes; GitHub retains the existing conservative
+15/30/60-minute rate schedule). Existing Retry-After/reset headers or longer
+prior waits take precedence. The next due provider admission is serialized;
+normal claim recovery requires an actual valid named non-offline, non-degraded
+claim without STOP, not a status GET 200. Necessary authorized pre-claim reads and cleanup after the hold are
+allowed but cannot clear a claim incident. During a hold, cleanup may be
+deferred; retain pending lease/expiry/reconciliation state and never infer
+release. Waiting is bounded; deferred means no request sent. The engine
+rechecks existing local saved permissions and applicable deadline/lease
+guards after admission. A cancelled pre-dispatch admission does not count as a
+provider attempt or extend a cooldown. There are no automatic retries or quota probes.
+No immutable-cache redesign, durable submission transaction, status coalescing
+or optimization phases are included in this rollout.

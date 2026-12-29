@@ -1,6 +1,6 @@
 """Read-only public collection and private preparation under the active profile."""
 from argparse import Namespace
-from concurrent.futures import ThreadPoolExecutor
+from .network import Pool as ThreadPoolExecutor
 from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
