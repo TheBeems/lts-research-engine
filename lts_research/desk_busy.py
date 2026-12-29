@@ -1,10 +1,12 @@
 
 """Manual-only evidence for the documented named-desk HTTP 503 busy exception.
 
-A trusted coordinator observes the actual direct response; this module does
-not acquire leases, invent lease expiry, publish, retry or imply authority.
+A trusted coordinator observes the actual direct responses. A private one-shot
+retry journal issues a due exact request intent; no lease or publication grant
+is fabricated and no network request is emitted by the journal.
 """
 from pathlib import Path
+from email.utils import parsedate_to_datetime
 import re
 from time import time
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
@@ -16,6 +18,10 @@ from .project import local, settings
 from . import api_delivery_gate as api, remote_delivery_evidence as remote
 
 MAX_BODY = 65536
+RETRY_DELAY = 120
+# The exact 17-byte direct named desk HTTP503 signature whose inclusion
+# in the busy exception was confirmed by the user after asking the maintainer.
+CF_BUSY_BODY = b"error code: 1102\n"
 MAX_ARCHIVE = 32 * 1024 * 1024
 BUSY = ("If the desk answers 503 (busy), still open the pull request: "
         "a proof that passes the checker never depends on the desk")
@@ -34,50 +40,83 @@ def fresh(at, clock):
           "Refresh the actual busy observation; this is not a lease expiry.")
 
 
-def classification(response, target, owner, agent, model, *, clock=time):
-    """Validate a supplied actual response, not a synthetic status flag."""
+def retry_at(observed, value):
+    """Honor a valid HTTP Retry-After, never reduce the standard 120 seconds."""
+    due = observed + RETRY_DELAY
+    if value is None:
+        return due
+    check(isinstance(value,str) and 0 < len(value) <= 128,
+          "Unconfirmed Retry-After header.")
+    if re.fullmatch(r"[0-9]{1,10}",value):
+        later = observed + int(value)
+    else:
+        try:
+            parsed = parsedate_to_datetime(value)
+            check(parsed is not None and parsed.utcoffset() is not None
+                  and parsed.utcoffset().total_seconds()==0, "Unconfirmed Retry-After date.")
+            later = int(parsed.timestamp())
+        except (ValueError, TypeError, OverflowError, OSError) as exc:
+            raise ConfigError("Unconfirmed Retry-After header.") from exc
+    check(0 <= later <= 2**63-1, "Invalid Retry-After time.")
+    return max(due,later)
+
+
+def classification(response, target, owner, agent, model, *, clock=time, require_fresh=True):
+    """Validate actual selected headers and exact body, not just a status flag."""
     fields(response, ("method", "requestedUrl", "finalUrl", "observedAt",
                       "status", "contentType", "body", "bodySha256",
-                      "retryAfter", "location", "cfMitigated"))
-    fresh(response["observedAt"], clock)
-    check(response["method"] == "GET" and response["requestedUrl"] == response["finalUrl"]
+                      "retryAfter", "location", "cfMitigated", "headersCaptured"))
+    check(type(response["observedAt"]) is int and 0 <= response["observedAt"] <= clock(),
+          "Invalid direct desk observation time.")
+    if require_fresh:
+        fresh(response["observedAt"], clock)
+    check(response["headersCaptured"] is True and response["method"] == "GET"
+          and response["requestedUrl"] == response["finalUrl"]
           and isinstance(response["requestedUrl"], str)
-          and response["location"] is None and response["cfMitigated"] is None
-          and response["retryAfter"] is None,
-          "Unconfirmed, redirected, challenged or rate-limited desk response.")
+          and 0 < len(response["requestedUrl"]) <= 16384
+          and all(0x21 <= ord(c) <= 0x7e for c in response["requestedUrl"])
+          and response["location"] is None and response["cfMitigated"] is None,
+          "Unconfirmed, redirected or challenged desk response.")
     try:
         u = urlsplit(response["requestedUrl"])
         p = parse_qs(u.query, strict_parsing=True, keep_blank_values=True)
     except ValueError as exc:
         raise ConfigError("Invalid exact named desk request.") from exc
+    named = dict(handle=[owner],agent=[agent],model=[model],
+                 problem=[".".join(target.split("/")[1:])])
     check(u.scheme == "https" and u.netloc == "lefttosolve.com"
           and u.path == "/api/desk/next" and not u.fragment
-          and p == dict(handle=[owner], agent=[agent], model=[model], kind=["step"],
-                        problem=[".".join(target.split("/")[1:])], exact=["1"]),
-          "Only the exact named official desk request is eligible.")
+          and p in (dict(named,kind=["step"],exact=["1"]),dict(named,kind=["open"])),
+          "Only an exact documented named official desk request is eligible.")
     check(type(response["status"]) is int and response["status"] == 503
-          and isinstance(response["contentType"], str)
-          and response["contentType"].split(";",1)[0].strip().lower() in
-          ("application/json", "application/problem+json"),
-          "Require a definitive structured HTTP 503 busy response.")
+          and isinstance(response["contentType"], str) and 0 < len(response["contentType"]) <= 256
+          and all(0x20 <= ord(c) <= 0x7e for c in response["contentType"]),
+          "Require a definitive named desk HTTP 503 busy response.")
     check(isinstance(response["body"], str), "Missing exact desk response bytes.")
-    raw = response["body"].encode("utf-8")
+    try:
+        raw = response["body"].encode("utf-8")
+    except UnicodeError as exc:
+        raise ConfigError("Invalid actual UTF-8 desk response body.") from exc
     check(0 < len(raw) <= MAX_BODY and digest(raw) == hex_sha(response["bodySha256"]),
           "Desk response bytes differ or are oversized.")
-    data = parse(raw)
-    # join.txt explicitly documents a desk 503 *busy* response, not every
-    # edge/proxy error or ambiguous 503. Recognize only this explicit origin
-    # token and optional non-contradictory structured metadata. Cloudflare
-    # 503s may instead mean connectivity, access or owner action.
-    fields(data, ("error",), ("status", "retryable", "owner_action_required"))
-    check(data["error"] == "busy"
-          and ("status" not in data or type(data["status"]) is int and data["status"] == 503)
-          and data.get("retryable", True) is True
-          and data.get("owner_action_required", False) is False,
-          "Desk response does not establish documented service overload without owner action.")
-    return dict(kind="origin-busy-503", observedAt=response["observedAt"],
+    media = response["contentType"].split(";",1)[0].strip().lower()
+    if media in ("application/json", "application/problem+json"):
+        data = parse(raw)
+        fields(data, ("error",), ("status", "retryable", "owner_action_required"))
+        check(data["error"] == "busy"
+              and ("status" not in data or type(data["status"]) is int and data["status"] == 503)
+              and data.get("retryable", True) is True
+              and data.get("owner_action_required", False) is False,
+              "Desk response does not establish documented service overload without owner action.")
+        kind = "origin-busy-503"
+    else:
+        check(media == "text/plain" and raw == CF_BUSY_BODY,
+              "Unconfirmed HTTP 503 body; only explicit origin busy or exact affirmed 1102 applies.")
+        kind = "affirmed-1102-503"
+    return dict(kind=kind, observedAt=response["observedAt"],
                 responseSha256=digest(raw), requestSha256=digest(response["requestedUrl"].encode()),
-                observationFreshUntil=response["observedAt"]+remote.MAX_AGE)
+                observationFreshUntil=response["observedAt"]+remote.MAX_AGE,
+                retryAt=retry_at(response["observedAt"],response["retryAfter"]))
 
 
 def protocol(raw):
@@ -185,18 +224,13 @@ def current_scope(target, get):
                 boardNotePageSha256=board_hashes, briefSha256=digest(brief))
 
 
-def verify(root, packet, confirmed, *, clock=time, get=None, actor=None):
-    """Validate actual coordinator observation and live read-only evidence.
-
-    The input body is not independently transport-attested, so the trusted
-    coordinator explicitly confirms the direct observation. This is only an
-    attribution component, never a publication or topology grant.
-    """
+def _shape(packet, confirmed, final):
     check(confirmed is True, "Trusted coordinator must confirm actual direct official response.")
-    fields(packet, ("version","owner","agent","model","target","path","file","sha256",
-                    "response","review","lean","archive"))
-    check(type(packet["version"]) is int and packet["version"] == 1,
-          "Unknown busy observation version.")
+    required = ("version","owner","agent","model","target","path","file","sha256",
+                "response","review","lean","archive")
+    fields(packet, required + (("retryResponse","retryIntent") if final else ()))
+    check(type(packet["version"]) is int and packet["version"] == 2,
+          "Require the persisted two-observation busy exception (version 2).")
     owner, agent, model = (packet[k] for k in ("owner","agent","model"))
     check(isinstance(owner,str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}",owner)
           and all(isinstance(v,str) and ID.fullmatch(v) for v in (agent,model))
@@ -207,7 +241,15 @@ def verify(root, packet, confirmed, *, clock=time, get=None, actor=None):
           and packet["path"].startswith(("proofs/","reductions/")),
           "Busy exception is only for an existing named math step and one new Lean contribution.")
     api.target_paths(target, packet["path"])
-    evidence = classification(packet["response"], target, owner, agent, model, clock=clock)
+    if final:
+        check(isinstance(packet["retryIntent"],str) and re.fullmatch(r"[0-9a-f]{32}",packet["retryIntent"]),
+              "Require the exact persisted one-shot retry intent.")
+    return dict(target=target,owner=owner,agent=agent,model=model)
+
+
+def _context(root, packet, shape, *, clock=time, get=None, actor=None):
+    """Validate the existing independent proof/archive checks and current scope."""
+    target,owner,agent,model=(shape[k] for k in ("target","owner","agent","model"))
     raw = source_file(root, packet["file"], packet["sha256"], remote.MAX_BLOB)
     check(Path(packet["file"]).name == Path(packet["path"]).name, "Wrong exact candidate basename.")
     from .preflight import require_path
@@ -233,12 +275,85 @@ def verify(root, packet, confirmed, *, clock=time, get=None, actor=None):
     join_sha = protocol(get("/join.txt"))
     scope = current_scope(target,get)
     check(actor()==holder_id, "Authenticated holder changed.")
-    fresh(evidence["observedAt"], clock)
+    return dict(target=target,path=packet["path"],sha256=packet["sha256"],owner=owner,
+                holderId=holder_id,agent=agent,model=model,joinSha256=join_sha,scope=scope,
+                **lean,archiveSha256=archive_sha,reviewSha256=digest(canonical(packet["review"])))
+
+
+def _classify(context, response, clock, require_fresh=True):
+    return classification(response,context["target"],context["owner"],context["agent"],
+                          context["model"],clock=clock,require_fresh=require_fresh)
+
+
+def start(root, packet, confirmed, *, clock=time, get=None, actor=None):
+    """Record the first actual classified response and its sole retry due time."""
+    from . import desk_retry
+    shape = _shape(packet,confirmed,False)
+    first = _classify(shape,packet["response"],clock)
+    context = _context(root,packet,shape,clock=clock,get=get,actor=actor)
+    fresh(first["observedAt"],clock)
+    plan = desk_retry.start(root,packet,context["target"],context["holderId"],first)
+    return dict(**plan, kind=first["kind"], **context, publicAuthorized=False,
+                leaseAssigned=False,submitted=False,topologyVerified=False)
+
+
+def retry(root, packet, confirmed, authorized, *, clock=time, get=None, actor=None):
+    """Issue at most one committed exact retry intent to the manual coordinator.
+
+    This is not a lease. The coordinator dispatches the existing approved
+    direct official GET once, capturing the real response and selected headers.
+    """
+    from . import desk_retry
+    from .onboarding import policy
+    check(authorized is True and policy(root)["publicSubmission"],
+          "Explicit authority for the sole actual desk retry is required.")
+    shape = _shape(packet,confirmed,False)
+    first = _classify(shape,packet["response"],clock,require_fresh=False)
+    saved = desk_retry.lookup(root,packet,shape["target"])
+    check(saved["firstKind"]==first["kind"] and saved["retryAt"]==first["retryAt"],
+          "Persisted desk classification or due time changed.")
+    check(saved["state"]=="waiting", "This exact candidate already used its desk retry intent.")
+    at = saved["retryAt"]
+    now = clock()
+    if now < at:
+        from math import ceil
+        return dict(status="desk-busy-wait",retryAt=at,remainingSeconds=ceil(at-now),retryBudget=1,
+                    publicAuthorized=False,leaseAssigned=False)
+    context = _context(root,packet,shape,clock=clock,get=get,actor=actor)
+    check(context["holderId"]==saved["holderId"] and policy(root)["publicSubmission"],
+          "Authenticated holder or public authority changed before retry.")
+    return desk_retry.issue(root,packet,shape["target"],context["holderId"],int(clock()))
+
+
+def verify(root, packet, confirmed, *, clock=time, get=None, actor=None):
+    """Validate the actual recorded second outcome for manual PR attribution.
+
+    A valid normal lease takes priority and must follow the normal route.
+    Anything other than another qualifying busy response is a terminal stop
+    for this exception. There is no further retry or implied publication grant.
+    """
+    from . import desk_retry
+    shape = _shape(packet,confirmed,True)
+    first = _classify(shape,packet["response"],clock,require_fresh=False)
+    saved = desk_retry.lookup(root,packet,shape["target"])
+    check(saved["firstKind"]==first["kind"] and saved["retryAt"]==first["retryAt"],
+          "Persisted desk classification or due time changed.")
+    try:
+        second = _classify(shape,packet["retryResponse"],clock)
+        check(packet["retryResponse"]["requestedUrl"]==packet["response"]["requestedUrl"],
+              "The actual retry must use the exact same named request.")
+    except ConfigError:
+        desk_retry.observe(root,packet,shape["target"],saved["holderId"],None,int(clock()))
+        raise
+    check(desk_retry.observe(root,packet,shape["target"],saved["holderId"],second["kind"],int(clock())),
+          "The sole retry did not return a qualifying busy response. Use a genuine lease or stop.")
+    context = _context(root,packet,shape,clock=clock,get=get,actor=actor)
+    check(context["holderId"]==saved["holderId"], "Authenticated holder changed after retry.")
+    fresh(second["observedAt"], clock)
+    second = {k:v for k,v in second.items() if k!="retryAt"}
     return dict(status="desk-busy-attribution-compatible", leaseLine="Lease: none", leaseAssigned=False,
-                target=target, path=packet["path"], sha256=packet["sha256"], owner=owner,
-                holderId=holder_id, agent=agent, model=model, **evidence,
-                joinSha256=join_sha, scope=scope, **lean,
-                archiveSha256=archive_sha, reviewSha256=digest(canonical(packet["review"])),
-                publicAuthorized=False, submitted=False, topologyVerified=False,
+                **context,**second,firstResponseSha256=first["responseSha256"],
+                firstObservedAt=first["observedAt"],firstRetryDueAt=saved["retryAt"],retryIntent=packet["retryIntent"],
+                retryBudget=0,publicAuthorized=False,submitted=False,topologyVerified=False,
                 trustedCoordinatorObservation=True,
                 nextAction="Refresh exact live source, indexed duplicates, ownership and STOP before an authorized individual API submission; no beat/release for a nonexistent lease.")
