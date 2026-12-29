@@ -9,6 +9,7 @@ from uuid import uuid4
 from . import scope, collector, delivery_cli, individual, managed, onboarding, preflight, screen, statements, submission, desk_only_mode
 from .config import ConfigError, check, parse
 from .ledger import canonical, digest
+from .network import as_purpose
 from .problem_inventory import REVIEW_BYTES, history_matches, prior_work
 from .project import local
 from .public_evidence import DESK, WIKI, PublicEvidence
@@ -244,6 +245,7 @@ class Automatic:
             scope.validate(PublicGitHub.for_project(self.run["permissions"], self.root), self.fork.revision, current,
                            self.row["id"].split("/")[1], self.paths, self.row["definitions"])
 
+    @as_purpose("delivery")
     def finish(self):
         if self.summary.get("wiki") in ("offline", "omitted") and self.summary.get("stage") == "research":
             self.save(stage="released")
@@ -362,6 +364,7 @@ class Automatic:
               "Fresh delivery evidence changed the explicit capture mode.")
         return fresh
 
+    @as_purpose("delivery")
     def __call__(self, record, guard):
         key, rev = self.row["id"], self.row["revision"]
         check(record["session"] == self.sid and record["target"] == key and record["revision"] == rev,

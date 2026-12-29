@@ -6,6 +6,7 @@ No endpoint, payload, account, credential, route selection or proof authority.
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 from contextvars import ContextVar, copy_context
+from copy import copy
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from hashlib import sha256
@@ -340,6 +341,28 @@ def project_scope(root, purpose="research", round_id=None, *, coordinator=None):
     token = ACTIVE.set(scope)
     try:
         yield scope
+    finally:
+        ACTIVE.reset(token)
+
+
+@contextmanager
+def as_purpose(purpose):
+    """Relabel an already-authorized scope for an actual operation boundary.
+
+    Keep the existing project, round/command ID, mode, coordinator and pinned
+    local authority. No scope is created when the integration is disabled.
+    Separate copies avoid changing a concurrent worker's inherited scope.
+    """
+    check(purpose in PURPOSES, "Unknown network purpose.")
+    current=ACTIVE.get()
+    if current is None or current.purpose==purpose:
+        yield current
+        return
+    revised=copy(current)
+    revised.purpose=purpose
+    token=ACTIVE.set(revised)
+    try:
+        yield revised
     finally:
         ACTIVE.reset(token)
 

@@ -212,6 +212,31 @@ class Admission(unittest.TestCase):
         self.assertEqual(connection.request.call_count,2)
         self.assertNotIn(b'PRIVATE_LEASE',self.path.read_bytes())
 
+    def test_operation_purpose_changes_priority_without_new_scope_or_authority(self):
+        original=self.scope(purpose="research")
+        with patch.object(self.c,"acquire",wraps=self.c.acquire) as acquire:
+            with network.as_purpose("delivery") as delivery:
+                self.assertIs(delivery.authorize,original.authorize)
+                self.assertIs(delivery.coordinator,original.coordinator)
+                self.assertEqual((delivery.project,delivery.id,delivery.mode,delivery.kind),
+                                 (original.project,original.id,original.mode,original.kind))
+                with network.attempt("github","read") as sample:sample.response(200)
+                self.assertEqual(acquire.call_args.args[1],1)
+                with self.assertRaisesRegex(ConfigError,"STOP fixture"):
+                    with network.as_purpose("background"):
+                        with network.attempt("github","read") as sample:sample.response(200)
+                        self.assertEqual(acquire.call_args.args[1],2)
+                        raise ConfigError("STOP fixture")
+                self.assertIs(network.ACTIVE.get(),delivery)
+            self.assertIs(network.ACTIVE.get(),original)
+        rows=self.c.summary(original.project)["scopes"]
+        self.assertEqual({(r["scope"],r["purpose"]) for r in rows},
+                         {(original.id,"delivery"),(original.id,"background")})
+        token=network.ACTIVE.set(None)
+        try:
+            with network.as_purpose("delivery") as disabled:self.assertIsNone(disabled)
+        finally:network.ACTIVE.reset(token)
+
     def test_guard_recheck_does_not_record_dispatched_attempt(self):
         self.scope()
         def expired():raise ConfigError("Original authority expired")

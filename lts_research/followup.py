@@ -9,6 +9,7 @@ from . import github_evidence as evidence, project
 from .config import ConfigError, check, parse
 from .github_backoff import Cooldown
 from .ledger import canonical
+from .network import as_purpose
 from .verification import Outcomes, Scope, backoff
 
 UNAVAILABLE = (ConfigError, OSError, sqlite3.Error, ValueError, TypeError, KeyError, IndexError, AttributeError)
@@ -90,6 +91,7 @@ def saved(root):
         return [parse(row[0]) for row in db.execute("SELECT data FROM observations ORDER BY rowid")]
 
 
+@as_purpose("background")
 def refresh(root, permissions, *, get=evidence.github, clock=time, active=lambda: True):
     """One bounded pass. Never hold the delivery journal while reading upstream."""
     from .automatic import status
