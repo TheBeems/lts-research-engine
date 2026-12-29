@@ -5,6 +5,9 @@ description: Recover hidden quantities or derive exact identities and recurrence
 
 # Differential reconstruction
 
+For local versus global recovery, see
+[signs after a derivative test](references/boundary.md).
+
 Name the missing step and what consumes it. Fix the domain, known parameters,
 allowed observations and required direction of implication. Decide whether
 the caller needs a value, a property, a finite list or just a relation.

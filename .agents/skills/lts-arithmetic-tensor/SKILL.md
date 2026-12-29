@@ -5,6 +5,9 @@ description: "Use to study or formalize arithmetic tensor geometry, design and o
 
 # Arithmetic Tensor Geometry
 
+Before transferring a tensor estimate, see
+[field and measure matter](references/boundary.md).
+
 Use this as a method for proving a **specific implication**. The aim is to
 make a hypothetical failure produce a tensor that is expensive by a lower
 bound and cheap by an independently constructed upper bound. Sometimes the

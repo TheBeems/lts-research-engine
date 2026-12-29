@@ -5,6 +5,9 @@ description: "Use when a signed bound, asymptotic constant, counting argument or
 
 # Earlier, Together, Inside
 
+When separate estimates lose sharpness, see
+[incompatible extremizers](references/boundary.md).
+
 Start with the last exact expression and the inequality that the final theorem
 needs. Preserve the quantifiers, support, endpoints, normalizations and
 direction. Name the free parameters and when they must be chosen. Write out

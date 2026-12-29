@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Give six specialist methods worked boundary checks, from parameter recovery and extremizers to dual bounds.
+
 - Link five proof skills to worked examples of strengthened induction, well-founded descent, uniformity, compactness and coverage.
 
 - Add optional private witness contract v2 for consumer scope, dependencies and implication direction.
