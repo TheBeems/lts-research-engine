@@ -59,6 +59,7 @@ unavailable, do not send the file by either route.
 | GitHub authenticated, exact current normal topology/one-file proof checks pass, lease clear | Ordinary individual PR; journal intent before POST; exact PR readback |
 | Actual GitHub HTTP 502/503/504 read/pre-write failure, no unknown earlier write | One retry after 120 seconds or longer Retry-After; durable time and attempt count. Default waits only for the short eligible retry; `--no-wait` returns it for scheduling. |
 | Second actual transient GitHub read failure, no longer provider hold | Check independently sufficient fresh common evidence, authorized registered signer and live site; then one official signed site POST |
+| Second actual transient GitHub read failure with a longer Retry-After | Remain held until the recorded provider time. Refresh with new complete independent evidence, then proceed directly to the official site checks; never make a third GitHub attempt. |
 | CLI itself missing/not logged in, or a known local read transport failure before any HTTP response, or successful read process missing its required HTTP capture envelope; no actual refusal or uncertain write | Immediate site route if independently sufficient evidence and signing identity are established |
 | Actual 429, active rate limit, access/authority refusal, longer Retry-After, malformed response, wrong identity, proof pending, HOLD/STOP, changed or unknown source/duplicate/lease | Hold; do not circumvent the restriction by switching account/endpoint. Respect Retry-After/reset. |
 | GitHub POST may already have committed | Unknown; exact branch/head/path PR reconciliation only. A missing result or ambiguous absence is not permission to retry or switch. |
@@ -106,7 +107,10 @@ SQLite reserves the path in the same dispatch journal as automatic delivery.
 Unknown, delivered and refused paths cannot silently be dispatched on the
 old route. A genuinely unsent wait or signer failure can be refreshed using
 the same reviewed candidate and actual current complete evidence, without
-resetting the one-retry budget. Explicit provider cooldown must have expired; opaque nonzero or malformed source/duplicate evidence does not justify a local-failure fallback; a successful read process with absent/malformed capture envelope may use the independent verified site route instead of treating the missing envelope as a provider outage.
+resetting the one-retry budget. A recorded longer provider hold after the
+second transient read can be refreshed directly to the site route only after
+the hold expires and with complete current evidence. Explicit provider cooldown
+must have expired; opaque nonzero or malformed source/duplicate evidence does not justify a local-failure fallback; a successful read process with absent/malformed capture envelope may use the independent verified site route instead of treating the missing envelope as a provider outage.
 
     lts-research --project PROJECT delivery route-refresh reports/current-route.json --confirmed
 

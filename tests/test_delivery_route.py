@@ -265,6 +265,41 @@ class Route(TestCase):
             self.assertEqual(result["stage"],"blocked")
             self.assertNotIn("retryAt",result)
 
+    def test_second_github_read_hold_can_refresh_directly_to_site(self):
+        self.enterContext(patch("lts_research.managed.time",side_effect=self.clock))
+        self.authorize()
+        def busy(*_):
+            self.calls.append("github-read")
+            # First normal wait, second substantially longer observed hold.
+            retry_at=self.now+360 if self.calls.count("github-read")==2 else None
+            raise GitHubTransient(retry_at,status=503)
+        first=self.dispatch(probe=busy)
+        self.assertEqual(first["stage"],"github-wait")
+        self.now=first["retryAt"]
+        held=self.dispatch(probe=busy)
+        self.assertEqual((held["stage"],held["reason"],held["attempts"],held["submitted"]),
+                         ("blocked","github-retry-after",2,False))
+        self.assertGreaterEqual(held["retryAt"],self.now+360)
+        self.assertTrue(route.reserved(self.root,PATH))
+        with self.assertRaises(ConfigError):
+            route.refresh(self.root,self.packet,True,clock=self.clock)
+        self.assertEqual(self.calls,["github-read","github-read"])
+        self.now=held["retryAt"]
+        with self.assertRaises(ConfigError):
+            route.refresh(self.root,self.packet,True,clock=self.clock)  # stale evidence
+        self.screen["observedAt"]=self.now  # actual newly observed screen in this fixture
+        res=route.refresh(self.root,self.packet,True,clock=self.clock)
+        self.assertEqual((res["stage"],res["attempts"],res["githubFailure"],res["lastFailure"]),
+                         ("site-ready",2,"two-technical-read-failures","github-retry-after"))
+        result=self.dispatch(probe=busy)
+        self.assertEqual((result["stage"],result["attempts"]),("site-received",2))
+        self.assertEqual(self.calls.count("github-read"),2)
+        self.assertEqual(self.calls.count("beat"),1)
+        self.assertEqual(self.calls.count("post"),1)
+        before=list(self.calls)
+        self.assertEqual(self.dispatch(probe=busy)["stage"],"site-received")
+        self.assertEqual(self.calls,before)
+
     def test_pending_receipt_stop_and_changed_file_do_not_dispatch(self):
         self.authorize()
         self.pending={"alpha":{"why":"site"}}

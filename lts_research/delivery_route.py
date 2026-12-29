@@ -568,6 +568,7 @@ def refresh(root, packet, confirmed, *, clock=time):
     check(len(rows)==1,"Unknown exact routed candidate.")
     state=rows[0]
     stage=state["stage"]
+    changes={}
     check(state["submitted"] is False and
           (stage in ("ready","github-wait","github-preparation-required","site-ready","site-wait")
            or stage=="blocked"), "A prior public dispatch may exist; reconcile it.")
@@ -577,10 +578,20 @@ def refresh(root, packet, confirmed, *, clock=time):
             check(state.get("githubFailure") in ("cli-unavailable","local-read-transport-unavailable","local-http-capture-unavailable","two-technical-read-failures"),
                   "Need a verified pre-dispatch technical failure.")
             stage="site-wait" if state.get("siteAttempts")==1 and state.get("siteNonreceiptReason") else "site-ready"
-        elif reason in ("github-rate-limit","github-retry-after"):
+        elif reason=="github-rate-limit":
             check(state["attempts"]==1 and clock()>=state["retryAt"],
                   "Provider cooldown or retry budget still blocks this route.")
             stage="github-wait"
+        elif reason=="github-retry-after":
+            # This hold follows the second actual transient *read* failure.
+            # The full provider delay must expire, but another GitHub attempt
+            # would exceed our budget. Fresh independent site checks still
+            # run at dispatch, including key registration and the lease beat.
+            check(state["attempts"]==2 and state.get("githubHttpStatus") in (502,503,504)
+                  and clock()>=state["retryAt"] and not any(k in state for k in ("branch","head","submission")),
+                  "Provider cooldown or prior dispatch still blocks this route.")
+            stage="site-ready"
+            changes["githubFailure"]="two-technical-read-failures"
         else:
             raise ConfigError("Prior refusal is not refreshable; reconcile its underlying issue separately.")
     check(not any(k in state for k in ("pr","receipt")) and
@@ -589,7 +600,7 @@ def refresh(root, packet, confirmed, *, clock=time):
           "Prior dispatch must be reconciled instead of refreshed.")
     return update(root,state,stage=stage,revision=packet["review"]["revision"],
                   packetDigest=fingerprint({k:v for k,v in packet.items() if k!="pr"}),
-                  claimSha256=packet["claimSha256"])
+                  claimSha256=packet["claimSha256"],**changes)
 
 
 def reconcile(root, key, packet=None, *, get=None, read_pr=gh_readback):
