@@ -66,6 +66,14 @@ def select(tags, roles, *, failed=(), evidence=None):
             covered = pool.pop(name)
             picks.append(dict(name=name, fit=sorted(covered), predict=rule["outcomes"], stop=rule["stop"],
                               evidence=(evidence or {}).get(role, {}).get(name, dict(level="EXPLORATORY"))))
+            # Order alone supports two distinct checks. Show the other eligible
+            # route when there are no uncovered gaps.
+            other = {"lts-structural-obstruction", "lts-sylow-hall-analysis"} - {name}
+            alternative = next(iter(other)) if len(other) == 1 else None
+            same = (alternative in pool and "odd-group-order" in covered
+                    and "odd-group-order" in pool[alternative])
             pool = {n: v-covered for n, v in pool.items() if v-covered}
+            if same and not pool and len(picks) < 3:
+                pool[alternative] = {"odd-group-order"}
         result[role] = picks
     return result

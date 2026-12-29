@@ -1,7 +1,7 @@
 {
   "lts-arithmetic-tensor": {
     "category": "structure",
-    "when": ["rank", "tensor"],
+    "when": ["tensor", "tensor-rank", "arithmetic-tensor", "spectral-price"],
     "avoid": ["syntax"],
     "roles": ["reducer", "strategist", "search_engineer"],
     "capabilities": ["rank-bounds"],
@@ -12,7 +12,7 @@
   },
   "lts-certificate-design": {
     "category": "proof",
-    "when": ["finite-search", "certificate", "interval-certificate", "inequality-certificate", "analytic-tail", "remainder-bound", "dyadic-enclosure", "weighted-matching", "orbital-flow"],
+    "when": ["finite-search", "interval-certificate", "inequality-certificate", "analytic-tail", "remainder-bound", "dyadic-enclosure", "weighted-matching", "orbital-flow", "certificate-design"],
     "avoid": ["unbounded"],
     "roles": ["lead", "search_engineer", "lean_formalizer", "strategist"],
     "capabilities": ["assemble", "exact-linear-replay", "tail-certificate"],
@@ -34,7 +34,7 @@
   },
   "lts-countercheck": {
     "category": "refutation",
-    "when": ["questionable-claim", "certificate"],
+    "when": ["questionable-claim", "certificate-review"],
     "avoid": ["syntax"],
     "roles": ["proof_reviewer", "search_engineer", "reducer", "lead"],
     "capabilities": ["falsify"],
@@ -265,7 +265,7 @@
   },
   "lts-symmetry-analysis": {
     "category": "structure",
-    "when": ["symmetry", "invariant", "dynamics", "symbolic-decomposition", "rational-symmetry-breaker", "degenerate-stratum", "exact-dimension-reduction", "finite-group-action", "primitive-action", "normal-components", "outer-automorphism", "chief-factor", "sylow-kernel", "orbit-label", "two-arc-transitive", "multiply-transitive"],
+    "when": ["symmetry", "invariant", "dynamics", "symbolic-decomposition", "rational-symmetry-breaker", "degenerate-stratum", "exact-dimension-reduction", "finite-group-action", "primitive-action", "normal-components", "outer-automorphism", "chief-factor", "sylow-kernel", "orbit-label", "two-arc-transitive", "multiply-transitive", "rank-drop"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "strategist", "search_engineer"],
     "capabilities": ["decompose", "restore", "break", "conserve", "separate-strata"],
@@ -276,7 +276,7 @@
   },
   "lts-witness-preservation": {
     "category": "reconstruction",
-    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal", "common-transversal", "double-coset", "complete-mapping", "perfect-code", "quotient-lift"],
+    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal", "common-transversal", "double-coset", "complete-mapping", "perfect-code", "quotient-lift", "collatz-periodic", "collatz-infinite"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "proof_reviewer", "search_engineer", "strategist"],
     "capabilities": ["audit-map", "audit-transition", "audit-simulation", "exact-residue-class"],
