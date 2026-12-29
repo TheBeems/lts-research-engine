@@ -19,7 +19,34 @@ EXAMPLE = {
 }
 
 
+EXTENDED = dict(EXAMPLE, version=2, consumer="track the next odd state", sideInformation="none",
+                equivalence="same residue", horizon="unbounded", bridgeClaim="all steps",
+                transformations=[dict(EXAMPLE["transformations"][0], direction="forward",
+                                      dependsOn="input", interface="odd state to odd state")],
+                proofObligations=[*EXAMPLE["proofObligations"],
+                                  dict(claim="all steps", status="open", evidence="no induction")])
+
+
 class WitnessContract(TestCase):
+    def test_composition(self):
+        stage = EXTENDED["transformations"][0]
+        next_step = dict(stage, name="again", dependsOn="step")
+        complete = dict(EXTENDED, transformations=[stage, next_step])
+        self.assertEqual(witness_contract.validate(complete), complete)
+        for status in ("conditional", "imported", "bounded-verified"):
+            obligation = dict(EXAMPLE["proofObligations"][0], status=status)
+            bounded = dict(EXTENDED, horizon="single", proofObligations=[obligation])
+            bounded.pop("bridgeClaim")
+            witness_contract.validate(bounded)
+            with self.assertRaises(ConfigError):
+                witness_contract.validate(dict(EXAMPLE, proofObligations=[obligation], version=2))
+        for change in (dict(consumer="Bearer private"), dict(transformations=[next_step]),
+                       dict(transformations=[dict(stage, direction="both")]),
+                       dict(transformations=[dict(stage, kind="equivalence")]),
+                       dict(bridgeClaim="missing"), dict(version=1),
+                       dict(proofObligations=[dict(obligation, claim="all steps")])):
+            with self.assertRaises(ConfigError):
+                witness_contract.validate(dict(complete, **change))
     def test_optional_record_is_bounded_and_safe(self):
         self.assertEqual(witness_contract.validate(deepcopy(EXAMPLE)), EXAMPLE)
         for change in (
