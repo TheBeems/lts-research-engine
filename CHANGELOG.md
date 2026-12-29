@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Move conditional trial, overlap and record details out of the lead entry point and measure reference bytes separately.
+
 - Distinguish finite file witnesses from universal Lean proofs, preserve multiplicities and separate convex realizations from dynamics.
 
 - Add exact enclosure, units, abstract model and cross-model review examples for four subject skills.
