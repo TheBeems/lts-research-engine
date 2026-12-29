@@ -40,6 +40,24 @@ class Cases(TestCase):
         swap, other = [1, 0, 2], [0, 2, 1]
         self.assertNotEqual(swap[other[0]], other[swap[0]])
 
+    def test_model_check(self):
+        data = skill_files.installed()
+        for name in ("certified-computation", "physics", "biology", "interdisciplinary-review"):
+            root = f".agents/skills/lts-{name}/"
+            self.assertIn(b"references/model-check.md", data[root + "SKILL.md"])
+            self.assertTrue(data[root + "references/model-check.md"])
+        self.assertLess(1414**2, 2*1000**2)
+        self.assertGreater(1415**2, 2*1000**2)
+        self.assertGreater(14143**2, 2*10000**2)
+        from fractions import Fraction
+        for a, x in product([0, Fraction(1, 2), 1], repeat=2):
+            self.assertTrue(0 <= a*x <= 1)
+        self.assertEqual((1-2)**2, 1)
+        self.assertLess(1-Fraction(3, 2), 0)
+        self.assertLess(abs(1-Fraction(3, 2)), 1)
+        self.assertNotEqual(2, -2)
+        self.assertEqual(2**2, (-2)**2)
+
     def test_generalization(self):
         data = skill_files.installed()
         path = ".agents/skills/lts-mathematical-research/references/generalization.md"
