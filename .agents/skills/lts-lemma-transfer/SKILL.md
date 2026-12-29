@@ -5,6 +5,9 @@ description: Decide whether a verified lemma, reduction, or proof method transfe
 
 # Transfer a verified result
 
+Before specializing a result with an existential parameter, check the
+[quantifier test](../lts-mathematical-research/references/generalization.md).
+
 1. Pin the exact target declaration, file and revision. Pin the candidate's original declaration, revision and source link. Separate a search lead from a verified theorem: check the source and the status of the actual declaration, not just a title, badge, or successful check for another file.
 2. Make a premise map. For each source hypothesis, identify the corresponding target hypothesis or prove the implication from target to source. Match quantifier order, domains, definitions, boundary cases, constants and dependencies. Then state what the source conclusion gives and what still separates it from the exact target. One false premise defeats direct transfer even when the conclusions look alike.
 3. Choose one verdict:

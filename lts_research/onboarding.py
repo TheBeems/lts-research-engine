@@ -222,6 +222,13 @@ BEFORE_K12 = {
 BEFORE_K14 = {
     ".agents/skills/lts-witness-preservation/references/contract.md": "12ec98962de4ded617501b88030a4ef8f6b72ecc1436e73bc88ed32d36adce79",
 }
+BEFORE_K15 = {
+    ".agents/skills/lts-mathematical-research/SKILL.md": "94e56e5b8ab4c5bfa145336a6508000ec449c17a30df49088ad26e1709ccd93f",
+    ".agents/skills/lts-proof-architecture/SKILL.md": "90ccffa5a9b69f4f3705aaf274b48899d974b200fc3818a2fd51b6db69d6df00",
+    ".agents/skills/lts-proof-progress/SKILL.md": "7ef9ad4fcf1a0b708d44779ac6153802946aa128b04faaa9f8339f34aa495261",
+    ".agents/skills/lts-lemma-transfer/SKILL.md": "f33f183190b40f7f17746b8ba3fe99f65d783aef91d5d9f0af6e63aa215fea9f",
+    ".agents/skills/lts-pattern-to-proof/SKILL.md": "dea9576f1f1818699369323c363291dedee6bb9bd20d88c453ff42385be96e55",
+}
 BEFORE_SUBJECT_CYCLE = {
     ".agents/skills/lts-research/SKILL.md": "57944f14e214e57cf640f7e567abde3897e76936a8cf86d6e5476f2d5647e960",
 }
@@ -405,6 +412,7 @@ def migration_plan(source, changes):
                 BEFORE_CS_PACKAGE,
                 BEFORE_K12,
                 BEFORE_K14,
+                BEFORE_K15,
                 BEFORE_SUBJECT_CYCLE, BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Link five proof skills to worked examples of strengthened induction, well-founded descent, uniformity, compactness and coverage.
+
 - Add optional private witness contract v2 for consumer scope, dependencies and implication direction.
 
 - Separate optional role-specific method outputs from contribution predictions and report coverage and matches independently.
