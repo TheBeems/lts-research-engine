@@ -33,6 +33,35 @@ SENSITIVE = re.compile(r"(?i)(?:gh[pousr]_|github[_-]pat_|bearer\s|sk-(?:proj-|s
                        r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,})")
 
 
+# JSON object member syntax inserts quotes before the colon, so the text
+# credential-label rule alone cannot recognize a structured credential field.
+CREDENTIAL_FIELD = re.compile(
+    r"(?i:(?:^|[\s_.-])(?:token|secret|password|lease|api[_-]?key|private[_-]?key|authorization)$)"
+    r"|(?:Token|Secret|Password|Lease|ApiKey|PrivateKey)$")
+
+
+def sensitive_text(text):
+    return "\x00" in text or SENSITIVE.search(text) is not None
+
+
+def sensitive_json(value):
+    """Scan decoded JSON strings, keys and nested values, not escape syntax."""
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            if sensitive_text(item):
+                return True
+        elif isinstance(item, dict):
+            for key, child in item.items():
+                if sensitive_text(key) or CREDENTIAL_FIELD.search(key.strip()):
+                    return True
+                pending.append(child)
+        elif isinstance(item, list):
+            pending.extend(item)
+    return False
+
+
 def bounded(path, limit):
     info = path.lstat()
     check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, "Use one regular, unlinked project file.")
@@ -78,9 +107,11 @@ def summary(value):
 def artifact_data(data, filename):
     check(0 < len(data) <= LIMIT, "Checkpoint size out of range.")
     text = data.decode("utf-8")
-    check("\x00" not in text and not SENSITIVE.search(text), "Remove confidential metadata or credentials.")
     if filename.endswith(".json"):
-        parse(text)
+        sensitive = sensitive_json(parse(text))
+    else:
+        sensitive = sensitive_text(text)
+    check(not sensitive, "Remove confidential metadata or credentials.")
     return data
 
 
@@ -99,7 +130,7 @@ def checked_packet(raw, cfg, expected=None):
     summary(row["notes"])
     if "witnessContract" in row:
         witness_contract.validate(row["witnessContract"])
-        check(not SENSITIVE.search(canonical(row["witnessContract"]).decode("utf-8")),
+        check(not sensitive_json(row["witnessContract"]),
               "Remove confidential witness metadata.")
     filename = row["file"]
     check(isinstance(filename, str) and ARTIFACT.fullmatch("proofs/" + filename)

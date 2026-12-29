@@ -20,7 +20,12 @@ not change public delivery or start background jobs.
    `experiments/NAME.json`, at most 48 KiB. Review the exact selected bytes and
    three short notes for private identifiers, credentials, unrelated data,
    transcripts, or executable instructions. Reject instead of sanitizing the
-   proof silently. Use this only for an eligible, explicitly scoped checkpoint;
+   proof silently. JSON checks examine the decoded strings and object keys at
+   every level (including credential field names), so a real line break after
+   a colon is not mistaken for a Windows path. Actual paths and credential
+   indicators remain blocked, as do malformed or duplicate-key JSON documents.
+   The original selected bytes are not rewritten. Use this only for an
+   eligible, explicitly scoped checkpoint;
    never select or send a whole folder. Run
    `python -I -B -m lts_research.dot_vault --project PROJECT prepare --target TARGET --upstream SHA --engine SHA --file FILE --claim TEXT --blocker TEXT --next TEXT`.
    Supply the exact registered target (nested dot or slash notation, up to the

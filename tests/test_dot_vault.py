@@ -117,8 +117,16 @@ class DotVaultTests(unittest.TestCase):
 
     def test_resume_json_artifact_does_not_collide_with_notes(self):
         filename = self.root / "experiments/resume.json"
-        filename.write_bytes(b'{"data":1}\n')
-        packet = dot_vault.prepare(self.root, "catalogue/example", REV, REV, "experiments/resume.json", NOTES)
+        # Both object keys and nested strings may contain real line breaks.
+        # Their serialized JSON escape is not a drive-letter path.
+        filename.write_bytes(canonical({"proof:\noutline": [{"text": "proof:\ncase A:\ttrue"}],
+                                        "release": "v1", "tokens": 1}) + b"\n")
+        (self.root / ".lts/project.json").write_bytes(b"{}")
+        args = [sys.executable, "-B", "-m", "lts_research.dot_vault", "--project", str(self.root),
+                "prepare", "--target", "catalogue/example", "--upstream", REV, "--engine", REV,
+                "--file", "experiments/resume.json", "--claim", NOTES["claim"],
+                "--blocker", NOTES["blocker"], "--next", NOTES["next"]]
+        packet = parse(subprocess.check_output(args))
         key = packet["sha256"]
         inbox = f"vault/dot-connector/inbox/{key}.json"
         (self.root / inbox).parent.mkdir()
@@ -127,6 +135,42 @@ class DotVaultTests(unittest.TestCase):
         artifact = Path(result["path"])
         self.assertEqual(artifact.read_bytes(), filename.read_bytes())
         self.assertEqual(dot_vault.parse((artifact.parent.parent / "resume.json").read_bytes()), NOTES)
+
+    def test_json_sensitive_content_is_rejected_after_decoding(self):
+        samples = (
+            r'{"items":[{"description":"C:\\new\\private.txt"}]}',
+            r'{"D:\\records":"x"}',
+            r'{"items":["C\u003a\\records"]}', # actual decoded slash remains a path
+            r'{"items":["/home/example/notes"]}',
+            r'{"\u002fUsers/example/notes":"x"}',
+            r'{"items":[{"to\u006ben":"placeholder"}]}',
+            r'{"refreshToken":"placeholder"}',
+            r'{"lease":"placeholder"}',
+            r'{"password":"placeholder"}',
+            r'{"client_secret":"placeholder"}',
+            r'{"items":["token=placeholder"]}',
+            r'{"items":["bearer\u0020placeholder"]}',
+            r'{"items":["\u0067hp_placeholder"]}',
+            r'{"-----BEGIN PRIVATE KEY-----":"placeholder"}',
+            r'{"items":["sk-proj-fictional00000000"]}',
+            r'{"items":["example\u0040example.invalid"]}',
+            r'{"nul":"\u0000"}',
+            r'{"a":1,"a":2}',
+            r'{"a":}',
+        )
+        for index, sample in enumerate(samples):
+            with self.subTest(index=index), self.assertRaises(ConfigError):
+                dot_vault.artifact_data(sample.encode("utf-8"), "test.json")
+        with self.assertRaises(ValueError):
+            dot_vault.artifact_data(b'{"bad":"\xff"}', "test.json")
+        for body in (b'-- token=placeholder', b'-- C:\\records', b'-- /home/example/notes'):
+            with self.assertRaises(ConfigError):
+                dot_vault.artifact_data(body, "test.lean")
+        # A refused selected JSON artifact must not become an outbox packet.
+        (self.root / "experiments/test.json").write_text(samples[0])
+        with self.assertRaises(ConfigError):
+            dot_vault.prepare(self.root, "catalogue/example", REV, REV, "experiments/test.json", NOTES)
+        self.assertFalse((self.root / "vault/dot-connector/outbox").exists())
 
     def test_file_scope_credentials_and_changed_binding_are_rejected(self):
         f = self.root / "proofs/x.lean"
