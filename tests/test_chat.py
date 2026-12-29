@@ -200,6 +200,29 @@ class Chat(TestCase):
         self.assertEqual(chat.statistics(self.root, ACCESS)["topic"]["parity"]["recurring"],
                          {"missing source": 3})
 
+    def test_only_1102_backoff_and_terminal_close(self):
+        from lts_research import desk_backoff
+        delays = []
+        for n, seconds in enumerate([30,30,60,120,180,240,300,420,420,0], 1):
+            result = self.call("incident", route="open", request_id=f"{n:032x}", consecutive=n, only_1102=True)
+            self.assertEqual(result["closed"], n == 10)
+            self.assertEqual(result["delaySeconds"], seconds)
+            delays.append(seconds)
+            self.assertEqual(desk_backoff.remaining(seconds, 100, 110.5), max(0, seconds-10))
+            self.assertEqual(desk_backoff.remaining(seconds, 100, 100+seconds), 0)
+        self.assertEqual(sum(delays), 1800)
+        self.assertEqual((result["incidents"], result["assignments"]), (10, 0))
+        with self.assertRaises(ConfigError):
+            self.call("incident", route="open", request_id="b"*32, consecutive=1)
+
+    def test_mixed_incident_streak_stops_immediately_after_extended_backoff(self):
+        self.call("incident", route="open", request_id="a"*32, consecutive=4, only_1102=True)
+        with self.assertRaises(ConfigError):
+            self.call("incident", route="open", request_id="a"*32, consecutive=4)
+        result = self.call("incident", route="step", request_id="b"*32, consecutive=5)
+        self.assertTrue(result["closed"])
+        self.assertEqual(result["delaySeconds"], 0)
+
     def test_third_consecutive_incident_closes_even_after_a_reset(self):
         for n, streak in enumerate((1, 2, 1, 2, 3)):
             if n == 2:

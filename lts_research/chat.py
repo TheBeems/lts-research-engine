@@ -7,7 +7,7 @@ import sys
 from time import time
 
 from . import archive_cli, campaign, journey, native, onboarding, preferences, project, research_notes, shared
-from . import agent_models, attestations, desk_checks, desk_observer, desk_skills
+from . import agent_models, attestations, desk_backoff, desk_checks, desk_observer, desk_skills
 from .desk_history import statistics
 from .config import check, fields, fingerprint, parse
 from .ledger import canonical
@@ -15,7 +15,7 @@ from .store import Store
 
 DESK = {"next": [], "level-warmup": ["--level", "warmup"],
         **{k: ["--kind", k] for k in ("step", "formalize", "open", "warmup")}}
-INCIDENT_LIMIT = 3
+INCIDENT_LIMIT = desk_backoff.INCIDENT_LIMIT
 NO_VERDICT = ("checker_fault", "infrastructure", "awaiting-run")
 OUTCOMES = ("pending", "accepted", "rejected", "merged", *NO_VERDICT)
 COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "tokens", "stage", "reason")
@@ -70,7 +70,8 @@ def commands(groups):
         if name == "incident":
             cmd.add_argument("route", choices=DESK)
             cmd.add_argument("request_id", help="random local request ID, 32 lowercase hex digits")
-            cmd.add_argument("--consecutive", type=int, choices=range(1, INCIDENT_LIMIT+1))
+            cmd.add_argument("--consecutive", type=int, choices=range(1, desk_backoff.MAX_ATTEMPTS+1))
+            cmd.add_argument("--only-1102", action="store_true", help="entire streak is confirmed Cloudflare 1102")
         elif name == "empty":
             cmd.add_argument("route", choices=DESK)
             cmd.add_argument("--seconds", type=int, required=True)
@@ -232,11 +233,14 @@ def update(root, args, access, team=None):
         incidents = data.setdefault("incidents", {})
         check(incidents.setdefault(args.request_id, args.route) == args.route, "Conflicting incident route.")
         streak = getattr(args, "consecutive", None)
+        only = getattr(args, "only_1102", False)
+        check(not only or streak is not None, "1102 backoff needs a guard streak.")
         if streak is not None:
-            check(type(streak) is int and 1 <= streak <= INCIDENT_LIMIT, "Invalid incident streak.")
+            closing_round, result["delaySeconds"] = desk_backoff.policy(streak, only)
             check(data.setdefault("streaks", {}).setdefault(args.request_id, streak) == streak,
                   "Conflicting incident streak.")
-            closing_round = streak == INCIDENT_LIMIT
+            check(data.setdefault("only1102", {}).setdefault(args.request_id, only) == only,
+                  "Conflicting desk classification.")
     elif args.action == "empty":
         check(observing and not data["closed"], "Observer disabled or round closed.")
         wait = dict(route=args.route, seconds=args.seconds)

@@ -29,7 +29,13 @@ previous interpreter together for rollback after reconciling newer leases and re
 For an uncertain request before allocation, use `chat incident ROUND ROUTE REQUEST_ID`.
 Use the same random local 32-digit lowercase hexadecimal ID on replay. Never pass a
 lease, raw response or support message. Pass `--consecutive N` from the persistent
-project guard to close locally on the third consecutive incident. Confirmation or
+project guard to close locally on the third consecutive incident. Add `--only-1102`
+only for a streak consisting entirely of confirmed Cloudflare 1102 responses.
+This permits up to ten attempts with delays of 30, 30, 60, 120, 180, 240, 300,
+420 and 420 seconds. The guard persists failure times, enforces the remaining
+delay across restarts and blocks further requests at the limit. The Lead waits
+within budget and checks authority again before a fresh assignment. A delay
+does not resolve a lease. Never replay a request to recover it. Confirmation or
 definitive refusal resets the guard. Never derive the streak from the round total.
 Omitting the option records only the incident. The ID stays in local history. Only counts
 appear in the Observer diary. Incident-only rounds support `chat summary ROUND` and
