@@ -10,7 +10,12 @@ When a specialist needs a concrete handoff, see
 
 1. Pin the assigned target, hypotheses, domain and requested contribution.
 2. Work backwards to the first unsupported implication. Name its caller,
-   available evidence and what would falsify the proposed step.
+   available evidence and what would falsify the proposed step. For a difficult
+   full proof assess the distinct obligations or mechanisms in the
+   [root-first composition plan](../lts-mathematical-research/references/root-composition.md).
+   Nominate complementary role methods only where they meet a shared exact
+   interface or cover a genuine residual case. Preserve the existing arm and
+   frozen inputs; this does not request an extra consultation.
 3. Identify structure and feasible operations. Check the field, resources,
    permissions, time and actual observations. A subject label alone cannot
    establish suitability. If the gap is equal observations with different

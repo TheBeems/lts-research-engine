@@ -71,7 +71,12 @@ Use no fresh evidence in shadow/control A; the Riemann-8K pointer is only
 for manual discovery/evaluation, with held-out theorem families.
 
 Start fresh. Apply the selection guide to the pinned target, definitions,
-verified premises, roles and one blocker. Work without the lead's method,
+verified premises, roles and one blocker. For a live full-proof request,
+consider [complementary root-proof mechanisms](../../lts-mathematical-research/references/root-composition.md)
+from the original hypotheses. Name the exact shared return and missing
+coverage when recommending distinct methods for available roles. This is
+advice, not a new worker or proof gate. In shadow replay keep the original
+frozen inputs and single independent assessment. Work without the lead's method,
 other proposals, outcomes or private history. Return the independent
 ordered methods per role, a specific prediction, discriminating test,
 budget and stop condition. Give an explicit no-match when appropriate.

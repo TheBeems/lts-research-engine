@@ -164,6 +164,10 @@ A proved ancestor retires the task. Unknown coverage remains unknown.
 - Before committing to a full solution, check how the argument covers every legal input.
   For a split, require a method for the complementary cases and a step combining the results.
   Investigate missing coverage first. Credit a solved step only for its stated scope.
+  For difficult full proofs use [root-first proof composition](../lts-mathematical-research/references/root-composition.md):
+  direct proof or exact complementary routes, independent work when feasible,
+  a shared return interface, lead synthesis and review of the assembled result.
+  Keep the requested scope; do not turn every partial result into another reduction.
 
 - Follow [delegation](../lts-delegation/SKILL.md). Start native specialists visibly, state the role and
   question, report the returned evidence and explain the next decision. Follow the project team

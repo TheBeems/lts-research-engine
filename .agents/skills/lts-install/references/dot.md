@@ -39,10 +39,16 @@ outstanding live work, leases or PRs.
    Consult private history where authorized. The preparation connector below
    is read-only. Its trial-specific planning step applies only to trials.
 3. Coordinate cancellable workers within actual capacity and authorized
-   limits. Separate author and reviewer. Review the exact bytes against the
-   original problem, sources, novelty and proof obligations. Stop workers
-   at the deadline. Optional `dot-observer` records evidence of a real round
-   and can link later outcomes. It never grants permission or starts work.
+   limits. For difficult full proofs use [root-first proof composition](../../lts-mathematical-research/references/root-composition.md).
+   Give independent workers complementary obligations with a shared exact
+   return; the lead assembles the verified arguments against the original
+   target. If independent work is unavailable, continue sequentially. Never
+   invent participation, launch extra workers or start another reduction merely
+   to show progress.
+   Separate author and reviewer. Review the exact bytes against the original
+   problem, sources, novelty and proof obligations. Stop workers at the deadline.
+   Optional `dot-observer` records evidence of a real round and can link later
+   outcomes. It never grants permission or starts work.
 4. For authorized delivery follow [submission checks](../../lts-submit/SKILL.md).
    Verify the account, destination, exact candidate, required private checkpoint,
    live authorization, upstream main, lease, duplicates, attribution and all

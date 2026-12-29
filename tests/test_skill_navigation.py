@@ -47,6 +47,23 @@ class SkillNavigation(unittest.TestCase):
             (source/dot).write_bytes(b"personal")
             self.assertIn(dot, onboarding.upgrade(source, dest.parent/"other", {}, False)["conflicts"])
 
+    def test_root_composition_reachable_from_both_hosts_and_upgrade(self):
+        guide = ".agents/skills/lts-mathematical-research/references/root-composition.md"
+        entry = (".agents/skills/lts-research/SKILL.md",
+                 ".agents/skills/lts-install/references/dot.md")
+        with TemporaryDirectory() as tmp:
+            source, dest = Path(tmp).resolve() / "old", Path(tmp).resolve() / "new"
+            onboarding.install(source, {})
+            for name in entry:
+                self.assertIn("root-composition.md", (source / name).read_text("utf8"))
+            self.assertEqual((source / guide).read_bytes(), skill_files.installed()[guide])
+            (source / guide).unlink()
+            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertEqual((dest / guide).read_bytes(), skill_files.installed()[guide])
+            self.assertFalse((source / guide).exists())
+            (source / entry[1]).write_text("custom coordinator notes", "utf8")
+            self.assertIn(entry[1], onboarding.upgrade(source, dest.with_name("other"), {}, False)["conflicts"])
+
     def test_strategy_upgrade(self):
         self.check_skill_upgrade("lts-skill-selection", "strategist.md", "workflow.md")
 

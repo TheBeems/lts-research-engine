@@ -114,6 +114,17 @@ class Settings(unittest.TestCase):
     def test_team_round_trip_and_limit(self):
         team = self.cli("team", "duplicate", "balanced", "My team", "--set", "/maxActiveAgents", "2",
                         "--set", "/specialists/strategist/allowOpeningPlan", "true")
+        before = deepcopy(team["settings"])
+        team = self.cli("team", "edit", team["id"], "--revision", 1,
+                        "--set", "/lead/reasoningEffort", '\"medium\"')
+        self.assertEqual(team["settings"], dict(before, lead=dict(model="gpt-6.3-astra", reasoningEffort="medium")))
+        from lts_research import native
+        import tomllib
+        generated = native.files_for(team["settings"])
+        self.assertEqual(tomllib.loads(generated[native.CONFIG])["model_reasoning_effort"], "medium")
+        self.cli("team", "edit", team["id"], "--revision", 2,
+                 "--set", "/lead/reasoningEffort", '\"low\"', fail=True)
+        self.assertEqual(self.cli("team", "show", team["id"]), team)
         path = self.root / "shared.json"
         self.cli("team", "export", team["id"], path)
         self.cli("team", "export", team["id"], path, fail=True)

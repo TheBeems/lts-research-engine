@@ -11,7 +11,12 @@ Check quantifiers, fields, exceptional cases and directions. Expand definitions
 and implicit inputs. Look for a missing converse, an unproved existence claim
 or the target smuggled in as a parameter. For a reduction also identify the
 open children and how they imply the parent. Report the first missing
-implication, its first use and one decisive next test.
+implication, its first use and one decisive next test. For an assembled
+argument, check the actual [composition interface](../../lts-mathematical-research/references/root-composition.md):
+match each producer's exact type, assumptions and scope to its consumer,
+then verify the lead's final return on the original domain. Separate useful
+component proofs from a completed root. Review the changed assembled bytes
+independently, not just the component receipts.
 
 Keep four judgments separate. Give evidence or mark unknown in each.
 

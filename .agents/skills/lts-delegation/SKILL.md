@@ -45,6 +45,11 @@ The closeout observer still uses the ordinary check.
 
 1. Announce the ID and each specialist's question in chat. Respect project eligibility and available
    concurrency. With four total slots use waves. Keep independent tasks parallel.
+   For a difficult full-proof request, apply [root-first proof composition](../lts-mathematical-research/references/root-composition.md).
+   Assign genuinely different mechanisms or complementary obligations, not
+   duplicate searches; keep a common exact interface and the lead synthesis.
+   Use sequential work if there is no independent capacity. Reserve the
+   existing independent reviewer; do not spend the review budget on another route.
 2. lts_wiki_scout checks prior attempts, declarations and source provenance. lts_reducer tests the key
    implication or finds a counterexample. lts_lean_formalizer checks exact types and drafts Lean statically.
 3. Start lts_proof_reviewer in a fresh context without prior chat or the author's reasoning. First obtain
