@@ -2,7 +2,7 @@ from unittest import TestCase
 
 from lts_research.config import ConfigError
 from lts_research.ledger import digest
-from lts_research.preflight import inspect
+from lts_research.preflight import inspect, require_path
 from tests import test_native
 
 
@@ -32,6 +32,30 @@ class Preflight(TestCase):
         self.assertFalse(inspect(sample("α"*2001), True)["passed"])
         self.assertFalse(inspect(sample(""), True)["passed"])
         self.assertFalse(inspect(sample("B").replace(b"H2", b"H3"), True)["passed"])
+
+    def test_scoped_option_chain_belongs_to_main_not_hypothesis(self):
+        options = ("set_option maxRecDepth 4096 in -- local budget\n"
+                   "\n/- options apply only to main -/\n"
+                   'set_option trace.test "in" in\n'
+                   "set_option pp.all false in\n")
+        raw = sample("α"*2000, options)
+        result = inspect(raw, True)
+        self.assertTrue(result["passed"], result["issues"])
+        self.assertEqual(result["lengths"], {"H1": 1, "H2": 2000})
+        self.assertFalse(result["verified"])
+        self.assertEqual(require_path(raw, "reductions/example.R1.lean"), digest(raw))
+
+    def test_scoped_options_do_not_hide_intervening_commands_or_empty_body(self):
+        scope = "set_option maxRecDepth 4096 in\n"
+        for middle in ("set_option pp.all false\n" + scope,
+                       scope + "private theorem helper : True := trivial\n" + scope,
+                       scope + "open Nat\n" + scope,
+                       "set_option pp.all false in private theorem helper : True := trivial\n" + scope):
+            with self.subTest(middle=middle):
+                self.assertIn("H2 contains", " ".join(inspect(sample("B", middle), True)["issues"]))
+        between_headers = sample("B").replace(b"def H2", scope.encode()+b"def H2")
+        self.assertIn("H1 contains", " ".join(inspect(between_headers, True)["issues"]))
+        self.assertIn("H2 has no body.", inspect(sample("", scope), True)["issues"])
 
     def test_comments_and_quotes(self):
         data = sample('P "--" «/-» /- outer /- nested -/ -/ -- sorry')
