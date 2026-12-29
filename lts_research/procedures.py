@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 import re
 
-from .config import check, fields
+from . import file_witness
+from .config import check
 from .desk_checks import DEFAULT_WEIGHTS, recommend
 from .subjects import guide, contract
 
@@ -50,23 +51,6 @@ def identifier(value):
     return value
 
 
-FILE_NAMES = ("README.md", "answer.txt", "claim.json")
-
-
-def file_check(data):
-    """Check declared inventory and comparable integer measurements only."""
-    fields(data, ("files", "direction", "record", "measured"))
-    fields(data["files"], FILE_NAMES)
-    for value in data["files"].values():
-        check(isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value), "Invalid file digest.")
-    direction, record, measured = data["direction"], data["record"], data["measured"]
-    check(direction in ("above", "below") and type(record) is int and type(measured) is int,
-          "Require a comparable record and independent integer measurement.")
-    check(measured > record if direction == "above" else measured < record,
-          "A file witness must strictly improve the current record.")
-    return data
-
-
 def packet(key, assignment):
     spec = PROCEDURES[key]
     target = identifier(assignment["target"])
@@ -85,10 +69,10 @@ def packet(key, assignment):
           "Invalid artifact digest.")
     extra = {}
     if verifier == "file":
-        extra["requiredFiles"] = list(FILE_NAMES)
+        extra["requiredFiles"] = list(file_witness.LIMITS)
     if "fileCheck" in assignment:
         check(verifier == "file", "File checks require a file assignment.")
-        extra["fileCheck"] = file_check(assignment["fileCheck"])
+        extra["fileCheck"] = file_witness.file_check(path, target, assignment["fileCheck"], artifact)
     return dict(**extra, artifactSha256=artifact, subject=key, target=target, route=route, guide=guide(key), contract=contract(key),
                 path=path, verifier=verifier, skill=spec.skill, methods=spec.methods,
                 revision=identifier(assignment["revision"]), status="review-required",
@@ -101,6 +85,12 @@ def review(plan, receipt):
         check(plan[key] == receipt[key], "Different assignment or verifier.")
     check(plan.get("artifactSha256") and plan["artifactSha256"] == receipt.get("artifactSha256"),
           "Supply the same checked artifact digest.")
+    if plan["verifier"] == "file":
+        # A legacy single digest cannot identify the files the reviewer saw.
+        for item in (plan, receipt):
+            file_witness.file_check(item["path"], item["target"], item.get("fileCheck"),
+                                    item["artifactSha256"])
+        check(plan["fileCheck"] == receipt["fileCheck"], "Different package or record comparison.")
     check(identifier(receipt["reviewer"]).casefold() != identifier(receipt["solver"]).casefold(),
           "Independent review required.")
     check(receipt["approved"] is True and receipt["official"] is True

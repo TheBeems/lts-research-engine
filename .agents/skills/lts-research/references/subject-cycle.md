@@ -67,7 +67,10 @@ During planning the packet lists requiredFiles. For a comparable integer record
 the optional assignment field `fileCheck` contains `files` (each required name
 mapped to its lowercase SHA-256), `direction` (above or below), `record` and
 `measured`. Supply the effective record for the same cell and the independently
-measured value. A strict comparison checks supplied numbers only. Hold if
+measured value. For CS file receipt comparison both sides must supply
+`fileCheck` and the [whole-package digest](../../lts-file-witness/SKILL.md#identify-the-package).
+A legacy entry without them remains readable for planning only.
+A strict comparison checks supplied numbers only. Hold if
 the record, cell, measurement or official evidence is unavailable.
 
 For receipt comparison supply the same lowercase artifactSha256 in assignment and receipt.

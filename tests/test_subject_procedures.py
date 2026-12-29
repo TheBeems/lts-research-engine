@@ -6,7 +6,8 @@ from lts_research.procedures import packet, review, route_for
 
 def sample(key, verifier="lean", **values):
     return dict(subject=key, target=key+"-01", route=route_for(key), verifier=verifier,
-                revision="r1", path="Proof.lean" if verifier == "lean" else "data.json",
+                revision="r1", path={"lean": "Proof.lean", "file": "evidence/cs/cs-01/Example-1",
+                                     "certificate": "data.json"}[verifier],
                 released=True, stop=False, **values)
 
 
@@ -14,6 +15,11 @@ class Procedures(TestCase):
     def exercise(self, key, verifier="lean", **values):
         a = sample(key, verifier, **values)
         a["artifactSha256"] = "a" * 64
+        if verifier == "file":
+            from lts_research.config import fingerprint
+            files = {"README.md": "a"*64, "answer.txt": "b"*64, "claim.json": "c"*64}
+            a["fileCheck"] = dict(files=files, direction="below", record=10, measured=9)
+            a["artifactSha256"] = fingerprint(dict(format="lts-cs-package-v1", path=a["path"], files=files))
         plan = packet(key, a)
         receipt = dict(a, solver="A", reviewer="B", official=True, approved=True,
                        verdict="accepted", reference="check-1")

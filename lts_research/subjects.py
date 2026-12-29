@@ -121,6 +121,7 @@ def commands(groups):
     registry.add_argument("--previous", type=Path)
     registry.add_argument("--disable", action="append", default=[])
     actions.add_parser("handoff").add_argument("input", type=Path)
+    actions.add_parser("file-package", help="identify a CS answer folder without executing it").add_argument("folder")
     for action in ("plan", "record", "screen", "evaluate", "shadow", "cycle"):
         actions.add_parser(action).add_argument("input", type=Path)
     actions.add_parser("search").add_argument("tag")
@@ -130,6 +131,9 @@ def commands(groups):
 
 def execute(args):
     from .config import check, parse
+    if args.action == "file-package":
+        from .file_witness import describe
+        return describe(args.project, args.folder)
     if hasattr(args, "input"):
         data = parse(args.input.read_text(encoding="utf-8-sig"))
         check(isinstance(data, dict), "Expected an object.")
