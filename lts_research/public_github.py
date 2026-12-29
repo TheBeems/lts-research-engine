@@ -221,6 +221,21 @@ class PublicGitHub:
                   "Incomplete PR pagination.")
             cursors.add(cursor)
 
+    def scoped_details(self, numbers, request, *, paths=False):
+        """Bound GraphQL alias size for scoped PR checks; never drop evidence."""
+        from .inventory_cache import DETAILS
+        check(0 < len(numbers) <= DETAILS and all(positive(n) for n in numbers),
+              "Invalid scoped PR detail batch.")
+        rows = []
+        for offset in range(0, len(numbers), 5):
+            group = numbers[offset:offset+5]
+            batch = changed_files(group, request, paths=paths)
+            check(len(batch) == len(group) and all(
+                isinstance(row, dict) and row.get("number") == n
+                for n, row in zip(group, batch, strict=True)), "Missing scoped PR details.")
+            rows.extend(batch)
+        return rows
+
     def files(self, row):
         number, count = row["number"], row["changedFiles"]
         head, base = sha(row["headRefOid"]), sha(row["baseRefOid"])

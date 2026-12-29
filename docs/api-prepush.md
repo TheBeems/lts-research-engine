@@ -218,6 +218,7 @@ live API gate runs afresh in that same operation; no supplied topology
 JSON is accepted as its output. On a compatible main advance, the
 existing scoped PR indexed search is refreshed for the exact target
 and proposed contribution and the fork head/branch state rechecked.
+The scoped shortlist uses bounded GraphQL alias groups and reuses complete in-response file lists. It reads complete REST file pages for longer lists and renames, and refreshes every PR identity after collection. An incomplete search, refused read, missing identity, changed base/head or incomplete file list still prevents delivery. The exhaustive inventory retains its separate GraphQL traversal.
 The verified topology summary is stored in the same existing delivery
 job only after the handoff checks. The result does not create a PR.
 The authorized lead still performs the actual operation and reconciles

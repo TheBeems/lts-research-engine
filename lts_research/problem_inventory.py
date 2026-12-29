@@ -83,18 +83,21 @@ def search(client, node):
     return sorted(numbers)
 
 
-def _rows(client, numbers):
+def _rows(client, numbers, *, paths=False):
     rows = []
     for offset in range(0, len(numbers), DETAILS):
         group = numbers[offset:offset+DETAILS]
         client.authorize()
         details = getattr(client, "scoped_details", changed_files)
-        batch = details(group, client.metadata, paths=False)
+        batch = details(group, client.metadata, paths=paths)
         check(len(batch) == len(group), "Missing problem PRs.")
         for n, row in zip(group, batch):
             check(row and row["number"] == n and positive(row["changedFiles"])
                   and row["changedFiles"] <= 3000, "Incomplete problem PR details.")
-            rows.append(dict(identity(row), changedFiles=row["changedFiles"]))
+            info = dict(identity(row), changedFiles=row["changedFiles"])
+            if paths and "files" in row:
+                info["files"] = row["files"]
+            rows.append(info)
     return rows
 
 
@@ -104,7 +107,7 @@ def scoped_pairs(client, path, *, additional=()):
     numbers = sorted(set(search(client, node)).union(additional))
     if not numbers:
         return []
-    rows = _rows(client, numbers)
+    rows = _rows(client, numbers, paths=True)
     pairs = []
     # Use a separate table in the existing public cache. Commit only stable comparisons.
     with closing(sqlite3.connect(client.cache_path or ":memory:")) as db, db:
@@ -124,6 +127,7 @@ def scoped_pairs(client, path, *, additional=()):
                 pending.append((key, raw, digest(key.encode()+raw)))
             check(isinstance(files, list) and len(files) == row["changedFiles"], "Missing changed paths.")
             pairs.append((row, files))
-        check(_rows(client, numbers) == rows, "Problem PR changed during screening.")
+        identities = [{k: v for k, v in row.items() if k != "files"} for row in rows]
+        check(_rows(client, numbers) == identities, "Problem PR changed during screening.")
         db.executemany("INSERT OR REPLACE INTO comparisons VALUES(?,?,?)", pending)
     return pairs
