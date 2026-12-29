@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Expose four scoped read-only Lean references, including new witness preservation and finite coverage examples.
+
 - Move conditional trial, overlap and record details out of the lead entry point and measure reference bytes separately.
 
 - Distinguish finite file witnesses from universal Lean proofs, preserve multiplicities and separate convex realizations from dynamics.

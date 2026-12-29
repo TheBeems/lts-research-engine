@@ -5,6 +5,11 @@ description: Formalize a named live obligation in Lean with narrow imports, one 
 
 # Lean Formalization
 
+For a reusable proof shape, list `lts-research lean-patterns`. Read one with
+`lts-research lean-patterns FiniteCoverage`, for example. Treat the text as
+an unverified sketch. Check the exact local statement, allowed imports and
+toolchain. Never import the engine or add an extra submission file for it.
+
 Follow the LTS project guide. Only official upstream LTS Actions establishes an official verdict. By default do not execute Lean locally. An explicitly enabled, host-permitted isolated CLI may supply local compiler diagnostics or the exact LTS checker result; never invoke raw Lean, Lake, Elan or personal fork Actions. A read-only specialist requests the lead to run the checker.
 
 ## Choose a target

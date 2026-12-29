@@ -37,6 +37,8 @@ def parser():
     source_cache.commands(groups)
     from . import math_sources
     math_sources.commands(groups)
+    from . import lean_patterns
+    lean_patterns.commands(groups)
     from . import collector
     collector.commands(groups)
     from . import native
@@ -208,6 +210,10 @@ def main(argv=None):
         if args.group == "dot-observer":
             from .dot_observer import execute
             print(json.dumps(execute(args), sort_keys=True))
+            return 0
+        if args.group == "lean-patterns":
+            from .lean_patterns import read
+            sys.stdout.buffer.write(canonical(read(args.name)) + b"\n")
             return 0
         if args.group == "math-sources":
             from .math_sources import execute
