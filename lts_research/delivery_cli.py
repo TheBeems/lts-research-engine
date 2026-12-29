@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from .config import ConfigError, check, fields, fingerprint, parse
 from .github_evidence import authorize_read, github
-from .ledger import canonical
+from .ledger import canonical, digest
 from .preflight import require_path
 from .project import local
 from .store import Store
@@ -41,6 +41,26 @@ def commands(groups):
     prep.add_argument("--desk-busy", action="store_true", help="explicit manual API handoff with verified 503 busy observation instead of a lease")
     actions.add_parser("track").add_argument("spec", type=Path)
     actions.add_parser("status")
+    routing=actions.add_parser("routing", help="explicit individual GitHub-first/site fallback preference")
+    routing.add_argument("mode",choices=("github-only","github-then-site"),nargs="?")
+    dispatch=actions.add_parser("route-dispatch",help="one confirmed individual delivery through GitHub then authorized site")
+    dispatch.add_argument("packet",help="project-relative reports/ or experiments/ evidence JSON")
+    dispatch.add_argument("--confirmed",action="store_true",help="trusted coordinator confirms actual current source, duplicate and claim evidence and public authority")
+    dispatch.add_argument("--ssh-public-key",type=Path,help="absolute registered public key; local ssh-agent only")
+    retry=dispatch.add_mutually_exclusive_group()
+    retry.add_argument("--wait",dest="wait",action="store_true",default=True,help="wait for at most one eligible provider retry after 120 seconds (default)")
+    retry.add_argument("--no-wait",dest="wait",action="store_false",help="return the persisted retry time for an external scheduler")
+    refresh=actions.add_parser("route-refresh",help="refresh independently verified evidence for a genuinely unsent route")
+    refresh.add_argument("packet",help="project-relative current exact evidence JSON")
+    refresh.add_argument("--confirmed",action="store_true",help="trusted coordinator confirms the actual complete current evidence")
+    actions.add_parser("route-status")
+    actions.add_parser("route-export",help="private credential-free routed delivery recovery export")
+    restore=actions.add_parser("route-restore",help="restore exact private route journal after recovery")
+    restore.add_argument("packet",help="project-relative exact route export JSON")
+    restore.add_argument("--sha256",required=True,help="verified canonical export digest")
+    reconcile=actions.add_parser("route-reconcile",help="read back an uncertain exact delivery, never resend")
+    reconcile.add_argument("key")
+    reconcile.add_argument("--packet",help="original PR handoff JSON for uncertain GitHub creation")
     actions.add_parser("follow-up", help="refresh due official verdicts for submitted individual PRs")
     actions.add_parser("outcomes", help="read saved verdicts offline")
     actions.add_parser("attempts", help="inspect periodic Wiki, lease and individual PR intents")
@@ -177,7 +197,7 @@ def journal(root, action, arg=None, *, get=None, clock=time):
         return state
 
 
-def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topology=False, api_dependencies=(), desk_busy=False):
+def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topology=False, api_dependencies=(), desk_busy=False, route_dispatch=False):
     """Recheck the proposed file and remote branch. The lead controls public writes."""
     from .onboarding import policy
     from .shared import config
@@ -188,6 +208,9 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
     check(not desk_busy or api_topology and verify_main is None,
           "The documented busy exception is only for an explicit individual manual API handoff.")
     expected = blob(root, spec)
+    if not route_dispatch:
+        from .delivery_route import reserved
+        check(not reserved(root,spec["path"]), "Reconcile the exact existing routed delivery before another PR.")
     fields(evidence, ("revision", "observedAt", "target", "review", "screen",
                       "deskClear", "workflowSafe", "protocolCurrent", "authorized", "stop"),
            ("archive", "reductionInventory", "deskOnly", "leaseUntil", "deskBusy"))
@@ -319,6 +342,27 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
 
 def execute(args):
     check(args.project, "Select a private project.")
+    if args.action in ("routing","route-dispatch","route-status","route-reconcile","route-export","route-restore","route-refresh"):
+        from . import delivery_route as route
+        from .remote_delivery_evidence import INPUT, bounded, MAX_PACKET
+        def packet(name):
+            check(INPUT.fullmatch(name),"Use a project-relative reports/ or experiments/ JSON.")
+            return parse(bounded(local(args.project,name),MAX_PACKET))
+        if args.action=="routing":
+            return route.configure(args.project,args.mode) if args.mode else dict(mode=route.mode(args.project))
+        if args.action=="route-refresh":
+            return route.refresh(args.project,packet(args.packet),args.confirmed)
+        if args.action=="route-export":
+            data=route.export(args.project)
+            return dict(export=data,sha256=digest(canonical(data)))
+        if args.action=="route-restore":
+            return route.restore(args.project,packet(args.packet),args.sha256)
+        if args.action=="route-status":
+            return dict(routes=route.export(args.project)["routes"])
+        if args.action=="route-reconcile":
+            return route.reconcile(args.project,args.key,packet(args.packet) if args.packet else None)
+        return route.dispatch(args.project,packet(args.packet),args.confirmed,args.ssh_public_key,
+                              wait=args.wait)
     if args.action == "api-prepush":
         from .api_delivery_gate import live_gate
         from .remote_delivery_evidence import INPUT

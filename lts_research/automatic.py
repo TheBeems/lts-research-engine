@@ -211,6 +211,8 @@ class Automatic:
         self.paths = scope.dependencies(public)
         self.coordination = public.get("coordination", {})
         with preconditions():
+            from .delivery_route import reserved
+            check(not reserved(self.root,self.path), "Reconcile previous routed delivery for this path.")
             check(not any(item["path"] == self.path and item["stage"] != "released"
                           for item in status(self.root) + delivery_cli.journal(self.root, "status")),
                   "Reconcile previous delivery for this path.")

@@ -1,5 +1,6 @@
 """Shared project backoff for authenticated public GitHub evidence reads."""
 from contextlib import closing
+import errno
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import re
@@ -12,20 +13,58 @@ from .config import ConfigError, check
 
 
 class RateLimited(ConfigError):
-    def __init__(self, until=0):
-        super().__init__("GitHub rate-limited this read. Evidence remains unconfirmed.")
-        self.until = until
+    def __init__(self, until=0, status=None):
+        detail=f" (HTTP {status})" if status is not None else ""
+        super().__init__("GitHub rate-limited this request"+detail+". Evidence remains unconfirmed.")
+        self.until, self.status = until, status
 
 
 class GitHubLoginRequired(ConfigError):
     """The GitHub CLI itself, not a connector in the calling chat, needs login."""
 
-    def __init__(self):
+    def __init__(self, status=None):
+        self.status=status
+        detail=f" (HTTP {status})" if status is not None else ""
         super().__init__(
-            "GitHub CLI is not authenticated on this machine. "
+            "GitHub CLI is not authenticated on this machine"+detail+". "
             "Connect it with gh auth login --hostname github.com, then rerun preparation. "
             "Evidence remains unconfirmed."
         )
+
+
+class GitHubCliUnavailable(GitHubLoginRequired):
+    """No installed/authenticated CLI; no HTTP access denial was observed."""
+
+
+class GitHubTransient(ConfigError):
+    """A technical read failure, before any publication write."""
+    def __init__(self, retry_at=None, status=None):
+        detail=f" (HTTP {status})" if status is not None else ""
+        super().__init__("GitHub temporarily unavailable"+detail+". Evidence remains unconfirmed.")
+        self.retry_at, self.status = retry_at, status
+
+
+class GitHubLocalCaptureFailure(ConfigError):
+    """A successful local read process did not produce its required HTTP envelope."""
+    def __init__(self,status=None):
+        self.status=int(status) if status else None
+        super().__init__("Local GitHub HTTP evidence capture unavailable. Independent evidence remains required.")
+
+
+def diagnostic_status(stderr):
+    # Only known CLI status formats, not a guessed code in provider text.
+    hits=re.findall(rb"(?:\(HTTP ([1-5][0-9]{2})\)|^gh: HTTP ([1-5][0-9]{2})\b|^.*returned error: ([1-5][0-9]{2})\b)",
+                    stderr,re.M)
+    values={v.decode("ascii") for hit in hits for v in hit if v}
+    return next(iter(values)) if len(values)==1 else None
+
+
+class GitHubReadUnavailable(ConfigError):
+    """Safe status, never raw response headers, body or stderr."""
+    def __init__(self,status=None):
+        self.status=int(status) if status is not None else None
+        detail=f" (HTTP {self.status})" if self.status is not None else " (no confirmed HTTP status)"
+        super().__init__("Exact GitHub GET unavailable"+detail+". Evidence remains unconfirmed.")
 
 
 def refusal(stderr, headers, now):
@@ -50,7 +89,8 @@ def refusal(stderr, headers, now):
     reset = headers.get("x-ratelimit-reset", "").strip()
     if headers.get("x-ratelimit-remaining") == "0" and re.fullmatch(r"[0-9]{1,12}", reset):
         until.append(int(reset))
-    return RateLimited(max(until))
+    status=headers.get(":status")
+    return RateLimited(max(until),int(status) if status else None)
 
 
 def first_compare_page(link, endpoint, repository_id):
@@ -85,23 +125,46 @@ def gh(args, *, invoke=subprocess.run, evidence=False, absent=False, first_page_
     try:
         result = invoke(["gh", "api", "--hostname", "github.com", "--include", *args],
                         capture_output=True, timeout=timeout)
+    except FileNotFoundError as exc:
+        raise GitHubCliUnavailable() from exc
+    except subprocess.TimeoutExpired as exc:
+        raise GitHubTransient() from exc
     except (OSError, subprocess.SubprocessError) as exc:
+        local_launch={getattr(errno,name,-1) for name in ("ENOEXEC","E2BIG","EMFILE","ENFILE",
+                                                          "EAGAIN","ENOMEM","ETXTBSY")}
+        if isinstance(exc,OSError) and exc.errno in local_launch:
+            raise GitHubLocalCaptureFailure() from exc
         raise ConfigError("GitHub connection unavailable. Evidence remains unconfirmed.") from exc
     raw, headers, pairs = result.stdout, {}, []
+    malformed = False
     if raw.startswith(b"HTTP/"):
         split = re.search(br"\r?\n\r?\n", raw[:65536])
-        check(split, "Invalid GitHub response headers.")
-        first, *lines = raw[:split.start()].decode("iso-8859-1").splitlines()
-        status = re.match(r"HTTP/\S+ (\d{3})\b", first)
-        check(status, "Invalid GitHub response status.")
-        pairs = [(k.lower(),v.strip()) for line in lines if ":" in line for k,v in [line.split(":",1)]]
-        headers = dict(pairs)
-        headers[":status"] = status[1]
-        raw = raw[split.end():]
+        first = raw.splitlines()[0].decode("iso-8859-1")
+        status = re.match(r"HTTP/\S+ ([1-5][0-9]{2})\b", first)
+        if not split or not status:
+            malformed=True
+            if status:
+                headers[":status"]=status[1]
+        else:
+            _, *lines = raw[:split.start()].decode("iso-8859-1").splitlines()
+            pairs = [(k.lower(),v.strip()) for line in lines if ":" in line for k,v in [line.split(":",1)]]
+            headers = dict(pairs)
+            headers[":status"] = status[1]
+            malformed=len(pairs)!=len(lines)
+            raw = raw[split.end():]
+    diag=diagnostic_status(result.stderr)
+    if diag and not headers.get(":status"):
+        headers[":status"]=diag
+    elif diag and diag!=headers.get(":status"):
+        # Contradictory observations do not become a local-failure fallback.
+        if diag in ("401","403","429"):
+            headers[":status"]=diag
+        else:
+            raise ConfigError("Conflicting GitHub HTTP status observations.")
     denied = refusal(result.stderr, headers, time())
     if denied:
         raise denied
-    if result.returncode:
+    if result.returncode or headers.get(":status") in ("401","403","429","502","503","504"):
         # Match only the known CLI login prompt or an explicit HTTP 401.
         # Never echo diagnostics: providers may include sensitive request data.
         login = re.search(
@@ -109,29 +172,64 @@ def gh(args, *, invoke=subprocess.run, evidence=False, absent=False, first_page_
             rb'|you are not logged into any GitHub hosts|\(HTTP 401\))',
             result.stderr, re.I,
         )
-        if login or headers.get(":status") == "401":
-            raise GitHubLoginRequired()
+        if headers.get(":status") == "401" or re.search(rb"\(HTTP 401\)", result.stderr, re.I):
+            raise GitHubLoginRequired(401)
+        if login and not headers.get(":status"):
+            raise GitHubCliUnavailable()
+        status = headers.get(":status")
+        if headers.get("x-ratelimit-remaining") == "0" and status in ("502","503","504"):
+            reset=headers.get("x-ratelimit-reset","")
+            raise RateLimited(int(reset) if re.fullmatch(r"[0-9]{1,12}",reset) else 0,int(status))
+        if status in ("502", "503", "504") and "location" not in headers:
+            retry = headers.get("retry-after")
+            if retry is None:
+                raise GitHubTransient(status=int(status))
+            if re.fullmatch(r"[0-9]{1,10}", retry):
+                raise GitHubTransient(time()+int(retry),int(status))
+            try:
+                date = parsedate_to_datetime(retry)
+                if date.tzinfo is not None:
+                    raise GitHubTransient(date.timestamp(),int(status))
+            except (TypeError, ValueError, OverflowError):
+                pass  # Unknown Retry-After is not a permitted automatic retry.
+        if not status and re.search(rb"(?i)(dial tcp|i/o timeout|connection reset by peer|connection refused|no such host|TLS handshake timeout)", result.stderr):
+            raise GitHubTransient()
     if evidence:
         # The live API gate needs actual response headers for completeness.
         # Return only selected noncredential metadata, never raw headers or
         # stderr, and only a specifically requested authenticated 404.
         status=headers.get(":status")
-        check((result.returncode == 0 and status == "200")
-              or (absent and status == "404"),
-              "Exact GitHub GET status unavailable.")
+        if result.returncode==0 and (not status or (status=="200" and malformed)):
+            link=headers.get("link")
+            # Even on imperfect capture, an observed redirect or nontrivial
+            # pagination is current evidence, not a local-only diagnostic.
+            check("location" not in headers and (link is None or
+                  (status=="200" and sum(k=="link" for k,_ in pairs)==1
+                   and first_compare_page(link,args[-1],first_page_repository))),
+                  "Incomplete or redirected GitHub GET.")
+            raise GitHubLocalCaptureFailure(status)
+        if not ((result.returncode==0 and status=="200") or (absent and status=="404")):
+            raise GitHubReadUnavailable(status)
+        if malformed:
+            raise GitHubReadUnavailable(status)
         link = headers.get("link")
         first_only = (link is not None and status=="200"
                       and sum(k=="link" for k,_ in pairs)==1
                       and first_compare_page(link,args[-1],first_page_repository))
-        check("location" not in headers and (link is None or first_only)
-              and isinstance(headers.get("content-type"),str),
-              "Incomplete, redirected or unknown-media GitHub GET.")
+        check("location" not in headers and (link is None or first_only),
+              "Incomplete or redirected GitHub GET.")
+        if not isinstance(headers.get("content-type"),str):
+            if result.returncode==0 and status=="200":
+                raise GitHubLocalCaptureFailure(status)
+            raise GitHubReadUnavailable(status)
         selected = dict(status=int(status),contentType=headers["content-type"])
         if first_only:
             selected["firstPageOnly"] = True
         return raw,selected
-    check(result.returncode == 0 and (not headers or headers[":status"].startswith("2")),
-          "GitHub read unavailable. Evidence remains unconfirmed.")
+    if malformed and result.returncode==0 and headers.get(":status") in (None,"200"):
+        raise GitHubLocalCaptureFailure(headers.get(":status"))
+    if not (result.returncode==0 and (not headers or headers[":status"].startswith("2"))):
+        raise GitHubReadUnavailable(headers.get(":status"))
     return raw
 
 
@@ -165,6 +263,7 @@ class Cooldown:
                 strikes = min(3, (row[1] if row and row[0]+3600 > now else 0)+1)
                 until = max(row[0] if row else 0, exc.until, now + 900*2**(strikes-1))
                 db.execute("INSERT OR REPLACE INTO wait VALUES (1,?,?)", (until, strikes))
+                exc.until = until
                 failure = exc
         if failure:
             raise failure

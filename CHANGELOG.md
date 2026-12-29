@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add explicit opt-in individual GitHub-first delivery with a single eligible provider-confirmed retry after 120 seconds and official SSH-signed site fallback (one same-nonce site retry only for exact documented nonreceipt). Bind durable exact dispatch receipts, retain existing candidate/lease/source checks, reconcile unknown writes, and support the current persisted public receipt GET format. No rate-limit bypass or automatic campaign changes.
+
 - Add an optional Activity profile check for private desk guards. A complete check can support a one-time incident counter reset before a new authorized round.
 
 - Use small GraphQL alias groups for exact shortlisted PRs, reuse complete in-response changed-file lists and refresh all identities after collection; retain REST pagination for long lists and renames.
