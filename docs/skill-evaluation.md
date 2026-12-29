@@ -16,6 +16,16 @@ periodic and infinite Collatz gaps have no hint. These are four review
 targets, never a requirement to reproduce a mistake. Selection does not
 measure use, correctness, model tokens or official outcomes.
 
+## Selection review after K11
+
+A bare `rank`, `matrix-rank` or `certificate` leaves the route open. Supply
+`tensor-rank`, `group-rank`, `rank-drop`, `certificate-design` or
+`certificate-review` only when the corresponding step is known.
+For `odd-group-order`, inspect the order obstruction and the separate
+Sylow option if eligible and extra suggestions are enabled. Periodic and
+infinite Collatz gaps trigger a realizer check. The 19 focal choices now
+match this development panel. Keep unseen evaluations independent.
+
 ## Blind comparison protocol
 
 The witness, differential and structural sets each have 20 public development

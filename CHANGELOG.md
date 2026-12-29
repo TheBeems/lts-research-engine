@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Disambiguate rank and certificate gaps, cover periodic and infinite realizers and retain eligible odd-order alternatives.
+
 - Separate manuscript-level tensor claims from the formal coverage of OpenAI Math families 382 and 385.
 
 - Offer ten general witness principles with failure cases and revision 57 page references independently of the Collatz lab.
