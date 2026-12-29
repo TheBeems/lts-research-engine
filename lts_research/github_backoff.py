@@ -9,6 +9,7 @@ from time import time
 from urllib.parse import parse_qsl, urlsplit
 
 from .config import ConfigError, check
+from .network import github_cli
 
 
 class RateLimited(ConfigError):
@@ -83,8 +84,8 @@ def gh(args, *, invoke=subprocess.run, evidence=False, absent=False, first_page_
     """Split gh --include headers from the exact original response bytes."""
     check(timeout in (30,90),"Unsupported GitHub GET timeout.")
     try:
-        result = invoke(["gh", "api", "--hostname", "github.com", "--include", *args],
-                        capture_output=True, timeout=timeout)
+        result = github_cli(["gh", "api", "--hostname", "github.com", "--include", *args],
+                        invoke=invoke,capture_output=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ConfigError("GitHub connection unavailable. Evidence remains unconfirmed.") from exc
     raw, headers, pairs = result.stdout, {}, []

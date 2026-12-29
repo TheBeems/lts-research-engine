@@ -6,6 +6,7 @@ import subprocess
 from . import project
 from .config import ConfigError, check
 from .github_backoff import refusal
+from .network import attempt, cache_hit
 from .screen import sha
 from .verification import UPSTREAM
 
@@ -31,8 +32,12 @@ class SourceCache:
         if directory:
             args += ["--git-dir", str(self.path)]
         try:
-            r = subprocess.run([*args, *arguments], capture_output=True, env=env,
-                               timeout=75 if fetching else 15, cwd=self.path.parent)
+            if fetching:
+                with attempt("github","fetch",75) as measured:
+                    r = subprocess.run([*args,*arguments],capture_output=True,env=env,timeout=75,cwd=self.path.parent)
+                    measured.result(r)
+            else:
+                r = subprocess.run([*args,*arguments],capture_output=True,env=env,timeout=15,cwd=self.path.parent)
         except (OSError, subprocess.SubprocessError) as exc:
             raise ConfigError("Public source cache unavailable.") from exc
         if fetching and r.returncode:
@@ -66,6 +71,8 @@ class SourceCache:
             check(fetched.returncode == 0 and fetched.stdout.strip().decode("ascii") == expected,
                   "Public main moved during sync or fetched revision differs. Do not use the snapshot.")
             check(self._run("update-ref", REF, expected).returncode == 0, "Cannot record pinned cache revision.")
+        else:
+            cache_hit("github")
         return dict(status="cached", revision=expected)
 
     def ref(self):

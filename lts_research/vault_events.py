@@ -8,6 +8,7 @@ from . import dossier, shared
 from .archive_remote import HISTORY, MAIN, LEAN, oid, blob_id
 from .config import check, parse
 from .ledger import canonical, digest
+from .network import github_cli
 from .project import local
 from .vault_publish import publish
 from .verification import UPSTREAM
@@ -17,9 +18,9 @@ def github(pr):
     check(type(pr) is int and pr > 0, "Invalid upstream PR.")
     def get(suffix):
         try:
-            result = subprocess.run(["gh", "api", "--hostname", "github.com",
+            result = github_cli(["gh", "api", "--hostname", "github.com",
                                      f"repos/{UPSTREAM}/pulls/{pr}"+suffix],
-                                    capture_output=True, check=True, timeout=35)
+                                    invoke=subprocess.run,capture_output=True, check=True, timeout=35)
         except subprocess.SubprocessError as exc:
             from .config import ConfigError
             raise ConfigError("Public PR unavailable. Reconcile before retrying.") from exc

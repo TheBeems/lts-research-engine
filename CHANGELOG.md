@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add opt-in local request observation and same-machine per-provider admission across research projects. Keep existing proof eligibility, source-cache and submission controls; no background requests, automatic retries, or inferred external traffic.
+
 - Add an optional Activity profile check for private desk guards. A complete check can support a one-time incident counter reset before a new authorized round.
 
 - Use small GraphQL alias groups for exact shortlisted PRs, reuse complete in-response changed-file lists and refresh all identities after collection; retain REST pagination for long lists and renames.

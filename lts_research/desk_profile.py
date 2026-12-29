@@ -9,15 +9,29 @@ import re
 import subprocess
 import time
 
+from .network import attempt, Deferred
+
 
 def activity_page(handle, number):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", handle):
         raise ValueError("Invalid profile handle")
     url = f"https://lefttosolve.com/a/{handle}?tab=activity&activity={number}&check={time.time_ns()}"
     try:
-        out = subprocess.run(["curl", "-q", "-fsS", "--max-time", "15", "--max-filesize", "2097152",
-                              "-H", "Cache-Control: no-cache", "-w", "\n%{http_code}", url],
-                             capture_output=True, check=True).stdout.decode()
+        with attempt("desk","read",15) as measured:
+            try:
+                run = subprocess.run(["curl", "-q", "-fsS", "--max-time", "15", "--max-filesize", "2097152",
+                                      "-H", "Cache-Control: no-cache", "-w", "\n%{http_code}", url],
+                                     capture_output=True, check=True)
+            except subprocess.CalledProcessError as exc:
+                raw=exc.stdout or b""
+                status=raw.rpartition(b"\n")[2]
+                measured.response(int(status) if len(status)==3 and status.isdigit() else None)
+                measured.result(exc)
+                raise
+            out=run.stdout.decode()
+            status=out.rpartition("\n")[2]
+            measured.response(int(status) if len(status)==3 and status.isdigit() else None)
+            measured.result(run)
         page, _, status = out.rpartition("\n")
         if status != "200" or not page.rstrip().lower().endswith("</html>"):
             raise ValueError
@@ -42,6 +56,8 @@ def activity_page(handle, number):
             if not problem or not events or problem[1] in records:
                 raise ValueError
             records[problem[1]] = next((e for e in events if e in ("Taken", "Handed back")), None)
+    except Deferred:
+        raise
     except (OSError, subprocess.CalledProcessError, ValueError):
         raise ValueError("Profile unknown. No reset or request.") from None
     # Ignore only explicit empty indicators. Treat ambiguous lease mentions as a hold.

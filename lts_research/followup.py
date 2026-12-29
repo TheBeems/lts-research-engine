@@ -99,10 +99,15 @@ def refresh(root, permissions, *, get=evidence.github, clock=time, active=lambda
         return
     previous = {r["session"]: r for r in saved(root)}
     wait = Cooldown(project.local(root, "workspace/github-wait-v1.sqlite"))
-    def read(url):
+    def allowed():
         check(active(), "Observation ended.")
         evidence.authorize_read(permissions)
-        return get(url)
+
+    def read(url):
+        from .network import guarded
+        allowed()
+        with guarded(allowed):
+            return get(url)
 
     def fetch(url):
         return wait.call(read, url)
@@ -186,7 +191,8 @@ def background(root, deadline, enabled):
         nonlocal worker
         if enabled and active() and project.local(root, "vault/delivery.sqlite").exists():
             if worker is None or not worker.is_alive():
-                worker = Thread(target=watch, daemon=True)
+                from contextvars import copy_context
+                worker = Thread(target=copy_context().run,args=(watch,),daemon=True)
                 worker.start()
             else:
                 wake.set()

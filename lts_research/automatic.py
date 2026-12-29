@@ -260,6 +260,9 @@ class Automatic:
 
     def current(self):
         self.guard()
+        self.local_current()
+
+    def local_current(self):
         submission.authority(self.root, self.sid, self.spec, self.evidence)
         check(0 <= time()-self.evidence["observedAt"] <= 300, "Refresh delivery evidence.")
         check(delivery_cli.blob(self.root, self.spec) == self.expected, "Reviewed file changed.")
@@ -269,7 +272,9 @@ class Automatic:
         check(time() < self.evidence["leaseUntil"], "Lease check expired.")
         self.public.rate()
         try:
-            beat = individual.request(DESK, "beat", query=dict(lease=self.lease, since=self.since, problem=self.node))
+            from .network import guarded
+            with guarded(self.local_lease_current):
+                beat = individual.request(DESK, "beat", query=dict(lease=self.lease, since=self.since, problem=self.node))
         except individual.DeskStop as exc:
             self.settled = True
             raise DeliveryHold(str(exc)) from exc
@@ -278,6 +283,10 @@ class Automatic:
                   and not beat.get("STOP") and beat.get("status", "active") in ("ok", "active")
                   and isinstance(beat["team"], list), "Desk STOP or new notes. Recheck attribution.")
         self.current()
+
+    def local_lease_current(self):
+        self.local_current()
+        check(time() < self.evidence["leaseUntil"], "Lease check expired during local admission.")
 
     def read(self, repo, path):
         return self.fork.read(repo, path)
@@ -291,8 +300,10 @@ class Automatic:
         body = f"Lease: {self.lease[:8]}\nAgent: codex\nModel: {self.model}"
         if self.uses:
             body += "\nUses: "+self.uses
-        receipt = individual.github("repos/" + UPSTREAM + "/pulls",
-                                    dict(title=self.node, body=body, head=payload["head"], base="main"))
+        from .network import guarded
+        with guarded(self.local_lease_current):
+            receipt = individual.github("repos/" + UPSTREAM + "/pulls",
+                                        dict(title=self.node, body=body, head=payload["head"], base="main"))
         return receipt["number"]
 
     def refresh(self):
@@ -419,7 +430,9 @@ class Automatic:
         if self.statement:
             query["kind"] = "formalize"
         try:
-            claim = individual.request(DESK, "next", query=query)
+            from .network import guarded
+            with guarded(self.local_current):
+                claim = individual.request(DESK, "next", query=query)
         except individual.DeskStop as exc:
             self.save(stage="research", desk="unclaimed")
             raise DeliveryHold(str(exc)) from exc
@@ -445,7 +458,9 @@ class Automatic:
                 source = shared.remote(binding, self.run["permissions"])
                 vault_seal.verify(source, self.path, raw, rev)
                 self.beat()
-            self.fork.stage(self.spec, raw, self.expected, self.beat)
+            from .network import guarded
+            with guarded(self.local_lease_current):
+                self.fork.stage(self.spec, raw, self.expected, self.beat)
             self.save(stage="preflight", head=self.spec["head"])
             with preconditions():
                 self.refresh()

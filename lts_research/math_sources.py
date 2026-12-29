@@ -16,6 +16,7 @@ from urllib.parse import quote
 from . import project, journey
 from .config import ConfigError, check, parse
 from .github_backoff import Cooldown, refusal
+from .network import attempt
 from .github_evidence import authorize_read
 from .ledger import canonical, digest
 from .store import Store
@@ -158,7 +159,8 @@ def public_get(path):
     req = Request(API + path, headers={"Accept": "application/vnd.github+json",
                                       "User-Agent": "LTS-Research-Engine-public-math"})
     try:
-        with build_opener(NoRedirect()).open(req, timeout=20) as response:
+        with attempt("github","read",20) as measured, build_opener(NoRedirect()).open(req, timeout=20) as response:
+            measured.http(response)
             raw = response.read(MAX_RESPONSE + 1)
     except HTTPError as exc:
         headers = {k.lower(): v for k, v in exc.headers.items()}

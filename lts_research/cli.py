@@ -16,6 +16,7 @@ from .config import ConfigError, parse
 def parser():
     root = argparse.ArgumentParser(prog="lts-research", description=__doc__)
     root.add_argument("--version", action="version", version="%(prog)s 0.1.0b1")
+    root.add_argument("--network-round", help="opaque actual local round ID for optional transport metrics")
     groups = root.add_subparsers(dest="group", required=True)
     from . import project
     project.commands(root, groups)
@@ -71,6 +72,8 @@ def parser():
     verification_cli.commands(groups)
     from . import delivery_cli
     delivery_cli.commands(groups)
+    from . import network
+    network.commands(groups)
     from . import learning_cli
     learning_cli.commands(groups)
     snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
@@ -186,6 +189,29 @@ def main(argv=None):
             if hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = parser().parse_args(argv)
+    try:
+        from . import network
+        if args.group == "network":
+            print(json.dumps(network.execute(args),ensure_ascii=False))
+            return 0
+        purpose = ("background" if args.group == "delivery" and args.action in ("follow-up","outcomes","attempts")
+                   else "delivery" if args.group == "delivery" else "inspection" if args.group == "ready" else "research")
+        selected=args.project
+        if selected is None and args.config_dir is not None:
+            cfg=Path(args.config_dir).absolute()
+            if cfg.name=="settings" and cfg.parent.name==".lts" and (cfg.parent.parent/".lts/project.json").is_file():
+                selected=cfg.parent.parent  # exact engine MCP project config, not arbitrary settings
+        with network.project_scope(selected,purpose,args.network_round):
+            return dispatch(args)
+    except ConfigError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    except (ValueError, KeyError, IndexError, TypeError, OSError, sqlite3.Error) as exc:
+        print(f"Command rejected ({type(exc).__name__}). Check inputs and destination.",file=sys.stderr)
+        return 1
+
+
+def dispatch(args):
     try:
         from . import project
         if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "observer", "campaign-status", "campaign-recover"):
