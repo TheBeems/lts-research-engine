@@ -45,6 +45,18 @@ and a degeneracy or failed return map for symmetry. If convergence or the
 general identity is still open, report that as the remaining obligation.
 Do not imply that numerical agreement solves the target.
 
+When the blocker is a defined graded operator pair, nominate graded
+operators with `graded-operator` or `commutator-energy`; check the actual
+grading, weighted adjoint, commutator and missing boundary terms. For a
+genuine symbolic matrix choose symbolic rank certificates with
+`nonzero-minor` or `simultaneous-nonvanishing`; require a known legal
+parameterization and a nonzero minor, plus a valid specialization argument.
+Use `return-section` or `boundary-transport` for missing actual return maps
+or unresolved residual obstructions. Neither operator rank nor a generic
+polynomial proves legal Faber pins or genuine Collatz trajectories. The
+Hodge lab's pinned OMA.tex references are methodological and conditional;
+do not treat them as a solution, external imports, or a new proof gate.
+
 Start fresh. Apply the selection guide to the pinned target, definitions,
 verified premises, roles and one blocker. Work without the lead's method,
 other proposals, outcomes or private history. Return the independent

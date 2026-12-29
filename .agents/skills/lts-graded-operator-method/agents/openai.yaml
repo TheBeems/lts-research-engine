@@ -1,0 +1,4 @@
+interface:
+  display_name: "Graded Operator Method"
+  short_description: "Prove rank and energy bounds on a genuine graded witness space"
+  default_prompt: "Use $lts-graded-operator-method to derive valid raising and lowering maps, prove their adjoints and commutator, and audit the return to the original target."

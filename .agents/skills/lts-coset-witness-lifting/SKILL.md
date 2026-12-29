@@ -36,6 +36,13 @@ simulation with no finite covering use witness preservation instead.
    not enough. If a needed quotient or deck theorem is unproved, state
    the exact return implication rather than claim a solved case.
 
+Name the actual forward quotient and return/section maps. A quotient
+witness that returns only modulo the deck kernel is not the original
+witness: prove the actual kernel correction in the generated group,
+including every pin and any shared constraints. If a residual boundary
+or obstruction remains, isolate it rather than marking the original
+claim solved. See [return and boundary checks](../lts-witness-preservation/references/return.md).
+
 Return the quotient/cover relation, matching and lift laws, the exact
 witness obtained (or residual failed condition) and required independent
 review. Use [worked examples](references/examples.md) for separating

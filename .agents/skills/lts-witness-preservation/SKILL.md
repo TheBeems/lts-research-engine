@@ -53,6 +53,27 @@ proved equivalence/simulation for the relevant terminal condition.
   input in each class. Separate witnesses per input can fail this test.
   For a finite cutoff identify the argument covering every omitted case.
 
+## Explicit return, section and residual
+
+When a proof travels to another witness space, write down the forward map
+I, return P, and legal source and destination types. Verify the exact
+identity P(I(x))=x, or state the residual P(I(x))−x in the justified
+equivalence or boundary subgroup. A section of a quotient only proves
+I(P(y))=y; it need not preserve the original witness. Check that P sends
+the **actual successful witness** back to a legal witness of the original
+target, with its endpoints, guards, pins and side information intact.
+
+If the return is only modulo a residual B, prove the original conclusion is
+invariant modulo B or provide an independent method to eliminate/realize
+that correction. A rank or norm bound on a model, restriction to a dense
+open domain, and loss of boundary data do not supply that proof. Isolate
+the first remaining obstruction, state the exact domain of the implication,
+and do not silently replace the root claim by the model claim. Use the
+[return and boundary examples](references/return.md) and the
+[coset witness skill](../lts-coset-witness-lifting/SKILL.md) for genuine
+finite coverings or pinned matchings. Use the optional existing contract
+to record the obligation; no schema change or mandatory gate is needed.
+
 Verify hypotheses, equal summaries and the decisive mismatch from the
 original inputs. Stop on a decisive result or the agreed search limit.
 Examples establish only the cases checked. Record missing evidence as open.

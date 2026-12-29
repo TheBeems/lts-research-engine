@@ -75,6 +75,11 @@ class SkillNavigation(unittest.TestCase):
     def test_reconstruction_upgrade_adds_guides_and_respects_custom_files(self):
         self.check_skill_upgrade("lts-differential-reconstruction", "operators.md", "failure-modes.md")
 
+    def test_targeted_method_guides_install_and_upgrade(self):
+        for name in ("lts-graded-operator-method", "lts-symbolic-rank-certificates"):
+            with self.subTest(name=name):
+                self.check_skill_upgrade(name, "source.md")
+
     def check_skill_upgrade(self, name, *guides):
         base = Path(".agents/skills") / name
         files = [base / "SKILL.md", base / "agents/openai.yaml"]

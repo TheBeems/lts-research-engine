@@ -23,6 +23,16 @@ When a specialist needs a concrete handoff, see
    for a candidate law with exact coefficients use `finite-jet-reconstruction`
    or `discrete-recurrence`; for a proved separating observation or suspected
    rank drop use `rational-symmetry-breaker` or `exact-dimension-reduction`.
+   For genuine graded word operators, adjoints and a commutator/energy bound
+   use `graded-operator`, `raising-lowering` or `commutator-energy` with
+   [graded operators](../lts-graded-operator-method/SKILL.md). For an actual
+   parameterized matrix and nonzero minor use `symbolic-rank`,
+   `nonzero-minor`, `generic-avoidance` or `simultaneous-nonvanishing` with
+   [symbolic rank certificates](../lts-symbolic-rank-certificates/SKILL.md).
+   For a missing legal section, boundary comparison or residual return use
+   `return-section`, `boundary-transport` or `residual-return` with
+   witness preservation. Distinguish a proven generic condition from a
+   legal specialization and a word operation from an actual witness map.
    Do not nominate a tail certificate if the missing step is convergence or
    an unbounded theorem with no justified remainder bound. Treat these as
    optional advice, not automatic dispatch or proof of applicability.

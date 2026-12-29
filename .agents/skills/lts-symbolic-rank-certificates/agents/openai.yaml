@@ -1,0 +1,4 @@
+interface:
+  display_name: "Symbolic Rank Certificates"
+  short_description: "Prove exact generic rank bounds with nonzero minors and legal specializations"
+  default_prompt: "Use $lts-symbolic-rank-certificates to derive a nonzero symbolic minor, prove the admissible parameter conditions, and audit the original witness return."

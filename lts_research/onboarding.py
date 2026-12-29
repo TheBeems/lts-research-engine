@@ -184,6 +184,15 @@ GUIDED = {
 BEFORE_SHARED_BUDGET = {
     ".agents/skills/lts-research/SKILL.md": "2c9458bcb74b3ff307fab7836468474b6a10e759f5662f255357000a828d5818",
 }
+BEFORE_WST_HODGE_METHODS = {
+    ".agents/skills/lts-coset-witness-lifting/SKILL.md": "06ac29cf2bdb751191d729d72fc0e56345b82c2bd38fcf5936566ddabbafb81c",
+    ".agents/skills/lts-install/references/dot.md": "7b024e5b96973b57f205b1ee0341adfa6056702b97dfd76353a421ec3f7953c9",
+    ".agents/skills/lts-research/SKILL.md": "7a0036a2ba5b24ac33af97d7ec6409b9c84c14a3a9437c5141e40e3cc0fdbd81",
+    ".agents/skills/lts-skill-selection/SKILL.md": "8fa6578b8df64087d66fdb01d8636264696028b7e79773de57323a9ba4371a80",
+    ".agents/skills/lts-skill-selection/references/handoffs.md": "5feefb9554357fe567ea0be5528abed85364564c63cfcea6f581288afc020841",
+    ".agents/skills/lts-skill-selection/references/strategist.md": "4412266210b997cbc781a0ae640383e13debd687c7c6b6f0523dceaf8826e5cd",
+    ".agents/skills/lts-witness-preservation/SKILL.md": "e58f3b85529b4ab0ddc94d942ca9b9cd1bb8224eef1dd82686fbdefd9ef96a51",
+}
 BEFORE_CFSG_REFERENCES = {
     ".agents/skills/lts-skill-selection/SKILL.md": "5fdcf4e91b5cba8dfa1ff706198890723a6d9d0e973a2b116a47a9c7195e2e56",
     ".agents/skills/lts-skill-selection/references/strategist.md": "e3711001cca9f7da12f60b7bcf9c83f003bb1c59455f553890cab0688e47c7b4",
@@ -442,6 +451,7 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
+                BEFORE_WST_HODGE_METHODS,
                 BEFORE_SKILL_CORRECTIONS,
                 BEFORE_FILE_WITNESS,
                 BEFORE_CS_PACKAGE,
