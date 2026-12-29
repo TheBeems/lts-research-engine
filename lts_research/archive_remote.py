@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 
 from .config import ConfigError, check, parse
 from .ledger import canonical
+from .network import github_cli
 
 MAIN = "main"
 HISTORY = "research-vault"
@@ -52,7 +53,7 @@ class Remote:
         if body is not None:
             cmd.extend(["--input", "-"])
         try:
-            p = subprocess.run(cmd, input=canonical(body) if body is not None else b"",
+            p = github_cli(cmd,invoke=subprocess.run,operation="read" if body is None and method in (None,"GET") else "write", input=canonical(body) if body is not None else b"",
                                capture_output=True, timeout=30, check=True)
             return parse(p.stdout)
         except (OSError, subprocess.SubprocessError) as exc:

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from lts_research import automatic, campaign, followup, guided, onboarding, site_evidence
+from lts_research import automatic, campaign, followup, guided, onboarding, site_evidence, network
 from lts_research.config import ConfigError, TEMPLATES, parse, resolve_profile
 from lts_research.github_evidence import GitHub
 from lts_research.ledger import canonical, digest
@@ -141,7 +141,24 @@ class Verification(unittest.TestCase):
         return followup.saved(self.root)[0]["result"]
 
     def test_deferred_check_and_repair(self):
-        self.assertEqual(self.refresh(1)["proof"], "unconfirmed")
+        # A continuous campaign is a research command. Actual verdict reads
+        # must be background without replacing the command's scope identity.
+        original=network.Scope("a"*32,"observe","research",network.Coordinator(None),"b"*24)
+        token=network.ACTIVE.set(original)
+        observed=[]
+        get=self.get
+        def tagged(path):
+            observed.append(network.ACTIVE.get())
+            return get(path)
+        try:
+            with patch.object(self,"get",tagged):
+                self.assertEqual(self.refresh(1)["proof"], "unconfirmed")
+            self.assertIs(network.ACTIVE.get(),original)
+        finally:
+            network.ACTIVE.reset(token)
+        self.assertTrue(observed)
+        self.assertTrue(all(s.purpose=="background" and s.id==original.id and s.project==original.project
+                            and s.coordinator is original.coordinator and s.authorize is original.authorize for s in observed))
         before = len(self.calls)
         self.refresh(5)
         self.assertEqual(len(self.calls), before)

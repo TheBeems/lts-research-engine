@@ -12,6 +12,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .config import ConfigError, check, choice, parse
 from .ledger import canonical, digest
+from .network import attempt
 
 TOOLS = {"problem.brief": "math_brief", "problem.failures": "math_dead_ends",
          "lemma.search": "search_lemmas", "lemma.read": "get_declaration", "atlas.target": "get_unlocks"}
@@ -113,7 +114,8 @@ class PublicWiki:
         # Honor the host's standard HTTPS proxy and TLS validation. Do not
         # override resolver settings, proxy policy, or denied requests.
         try:
-            with build_opener(NoWikiRedirect()).open(req, timeout=15) as reply:
+            with attempt("wiki","read",15) as measured, build_opener(NoWikiRedirect()).open(req, timeout=15) as reply:
+                measured.http(reply)
                 check(reply.status in (200, 202, 204), f"Wiki HTTP {reply.status}. No retry.")
                 raw = reply.read(8_388_609)
                 check(len(raw) <= 8_388_608, "Response too large.")

@@ -13,6 +13,7 @@ from .project import local
 from .verification import UPSTREAM
 from . import remote_delivery_evidence as remote
 from . import registry_tree_cache as registry
+from .network import guarded, cache_hit
 
 OBJ = "application/vnd.github.object+json"
 RAW = "application/vnd.github.raw+json"
@@ -72,7 +73,8 @@ class Capture:
             options["timeout"]=90
         if first_page_repository is not None:
             options["first_page_repository"]=first_page_repository
-        raw,headers=self.cooldown.call(self.read,("--method","GET","-H","Accept: "+media,endpoint),**options)
+        with guarded(self._admit):
+            raw,headers=self.cooldown.call(self.read,("--method","GET","-H","Accept: "+media,endpoint),**options)
         fields(headers,("status","contentType"),("firstPageOnly",))
         check("firstPageOnly" not in headers or (headers["firstPageOnly"] is True and first_page_repository is not None),
               "Unexpected GitHub first-page pointer.")
@@ -187,9 +189,11 @@ class Capture:
 
     def _cached_registry(self,oid):
         if oid in self.tree_memory:
+            cache_hit("github")
             return dict(self.tree_memory[oid])
         value=self.registry_objects.load(oid)
         if value is not None:
+            cache_hit("github")
             entries,body=value
             return self._record_registry(oid,entries,body,"verified-object-cache")
         # Reuse a present object in the project's existing bare Git cache,
@@ -198,6 +202,7 @@ class Capture:
         body=SourceCache(local(self.root,DIRECTORY)).flat_tree_object(oid,MAX_REGISTRY_TREE)
         if body is not None:
             entries=registry.decode_tree(body,oid)
+            cache_hit("github")
             saved=self._persist_registry(oid,body)
             return self._record_registry(oid,entries,body,"verified-local-git-object",
                                          cachePersisted=saved)
