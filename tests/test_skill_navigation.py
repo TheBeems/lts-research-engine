@@ -8,6 +8,24 @@ from lts_research import onboarding, skill_files
 
 
 class SkillNavigation(unittest.TestCase):
+    def test_packaged_markdown_links_and_research_paths(self):
+        import posixpath
+        from tools.skill_baseline import observe
+        files = skill_files.installed()
+        for path, raw in files.items():
+            if not path.endswith(".md"):
+                continue
+            for target in re.findall(r"\]\(([^()\s]+?\.md)(?:#[^)]*)?\)", raw.decode()):
+                if "://" not in target:
+                    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+                    self.assertIn(resolved, files, path + " -> " + target)
+        root = ".agents/skills/lts-research/"
+        report = observe()
+        for name in ("assignment-check", "record", "observation"):
+            part = "references/" + name + ".md"
+            self.assertIn(part.encode(), files[root + "SKILL.md"])
+            self.assertEqual(report["referenceBytes"][root + part], len(files[root + part]))
+
     def test_both_host_routes_survive_install_and_staged_upgrade(self):
         with TemporaryDirectory() as tmp:
             source, dest = Path(tmp).resolve() / "old", Path(tmp).resolve() / "new"

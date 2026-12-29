@@ -65,28 +65,10 @@ returned ID before proof work. Never search for an ID to satisfy an MCP prefligh
    before work. Preserve the usual lead procedure in shadow and arm A. Skip optional advice
    on failure. Never use two experiments together or increase the team limit.
    Installation, service access and mandatory review are never experimental choices.
-   In Evolve, before substantive work call `chat plan ROUTE KIND TARGET --skill LEAD_SKILL`.
-   Omit --skill if none. Add `--fit NAME ...` only for optional lead methods judged suitable
-   for this problem, feasible within budget and safe to omit. For example, a finite search
-   can justify lts-certificate-design, a conjectured pattern can justify lts-pattern-to-proof.
-   For repeated configurations or dynamics consider lts-symmetry-analysis. For an
-   impossibility test via a necessary condition consider lts-structural-obstruction.
-   At an analytic or discrete tail gap, consider certificate-design only with
-   a justified remainder/cutoff theorem. For a candidate exact recurrence or
-   structure constants consider differential-reconstruction; for rational
-   symmetry breakers or a dimension drop consider symmetry-analysis.
-   Select the matching gap tag in the method workflow, not all three by default.
-   Store the exact evidence scope and remaining obligation in the existing
-   round handoff; no additional submission condition.
-   Nomination alone never requests a tool or authorizes a new assignment.
-   If skillTest is returned, copy it unchanged into observation. Keep the primary method alone
-   for control, add exactly the returned extra for candidate. Always preserve required checks.
-   If the plan no longer fits, omit skillTest and record actual use. Never force a method.
-   Use only the returned adjustment for its named role on
-   this problem. A control gets the unchanged task. Preserve the trial object in observation. If the
-   plan is unavailable, keep the original task. No experiment changes route, verification, privacy,
-   grants, delivery, model, team size, time or budget. Three distinct roots support a suggestion.
-   Trials require five comparable roots across two or more rounds. Never apply two changes to one role.
+
+   For Evolve, read [trial and observation rules](references/observation.md)
+   before substantive work. Keep the original constraints, controls and
+   independent review. Never apply two changes together.
 
 ## Native MCP procedure
 
@@ -127,27 +109,6 @@ After two duplicate skips on one route, prefer another allowed route in the mix.
 No suggestion grants permission. With observation enabled
 save a fresh `chat models` since value before each claim as the measurement start.
 
-| Route | In the dedicated official checkout |
-|---|---|
-| next | tools/oma.sh next |
-| level-warmup | tools/oma.sh next --level warmup |
-| warmup | tools/oma.sh next --kind warmup |
-| step | tools/oma.sh next --kind step |
-| formalize | tools/oma.sh next --kind formalize |
-| open | tools/oma.sh next --kind open |
-
-### Ancestor check
-
-Before dispatch and immediately before submission, pin fresh upstream main. For a public ID
-with permitted GitHub CLI reads use `chat screen ROUND ROUTE ID --revision SHA --live`.
-This refreshes just the target and ancestor paths on moving main. Use formalize for a statement.
-For connector reads omit --live, send only the returned query and pipe the response to the
-same command with `--verify`. Follow a refresh query with its new revision. On repeated movement
-or an unavailable check verify the returned paths directly at fresh main. Require clear evidence
-for this ID. Recheck changed dependencies and sources. Retain unrelated stable PR file lists.
-A proved ancestor retires this task. Use cause=scope and omit observation.overlap in that case.
-Prior assignment numbers are hints for relevant receipts only.
-
 Every next is a real claim. Require permission for that public action. Without it stay read-only.
 For an existing assignment keep its ID and lease. Never replace it silently. Check the returned task
 and complete original sources, revision, corrections, assumptions, siblings and exact target.
@@ -158,28 +119,19 @@ MCP claimable and safe_to_attempt concern new claims. Never release solely on th
 Resolve other signals separately against current official evidence.
 Respect privacy and the scope of permission for public notes. Never transmit private work to the Wiki.
 
-## Compare the intended file
+| Route | In the dedicated official checkout |
+|---|---|
+| next | tools/oma.sh next |
+| level-warmup | tools/oma.sh next --level warmup |
+| warmup | tools/oma.sh next --kind warmup |
+| step | tools/oma.sh next --kind step |
+| formalize | tools/oma.sh next --kind formalize |
+| open | tools/oma.sh next --kind open |
 
-Before substantive work and again before submission, check the actual assignment including every suffix.
-Use the desk's matching PR link and one targeted live search including relevant batches.
-Reuse verified MCP results for the same scope and head. A cache miss cannot clear a target.
-Inspect all changed files against stable heads and check totals. Include relevant older work.
-Follow the current official protocol. Treat incomplete coverage as unknown and resolve it for this ID.
-
-For the local comparison pipe the public shortlist to `chat overlap proofs/ID.lean`. Use
-`statements/ID.lean` for a statement or the precise `reductions/ID.RN.lean` for a reduction.
-Use lowercase GitHub REST states and changes. Example shape (replace both SHAs with full values)
-
-```json
-{"repository":"lefttosolve2/open-math-agents","complete":true,"pulls":[{"number":12,"state":"open","base":"main","head":"CURRENT_SHA","filesHead":"LISTED_SHA","changed":1,"files":[{"filename":"proofs/ID.lean","status":"added"}]}]}
-```
-
-Only an exact non-deleted path in an open PR to main competes. Check ownership before skipping.
-Keep own repairs on the same PR. Release a competing task per protocol. Different reductions,
-siblings and statements are related context. Check for equivalent work and resolved ancestors
-independently, then continue a distinct viable approach. No-match is limited to the inspected set.
-When observing, copy the compact result to observation.overlap. Use cause=duplicate only for an
-exact skip. Never infer it from a title, a related path or an unavailable check.
+Before dispatch or substantive work and again immediately before submission,
+follow [assignment and overlap checks](references/assignment-check.md).
+Check the exact target, ancestor paths and competing files at stable heads.
+A proved ancestor retires the task. Unknown coverage remains unknown.
 
 ## Research loop
 
@@ -238,135 +190,19 @@ exact skip. Never infer it from a title, a related path or an unavailable check.
   repeat the authorized route or mix while time remains. Close even when interrupted. Report real attempts,
   unknowns, usage, archive receipt, submission, verdict and credit separately.
 
-## Private record
+## Private record and observation
 
-Use one round ID YYYYMMDD-suffix (unique lowercase alphanumerics) and consecutive assignment numbers from 1.
-Pipe one UTF-8 JSON object to `chat record ROUND NUMBER`. Use a short stable reason for comparable failures.
-Record the actual returned kind separately from the route. Use null for unknown applicable lemma or token cost.
-Example selection without substantive work:
-
-```json
-{"route":"level-warmup","kind":"known","target":"example","source":"book","topic":"parity","lemma":null,"seconds":8,"tokens":null,"stage":"skip","reason":"source unavailable"}
-```
-
-For substantive work use incomplete, interrupted, unverified, reviewed, pending or submitted.
-Add revision (40-character upstream SHA), receipt (only for submitted) and report, e.g.
-
-```json
-{"summary":{"approach":"parity","finding":"first case proved","gap":"odd case","next":"test n=3","lemmas":"unknown"},"work":{"lead":"Case split and evidence","reducer":"Remaining implication"}}
-```
-
-Use only lead, wiki_scout, reducer, lean_formalizer, search_engineer, strategist, ci_reader,
-candidate, assessment and review in work.
-Include actual findings, sanitized specialist reports and drafts. No secrets, transcripts, machine paths
-or identities. Local journal and records live under vault/chat. No recording if storage is disabled.
-
-When a complex reduction relies on check-equivalence, state transitions or
-lossy projection, consider the optional `report.witnessContract` described
-in [witness preservation](../lts-witness-preservation/references/contract.md).
-It is private research evidence, not a new proof, review, or publication gate.
-Use full recall when the exact contract is needed; never send it to external
-searches or include it in a public submission.
-
-Preserve a reproduced counterexample as a standalone reviewed attempt even without a PR. Include
-the construction in work.lead, independent reproduction in work.review and the surviving parent
-question in summary.gap. Add report.counterexample, e.g.
-`{"steps":["sample.R1.H2","sample.R2.H2"],"confirmation":"independent","evidence":"Issue 12, independent check"}`.
-Include the assigned step and only hypotheses individually checked against the same witness.
-Use an empty steps list for a counterexample to the root statement itself.
-Use lts only for explicit LTS confirmation with a dated reference. A candidate alone is unverified.
-Check the current declaration on recall. Neither reproduction nor a maintainer confirmation
-establishes a Lean verdict, a solved parent or points.
-
-## Observable work
-
-With storage and learning enabled, record a real empty response via
-`chat empty ROUND ROUTE --seconds N`. Never count an outage as empty. No assignment number is used.
-For each assignment add an observation object alongside the report, for example
-
-```json
-{"roles":{"lead":{"effect":"pivot","skills":[{"name":"lts-proof-progress","value":"helped"},{"name":"lts-countercheck","value":"neutral"}],"seconds":12,"tokens":null},"proof_reviewer":{"effect":"caught"}},"cause":"types","contribution":"reduction"}
-```
-
-Include lead and every participating role in observation.roles. With a frozen method
-plan run chat models after start and append --round ROUND --assignment NUMBER --attest
-to every local worker check including follow-ups. Omit threads on record and use
---measure-from for host usage. For legacy records without attestations include
-its latest dispatch reference in a top-level `threads` map on the record input, for example
-`{"wiki_scout":{"id":"<child UUID>","since":<integer from chat models>}}`. Use the timestamp saved
-before that dispatch. The helper reads the lead automatically, checks each reference again and
-discards the entire map. Never fill in runtime yourself. Report any roles in the returned attention
-list and their actual status. If no reference is available omit it and disclose the unknown.
-List every actually applied engine or bundled MCP skill in each role's skills array, primary
-first, once per name across follow-ups. Omit the list if none. Reading a catalogue, planning
-or assigning a skill does not establish use. Do not mix the legacy skill/value fields with a list.
-Record time and tokens once per role. Give each entry a name and a value of helped, neutral,
-blocked, prevented-error or unknown with each skill. Seconds and tokens may be null. Report elapsed
-assignment seconds once including selection, never sum parallel durations. Use unknown for missing
-effects. The effects below describe specific observed events.
-
-- lead continues, changes approach or stops (continue, pivot, stop)
-  When tracking a substantive attempt in either arm, put the first supported mathematical
-  exit in observation.roles.lead.routeExit, e.g. `{"kind":"route","seconds":35}`.
-  Use route, family or target for a blocked argument, excluded family or refuted assignment.
-  Give the evidence and surviving claim in the report. Use pivot or stop for such exits.
-  Measure elapsed seconds from assignment start through the decision, within total time.
-  Omit seconds when unknown. Use `{"kind":"none"}` if tracked with no exit. Omit routeExit
-  if untracked. Exclude timeouts and service failures. This never confers a review or verdict.
-- wiki_scout finds relevant, duplicate, irrelevant, unindexed or outage
-- reducer gives useful, redundant or gap
-- lean_formalizer gets first-pass, rework or failed only with actual compiler evidence
-- proof_reviewer records caught, missed or clean with evidence
-- search_engineer reports witness, exhaustive, partial or gap
-- strategist reports pivot, useful or redundant
-- ci_reader reports duplicate, diagnostics, runner or rejected
-
-After a caught error retain caught. Only after fresh independent approval of the exact corrected
-bytes, save the final candidate and review in report.work and copy the reviewer's approved
-lowercase SHA-256 of the candidate UTF-8 bytes into observation.reviewedSha256. Any change
-requires fresh review. This attestation is separate from the official verdict.
-
-For observed attempts including skips, append `--measure-from MS` to chat record using the saved
-pre-claim timestamp. Set token fields to null and include all participants and latest references.
-Use one dedicated thread per role for the attempt, including follow-ups. For shared, missing or
-ambiguous coverage keep usage unknown. Counts cover logged cumulative deltas through the last
-reading per participant. They exclude later calls and do not establish the weekly account balance.
-
-Include observed signals in observation.mcp. Omit unmeasured fields. Never paste raw responses.
-
-```json
-{"index":"fresh","reviews":"current","history":"warning","team":"split","reuse":"avoided-repeat","stall":"watch","logged":"direct"}
-```
-
-Index may also be stale or missing, reviews last_known, history none, team reused, reuse new-angle,
-stall continue/refresh/reassign, logged automatic. Use unknown for uncertain data and unavailable
-for a failed operation except index. Omit team on simple tasks. Logging once covers one attempt.
-
-Optional cause is duplicate, source, scope, premise, types, time, wiki or other. Contribution is proof,
-reduction or statement. Record at most one evidenced signal for a task, skill or missing skill from
-source-gap, translation-gap, missing-lemma, duplicate-work, broad-search, type-mismatch, late-formalization,
-missed-boundary, counterexample, lemma-transfer, induction or repeated-gap. Omit speculative signals.
-When off, omit observation and skip all observer commands.
+When storage is authorized, follow [private recording](references/record.md)
+for `chat record ROUND NUMBER`. Keep the same round and consecutive numbers.
+Record only actual evidence. Before recording with learning enabled, read
+[observable work](references/observation.md) for per-role evidence, trials,
+MCP counts and missing data. When off, omit observation and observer commands.
 
 ## Closeout
 
-After releasing the research specialists and within the authorized time and budget, call a separate
-visible read-only observer agent in this chat when learning and storage are enabled. Give it the
-`chat summary ROUND` counts and sanitized findings, including failed methods and earlier comparable
-evidence. Compare MCP signals across like routes and kinds, including avoided repeats, team outcomes,
-stall responses and skill value by role. Separate exact skips from legacy duplicate labels.
-Compare avoided work, refuted steps and LTS confirmations separately from awards. Flag missing
-observations. Compare skillCombinations within the same route, kind and level. Separate matched
-and unverified groups. Role and team rows overlap. Never sum overlapping categories.
-Read skillTests in observer status for local Evolve comparisons. Report both arms, missing costs
-and the candidate minus control difference only after completion. No automatic adoption.
-Ask for four concise English lines covering what worked, wasted effort, the next falsifiable
-test for a named role or skill and open evaluations. Distinguish samples from causes. Do not give it
-tools to change files, assignments or submissions. No background agents. If unavailable or out of
-time, preserve the measured diary and report the missing analysis. Pipe its checked private JSON
-object (worked, loss, next, open, each up to 180 printable characters) to
-`chat reflect ROUND --observer THREAD SINCE`. Report the observer's verification as well.
-Keep advice private until requested. Never let missing observations block research or archiving.
+When authorized and enabled, follow the [observer closeout](references/observation.md)
+after releasing workers. Keep it within the original budget. Missing analysis
+must never delay release or reconciliation.
 
 Finish with `chat close ROUND`. Append `--archive` for authorized automatic private archiving.
 For a connected Vault follow the private main gate in lts-submit before every delivery or repair.

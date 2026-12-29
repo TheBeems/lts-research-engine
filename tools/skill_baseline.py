@@ -11,6 +11,7 @@ CASES = Path(__file__).resolve().parents[1] / "tests" / "selection_cases.json"
 def observe():
     files = skill_files.installed()
     sizes = {n: len(files[f".agents/skills/{n}/SKILL.md"]) for n in skill_files.NAMES}
+    references = {p: len(b) for p, b in files.items() if "/references/" in p}
     results = {}
     differences = {}
     for gap, (role, expected, _) in json.loads(CASES.read_bytes()).items():
@@ -21,6 +22,7 @@ def observe():
             differences[gap] = dict(role=role, expected=expected, actual=actual)
     return dict(roles=ROLES, first=results, differences=differences,
                 instructionBytes=sizes, totalInstructionBytes=sum(sizes.values()),
+                referenceBytes=references, totalReferenceBytes=sum(references.values()),
                 packagedBytes=sum(map(len, files.values())), packagedFiles=len(files),
                 cfsgCards=len(cfsg_sources.catalogue()["entries"]),
                 wstCards=len(wst_sources.catalogue()["entries"]))
