@@ -5,6 +5,9 @@ description: Preserve a stalled mathematical attempt and pick a genuinely differ
 
 # Record a dead end with an exit
 
+When a failed step needs a reproducible repair, see
+[worked handoffs](../lts-skill-selection/references/handoffs.md).
+
 1. Recover the exact target, last reliable artifact and revision/hash. Say where the argument stops in one falsifiable sentence. Classify the blocker: false intermediate claim, missing lemma, incomplete coverage, formalization issue, or resource limit. Give the shortest exact witness or diagnostic available.
 2. Preserve only the facts that still hold, with their hypotheses and evidence. Name the variation that should **not** be repeated without changing the failing step.
 3. Choose one alternate route that removes the blocked assumption or uses a genuinely different invariant, representation, split or verifier. Explain the difference. Give a first bounded test, what would count as success and when to stop. If the best move is to park the attempt, state what new evidence would reopen it.

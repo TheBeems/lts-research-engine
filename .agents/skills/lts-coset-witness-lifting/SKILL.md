@@ -5,6 +5,9 @@ description: Build and lift finite combinatorial witnesses through a proved cose
 
 # Coset and covering witness lifting
 
+If the quotient lift has pins, see
+[worked handoffs](../lts-skill-selection/references/handoffs.md).
+
 Use for an actual group action, coset system, regular deck, double-coset
 partition or prescribed quotient matching. For a general lossy map or
 simulation with no finite covering use witness preservation instead.

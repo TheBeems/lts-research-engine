@@ -5,6 +5,9 @@ description: Stress-test a candidate theorem, proof, or computational certificat
 
 # Countercheck before building on a result
 
+If a minimum is alleged, see
+[worked handoffs](../lts-skill-selection/references/handoffs.md).
+
 1. Freeze the exact statement and artifact revision. Separate an audit of the mathematical claim from an audit of the implementation and from any checker verdict. Compare the supporting result and the claim explicitly: same population or graph class, assumptions, quantifiers and scope?
 2. Pick the most load-bearing questionable assumption. State one plausible rival explanation, rival reading or in-scope countertest, and what it predicts differently. If the test cannot distinguish the explanations, say so. Try a smallest in-scope example, boundary value, or degenerate case; verify it meets every hypothesis before calling it a counterexample. A failure outside these hypotheses is a diagnostic, not a refutation.
 3. For a finite certificate, pick a bounded overlap case with an independently constructed reference (for example exhaustive enumeration against symmetry compression). Verify coverage, exact arithmetic, duplicate handling and boundary conventions as appropriate. Use a fixed time/memory budget; distinguish a timeout from a false result.

@@ -5,6 +5,9 @@ description: Choose research methods by the first missing implication, relevant 
 
 # Choose the smallest useful set
 
+When a specialist needs a concrete handoff, see
+[worked handoffs](references/handoffs.md).
+
 1. Pin the assigned target, hypotheses, domain and requested contribution.
 2. Work backwards to the first unsupported implication. Name its caller,
    available evidence and what would falsify the proposed step.

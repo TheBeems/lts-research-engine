@@ -238,6 +238,14 @@ BEFORE_K16 = {
     ".agents/skills/lts-certificate-design/SKILL.md": "6988d3998ca71f4435543ca3c94ebd90eec40e79cc70cfad1c17e5cd5d143286",
     ".agents/skills/lts-arithmetic-tensor/references/index.md": "e2df9bf56d77a69d9493954f02cfa83c8562a5005b93a9360c85968bfcb7ad0f",
 }
+BEFORE_K17 = {
+    ".agents/skills/lts-normal-series/SKILL.md": "1ddb55d5145cb2b161a8023004fc05afd0a84b11e3e9c5da8a40f94dd9f01ac9",
+    ".agents/skills/lts-sylow-hall-analysis/SKILL.md": "a7d3c52e75e12880a01db8961f8739086cac054ac01bd2ee64450cfeb2b492fa",
+    ".agents/skills/lts-coset-witness-lifting/SKILL.md": "63b1fc18238f759de8155c45ac6dd4957c3b3094272bd9fcd941dd97fee23e3e",
+    ".agents/skills/lts-countercheck/SKILL.md": "c62c87a845509d60c72438d00b44e31b109c25d964773c6b2a1a2f9125b91552",
+    ".agents/skills/lts-dead-end-handoff/SKILL.md": "a4c7743cc968b7671495ea36b40e74356847ad43200b9b166c3c09b855a99708",
+    ".agents/skills/lts-skill-selection/SKILL.md": "692b45071b27dae1d33fe68328c91b400a938932c663547fd501de88e8d049f0",
+}
 BEFORE_SUBJECT_CYCLE = {
     ".agents/skills/lts-research/SKILL.md": "57944f14e214e57cf640f7e567abde3897e76936a8cf86d6e5476f2d5647e960",
 }
@@ -423,6 +431,7 @@ def migration_plan(source, changes):
                 BEFORE_K14,
                 BEFORE_K15,
                 BEFORE_K16,
+                BEFORE_K17,
                 BEFORE_SUBJECT_CYCLE, BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,
