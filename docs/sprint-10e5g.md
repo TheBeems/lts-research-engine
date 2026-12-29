@@ -50,4 +50,4 @@ Set thread to null only for a reservation before started. Record the request att
 
 ## Static extraction
 
-Place all helper declarations before H1. Use consecutive H1 through H2, H3 or H4 followed directly by theorem main. Run `research preflight FILE --reduction` before independent review. This conservative text check cannot establish official acceptance or correct registration of a child step.
+Place all helper declarations before H1. Use consecutive H1 through H2, H3 or H4 followed by theorem main (optionally preceded by a contiguous chain of command-scoped `set_option … in` lines). Run `research preflight FILE --reduction` before independent review. This conservative text check cannot establish official acceptance or correct registration of a child step.
