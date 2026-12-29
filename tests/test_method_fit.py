@@ -20,6 +20,48 @@ class MethodFit(TestCase):
         self.assertFalse(names("certificate-design", "unbounded"))
         self.assertFalse(names("collatz-periodic", "syntax"))
 
+    def test_targeted_operator_and_rank_fit(self):
+        from lts_research.desk_skills import OPTIONAL
+        op, rank, ret = ("lts-graded-operator-method", "lts-symbolic-rank-certificates",
+                         "lts-witness-preservation")
+        for role in ("lead", "strategist"):
+            self.assertEqual(names("commutator-energy", role=role), [op])
+            self.assertEqual(names("simultaneous-nonvanishing", role=role), [rank])
+            self.assertEqual(names("boundary-transport", role=role), [ret])
+            self.assertFalse(names("graded-operator", "invalid-action", role=role))
+            self.assertFalse(names("symbolic-rank", "unrealized-parameterization", role=role))
+            self.assertEqual(names("nonzero-minor", "residual-return", role=role,
+                                   failed=[rank]), [ret])
+        self.assertIn(op, OPTIONAL)
+        self.assertIn(rank, OPTIONAL)
+        # Test the installed, enabled Strategist and lead through the actual
+        # local CLI; off mode must not imply an active strategist.
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from lts_research import onboarding, strategy_policy
+        from lts_research.cli import main
+        from lts_research.config import parse
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "project"
+            onboarding.install(root, {})
+            def preview(role, gap):
+                out = StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(main(["--project", str(root), "strategy", "preview",
+                                           "synthetic-target", "--domain", "algebra", "--role",
+                                           role, "--gap", gap]), 0)
+                result = parse(out.getvalue())
+                self.assertFalse(result["applied"])
+                return result["advice"]
+            self.assertEqual(preview("strategist", "graded-operator"), {})
+            strategy_policy.configure(root, dict(mode="shadow"))
+            for role in ("lead", "strategist"):
+                for gap, skill in (("graded-operator", op), ("symbolic-rank", rank),
+                                   ("return-section", ret)):
+                    self.assertEqual(preview(role, gap)[role][0]["name"], skill)
+
     def test_method_predictions_are_distinct(self):
         from lts_research import methods, strategy_log, strategy_trials
         from lts_research.config import ConfigError

@@ -61,6 +61,9 @@ returned ID before proof work. Never search for an ID to satisfy an MCP prefligh
    Read `chat skills` once per round, including when learning is off. For each assignment choose
    a primary method and any useful supporting methods for each participant from the full catalogue.
    State the specific reason for each choice in the handoff. Reconsider choices at a pivot.
+   For graded operator, symbolic minor or residual return gaps, consult the
+   [targeted method selection guide](../lts-skill-selection/SKILL.md) and
+   load only the relevant worked example. These methods are optional.
    Check `strategy status` once. Unless off, use the [method workflow](../lts-skill-selection/references/workflow.md)
    before work. Preserve the usual lead procedure in shadow and arm A. Skip optional advice
    on failure. Never use two experiments together or increase the team limit.

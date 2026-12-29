@@ -87,6 +87,17 @@
     "stop": ["no-gain"],
     "cost": "medium"
   },
+  "lts-graded-operator-method": {
+    "category": "structure",
+    "when": ["graded-operator", "raising-lowering", "commutator-energy"],
+    "avoid": ["syntax", "invalid-action", "unproved-adjoint"],
+    "roles": ["lead", "reducer", "strategist", "search_engineer", "lean_formalizer", "proof_reviewer"],
+    "capabilities": ["graded-map", "adjoint-check", "energy-rank-bound"],
+    "complements": ["lts-witness-preservation", "lts-symbolic-rank-certificates", "lts-countercheck"],
+    "outcomes": ["identity", "bound", "structural-lemma"],
+    "stop": ["invalid-action", "unproved-adjoint", "uncontrolled-boundary"],
+    "cost": "medium"
+  },
   "lts-install": {
     "category": "operation",
     "when": ["setup"],
@@ -252,6 +263,17 @@
     "stop": ["missing-review"],
     "cost": "low"
   },
+  "lts-symbolic-rank-certificates": {
+    "category": "proof",
+    "when": ["symbolic-rank", "nonzero-minor", "generic-avoidance", "simultaneous-nonvanishing"],
+    "avoid": ["syntax", "unrealized-parameterization", "incompatible-field"],
+    "roles": ["lead", "reducer", "strategist", "search_engineer", "lean_formalizer", "proof_reviewer"],
+    "capabilities": ["symbolic-minor", "specialization-check", "rank-lower-bound"],
+    "complements": ["lts-witness-preservation", "lts-coset-witness-lifting", "lts-graded-operator-method"],
+    "outcomes": ["certificate", "bound", "structural-lemma"],
+    "stop": ["identically-zero-minor", "unrealized-parameterization", "no-admissible-point"],
+    "cost": "medium"
+  },
   "lts-sylow-hall-analysis": {
     "category": "refutation",
     "when": ["hall-inheritance", "sylow-normalizer", "sylow-structure", "sylow-kernel", "odd-group-order", "order-obstruction", "perfect-group", "simple-group-classification"],
@@ -276,11 +298,11 @@
   },
   "lts-witness-preservation": {
     "category": "reconstruction",
-    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal", "common-transversal", "double-coset", "complete-mapping", "perfect-code", "quotient-lift", "collatz-periodic", "collatz-infinite"],
+    "when": ["lost-information", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal", "common-transversal", "double-coset", "complete-mapping", "perfect-code", "quotient-lift", "collatz-periodic", "collatz-infinite", "return-section", "boundary-transport", "residual-return"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "proof_reviewer", "search_engineer", "strategist"],
-    "capabilities": ["audit-map", "audit-transition", "audit-simulation", "exact-residue-class"],
-    "complements": ["lts-countercheck", "lts-symmetry-analysis", "lts-certificate-design"],
+    "capabilities": ["audit-map", "audit-transition", "audit-simulation", "exact-residue-class", "section-return", "boundary-obstruction"],
+    "complements": ["lts-countercheck", "lts-symmetry-analysis", "lts-certificate-design", "lts-graded-operator-method", "lts-symbolic-rank-certificates"],
     "outcomes": ["preservation"],
     "stop": ["lost-witness"],
     "cost": "medium"

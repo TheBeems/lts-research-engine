@@ -48,6 +48,28 @@ format. Never copy a hypothetical status or replace required records.
 - Residual — Infimum alone fails a request for a realizing point.
 - Decision — Hand back a refutation of attainment. Reopen only if the domain changes.
 
+## Graded operator boundary
+
+- Target and input — Rank of lowering on two binary slots.
+- Premises — All four words allowed, ordinary orthonormal basis.
+- Proposed step — Use the adjoint raising map and commutator sign.
+- Evidence — The true commutator diagonal is −2,0,0,2.
+- Failure — Delete 11; the truncated commutator sends 10 to 10+01.
+- Repair — Prove the restricted commutator with the boundary term.
+- Residual — Return the bound to a genuine trajectory or witness.
+- Decision — Select graded operators only if the admissible grading and maps are proved.
+
+## Simultaneous symbolic rank
+
+- Target and input — Require both 1×1 minors t and t−1 to be nonzero.
+- Premises — A genuine one-parameter family over the stated field.
+- Proposed step — Multiply the two determinants.
+- Evidence — Over ℚ, t=2 witnesses simultaneous nonvanishing.
+- Failure — Over 𝔽₂ the nonzero polynomial vanishes at both legal points.
+- Repair — Prove existence on the actual parameter domain, or exhibit a legal point.
+- Residual — A matrix rank still needs its original witness implication.
+- Decision — Select symbolic rank certificates; reject ambient genericity alone.
+
 For a failed route keep its exact revision, smallest witness and changed
 assumption in the authorized handoff. A positive check of one premise
 does not approve a proposed change of target.

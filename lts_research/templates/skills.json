@@ -18,6 +18,7 @@
     "lts-chemistry",
     "lts-computer-science",
     "lts-file-witness",
+    "lts-graded-operator-method",
     "lts-biology",
     "lts-physics",
     "lts-coset-witness-lifting",
@@ -33,6 +34,7 @@
     "lts-skill-selection",
     "lts-structural-obstruction",
     "lts-submit",
+    "lts-symbolic-rank-certificates",
     "lts-sylow-hall-analysis",
     "lts-symmetry-analysis",
     "lts-witness-preservation"

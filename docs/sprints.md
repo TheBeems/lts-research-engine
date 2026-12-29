@@ -36,7 +36,13 @@ Store an optional versioned witness contract in existing private rounds;
 no publication gates or new services. Verify native and Dot readback,
 sanitization, older records, and advisory method fit using synthetic data.
 See [contract and rationale](../.agents/skills/lts-witness-preservation/references/contract.md).
-Scientific impact requires independent prospective research, not a passed unit test.
+Add optional graded operator and symbolic rank methods for actual word maps,
+adjoints, specialization and residual return; include exact worked boundary
+examples and the original conditional source scope. The observable contract
+is targeted offline selection and installed guide availability, not a new
+submission gate. Generic rank, invalid transitions and unrealized
+parameterizations must not imply method applicability. Scientific impact
+requires independent prospective research, not a passed unit test.
 
 ## Sprint 11 · Agent-led onboarding
 
