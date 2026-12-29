@@ -5,6 +5,9 @@ description: Investigate a mathematical claim, trace an argument to its first un
 
 # Mathematical Research
 
+When a finite pattern suggests a universal claim, check the
+[uniformity and compactness tests](references/generalization.md).
+
 State the live target in one sentence. Include the quantifiers, hypotheses,
 domain and conclusion. If a proof already exists in part, name its exact
 declaration and owner. For an open choice of problem start with

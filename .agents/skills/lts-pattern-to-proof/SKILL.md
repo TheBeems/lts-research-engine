@@ -5,6 +5,9 @@ description: Turn a repeated pattern or finite computation in mathematical resea
 
 # From pattern to proof
 
+Before extrapolating a finite fit, use the
+[degree and coverage tests](../lts-mathematical-research/references/generalization.md).
+
 1. Pin the exact target, statement version and quantifiers. List every restriction in the evidence that is not a target hypothesis. If an example fails a target hypothesis, keep any value it has as a separate example; do not count it as evidence for the target.
 2. Separate the claims: observed examples, independently established facts, and what would require a proof. Mark shortcuts, unchecked computations and missing cases. Do not upgrade an observation because the sample got larger.
 3. Find the step in the current construction that breaks when an extra restriction is dropped. Search the LTS Wiki and exact upstream files first if relevant. Keep all private notes and paraphrases out of public searches.
