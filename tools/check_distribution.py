@@ -15,14 +15,24 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+PATTERNS = {"WitnessPreservation.lean", "FiniteCoverage.lean", "FarkasSoundness.lean", "MinimumRealizer.lean"}
+
+
 def inspect(wheel, tracked):
     with ZipFile(wheel) as z:
         names = z.namelist()
         assert len(names) == len(set(names))
         notices = {"LICENSE", "CREDITS.md", "licenses/Apache-2.0.txt", "licenses/lean4-skills-MIT.txt"}
         seen = set()
+        patterns = set()
         for name in names:
-            if ".dist-info/" in name:
+            if name.startswith("lts_research/patterns/"):
+                leaf = name.removeprefix("lts_research/patterns/")
+                source = "docs/certificates/" + leaf
+                assert leaf in PATTERNS and source in tracked
+                assert z.read(name) == (ROOT/source).read_bytes()
+                patterns.add(leaf)
+            elif ".dist-info/" in name:
                 entry = re.fullmatch(r"lts_research_engine-[^/]+\.dist-info/(.+)", name)
                 assert entry, name
                 item = entry[1]
@@ -42,6 +52,7 @@ def inspect(wheel, tracked):
             content = z.read(name).decode()
             assert not re.search(r"(?i)([a-z]:[\\/]+users[\\/]|/home/[\w.-]+/|/Users/[\w.-]+/|github_pat_\w|gh[pousr]_[\w]{20}|-----BEGIN .*PRIVATE KEY|TheBeems)", content), name
         assert seen == notices, notices - seen
+        assert patterns == PATTERNS
     return dict(files=len(names), bytes=wheel.stat().st_size, sha256=sha256(wheel.read_bytes()).hexdigest())
 
 
@@ -49,7 +60,7 @@ def check(stage, launchers):
     tracked = set(subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0"))
     src = stage/"src"
     for name in tracked:
-        if name.startswith((".agents/skills/", "lts_research/", "licenses/")) or name in ("pyproject.toml", "LICENSE", "CREDITS.md"):
+        if name.startswith((".agents/skills/", "lts_research/", "licenses/", "docs/certificates/")) or name in ("pyproject.toml", "LICENSE", "CREDITS.md"):
             (src/name).parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(ROOT/name, src/name)
     subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "-q",
@@ -112,6 +123,10 @@ def check(stage, launchers):
     assert json.loads(call(*project, "setup", "codex"))["applied"]
     assert json.loads(call(*project, "session", "status"))["session"] is None
     cli = [*entry("lts-research"), "--config-dir", "settings"]
+    for filename in PATTERNS:
+        item = json.loads(call(*cli, "lean-patterns", Path(filename).stem))
+        assert not item["verified"] and not item["executed"]
+        assert item["sha256"] == sha256((ROOT/"docs/certificates"/filename).read_bytes()).hexdigest()
     assert json.loads(call(*cli, "snapshot", "sample", "--output", "sample.json"))["discovered"] == 5
     brief = json.loads(call(*project, "research", "prepare", "sample.json", "catalogue/alpha",
                             "--assumptions", "0 < n", "--source-role", "scout", "--skill", "auto"))
