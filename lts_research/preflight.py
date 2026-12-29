@@ -13,6 +13,12 @@ DECLARATION = re.compile(
     r"(?:theorem|lemma|def|abbrev|instance|example|structure|class|axiom|opaque|inductive|"
     r"namespace|end|open|section|variable|attribute|set_option)\b|^[ \t]*@\[", re.M)
 BOUNDARY = re.compile(r"^[ \t]*(?:(?:def|theorem|lemma|end|namespace|open|section|variable)\b|@\[)", re.M)
+# A command-scoped Lean option wraps the immediately following command.
+# Lean accepts boolean, numeral and string option values.
+OPTION_NAME = r"(?:[^\W\d][\w']*|«[^»\n]+»)(?:\.(?:[^\W\d][\w']*|«[^»\n]+»))*"
+SCOPED_OPTION = re.compile(
+    rf'[ \t]*set_option[ \t]+{OPTION_NAME}[ \t]+'
+    r'(?:true|false|[0-9]+|"(?:\\.|[^"\\\n])*")[ \t]+in[ \t]*')
 BLOCK = re.compile(r"/-|-/")
 TOKEN = re.compile(r'--[^\n]*|/-|"(?s:(?:\\.|[^"\\])*)"|«[^»]*»|["«]')
 
@@ -43,6 +49,16 @@ def uncomment(source, *, preserve_separators=False):
     return "".join(pieces) + source[pos:]
 
 
+def main_boundary(code, offset):
+    """Exclude only the contiguous scoped option lines attached to theorem main."""
+    for line in reversed(code[:offset].splitlines(keepends=True)):
+        if not line.strip() or SCOPED_OPTION.fullmatch(line.rstrip("\n")):
+            offset -= len(line)
+        else:
+            break
+    return offset
+
+
 def inspect(body, reduction=False):
     check(0 < len(body) <= 524288, "Unsupported draft size.")
     code = uncomment(body.decode("utf-8-sig").replace("\r\n", "\n"))
@@ -52,9 +68,14 @@ def inspect(body, reduction=False):
         numbers = [int(h[1]) for h in headers]
         if not 2 <= len(numbers) <= 4 or numbers != list(range(1, len(numbers)+1)):
             issues.append("Expected two to four consecutive definitions starting at H1.")
+        main = re.search(r"^theorem\s+main\b", code, re.M)
+        stop_at_main = main_boundary(code, main.start()) if main else None
         for h in headers:
             end = BOUNDARY.search(code, h.end())
-            block = code[h.end():end.start() if end else None].strip()
+            stop = end.start() if end else len(code)
+            if stop_at_main is not None and h.end() <= stop_at_main < stop:
+                stop = stop_at_main
+            block = code[h.end():stop].strip()
             key = "H"+h[1]
             lengths[key] = len(block)
             if not block:
@@ -62,14 +83,13 @@ def inspect(body, reduction=False):
             if len(block) > LIMIT:
                 issues.append(f"{key} spans {len(block)} characters (limit {LIMIT}). "
                               "Move intervening private helpers above H1 or shorten the hypothesis.")
-        main = re.search(r"^theorem\s+main\b", code, re.M)
         if not main:
             issues.append("Missing reduction theorem main.")
         elif headers and main.start() < headers[-1].start():
             issues.append("Place theorem main after all hypotheses.")
         elif headers:
             # A short private helper also leaks into the upstream displayed step.
-            for h, stop in zip(headers, [x.start() for x in headers[1:]] + [main.start()]):
+            for h, stop in zip(headers, [x.start() for x in headers[1:]] + [stop_at_main]):
                 if DECLARATION.search(code, h.end(), stop):
                     issues.append(f"H{h[1]} contains an intervening declaration. Move helpers above H1.")
     elif not re.search(r"\btheorem\b", code):
