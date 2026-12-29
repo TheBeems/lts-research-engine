@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an offline five-arm evaluation protocol with frozen inputs, shuffled blind review and explicit missing evidence.
+
 - Expose four scoped read-only Lean references, including new witness preservation and finite coverage examples.
 
 - Move conditional trial, overlap and record details out of the lead entry point and measure reference bytes separately.
