@@ -42,3 +42,19 @@ appear in the Observer diary. Incident-only rounds support `chat summary ROUND` 
 `chat close ROUND`, skip remote archiving even with `--archive`, and have no
 assignments or empty responses. Closing grants no authority to claim or retry.
 Keep any pending receipts under the project desk procedure across upgrades.
+
+Private guards can opt into `lts_research.desk_profile` when the owner accepts
+absence of visible activity indicators as operational evidence. Public Activity
+is a snapshot. A historical Taken without a return is reported separately.
+Only the official desk can settle an uncertain receipt.
+
+Under the guard lock, verify the account and absence of pending work. Call
+`profile(handle)` and add the actual local lease count as `localLeases`.
+Before a newly authorized round only, call `reset_once` with a private marker
+path unique to that round, the streak IDs, latest response timestamp, remaining
+wait and atomic streak writer. Never reset on resume. Stop on errors or visible
+or local leases. A partial `profile(handle, full=False)` can screen fresh
+requests but cannot reset. The adapter uses curl only when explicitly invoked.
+It grants no permission and leaves parked receipts and round records intact.
+To roll back, restore the previous guard with its matching engine and retain
+receipts, markers and the current streak.
