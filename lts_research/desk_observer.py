@@ -337,7 +337,8 @@ def stats(pairs, waits=()):
 def diary(key, data):
     pairs = observed(data)
     waits = data.get("empty", [])
-    if not pairs and not waits:
+    incidents = len(data.get("incidents", {}))
+    if not pairs and not waits and not incidents:
         return ""
     s = stats(pairs, waits)
     lines = [f"# Desk round {key}", "",
@@ -349,6 +350,8 @@ def diary(key, data):
              f"- {sum(s['outcomes'].values())} submitted, {s['lean']['passed']} passed Lean, "
              f"{s['outcomes']['pending']} pending, {s['unknownPoints']} without reported points",
              f"- {s['unknownUsage']} assignments without measured usage"]
+    if incidents:
+        lines.append(f"- {incidents} pre-assignment desk incidents")
     counts = Counter()
     methods = Counter()
     for row, _ in pairs:
@@ -387,7 +390,7 @@ def model_label(runtime):
     return f"{actual} ({state}, expected {label(runtime.get('expected', {}))})"
 
 
-def breakdown(pairs, waits):
+def breakdown(pairs, waits, incidents=0):
     groups = defaultdict(lambda: defaultdict(list))
     roles, skills, empty = defaultdict(list), defaultdict(list), defaultdict(list)
     models = defaultdict(list)
@@ -429,6 +432,7 @@ def breakdown(pairs, waits):
              outcomes=Counter(t["effect"] for t in turns), **totals(turns))
         for (role, kind, model, effort, target, level, status), turns in models.items()]
     result["total"] = stats(pairs, waits)
+    result["total"]["deskIncidents"] = incidents
     result["byLead"] = [
         dict(route=route, kind=kind, model=model, reasoningEffort=effort, **stats(group))
         for (route, kind, model, effort), group in sorted(leads.items())]

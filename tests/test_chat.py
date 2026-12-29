@@ -200,6 +200,61 @@ class Chat(TestCase):
         self.assertEqual(chat.statistics(self.root, ACCESS)["topic"]["parity"]["recurring"],
                          {"missing source": 3})
 
+    def test_third_consecutive_incident_closes_even_after_a_reset(self):
+        for n, streak in enumerate((1, 2, 1, 2, 3)):
+            if n == 2:
+                self.call("empty", route="open", seconds=0)
+            result = self.call("incident", route="step", request_id=str(n)*32, consecutive=streak)
+            self.assertEqual(result["closed"], n == 4)
+        self.assertTrue(result["interrupted"])
+        self.assertEqual(result["incidents"], 5)
+        with self.assertRaises(ConfigError):
+            self.call("incident", route="step", request_id="f"*32, consecutive=1)
+
+    def test_uncertain_requests_close_locally_once(self):
+        with self.assertRaises(ConfigError):
+            self.call("close", archive=False)
+        with self.assertRaises(ConfigError):
+            self.call("incident", route="open", request_id="raw-response")
+        for key in ("a"*32, "a"*32, "b"*32):
+            self.call("incident", route="open", request_id=key)
+        with self.assertRaises(ConfigError):
+            self.call("incident", route="step", request_id=key)
+        with patch.object(shared, "remote", side_effect=AssertionError):
+            for _ in range(2):
+                result = self.call("close", archive=True)
+                self.assertTrue(result["closed"] and result["interrupted"])
+                self.assertEqual((result["incidents"], result["assignments"]), (2, 0))
+                self.assertNotIn("archive", result)
+        with self.assertRaises(ConfigError):
+            self.call("incident", route="open", request_id="c"*32)
+        summary = chat.statistics(self.root, ACCESS)
+        self.assertFalse(summary.get("route"))
+        total = summary["total"]
+        self.assertEqual(total["deskIncidents"], 2)
+        for name in ("assignments", "attempts", "empty", "requests"):
+            self.assertEqual(total[name], 0)
+        diary, = (self.root/"vault/chat").glob("*.md")
+        self.assertIn("2 pre-assignment", diary.read_text("utf8"))
+        self.assertNotIn(key, diary.read_text("utf8"))
+
+    def test_incident_does_not_consume_an_assignment_or_change_route_advice(self):
+        from lts_research import desk_checks
+        key = "20000101-abc"
+        self.call("incident", route="formalize", request_id="a"*32)
+        data = desk_checks.history(self.root, ACCESS, key)
+        routes = list(desk_checks.DEFAULT_WEIGHTS)
+        self.assertEqual(desk_checks.recommend({}, routes, adaptive=True),
+                         desk_checks.recommend(data, routes, adaptive=True))
+        self.call("record", 1, TRY)
+        with self.assertRaises(ConfigError):
+            self.call("record", 1, TRY)
+        with patch.object(shared, "remote", return_value=Vault()):
+            result = self.call("close", archive=True)
+        self.assertTrue(result["archive"]["verified"])
+        self.assertFalse(result["interrupted"])
+        self.assertEqual((result["incidents"], result["assignments"]), (1, 1))
+
     def test_empty_route_and_optional_reflection(self):
         self.call("empty", route="warmup", seconds=4)
         summary = chat.statistics(self.root, ACCESS)["route"]["warmup"]

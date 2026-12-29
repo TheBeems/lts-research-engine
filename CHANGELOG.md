@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Record uncertain desk requests separately from assignments and empty responses. Close on the third consecutive incident reported by the guard. Keep incident-only rounds local.
+
 - Treat a contiguous chain of command-scoped Lean options before `theorem main` as part of the theorem rather than the final reduction hypothesis; retain all intervening declaration and official verification checks.
 
 - Add an offline five-arm evaluation protocol with frozen inputs, shuffled blind review and explicit missing evidence.

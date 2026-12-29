@@ -79,6 +79,7 @@ def statistics(root, permissions):
     if permissions["learning"] == "off" or permissions["storage"] != "vault":
         return {}
     coverage, seen, pairs, waits = Counter(), set(), [], []
+    incidents = 0
     observers = Counter()
     for file in sorted(project.local(root, "vault/chat").glob("*.json")):
         if not re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", file.stem):
@@ -88,6 +89,7 @@ def statistics(root, permissions):
             data = parse(project.local(root, "vault/chat/"+file.name).read_bytes())
             pairs.extend(desk_observer.observed(data))
             waits.extend(data.get("empty", []))
+            incidents += len(data.get("incidents", {}))
             if "observerModel" in data:
                 agent_models.validate(data["observerModel"])
                 observers[desk_observer.model_label(data["observerModel"])] += 1
@@ -100,6 +102,6 @@ def statistics(root, permissions):
             history = archive(root, cfg, coverage, seen, pairs, waits, observers)
     except INVALID:
         coverage["partial"] += 1
-    if not coverage and not pairs and not waits:
+    if not coverage and not pairs and not waits and not incidents:
         return {}
-    return dict(desk_observer.breakdown(pairs, waits), coverage=coverage, history=history, observerModels=observers)
+    return dict(desk_observer.breakdown(pairs, waits, incidents), coverage=coverage, history=history, observerModels=observers)

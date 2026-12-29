@@ -23,3 +23,16 @@ Record unknowns. Do not use native mode for an unenforceable hard cap. A persona
 edit must cause a migration conflict. Reopen the private project after a staged upgrade. Inspect
 the full MCP role in the preview. Do not change global settings. Restore the closed project and
 previous interpreter together for rollback after reconciling newer leases and receipts.
+
+## Interrupted requests
+
+For an uncertain request before allocation, use `chat incident ROUND ROUTE REQUEST_ID`.
+Use the same random local 32-digit lowercase hexadecimal ID on replay. Never pass a
+lease, raw response or support message. Pass `--consecutive N` from the persistent
+project guard to close locally on the third consecutive incident. Confirmation or
+definitive refusal resets the guard. Never derive the streak from the round total.
+Omitting the option records only the incident. The ID stays in local history. Only counts
+appear in the Observer diary. Incident-only rounds support `chat summary ROUND` and
+`chat close ROUND`, skip remote archiving even with `--archive`, and have no
+assignments or empty responses. Closing grants no authority to claim or retry.
+Keep any pending receipts under the project desk procedure across upgrades.
