@@ -18,6 +18,12 @@ class MethodFit(TestCase):
         self.assertEqual(names("certificate", "certificate-review", role="lead"), ["lts-countercheck"])
         self.assertEqual(names("certificate-design"), ["lts-certificate-design"])
         self.assertFalse(names("certificate-design", "unbounded"))
+        for role in ("lead", "strategist", "lean_formalizer"):
+            self.assertEqual(names("compact-certificate", role=role), ["lts-certificate-design"])
+            self.assertEqual(names("packed-recurrence", role=role), ["lts-certificate-design"])
+            self.assertFalse(names("packed-recurrence", "unbounded", role=role))
+        self.assertEqual(names("exact-obstruction-certificate"), ["lts-structural-obstruction"])
+        self.assertEqual(names("checked-assembler", role="lean_formalizer"), ["lts-lean-formalization"])
         self.assertFalse(names("collatz-periodic", "syntax"))
 
     def test_targeted_operator_and_rank_fit(self):

@@ -18,6 +18,13 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+# Exact stock guides shipped before the compact certificate workflow.
+BEFORE_COMPACT_CERTIFICATES = {
+    ".agents/skills/lts-lean-formalization/SKILL.md": "7463311f2faa508ac94dc1875131701e17af98eee8cdb5be08a6ecbfba95e05b",
+    ".agents/skills/lts-structural-obstruction/SKILL.md": "09f459adee0d34a3723e326e403a5b2d675f0e883a97e0b59788dc96374a75c7",
+    ".agents/skills/lts-certificate-design/SKILL.md": "5a4c47c0baa8689c4b1c51ba87eaa4d7d9844e47028226e16d6d4c521473efc3",
+    ".agents/skills/lts-mathematical-research/SKILL.md": "6b91bd0264b24bc24a9c7d9c1cd3516cb9500154fdec4002ea1a4302a843cc58",
+}
 # Exact stock guides shipped before root-first compositional research.
 BEFORE_ROOT_COMPOSITION = {
     ".agents/skills/lts-mathematical-research/SKILL.md": "8a8727517f36e68ddecdb3d50344db123369bdbc718a26d0651f68c860724a1e",
@@ -464,6 +471,7 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
+                BEFORE_COMPACT_CERTIFICATES,
                 BEFORE_ROOT_COMPOSITION,
                 BEFORE_WST_HODGE_METHODS,
                 BEFORE_SKILL_CORRECTIONS,

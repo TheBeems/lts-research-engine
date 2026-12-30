@@ -21,7 +21,9 @@ Skip unrelated tasks. For a direct check of an existing candidate see
 2. Establish ¬N independently from admissible data or a general bound.
    Check the sign, direction, equality cases, field and quantifiers.
    A passing test gives no converse. A search miss needs exhaustive
-   coverage before it proves absence.
+   coverage before it proves absence. If finite replay or exact rational
+   cancellation can discharge N, use [compact certificates](../lts-lean-formalization/references/compact-certificates.md)
+   and prove the original-to-system implication independently.
 3. Trace the contradiction back to its precise scope. To refute existence
    exclude every admissible witness. To refute a universal statement
    exhibit one admissible failure. Check the complement before lifting

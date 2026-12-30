@@ -104,7 +104,9 @@ check appropriate to the claim. Numerical exploration needs no Lean edit.
    or first counterexample. A fixed choice of a hypothetical first failure
    cannot prove a universal contradiction. Search for a rule uniform in that
    parameter. Use [finite certificates](../lts-certificate-design/SKILL.md)
-   only after establishing the finite domain.
+   only after establishing the finite domain. For exact rational or
+   stitched-row replay, nominate [compact certificates](../lts-lean-formalization/references/compact-certificates.md)
+   only when it closes a named obligation.
 4. If a legal input refutes a proposed lemma, preserve that witness and
    withdraw the lemma. Recheck a replacement against the original goal.
    If the test used different hypotheses, fix the test first. Keep
