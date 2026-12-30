@@ -1147,3 +1147,25 @@ references give genuine small Faber/Collatz examples and counterexamples.
 The external sources are methodological, not evidence authority. No new
 network, dataset import, model training, Evolve policy, proof gate or
 delivery change is introduced. Actual scientific gain remains unmeasured.
+
+### Private structural recall and obstruction atlas
+
+An optional local `strategy preview TARGET --witness-query "coset section" --obstruction-atlas`
+selects up to three admitted structural or obstruction candidates; omit
+`--obstruction-atlas` for general structural discovery. The
+[on-demand guide](../.agents/skills/lts-skill-selection/references/structural-history.md)
+covers the exact current-contract query, guard comparison, scope limits,
+the distinction between refuted methods and impossible families, and the
+frozen shadow boundary. It complements ordinary text recall and the public
+GLN/DUO/CFSG sources. Matching is typed lexical overlap with deterministic
+tie-breaks, not model inference or a proof-confidence statistic. A
+reported remaining frontier is not exhaustive.
+
+The derived SQLite index uses only already admitted local archive note
+metadata (changed blobs on existing sync) or one explicit Dot restore.
+No added GitHub/LTS requests; old contracts and packets are unchanged.
+Normal lead/adaptive starts outside trials can present optional local
+hints. Separate observational preview does not revise an experiment,
+launch a worker or change a frozen shadow replay. Nothing from the
+private cards enters the public theorem evidence packet. Benchmark
+cost and actual benefit independently; unknown token totals stay unknown.

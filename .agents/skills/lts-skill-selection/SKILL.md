@@ -78,6 +78,12 @@ When a specialist needs a concrete handoff, see
    with `coset-witness-lift`, `deck-lift` or `pin-preserving-lift`. Prefer
    these scoped methods only when that concrete gap exists; retain general
    symmetry or witness preservation otherwise.
+   For a structural match to an admitted private witness, use the optional
+   [structural recall and obstruction atlas](references/structural-history.md).
+   Keep declared premises and independently established premises separate.
+   For a substantive result or decisive failed route, optionally preserve a
+   short WST v2 contract if its actual witness structure is established or
+   precisely scoped. Missing structure never blocks research or delivery.
    Do not refresh or add evidence in a blind replay;
    use the same public snapshot and evidence supplied before the first decision.
 5. After independent analysis, inspect relevant earlier failures and local
