@@ -166,7 +166,11 @@ A proved ancestor retires the task. Unknown coverage remains unknown.
   context privately. Never forward private search results to any public tool. Search for reusable
   declarations with lts_wiki_search, lts_wiki_decl and lts_wiki_unlocks. Cross-check math_brief and
   math_dead_ends on the hosted Wiki. Report missing evidence and keep independent work moving.
-- Before committing to a full solution, check how the argument covers every legal input.
+- On an open assignment aim to prove or refute the assigned theorem. Respect
+  any narrower request and the assigned experimental arm. After a reduction,
+  apply the [full-proof check](../lts-mathematical-research/SKILL.md#cover-the-whole-claim)
+  to its hardest premise before settling for partial progress.
+  Check how the argument covers every legal input.
   For a split, require a method for the complementary cases and a step combining the results.
   Investigate missing coverage first. Credit a solved step only for its stated scope.
   For difficult full proofs use [root-first proof composition](../lts-mathematical-research/references/root-composition.md):
