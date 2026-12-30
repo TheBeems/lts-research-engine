@@ -28,6 +28,8 @@ def parser():
     chat.commands(groups)
     from . import strategy
     strategy.commands(groups)
+    from . import proof_map
+    proof_map.commands(groups)
     from . import dot_mode
     dot_mode.commands(groups)
     from . import dot_observer
@@ -217,6 +219,10 @@ def dispatch(args):
         if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "observer", "campaign-status", "campaign-recover"):
             from .guided import execute
             return execute(args)
+        if args.group == "proof-map":
+            from .proof_map import execute
+            print(json.dumps(execute(args), ensure_ascii=False))
+            return 0
         if args.group == "strategy":
             from .strategy import execute
             print(json.dumps(execute(args), ensure_ascii=False))
