@@ -36,3 +36,14 @@ witnesses. Names and evidence are local attestations. Latest decision applies.
 Graph edits clear reviews. Read reviewed, remaining and via on `graph` for the
 local result. A rejected direct argument does not refute a distinct derivation.
 Use refuted status for a false claim. No Lean or official verdict is inferred.
+
+## Existing evidence
+
+Use `link` with round (YYYYMMDD-suffix), number (one-based), id,
+binding (from graph) and work (canonical engine fingerprint of report.work).
+Only a closed local chat round with the same target and revision is accepted.
+Link an assignment once. The snapshot stores hashes and the validated
+proofProgress observation, never the raw attachment. `progress` reports
+captured observations without rereading files. Missing observations are
+unknown. Reported closure is descriptive and cannot close graph nodes.
+Changed bindings are listed as stale. Use history to inspect original links.

@@ -95,3 +95,40 @@ class Graph(MapCase):
             self.review("route", "edge")
         with self.assertRaises(ConfigError):
             self.route("AND")
+
+
+class Links(MapCase):
+    def test_old_round_and_measured_zero(self):
+        from tests.test_chat import TRY
+        from lts_research.config import fingerprint
+        from lts_research.ledger import canonical
+        self.save("create", ROOT | dict(target=TRY["target"]))
+        self.save("node", NODE)
+        path = self.root/"vault/chat/20000101-grid.json"
+        path.parent.mkdir()
+        request = dict(round=path.stem, number=1, id="edge", binding=self.get("graph")["bindings"]["edge"],
+                       work=fingerprint(TRY["report"]["work"]))
+        progress = dict(routeSha256="a"*64, scopeSha256="b"*64, evidenceSha256=request["work"],
+                        firstMissingBefore="e"*64, firstMissingAfter="e"*64, closed=[],
+                        evidenceClass="bounded-example")
+        second = dict(TRY, observation=dict(roles=dict(lead=dict(effect="continue")), proofProgress=progress))
+        record = dict(closed=False, items=[TRY, second])
+        path.write_bytes(canonical(record))
+        with self.assertRaises(ConfigError):
+            self.save("link", request)
+        raw = canonical(record | dict(closed=True))
+        path.write_bytes(raw)
+        for bad in (dict(work="d"*64), dict(number=0), dict(round="../escape")):
+            with self.assertRaises(ConfigError):
+                self.save("link", request | bad)
+        self.save("link", request)
+        self.assertIsNone(self.get("progress")["observations"]["reportedClosed"])
+        with self.assertRaises(ConfigError):
+            self.save("link", request)
+        self.save("link", request | dict(number=2))
+        metrics = self.get("progress")["observations"]
+        self.assertEqual((metrics["reportedClosed"], metrics["missing"]), (0, 1))
+        self.assertFalse(self.get("graph")["rootReviewed"])
+        self.save("node", NODE | dict(claim="new"))
+        self.assertEqual(len(self.get("progress")["stale"]), 2)
+        self.assertEqual(path.read_bytes(), raw)

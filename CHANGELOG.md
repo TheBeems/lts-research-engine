@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Attach pinned private assignment observations without rewriting Vault rounds. Report missing measurements, observed zero and stale links separately.
+
 - Check typed dependencies, cycles, exact scope and reviewed bridges. Distinguish local review from official verification and invalidate reviews on graph edits.
 
 - Add optional proof-map snapshots with pinned statements, scoped obligations, read-only access and stale edit rejection. Preserve previous revisions without carrying conclusions forward.

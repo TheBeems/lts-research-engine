@@ -10,8 +10,8 @@ from .config import check, fields, parse
 from .ledger import canonical, digest
 from .store import Store
 
-READ = {"show", "history", "graph"}
-WRITE = {"create", "node", "revise", "route", "review"}
+READ = {"show", "history", "graph", "progress"}
+WRITE = {"create", "node", "revise", "route", "review", "link"}
 LIMIT = 2**20
 
 
@@ -46,7 +46,11 @@ def statement(data):
           "Pin the exact source commit.")
 
 
-def change(state, action, data):
+def change(state, action, data, root):
+    if action == "link":
+        from .proof_links import link
+        link(root, state, data)
+        return state
     if action == "create":
         statement(data)
         return dict(schema=1, root=data, nodes={})
@@ -107,6 +111,9 @@ def run(root, access, action, key, at=None, data=None):
         if not write:
             version = latest if at is None else at
             state = read(db, key, version)
+            if action == "progress":
+                from .proof_links import summary
+                return dict(version=version, **summary(state))
             if action == "graph":
                 from .proof_graph import report
                 return dict(version=version, **report(state))
@@ -116,7 +123,7 @@ def run(root, access, action, key, at=None, data=None):
         else:
             check(latest and at == latest, "Supply --at with the current version. Reload before editing.")
         state = read(db, key, latest) if latest else {}
-        updated = change(state, action, data)
+        updated = change(state, action, data, root)
         raw = canonical(updated)
         db.execute("INSERT INTO snapshots VALUES(?,?,?,?,?)", (key, latest+1, action, raw, digest(raw)))
         return dict(version=latest+1, sha256=digest(raw))
