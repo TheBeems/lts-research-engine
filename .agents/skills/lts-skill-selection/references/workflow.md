@@ -46,7 +46,10 @@ without a journal, experiment or independent consultation.
    On an actual shared boundary, correction-cost, joint-rank or observation
    blocker, preview its explicit structural gap. Optional
    `--structural-query "paired legs"` searches only the local pinned atlas;
-   add `--evidence` for a bounded public packet. No fresh retrieval for
+   add `--evidence` for a bounded public packet. The optional private
+   [structural recall](structural-history.md) compares admitted witness
+   contracts and obstruction boundaries without changing the selection.
+   Do not copy private cards into the public theorem packet. No fresh retrieval for
    shadow or control A, and no automatic skill dispatch.
 4. In adaptive mode a blocker or an explicit --trigger ambiguous, costly,
    unfamiliar, repeated-gap or conflict can open an advice window. Only with

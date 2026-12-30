@@ -22,6 +22,38 @@ def rows(value, required, *, optional=()):
             text(item)
 
 
+def validate_obstructions(contract):
+    """Explicit scope assertions, never classifications inferred from prose."""
+    obstructions = contract.get("obstructions", [])
+    check(isinstance(obstructions, list) and len(obstructions) <= 8, "Use a bounded obstruction atlas.")
+    seen = set()
+    for row in obstructions:
+        fields(row, ("kind", "obligation", "scope", "assumptions", "remaining"))
+        check(row["kind"] in ("method-refuted", "family-impossible", "unresolved"),
+              "Distinguish a failed approach, impossible family and unresolved frontier.")
+        text(row["obligation"])
+        text(row["scope"])
+        for key in ("assumptions", "remaining"):
+            entries = row[key]
+            check(isinstance(entries, list) and len(entries) <= 8, "Use bounded obstruction premises.")
+            for value in entries:
+                text(value)
+            check(len(set(entries)) == len(entries), "Duplicate obstruction premise.")
+        obligations = [r for r in contract["proofObligations"] if r["claim"] == row["obligation"]]
+        check(len(obligations) == 1, "Reference one exact declared proof obligation.")
+        status = obligations[0]["status"]
+        if row["kind"] == "method-refuted":
+            check(status == "refuted", "A failed method requires its refuted obligation.")
+        elif row["kind"] == "family-impossible":
+            check(status == "proved" and all(k in contract for k in ("sourceSha256", "resultSha256")),
+                  "A declared impossible family requires its proved obligation and exact source/result references.")
+        else:
+            check(status not in ("proved", "refuted"), "Keep resolved obligations separate from open frontiers.")
+        key = (row["kind"], row["obligation"], row["scope"])
+        check(key not in seen, "Duplicate obstruction.")
+        seen.add(key)
+
+
 def validate(contract):
     """Validate the record, not its mathematical assertions or their provenance."""
     extended = isinstance(contract, dict) and contract.get("version") == 2
@@ -29,7 +61,8 @@ def validate(contract):
     if extended and contract.get("horizon") == "unbounded":
         context += ("bridgeClaim",)
     fields(contract, ("version", "witnessSpace", "observations", "transformations",
-                     "proofObligations", "scope", *context), ("sourceSha256", "resultSha256"))
+                     "proofObligations", "scope", *context),
+           ("sourceSha256", "resultSha256", *(("obstructions",) if extended else ())))
     check(type(contract["version"]) is int and contract["version"] in (1, 2),
           "Unknown witness contract version.")
     fields(contract["witnessSpace"], ("type", "domain"))
@@ -69,5 +102,7 @@ def validate(contract):
         if key in contract:
             check(isinstance(contract[key], str) and re.fullmatch("[0-9a-f]{64}", contract[key]),
                   "Use an exact SHA-256 reference, or leave it unknown.")
+    if extended:
+        validate_obstructions(contract)
     check(len(canonical(contract)) <= LIMIT, "Witness contract too large.")
     return contract
