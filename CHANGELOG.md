@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Ship the optional proof map guide on demand from the existing root-composition reference. Recognize the exact previous stock reference on upgrade.
+
 - Add offline, fixed-intake presets for Reducer timing, B/C Strategist advice and free versus directed briefs. Require matched baseline evidence for B/C and keep deviations visible without automatic promotion.
 
 - Freeze controls and eligibility strata, allocate unseen roots in balanced pairs and retain missing or unmatched outcomes. Prevent root reuse across private studies.

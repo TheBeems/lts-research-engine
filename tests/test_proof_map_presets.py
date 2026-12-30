@@ -78,6 +78,9 @@ class Presets(MapCase):
     def test_project_cli_isolation(self):
         root = self.root/"private"
         initialize(root, pilot=True)
+        guides = root/".agents/skills/lts-mathematical-research/references"
+        self.assertIn("proof-maps.md", (guides/"root-composition.md").read_text("utf8"))
+        self.assertIn("proof-study preset", (guides/"proof-maps.md").read_text("utf8"))
         def invoke(group, action, data):
             with patch("sys.stdin", Namespace(buffer=BytesIO(canonical(data)))), redirect_stdout(StringIO()) as out:
                 self.assertEqual(main(["--project", str(root), group, action, "same"]), 0)
