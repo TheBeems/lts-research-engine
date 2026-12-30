@@ -45,3 +45,53 @@ class Storage(MapCase):
         with self.assertRaises(ConfigError):
             self.save("node", NODE | dict(status="proved"))
         self.assertEqual(self.get()["version"], 1)
+
+
+class Graph(MapCase):
+    def setUp(self):
+        super().setUp()
+        self.save("create", ROOT)
+        for k in ("edge", "inner"):
+            self.save("node", NODE | dict(id=k, claim=k, status="candidate", reason="draft"))
+        self.b = self.get("graph")["bindings"]
+
+    def route(self, op, parent="root", children=("edge", "inner"), **kw):
+        self.save("route", dict(id=parent, op=op, parent=parent, output=self.b[parent],
+                                inputs={k: self.b[k] for k in children},
+                                author="bob", bridge="join cases", **kw))
+
+    def review(self, kind, key, reviewer="eve", decision="accept"):
+        self.save("review", dict(graph=self.get("graph")["graph"], kind=kind, id=key,
+                                 evidence="b"*64, reviewer=reviewer, decision=decision,
+                                 rationale="checked all hypotheses"))
+
+    def test_operators(self):
+        for op in ("AND", "OR", "DEPENDS", "CASES"):
+            self.route(op, **({"coverage": "boundary or interior"} if op == "CASES" else {}))
+            self.review("node", "edge")
+            self.assertFalse(self.get("graph")["rootReviewed"])
+            self.review("route", "root")
+            self.assertEqual(self.get("graph")["rootReviewed"], op == "OR")
+            self.review("node", "inner")
+            self.assertEqual(self.get("graph")["rootReviewed"], op != "DEPENDS")
+            self.review("route", "root", decision="reject")
+            self.assertFalse(self.get("graph")["rootReviewed"])
+
+    def test_scope_and_cycle(self):
+        with self.assertRaises(ConfigError):
+            self.route("CASES")
+        self.route("IMPLIES", "edge", ["inner"])
+        with self.assertRaises(ConfigError):
+            self.route("AND", "inner", ["edge"])
+        with self.assertRaises(ConfigError):
+            self.review("node", "inner", "alice")
+        self.review("node", "inner")
+        self.review("route", "edge")
+        self.assertIn("edge", self.get("graph")["reviewed"])
+        self.save("node", NODE | dict(id="inner", assumptions="smaller domain"))
+        self.assertEqual(self.get("graph")["staleRoutes"], ["edge"])
+        self.assertEqual(self.get("graph")["reviewed"], [])
+        with self.assertRaises(ConfigError):
+            self.review("route", "edge")
+        with self.assertRaises(ConfigError):
+            self.route("AND")

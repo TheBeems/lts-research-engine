@@ -10,8 +10,8 @@ from .config import check, fields, parse
 from .ledger import canonical, digest
 from .store import Store
 
-READ = {"show", "history"}
-WRITE = {"create", "node", "revise"}
+READ = {"show", "history", "graph"}
+WRITE = {"create", "node", "revise", "route", "review"}
 LIMIT = 2**20
 
 
@@ -55,8 +55,18 @@ def change(state, action, data):
         check(data["target"] == state["root"]["target"] and data != state["root"], "Expected a changed root.")
         # Never carry conclusions or assessments into a different theorem.
         return dict(schema=1, root=data, nodes={})
+    if action == "review":
+        from .proof_graph import attest
+        attest(state, data)
+        return state
+    state.pop("reviews", None)
+    if action == "route":
+        from .proof_graph import connect
+        connect(state, data)
+        return state
     fields(data, ("id", "claim", "assumptions", "author", "status"), ("reason",))
     key = ident(data["id"])
+    check(key != "root", "Reserved theorem ID.")
     ident(data["author"])
     note(data["claim"])
     note(data["assumptions"])
@@ -97,6 +107,9 @@ def run(root, access, action, key, at=None, data=None):
         if not write:
             version = latest if at is None else at
             state = read(db, key, version)
+            if action == "graph":
+                from .proof_graph import report
+                return dict(version=version, **report(state))
             return dict(version=version, state=state)
         if action == "create":
             check(not latest and at is None, "Map already exists or unexpected --at.")
