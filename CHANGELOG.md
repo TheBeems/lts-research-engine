@@ -4,7 +4,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
-- Bound local verification to two minutes including merges. Run eleven explicit LTS controls and only relevant regressions. Report individual test times and fail closed on missing checks or timeout.
+- Bound local verification to two minutes including merges. Run eleven explicit LTS controls and only relevant regressions. Require a risk statement and targeted selection for new Python tests. Report individual test times and fail closed on missing checks or timeout.
 
 - Package the upstream Apache-2.0 GLN proof-method and Gaussian-model references, including the weighted planar cluster-cut decay extension, with exact provenance. Add dedicated invariant-synthesis and transfer-operator skills, concrete optional Strategist gap tags, exact validation examples and conservative original-witness return checks. Guidance remains advisory and offline; no imported proof, new gate or deployment.
 

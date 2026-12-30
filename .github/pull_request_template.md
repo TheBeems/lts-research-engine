@@ -17,6 +17,7 @@
 ## Definition of done
 
 - [ ] Scope matches the agreed work and excludes unrelated changes.
+- [ ] Each new test covers a concrete gap, names its trigger and records its cost and retirement condition. Verification stayed within 120 seconds.
 - [ ] Architecture, module boundaries and defaults are preserved or an ADR explains the change.
 - [ ] Required local tests pass, including relevant failure cases. No GitHub Actions were started.
 - [ ] Performance impact is measured or explained.

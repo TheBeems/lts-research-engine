@@ -1,5 +1,6 @@
 """Bounded offline checks. Only selected LTS risks and exact regressions run."""
 import argparse
+import ast
 import os
 from pathlib import Path
 import re
@@ -40,9 +41,34 @@ NODE = {"policy.mjs": "policy.test.mjs", "shadow.mjs": "shadow.test.mjs",
 
 
 def selection(paths, extra):
+    if not CORE or len(CORE) > 11 or len(set(CORE)) != len(CORE):
+        raise SystemExit("Review the LTS core policy before changing its size or duplicating checks.")
     incident = [test for path, test in REGRESSIONS.items() if path in paths]
     js = [test for src, test in NODE.items() if src in paths or test in paths]
     return list(dict.fromkeys([*CORE, *incident, *extra])), js
+
+
+def methods(path, source):
+    module = Path(path).with_suffix("").relative_to("tests").as_posix().replace("/", ".")
+    return {f"{module}.{cls.name}.{fn.name}": ast.get_docstring(fn) or ""
+            for cls in ast.parse(source, filename=path).body if isinstance(cls, ast.ClassDef)
+            for fn in cls.body if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and fn.name.startswith("test_")}
+
+
+def check_additions(base, head, paths, names):
+    files = [p for p in paths if p.startswith("tests/") and Path(p).match("test*.py")
+             and Path(p).is_file()]
+    if not files:
+        return
+    ancestor = output("git", "merge-base", base, head)
+    tracked = set(output("git", "ls-tree", "-r", "--name-only", ancestor, "--", "tests").splitlines())
+    for path in files:
+        before = methods(path, subprocess.check_output(["git", "show", f"{ancestor}:{path}"])) if path in tracked else {}
+        after = methods(path, Path(path).read_bytes())
+        for name in sorted(after.keys() - before.keys()):
+            if not re.match(r"LTS risk:\s*\S", after[name]) or name not in names:
+                raise SystemExit(f"{name}: document 'LTS risk: ...' and select the regression with --test.")
 
 
 class TimedResult(unittest.TextTestResult):
@@ -59,7 +85,7 @@ def run_tests(names):
     sys.path.insert(0, str(ROOT / "tests"))
     suite = unittest.TestSuite()
     for name in names:
-        if not re.fullmatch(r"test_\w+\.\w+\.test_\w+", name):
+        if not re.fullmatch(r"(?:\w+\.)*test\w*\.\w+\.test_\w+", name):
             raise SystemExit(f"Expected module.Class.test_method, got {name}")
         case, = unittest.defaultTestLoader.loadTestsFromName(name)
         if case.id() != name:
@@ -107,6 +133,8 @@ def verify():
             if guard.returncode != expected:
                 raise SystemExit("Push guard failed.")
     names, js = selection(paths, args.test)
+    if args.mode == "merge":
+        check_additions(base, head, paths, names)
     print(f"LTS core={len(CORE)} targeted={len(names)-len(CORE)} node={len(js)}", flush=True)
     run_tests(names)
     if js:

@@ -36,7 +36,15 @@ the verified tree at merge. Do not run a second suite after merging.
    across unrelated changes. Document the failure, current gap, measured time and
    what can be combined or retired. Require explicit review of that change.
 
-## Proposed policy for future additions
+## Required policy for future additions
+
+The core has a ceiling of eleven distinct checks. Changing that ceiling requires
+an explicit policy decision. For a new Python unittest method in a test module,
+start its docstring with `LTS risk: ` and name the specific failure. The merge
+command compares test IDs with the base using syntax trees without importing the
+suite. Include each new method via a matching path rule or an explicit `--test`.
+This does not enroll it in future runs. Review the substance of the rationale
+and any JavaScript additions in the PR.
 
 Default to no new test for a new feature. Examples, wording, skill counts,
 rankings, interface preferences, research quality comparisons and historical
