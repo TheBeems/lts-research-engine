@@ -125,3 +125,31 @@ a missing or conflicting packet/file blocks the refresh. All such findings
 remain unverified discovery hints and must be independently rechecked before
 use as mathematical evidence. The projection alone grants no public
 submission, verification or wider private access.
+
+### Optional local structure index
+
+A successful exact restore with a declared WST contract may additionally
+index this one admitted checkpoint locally. An index failure never fails
+the restore. To index an explicitly selected previously restored checkpoint
+without restoring it again:
+
+```shell
+python -I -B -m lts_research.dot_vault --project PROJECT index-structure --key SHA256 --target EXACT_TARGET --upstream EXACT_UPSTREAM --file vault/dot-connector/inbox/SHA256.json
+```
+
+The packet and actual restored artifact are rechecked; prepared outbox
+or unadmitted inbox material is not indexed. The index contains only
+bounded declared contract metadata and provenance. Queries from
+`strategy preview --witness-query` or `--obstruction-atlas` require the
+existing project Vault access; no remote reads, directory scan, projection
+rewrite, verification verdict or delivery permission follows.
+
+
+For a substantive new checkpoint with a real structural witness mechanism,
+record a short optional WST v2 contract alongside the exact artifact.
+An old untyped history may give no structural hits. Only explicitly selected
+reviewed historical sources may receive new retrospective annotations as
+separate records; preserve original byte hashes, exact scope and the actual
+review, never edit original packets or represent an annotation as an old
+contract. See the private structural recall guide for limits; no blanket
+backfill or inferred proof status.

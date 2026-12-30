@@ -163,6 +163,13 @@ def sync(root, cfg, source):
             db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))
         if not indexed or heads != old or not dot_ready:
             dossier.build(db)
+        # Rebuild only derived local structural rows whose admitted blobs
+        # changed, including an old cache on its next ordinary sync.
+        from . import structural_recall
+        try:
+            structural_recall.sync_cached(db)
+        except structural_recall.SAFE:
+            pass  # Optional metadata cannot block the normal archive sync.
         from . import reviews
         pulled = reviews.receive(root, db, source, history_tree)
         stale = None

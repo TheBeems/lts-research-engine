@@ -41,6 +41,9 @@ def commands(groups):
     preview.add_argument("--principle-query", help="general witness preservation principles")
     preview.add_argument("--structural-query", help="optional local pinned structural atlas query")
     preview.add_argument("--cfsg-query", help="optional local pinned CFSG and applications reference query")
+    preview.add_argument("--witness-query", help="private local structural recall search")
+    preview.add_argument("--witness-contract", help="optional current project experiment JSON contract")
+    preview.add_argument("--obstruction-atlas", action="store_true", help="only locally indexed obstruction declarations")
     preview.add_argument("--proof-progress", metavar="REVISION", help="optional private proof-progress advice for an exact public revision")
 
 
@@ -90,6 +93,11 @@ def execute(args):
                 c = payload["context"]
                 result.update(cfsg_sources.optional(c["target"], [c["gap"]], domain=c["domain"]))
                 result.update(structural_sources.optional([c["gap"]]))
+                from . import structural_recall
+                try:
+                    result["privateStructure"] = structural_recall.preview(root, access, c["target"], c["gap"])
+                except structural_recall.SAFE:
+                    result["privateStructure"] = dict(status="unavailable", applied=False, verified=False)
             return result
         if args.action == "replay":
             check("strategist" in roles, "No strategist slot.")
@@ -133,6 +141,20 @@ def execute(args):
     if getattr(args, "evidence", False):
         from .strategy_evidence import packet
         sources["theoremEvidence"] = packet(sources)
+    # This private result is intentionally never part of the public theorem
+    # packet, the frozen selection record, or a native shadow replay.
+    witness_query = getattr(args, "witness_query", None)
+    witness_path = getattr(args, "witness_contract", None)
+    atlas_only = getattr(args, "obstruction_atlas", False)
+    if witness_query is not None or witness_path is not None or atlas_only:
+        from . import structural_recall
+        current = None
+        if witness_path is not None and access.get("storage") in ("vault", "vault-read") and settings["mode"] != "off":
+            current = structural_recall.load_query(root, witness_path)
+        allowed = access if settings["mode"] != "off" else {"storage":"none"}
+        sources["privateStructure"] = structural_recall.preview(root, allowed, args.target,
+            witness_query or "", current=current, atlas_only=atlas_only)
+        sources["privateStructure"]["evaluationOnly"] = settings["mode"] == "shadow"
     progress_revision = getattr(args, "proof_progress", None)
     if progress_revision is not None:
         check(re.fullmatch("[a-f0-9]{40}", progress_revision), "Pin the exact proof-progress revision.")

@@ -303,8 +303,14 @@ def restore(root, key, target, upstream, file):
         if directory.exists():
             raise FileExistsError(directory.name)
         staged.rename(directory)
-    return dict(restored=True, path=str(directory / "artifact" / row["file"]),
-                sha256=row["sha256"], verifiedProof=False)
+    result = dict(restored=True, path=str(directory / "artifact" / row["file"]),
+                  sha256=row["sha256"], verifiedProof=False)
+    if "witnessContract" in row:
+        # Advisory side-index of this exact admission. An unavailable index
+        # must not make an otherwise successful restore fail.
+        from . import structural_recall
+        result["structureIndexed"] = structural_recall.optional_restore(root, key, file, target=target, upstream=upstream)
+    return result
 
 
 def main(argv=None):
@@ -325,9 +331,10 @@ def main(argv=None):
         projection.add_argument("--"+key, required=True)
     projection.add_argument("--commit")
     projection.add_argument("--at")
-    recover = cmds.add_parser("restore")
-    for key in ("key", "target", "upstream", "file"):
-        recover.add_argument("--" + key, required=True)
+    for action in ("restore", "index-structure"):
+        recover = cmds.add_parser(action)
+        for key in ("key", "target", "upstream", "file"):
+            recover.add_argument("--" + key, required=True)
     args = parser.parse_args(argv)
     try:
         root = project_root(args.project)
@@ -353,6 +360,14 @@ def main(argv=None):
                             {key: getattr(args, key) for key in NOTES}, witness=witness)
         elif args.action == "project-round":
             value = project_round(root, args.key, args.file, args.commit, args.at)
+        elif args.action == "index-structure":
+            from . import structural_recall
+            try:
+                indexed = structural_recall.index_restored(root, args.key, args.file,
+                                                            target=args.target, upstream=args.upstream)
+            except structural_recall.SAFE:
+                check(False, "Local structural index unavailable or exact restored checkpoint not admitted.")
+            value = dict(indexed=indexed, verifiedProof=False)
         else:
             value = restore(root, args.key, args.target, args.upstream, args.file)
         sys.stdout.buffer.write(canonical(value) + b"\n")
