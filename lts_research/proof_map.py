@@ -12,7 +12,8 @@ from .store import Store
 
 READ = {"show", "history", "graph", "progress", "costs", "dashboard", "inventory", "brief", "panel"}
 WRITE = {"create", "node", "revise", "route", "review", "link", "charge", "receipt", "reconstruct"}
-WRITE.update(("seal", "reveal"))
+READ.add("pilot")
+WRITE.update(("seal", "reveal", "plan", "synthesize", "challenge", "halt"))
 LIMIT = 2**20
 
 
@@ -48,12 +49,17 @@ def statement(data):
 
 
 def change(state, action, data, root):
+    if action in ("plan", "synthesize", "challenge", "halt"):
+        from .proof_pilot import advance
+        advance(state, action, data)
+        return state
     if action in ("seal", "reveal"):
         from .proof_panel import panel
         panel(state, action, data)
         return state
     if action in ("node", "route", "review", "reconstruct"):
         state.pop("panel", None)
+        state.pop("pilot", None)
     if action == "reconstruct":
         from .proof_history import reconstruct
         reconstruct(state, data)
@@ -131,6 +137,9 @@ def run(root, access, action, key, at=None, data=None):
         if not write:
             version = latest if at is None else at
             state = read(db, key, version)
+            if action == "pilot":
+                from .proof_pilot import status
+                return dict(version=version, **status(state))
             if action in ("brief", "panel"):
                 from .proof_panel import brief, compare
                 return dict(version=version, **(brief if action == "brief" else compare)(state))
