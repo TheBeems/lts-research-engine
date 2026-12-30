@@ -137,8 +137,7 @@ costs alongside reviewed outcomes. An exit never promotes a method.
 Use Python 3.11 or newer. These commands work from the checkout. An optional installation via `python -m pip install .` inside a virtual environment also exposes `lts-research` in place of `python -m lts_research`. Packaging may fetch build tools. The runner has no third-party runtime dependencies. S01 covers offline replay. [S02](sprint-02.md) covers configuration and run previews. [S03](sprint-03.md) checks the imported graph, exact paths, ready tasks and brief sizes. Use the same verify, compare and report commands with `--suite S03`. The S03 runner generates its own fixtures.
 
 ```sh
-node --test
-python -B -m unittest discover -s tests -v
+python -B tools/test_tiers.py core
 python -B -m lts_research bench verify --suite S01 --offline
 python -B -m lts_research bench fixtures --directory .cache/s01
 python -B -m lts_research bench verify --directory .cache/s01

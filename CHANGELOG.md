@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Bound local verification to two minutes including merges. Run eleven explicit LTS controls and only relevant regressions. Report individual test times and fail closed on missing checks or timeout.
+
 - Package the upstream Apache-2.0 GLN proof-method and Gaussian-model references, including the weighted planar cluster-cut decay extension, with exact provenance. Add dedicated invariant-synthesis and transfer-operator skills, concrete optional Strategist gap tags, exact validation examples and conservative original-witness return checks. Guidance remains advisory and offline; no imported proof, new gate or deployment.
 
 - Release the campaign lock after saving a closed chat round and its private checkpoint. Serialize archive retries separately, keep the previous Vault snapshot readable during refresh, and reuse verified Dot research notes.

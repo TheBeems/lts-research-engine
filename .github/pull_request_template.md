@@ -4,7 +4,7 @@
 
 ## Local verification
 
-<!-- Record the base, head and scope printed by tools/verify-pr.sh. Include local results, failure cases and untested platforms. Keep GitHub Actions disabled. -->
+<!-- Record base, head, tree, affected LTS risk, selected regressions and elapsed time within 120 seconds. Explain any new test and why existing checks cannot detect the failure. Keep GitHub Actions disabled. -->
 
 ## Performance and tokens
 
