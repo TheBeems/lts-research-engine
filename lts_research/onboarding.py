@@ -19,6 +19,7 @@ DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmissio
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
 BEFORE_MCP_ACTIONS = {
+    ".agents/skills/lts-install/SKILL.md": "dc380c946a01505572d3db97067765d3b317a64131c310b92dff580f502aaa4c",
     ".agents/skills/lts-research/SKILL.md": "d5af50444503897c589e4f3888e10170d9246f98d421c6572e4cd540e1fbc8c9",
 }
 BEFORE_OFFICIAL_READS = {

@@ -16,7 +16,7 @@ attempt. See a [sample report](docs/first-round.md).
 | Research | Desk assignments and reviewed contributions | Dot-coordinated research and reviewed contributions |
 | Who runs workers? | The active Codex chat | The active Dot coordinator, which must be able to cancel workers |
 | Capacity | Research Five includes the lead and up to four specialists | Determined by Dot, project limits and the authorized budget |
-| Sources | Official desk client, GitHub CLI and two MCP services for connected setup | Official LTS sources and authorized connectors |
+| Sources | [Official MCP and optional local and Wiki supplements](INSTALL.md#external-mcp-connections), official desk client and GitHub CLI | Official LTS sources and authorized connectors |
 | Delivery | Authorized lead uses the official LTS route after review | Authorized Dot coordinator can submit through the official LTS route after review |
 | Start here | [Codex setup](INSTALL.md#first-installation) | [Dot setup](INSTALL.md#dot-installation) |
 
@@ -89,7 +89,7 @@ Thank you to the people behind these projects.
 - [kimihiro64/math-research-template](https://github.com/kimihiro64/math-research-template)
   shaped the coverage, obstruction and falsification checks in the research skills.
 - [hawktalktech/lts-mcp](https://github.com/hawktalktech/lts-mcp) provides local
-  catalogue search and MCP tools for connected research.
+  analysis and coordination tools for connected research.
 - [Hugh Armstrong – ThEbLoBiNc, Witness State Theory](https://github.com/theblobinc/Witness-State-Theory)
   informed the Collatz research guides. The engine summarizes and reorganizes
   selected material under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
