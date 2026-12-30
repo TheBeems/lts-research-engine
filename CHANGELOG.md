@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Show outstanding proof obligations reachable from the theorem alongside review gaps, costs and observations. Separate reported local Lean checks and official receipts by artifact.
+
 - Estimate private proof work per model, effort, role, phase and obligation with the existing versioned rate card. Preserve partial costs and tolerate unknown cache counters.
 
 - Attach pinned private assignment observations without rewriting Vault rounds. Report missing measurements, observed zero and stale links separately.

@@ -64,3 +64,16 @@ One unit is one ten-millionth of an estimated credit. Stored estimates survive
 rate changes. Partial sums cover priced turns only. Durations sum worker time,
 which can exceed elapsed time. Never use these estimates as account readings,
 authorization, or proof of complete host capture.
+
+## Read-only dashboard
+
+`dashboard` walks back from the theorem. Inspect gaps, outstanding claims,
+bridges awaiting review and paths (including blocked alternatives). For OR,
+any one sufficient input can discharge the route. No percentage or preferred
+route is inferred. Costs cover all recorded work, including unused branches.
+
+`receipt` records graph, source (local-lean or official-ci), artifact and
+evidence (SHA-256 each), outcome (pass, fail or pending) and scope (text).
+The latest report per artifact and channel is visible, older snapshots remain
+readable. This is an offline transcription. The official field stays null.
+Use the normal verifier workflow for authority. Graph edits invalidate receipts.
