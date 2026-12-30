@@ -200,17 +200,34 @@ class Admission(unittest.TestCase):
         for secret in (b'secret-token',b'private-owner',b'some-private-path',b'never persist'):
             self.assertNotIn(secret,self.path.read_bytes())
 
-    def test_desk_stop_and_refusal_preserved_no_replay(self):
+    def test_desk_errors_stop_and_cooldown_protect_lease(self):
+        """LTS risk: a desk refusal causes a duplicate request or exposes the lease."""
+        lease = "12345678-private-lease"
+        query = {"lease": lease}
+        for code in (302, 409, 410, 429, 503):
+            with self.subTest(direct=code), patch.object(individual, "HTTPSConnection") as factory:
+                conn = factory.return_value
+                conn.getresponse.return_value.status = code
+                with self.assertRaises(ConfigError) as error:
+                    individual.request(public_evidence.DESK, "beat", query=query)
+                self.assertNotIn(lease, str(error.exception))
+                self.assertEqual(conn.request.call_count, 1)
+                self.assertEqual(conn.request.call_args.args[0], "POST")
+                conn.close.assert_called_once()
+
         self.scope()
-        connection=Mock()
-        connection.getresponse.return_value=Mock(status=410,getheaders=lambda:[])
-        with patch.object(individual,"HTTPSConnection",return_value=connection):
-            with self.assertRaises(individual.DeskStop):individual.request(public_evidence.DESK,"beat",query={"lease":"PRIVATE_LEASE"})
-            connection.getresponse.return_value=Mock(status=503,getheaders=lambda:[("Retry-After","700")])
-            with self.assertRaises(ConfigError):individual.request(public_evidence.DESK,"next",query={})
-            with self.assertRaises(network.Deferred):individual.request(public_evidence.DESK,"release",query={"lease":"PRIVATE_LEASE"})
-        self.assertEqual(connection.request.call_count,2)
-        self.assertNotIn(b'PRIVATE_LEASE',self.path.read_bytes())
+        with self.subTest(coordinated=True), patch.object(individual, "HTTPSConnection") as factory:
+            conn = factory.return_value
+            conn.getresponse.return_value = Mock(status=410, getheaders=lambda: [])
+            with self.assertRaises(individual.DeskStop):
+                individual.request(public_evidence.DESK, "beat", query=query)
+            conn.getresponse.return_value = Mock(status=503, getheaders=lambda: [("Retry-After","700")])
+            with self.assertRaises(ConfigError):
+                individual.request(public_evidence.DESK, "next", query={})
+            with self.assertRaises(network.Deferred):
+                individual.request(public_evidence.DESK, "release", query=query)
+            self.assertEqual(conn.request.call_count, 2)
+            self.assertNotIn(lease.encode(), self.path.read_bytes())
 
     def test_operation_purpose_changes_priority_without_new_scope_or_authority(self):
         original=self.scope(purpose="research")

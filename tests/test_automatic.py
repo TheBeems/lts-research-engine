@@ -134,18 +134,6 @@ class Transport(unittest.TestCase):
                             body.replace("real contribution:","different contribution:"),body+"\nWHAT THIS IS\n"):
                 with self.assertRaises(ConfigError):automatic.desk_only_guide_check(dict(protocol=changed,wiki="wiki"))
 
-    def test_errors_and_redirects_do_not_replay_or_disclose_lease(self):
-        for code in (302, 409, 410, 429, 503):
-            with patch.object(individual, "HTTPSConnection") as factory:
-                conn = factory.return_value
-                conn.getresponse.return_value.status = code
-                with self.assertRaises(ConfigError) as error:
-                    individual.request(automatic.DESK, "beat", query=dict(lease=LEASE))
-                self.assertNotIn(LEASE, str(error.exception))
-                self.assertEqual(conn.request.call_count, 1)
-                self.assertEqual(conn.request.call_args.args[0], "POST")
-                conn.close.assert_called_once()
-
     def test_team_credit_requires_exact_done_note(self):
         raw = b"-- uses note #7\n-- uses note #7\n"
         self.assertEqual(automatic.credits(raw, [dict(id=7, note="DONE: lemma")]), "#7")

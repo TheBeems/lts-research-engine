@@ -7,11 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-if sys.platform.startswith("linux"):
-    from tools import desk_receipt as desk
+from tools import desk_receipt as desk
+
+LINUX = sys.platform.startswith("linux")
 
 
-@unittest.skipUnless(sys.platform.startswith("linux"), "Linux receipt helper")
 class Guard(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -26,11 +26,12 @@ class Guard(unittest.TestCase):
         for p in ("tools/oma.sh","curl"):
             Path(p).chmod(0o700)
         Path("tools/lease_files.py").write_text('import json,sys,pathlib\nr=json.load(sys.stdin)\npathlib.Path(".oma/leases/x").write_text(r["lease"])')
-        env=patch.dict(os.environ,PATH=tmp.name+":"+os.environ["PATH"],EXIT="1",OMA_BATCH="0",OMA_PREVIEW_KEY="",OMA_SITE="")
+        env=patch.dict(os.environ,PATH=tmp.name+os.pathsep+os.environ["PATH"],EXIT="1",OMA_BATCH="0",OMA_PREVIEW_KEY="",OMA_SITE="")
         env.start()
         self.addCleanup(env.stop)
         Path("fixture").write_text(json.dumps(dict(problem=dict(id="x"),lease="dummy")))
 
+    @unittest.skipUnless(LINUX, "Linux receipt helper")
     def test_failure(self):
         with self.assertRaises(SystemExit):
             desk.run("next","open","example")
@@ -49,6 +50,7 @@ class Guard(unittest.TestCase):
         desk.run("resolved","x","example")
         self.assertFalse(desk.PENDING.exists())
 
+    @unittest.skipUnless(LINUX, "Linux receipt helper")
     def test_malformed(self):
         Path("fixture").write_text("{")
         with self.assertRaises(SystemExit):
@@ -59,7 +61,15 @@ class Guard(unittest.TestCase):
         self.assertTrue(desk.PENDING.exists())
 
     def test_zero_exit_without_matching_lease_blocks_next(self):
+        """LTS risk: requesting another assignment while a successful claim is unresolved."""
         os.environ["EXIT"]="0"
+        if not LINUX:
+            # Replace only the shell boundary. Keep real receipt and lease files.
+            def capture(cmd, *, check):
+                self.assertEqual(cmd, ["bash", "-c", desk.CAPTURE, "desk", "formalize"])
+                (desk.PENDING/"response").write_bytes(Path("fixture").read_bytes())
+                return desk.subprocess.CompletedProcess(cmd, 0)
+            self.enterContext(patch.object(desk.subprocess, "run", capture))
         lease = Path(".oma/leases/x")
         for saved in (None, "other"):
             if saved:
@@ -70,10 +80,10 @@ class Guard(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "unresolved"):
                 desk.run("next", "step", "example")
             desk.run("resolved", "x", "example")
+            self.assertFalse(desk.PENDING.exists())
 
-    def test_success(self):
-        os.environ["EXIT"]="0"
-        Path(".oma/leases/x").write_text("dummy\n")
+        # A matching lease must also allow normal progress after reconciliation.
+        lease.write_text("dummy\n")
         desk.run("next","formalize","example")
         self.assertFalse(desk.PENDING.exists())
 

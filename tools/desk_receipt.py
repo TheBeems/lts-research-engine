@@ -1,6 +1,5 @@
 """Run in the dedicated Linux checkout. Never log a lease or replay next."""
 import argparse
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -104,6 +103,8 @@ def run(action, value, account):
 
 
 if __name__ == "__main__":
+    import fcntl  # The live CLI requires the Linux checkout and its file lock.
+
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["next", "status", "restore", "resolved"])
     parser.add_argument("value", nargs="?")
