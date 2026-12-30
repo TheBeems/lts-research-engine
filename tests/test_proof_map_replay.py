@@ -47,7 +47,8 @@ class Replay(MapCase):
         manifest, _ = fixture()
         candidates = manifest["candidates"]
         self.assertEqual(sample(manifest)["cases"], sample(manifest | dict(candidates=candidates[::-1]))["cases"])
-        for bad in (candidates[:12], candidates+[candidates[1]],
+        alias = candidates[1] | dict(question=dict(ROOT, target="grid2.R1"))
+        for bad in (candidates[:12], candidates+[candidates[1]], [alias]+candidates[2:],
                     candidates[:1]+[candidates[1] | dict(sanitized=False)]+candidates[2:]):
             with self.assertRaises(ConfigError):
                 sample(manifest | dict(candidates=bad))

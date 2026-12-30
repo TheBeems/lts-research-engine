@@ -4,6 +4,7 @@ from collections import Counter
 from .config import fields, fingerprint, check
 from .proof_map import ident, note, sha, statement
 from .proof_rubric import METHODS, validate
+from .shared import identity
 
 SIZE = 12
 
@@ -23,8 +24,9 @@ def sample(data):
         check(sha(row["source"]) not in seen and type(row["eligible"]) is bool, "Duplicate or invalid case.")
         seen.add(row["source"])
         if row["eligible"]:
-            target = row["question"]["target"].strip().casefold()
-            check(target not in targets and row["sanitized"] is True, "Require distinct sanitized eligible cases.")
+            target = identity(row["question"]["target"].strip())[0]
+            check(target and target not in targets and row["sanitized"] is True,
+                  "Require distinct sanitized eligible cases.")
             targets.add(target)
             eligible.append(row)
     check(len(eligible) >= SIZE, "Insufficient eligible cases.")
