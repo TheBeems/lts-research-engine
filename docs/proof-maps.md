@@ -47,3 +47,20 @@ proofProgress observation, never the raw attachment. `progress` reports
 captured observations without rereading files. Missing observations are
 unknown. Reported closure is descriptive and cannot close graph nodes.
 Changed bindings are listed as stale. Use history to inspect original links.
+
+## Turn costs
+
+`charge` takes turn (stable private SHA-256 of host thread and turn ID),
+id and binding (one graph scope), role, model, effort, phase, input, cached,
+output, reasoning and durationMs. Use null for unknown counters or model
+settings. Send per-turn deltas only. Include all agents, retries and follow-ups.
+Use root for shared work. Dedupe within this map revision by turn hash.
+Phases are initial, follow-up, retry, review, synthesis and formalize.
+
+`costs` reports captured turns, including stale work. Gross is input including
+cache plus output including reasoning. Net excludes cache. The existing
+standard rate card weights uncached, cached and output tokens separately.
+One unit is one ten-millionth of an estimated credit. Stored estimates survive
+rate changes. Partial sums cover priced turns only. Durations sum worker time,
+which can exceed elapsed time. Never use these estimates as account readings,
+authorization, or proof of complete host capture.

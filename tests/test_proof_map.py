@@ -132,3 +132,32 @@ class Links(MapCase):
         self.save("node", NODE | dict(claim="new"))
         self.assertEqual(len(self.get("progress")["stale"]), 2)
         self.assertEqual(path.read_bytes(), raw)
+
+
+class Costs(MapCase):
+    def test_cache_and_unpriced_turn(self):
+        from lts_research import review_cost
+        from unittest.mock import patch
+        self.save("create", ROOT)
+        turn = dict(turn="b"*64, id="root", binding=self.get("graph")["bindings"]["root"],
+                    role="reducer", model="gpt-6.2-sol", effort="high", phase="initial",
+                    input=100, cached=60, output=10, reasoning=8, durationMs=12)
+        self.assertIsNone(self.get("costs")["total"]["estimatedCredits"])
+        self.save("charge", turn)
+        with self.assertRaises(ConfigError):
+            self.save("charge", turn | dict(role="lead"))
+        with self.assertRaises(ValueError):
+            self.save("charge", turn | dict(turn="a"*64, cached=101))
+        with self.assertRaises(ConfigError):
+            self.save("charge", turn | dict(turn="a"*64, reasoning=11))
+        expected = review_cost.estimate([turn])
+        with patch.dict(review_cost.RATES, {}, clear=True):
+            result = self.get("costs")["total"]
+            self.assertEqual((result["net"], result["gross"], result["estimatedCredits"]), (50, 110, expected))
+        self.save("charge", turn | dict(turn="c"*64, phase="retry", model=None, cached=None))
+        result = self.get("costs")
+        self.assertEqual(len(result["phase"]), 2)
+        self.assertEqual(result["total"]["knownCredits"], expected)
+        self.assertEqual(result["total"]["gross"], 220)
+        for key in ("estimatedCredits", "net", "cacheRatio", "cached"):
+            self.assertIsNone(result["total"][key])
