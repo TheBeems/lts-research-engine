@@ -16,6 +16,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Freeze a deterministic twelve-case retrospective sample, isolate question packets and require all predictions before disclosure of hash-bound originals. Separate agreement from quality.
 
+- Prefer concrete methods over a generic missing lemma. Test shared witnesses for multiplicity and use arithmetic tensor bounds only with a compatible model.
+
 - Add an independent review rubric for explicit and implicit method use. Track recognition through impact and distinguish missed opportunities from unknown or inapplicable cases.
 
 - Stage complementary route briefs, two linked syntheses and a fresh adversarial check under explicit offline limits. Emit formalization candidates only and never launch work.

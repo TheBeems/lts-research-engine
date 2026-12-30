@@ -97,6 +97,11 @@ BEFORE_PROOF_ROUTES = {
     ".agents/skills/lts-skill-selection/references/workflow.md": "4f04b1bc2e2916b4fd93803d5176a49323a7a9b00d078998d9a4cf62f27ac510",
     ".agents/skills/lts-skill-selection/references/strategist.md": "7163912f4a60ef39247d9c91287b3c5becbc9575454dd91efb36c4f51030aa08",
 }
+BEFORE_MULTIPLICITY = {
+    ".agents/skills/lts-skill-selection/SKILL.md": "528f85c3a82b27e4e83d8d0b3573531c71245801e605e1f761431dcf6983a80f",
+    ".agents/skills/lts-witness-preservation/SKILL.md": "299217cfb03f8adc7cdfce30100e86fadd0f46f06dfa72bede1bdf4845e2abd4",
+    ".agents/skills/lts-research-triage/SKILL.md": "9786fc45e97776d817d79dadd29f76d41e65b4efa55bf633b086a476c65b8681",
+}
 BEFORE_STRUCTURAL_RECALL = {
     ".agents/skills/lts-skill-selection/SKILL.md": "1fc4639e9b75ee7bb3057d2773751fbd8fabb580f1f636c28c4fcfcc6f50a324",
     ".agents/skills/lts-skill-selection/references/workflow.md": "c66f635ac1bbf779044505df50792b4749d5463f5522f06f498190c5102f16a0",
@@ -491,6 +496,7 @@ def migration_plan(source, changes):
                 BEFORE_MAP_GUIDE,
                 BEFORE_ROOT_COMPOSITION,
                 BEFORE_WST_HODGE_METHODS,
+                BEFORE_MULTIPLICITY,
                 BEFORE_SKILL_CORRECTIONS,
                 BEFORE_FILE_WITNESS,
                 BEFORE_CS_PACKAGE,

@@ -212,7 +212,7 @@ class Structure(TestCase):
         f.parent.mkdir()
         f.write_bytes(Path(r["packet"]).read_bytes())
         with patch.object(sr, "index_restored", side_effect=sqlite3.OperationalError("busy")):
-            result=dot_vault.restore(self.root,key,FAMILY,REV,str(f.relative_to(self.root)))
+            result=dot_vault.restore(self.root,key,FAMILY,REV,f.relative_to(self.root).as_posix())
         self.assertTrue(result["restored"])
         self.assertFalse(result["structureIndexed"])
 
@@ -229,7 +229,7 @@ class StrategyIntegration(TestCase):
         p=self.root/f"vault/dot-connector/inbox/{key}.json"
         p.parent.mkdir()
         p.write_bytes(Path(r["packet"]).read_bytes())
-        dot_vault.restore(self.root,key,FAMILY,REV,str(p.relative_to(self.root)))
+        dot_vault.restore(self.root,key,FAMILY,REV,p.relative_to(self.root).as_posix())
 
     def cli(self,*args,payload=None):
         from argparse import Namespace
@@ -290,6 +290,11 @@ class StrategyIntegration(TestCase):
         for name, (extra, replacement) in replacements.items():
             path=self.root/name
             raw=path.read_bytes()
+            if name in onboarding.BEFORE_MULTIPLICITY:
+                start = raw.index(b"Describe the actual gap beyond")
+                end = raw.index(b"If the gap is equal observations", start)
+                raw = raw[:start] + raw[end:]
+                self.assertEqual(onboarding.digest(raw), onboarding.BEFORE_MULTIPLICITY[name])
             if extra:
                 old=raw.replace(extra.encode(),replacement.encode())
             else:

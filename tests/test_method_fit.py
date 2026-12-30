@@ -26,6 +26,20 @@ class MethodFit(TestCase):
         self.assertEqual(names("checked-assembler", role="lean_formalizer"), ["lts-lean-formalization"])
         self.assertFalse(names("collatz-periodic", "syntax"))
 
+    def test_specific_gap_beats_generic_label_and_respects_vetoes(self):
+        wst, atg = "lts-witness-preservation", "lts-arithmetic-tensor"
+        general = "lts-mathematical-research"
+        for role in ("lead", "reducer", "strategist"):
+            for gap in ("shared-witness", "witness-multiplicity"):
+                self.assertEqual(names("missing-lemma", gap, role=role), [wst])
+                self.assertEqual(names("missing-lemma", gap, role=role, failed=[wst]), [general])
+            self.assertEqual(names("shared-index-bound", "missing-lemma", role=role), [atg])
+            for veto in ("no-tensor-model", "incompatible-field"):
+                self.assertEqual(names("shared-witness", "shared-index-bound", veto, role=role), [wst])
+        self.assertFalse(names("counting", "greedy", "shared-index"))
+        self.assertFalse(names("shared-witness", role="ci_reader"))
+        self.assertEqual(names("witness-multiplicity", "estimate", role="lead").count(general), 1)
+
     def test_targeted_operator_and_rank_fit(self):
         from lts_research.desk_skills import OPTIONAL
         op, rank, ret = ("lts-graded-operator-method", "lts-symbolic-rank-certificates",
@@ -65,7 +79,8 @@ class MethodFit(TestCase):
             strategy_policy.configure(root, dict(mode="shadow"))
             for role in ("lead", "strategist"):
                 for gap, skill in (("graded-operator", op), ("symbolic-rank", rank),
-                                   ("return-section", ret)):
+                                   ("return-section", ret), ("witness-multiplicity", ret),
+                                   ("shared-index-bound", "lts-arithmetic-tensor")):
                     self.assertEqual(preview(role, gap)[role][0]["name"], skill)
 
     def test_method_predictions_are_distinct(self):
