@@ -27,3 +27,10 @@ Never take a lease for setup or testing. Local Lean defaults to off. Use only th
 ## Engine development
 
 For changes to the engine itself, read [DEVELOPER.md](DEVELOPER.md) before editing. Test engine PRs and merges locally only. Keep GitHub Actions disabled in this repository.
+
+Follow [the test policy](docs/test-selection.md). Reuse existing checks by default.
+Only add a regression for a concrete failure that existing checks miss. Run
+`sh tools/verify-pr.sh "type: actual PR title" origin/main` once on the reviewed
+head with any required `--test` IDs. The entire test budget is 120 seconds,
+including merges. Never add discovery, benchmark batches, retries or post-merge
+tests to that budget. A timeout blocks the merge. Verify the merged tree by Git.

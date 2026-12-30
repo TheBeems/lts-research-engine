@@ -33,30 +33,24 @@ For experiments, state the hypothesis, prediction, cheapest falsifying test and 
 
 Compare methods on equivalent workloads and budgets. Validate proposed improvements on unseen problems. Keep learned recommendations versioned, reversible and advisory. They cannot change permissions, verification or spending limits.
 
-## Tests: protect core behavior
+## LTS checks within two minutes
 
-- Test the observable contract, not the current implementation or a copied model of it. Start with the cheapest layer that can expose the failure; add a higher-level test only for a distinct adapter, persistence, orchestration or end-to-end risk.
-- Prioritize permissions, private-data isolation, exact evidence, freshness, duplicate/replay prevention, STOP, budgets, recovery and failure paths. Preserve independently derived scientific checks.
-- Reuse fixtures and combine the assertions of genuinely identical scenarios. Do not repeat an offline benchmark inside a unit test when the full verification gate already runs it. Avoid arbitrary counts, prose snapshots and private implementation details unless they are a deliberate contract.
-- Review both missing and excessive tests. Before deleting or moving a test, identify the behavior retained elsewhere and any unique assertion; overlapping line coverage is only a clue. Never delete to meet a count target or to make a check pass.
-- When uncertain, show that a representative regression still fails on a separate disposable copy; keep fault-injected changes out of the candidate. Report before/after evidence and timings honestly. The full verification gate remains mandatory.
+Keep only controls that prevent consequential LTS errors in the fixed set. During editing,
+run the smallest existing regression that exposes the reported failure. Use
+`python -B tools/test_tiers.py core` only when a local safety check is needed.
+The merge command includes that set. Avoid paying twice for the same evidence.
 
-## Local test layers
-
-Run `python -B tools/test_tiers.py core` during ordinary edits. Core includes
-operational security, mathematical integrity, persistence and representative
-integration paths. The extended layer adds orchestration variants, secondary
-evaluation workflows and benchmark corpora, and archival checks validate recorded evidence rather than
-current engine performance. Run either with `extended` or `archival`. Use
-`python -B tools/test_tiers.py full` for every discovered Python test. Unclassified files
-default to core; tests in explicitly extended modules/classes stay extended
-unless selected as core representatives. Classify by purpose, not score. The release gate remains `tools/verify-pr.sh`, including
-all Python layers, Node 24 and S01–S10; core alone never authorizes a merge.
+Use [the test selection plan](docs/test-selection.md) to decide whether a new test is
+warranted. New files and methods never join the required checks by discovery. Preserve
+existing tests as selectable evidence. Do not add routine coverage for each feature.
 
 ## Verify and deliver
 
-1. Run `node --test` with Node.js 24 and `git diff --check`. Add regression tests for changed behavior and relevant failure paths. Exercise changed integration boundaries separately. Label simulations and unavailable checks.
+1. Review the affected LTS risk and the selected regression IDs. Use the single bounded
+   command below, including any explicit `--test test_module.Class.test_method` options.
+   Missing, skipped, failed or timed-out checks block verification. No automatic retries,
+   separate test batches, extra release suites or post-merge tests.
 2. Measure affected paths against a fixed baseline. Report cold and warm timings, memory and complete token costs where relevant, including schemas, expansions, retries and every agent. Preserve unknown costs. Never claim savings from a smaller preview alone.
 3. Update affected documentation and [Unreleased](CHANGELOG.md#unreleased). Follow the [contribution guide](CONTRIBUTING.md) and complete the [PR checklist](.github/pull_request_template.md).
 4. Work on a topic branch. Never push to `main`. Open a PR with a Conventional Commit title. Review the final diff and resolve outstanding feedback. Run `sh tools/verify-pr.sh "actual PR title" origin/main` on the clean, reviewed head. Record the resulting SHA and scope. Repeat local verification after any change to the head, base or title. If a local check fails, fix it and rerun. If GitHub requires an unexpected hosted check, report the conflict and stop the merge. Never bypass protection or start a workflow.
-5. When authorized, squash-merge the reviewed head, verify the resulting commit on `main` and confirm branch cleanup. Smoke-test S01 locally after the merge. Report what changed, test evidence, unverified boundaries and any follow-up.
+5. When authorized, squash-merge the reviewed head, verify the resulting commit on `main` and confirm branch cleanup. Confirm the merged tree matches the verified tree. Report what changed, test evidence, unverified boundaries and any follow-up.

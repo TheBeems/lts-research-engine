@@ -4,7 +4,7 @@
 
 ## Local verification
 
-<!-- Record the base, head and scope printed by tools/verify-pr.sh. Include local results, failure cases and untested platforms. Keep GitHub Actions disabled. -->
+<!-- Record base, head, tree, affected LTS risk, selected regressions and elapsed time within 120 seconds. Explain any new test and why existing checks cannot detect the failure. Keep GitHub Actions disabled. -->
 
 ## Performance and tokens
 
@@ -17,6 +17,7 @@
 ## Definition of done
 
 - [ ] Scope matches the agreed work and excludes unrelated changes.
+- [ ] Each new test covers a concrete gap, names its trigger and records its cost and retirement condition. Verification stayed within 120 seconds.
 - [ ] Architecture, module boundaries and defaults are preserved or an ADR explains the change.
 - [ ] Required local tests pass, including relevant failure cases. No GitHub Actions were started.
 - [ ] Performance impact is measured or explained.
