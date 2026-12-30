@@ -1,5 +1,11 @@
 # LTS Research Engine implementation plan
 
+## Official MCP integration
+
+[Native MCP](decisions/0035-official-mcp.md) phases 1–6 cover ownership, host
+detection, read routing, receipt follow-up, action safety and rollout.
+Prevent duplicate calls or writes. Use synthetic evidence before activation.
+
 ## Mathematical knowledge and skills
 
 K07–K10 add [versioned theorem cards](knowledge.md), finite-group sources,

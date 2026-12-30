@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Define separate owners for platform data, proof knowledge and local analysis in the [native MCP catalogue](docs/decisions/0035-official-mcp.md).
+
 - Keep eleven LTS checks while requiring lease reconciliation, desk refusal handling and duplicate delivery protection on every code change. Select the budget regression when the meter changes.
 
 - Bound local verification to two minutes including merges. Run eleven explicit LTS controls and only relevant regressions. Require a risk statement and targeted selection for new Python tests. Report individual test times and fail closed on missing checks or timeout.
