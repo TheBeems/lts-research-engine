@@ -24,7 +24,8 @@ def summarize(rows):
             return sum(row[key] for row in rows)
     result = {k: total(k) for k in ("input", "cached", "output", "net", "reasoning", "durationMs")}
     result["turns"] = len(rows)
-    result["cacheRatio"] = result["cached"]/result["input"] if result["input"] else None
+    result["cacheRatio"] = (result["cached"]/result["input"]
+                            if result["input"] and result["cached"] is not None else None)
     return result
 
 
