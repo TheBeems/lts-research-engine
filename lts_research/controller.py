@@ -389,8 +389,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             key = obligations[0]
             if key not in graph.rows or graph.explain(key)["progress"] is None:
                 return None
-            question = ("Derive the smallest missing implication from the exact assumptions. "
-                        "Check whether this unresolved dependency matters. " + str(key)[:512])
+            question = ("Prove or refute the dependency under its exact assumptions. "
+                        "Show its effect on the target or the first unresolved premise. " + str(key)[:512])
             return specialist("reducer", question, dict(dependency=graph.open(key)))
 
         def review(decision, candidate):
@@ -563,7 +563,7 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
                     return raw[:1600].decode("utf8", errors="ignore")
 
                 context["scout"] = specialist("wiki_scout",
-                    "Compare prior attempts, reusable lemmas and desk work. Identify missing credit and sources.",
+                    "Compare assumptions, covered cases and bounds. Give the novel part, reusable lemmas and credit.",
                     dict(historyExcerpt=excerpt(context["previousAttempts"]), lemmaExcerpt=excerpt(context["lemmas"]),
                          deskExcerpt=excerpt(context["coordination"]), wikiUnavailable=context["wikiUnavailable"],
                          **({"wikiUnpinned": True, "wikiAdvisory": context["wikiAdvisory"]} if context.get("wikiUnpinned") else {})))
@@ -571,7 +571,8 @@ def _run(root, db, data, emit, collect, connect, *, validate=None, deliver=None,
             if attempt:
                 context["unverifiedDraft"] = attempt["finding"][:12000]
             if continuous and not attempt and not report["firstTest"]["unresolved"]:
-                dependency = specialist("reducer", "Find a boundary case or the simplest nontrivial obligation.", {})
+                dependency = specialist("reducer", "Prove or refute the key implication. "
+                                         "If blocked, give the failed test and surviving claim.", {})
             if continuous and not attempt:
                 context["formalizer"] = specialist("lean_formalizer",
                     "Check the exact Lean types, imports and feasibility. Suggest a construction without running Lean.",

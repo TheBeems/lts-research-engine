@@ -85,6 +85,36 @@ class SkillNavigation(unittest.TestCase):
             self.assertIn(local.relative_to(source).as_posix(), preview["conflicts"])
             self.assertEqual(local.read_text("utf8"), "personal guide")
 
+    def test_exact_previous_specialist_briefs_upgrade_but_local_edits_conflict(self):
+        previous = {
+            "reducer": ("Find the smallest useful remaining proof obligation.",
+                        "Trace an implication to the exact root with every assumption, quantifier and sibling "
+                        "preserved. Check reuse first. Give the first unsupported step, a falsifying test and "
+                        "any weaker claim that survives."),
+            "wiki_scout": ("Find relevant prior attempts and reusable declarations for one target.",
+                           "Search permitted sources for the exact target and its closest matches. Return source IDs, "
+                           "signatures, assumptions, revision, applicability and gaps in coverage. A matching title "
+                           "proves nothing.")}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "stock"
+            onboarding.install(root, {})
+            for role, (description, body) in previous.items():
+                name = f".codex/agents/lts_{role}.toml"
+                path = root / name
+                model, effort = (("gpt-6.3-astra", "high") if role == "reducer" else ("gpt-6.2-sol", "medium"))
+                old = (f'sandbox_mode = "read-only"\nname = "lts_{role}"\ndescription = "{description}"\n'
+                       f'model = "{model}"\nmodel_reasoning_effort = "{effort}"\ndeveloper_instructions = """\n'
+                       'Work only on the assigned research question. Use authorized evidence only.\n'
+                       'Never delegate, publish, submit work or change permissions. Respect the stop condition.\n'
+                       f'{body}\n"""\n').encode()
+                path.write_bytes(old)
+                files, conflicts, _ = onboarding.migration_plan(root, {})
+                self.assertNotIn(name, conflicts)
+                self.assertNotEqual(files[name], old)
+                path.write_bytes(old + b"# local edit\n")
+                self.assertIn(name, onboarding.migration_plan(root, {})[1])
+                path.write_bytes(files[name])
+
     def test_strategy_upgrade(self):
         self.check_skill_upgrade("lts-skill-selection", "strategist.md", "workflow.md")
 

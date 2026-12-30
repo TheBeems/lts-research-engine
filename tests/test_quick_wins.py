@@ -32,6 +32,17 @@ class Triage(TestCase):
             return exploration.investigate(self.root, self.run, self.hints, self.lead, self.delegate,
                                            Mock(), time()+seconds, "test")
 
+    def test_long_guide_keeps_the_evidence_and_decisive_test_within_the_worker_limit(self):
+        with patch.object(exploration, "markdown", return_value="large guide "*1000):
+            self.investigate()
+        role, question, packet = self.delegate.call_args.args
+        self.assertEqual(role, "reducer")
+        self.assertIn("Prove or refute", question)
+        self.assertIn("summary only", packet["guide"])
+        self.assertIn("lts-mathematical-research", packet["guide"])
+        self.assertEqual(packet["unverified"]["plan"]["test"], "Check both residues")
+        self.assertLessEqual(len(canonical(packet)), 8192)
+
     def test_no_route_does_not_spend_specialist_turns(self):
         _, attempt = self.investigate(route=False)
         self.assertTrue(attempt["skipped"])

@@ -50,8 +50,15 @@ The closeout observer still uses the ordinary check.
    duplicate searches; keep a common exact interface and the lead synthesis.
    Use sequential work if there is no independent capacity. Reserve the
    existing independent reviewer; do not spend the review budget on another route.
-2. lts_wiki_scout checks prior attempts, declarations and source provenance. lts_reducer tests the key
-   implication or finds a counterexample. lts_lean_formalizer checks exact types and drafts Lean statically.
+2. Before expensive formalization, compare the proposed result with the
+   closest prior work. Check hypotheses, covered cases, endpoints and bounds.
+   Reuse existing evidence. Ask lts_wiki_scout only about unresolved overlap
+   or provenance. Keep uncertain novelty open and pursue the uncovered part.
+   Give lts_reducer one blocking implication, its allowed premises, the
+   decisive test and the proof or counterexample needed by the caller.
+   Ask for the method actually used and its effect. Apply the result to the
+   original goal before proposing another reduction. Preserve the assigned
+   experimental brief. lts_lean_formalizer checks types and drafts Lean statically.
 3. Start lts_proof_reviewer in a fresh context without prior chat or the author's reasoning. First obtain
    independent requirements from the original problem. Then send the pinned candidate for review.
    Require exact scope and digest. Changed bytes require a new review.

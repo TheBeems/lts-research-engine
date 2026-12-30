@@ -15,9 +15,9 @@ from .store import Store
 from .trials import Payloads, gated, samples
 
 LIMITS = {"page": (25, 100), "team": (100, 100)}
-AUDIT = dict(sha256="377f9ae1b1c549509eb4121444b0686e0676a21ba9de844a2b2835256ce96094",
-             tokens=dict(raw=1254, delivered=404, duplicate=205, wiki_scout=393,
-                         wiki_scout_schemas=188, reducer=397, reducer_schemas=190,
+AUDIT = dict(sha256="82b58f1c8608bb8b3b8256649a54c0b32baf75e638c53b7c109e66e5006056c4",
+             tokens=dict(raw=1254, delivered=404, duplicate=205, wiki_scout=402,
+                         wiki_scout_schemas=188, reducer=429, reducer_schemas=190,
                          search_engineer=398, search_engineer_schemas=190, lean_formalizer=424,
                          lean_formalizer_schemas=77, proof_reviewer=409, proof_reviewer_schemas=77,
                          strategist=447, strategist_schemas=190, ci_reader=405))

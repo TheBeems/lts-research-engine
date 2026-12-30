@@ -129,6 +129,11 @@ BEFORE_DESK_CHECKS = {
     ".agents/skills/lts-submit/SKILL.md": "2128e70f4c4989a94e3150a0a58ba3d5e71f24eb28255c402359ef0318dafb31",
     ".agents/skills/lts-research/SKILL.md": "dffab7d59a00dba02f989145048cfba7563065e9b2e46c757eb094f5ce9e6591",
 }
+BEFORE_DIRECTED_BRIEFS = {
+    ".agents/skills/lts-delegation/SKILL.md": "13f598c18733e7103218883632ada0e1e4899b423e49d16ffcf6810a220f14e5",
+    ".codex/agents/lts_reducer.toml": "005d79a57a31d0f3531ecf3ed0dd9037d0132541a61c015f5b3c9c1e07cfe47f",
+    ".codex/agents/lts_wiki_scout.toml": "4806a161831952cd09052755f88e0c127b90cda19c5aafff296aad0f61855eb9",
+}
 BEFORE_SKILL_SELECTION = {
     ".agents/skills/lts-research/SKILL.md": "4bd76ce9604823cc7f90f9b7ef4cd58b5f90ee0d8ac0c38ef24df4a74a59232a",
     ".agents/skills/lts-delegation/SKILL.md": "4924827e49ca70247283fbd74ce428140308cda234b8d922a77b486a7d055051",
@@ -496,6 +501,7 @@ def migration_plan(source, changes):
                 BEFORE_K19,
                 BEFORE_K20,
                 BEFORE_K21,
+                BEFORE_DIRECTED_BRIEFS,
                 BEFORE_SUBJECT_CYCLE, BEFORE_HOST_ROUTING, BEFORE_HOST_GUIDES, BEFORE_MATH_SOURCES, BEFORE_DEFAULT_MIX, BEFORE_DESK_FIRST, BEFORE_DELIVERY_STREAMLINE,
                 BEFORE_LOCAL_LEAN, BEFORE_LTS_CONTRACT_CLEANUP,
                 BEFORE_PROOF_ROUTES, BEFORE_STRUCTURAL_RECALL, BEFORE_METHOD_STRATEGY, BEFORE_STRUCTURAL_METHODS, BEFORE_SKILL_REFRESH, BEFORE_DOT_ROUND_HISTORY, BEFORE_TEMPLATE_COVERAGE,

@@ -18,6 +18,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Stage complementary route briefs, two linked syntheses and a fresh adversarial check under explicit offline limits. Emit formalization candidates only and never launch work.
 
+- Ask the Reducer for a proof or counterexample and compare prior coverage before formalization. Keep the evidence when an exploration guide needs a shorter handoff.
+
 - Prepare identical private briefs and compare three independent assessments only after all commitments and matching reveals. Retain dissent and leave the decision to the lead.
 
 - Rebuild a proposed map from a bounded local source manifest. Reject duplicate or mismatched extracts atomically and retain disagreement without promoting historical claims.

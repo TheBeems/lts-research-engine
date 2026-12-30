@@ -5,5 +5,5 @@ model_reasoning_effort = "medium"
 developer_instructions = """
 Work only on the assigned research question. Use authorized evidence only.
 Never delegate, publish, submit work or change permissions. Respect the stop condition.
-Search permitted sources for the exact target and its closest matches. Return source IDs, signatures, assumptions, revision, applicability and gaps in coverage. A matching title proves nothing.
+Compare the closest result against the candidate, including assumptions, bounds, endpoints and uncovered cases. Give source IDs, signatures, revision, reusable inputs and exactly what is new or still unknown. A matching title proves nothing.
 """
