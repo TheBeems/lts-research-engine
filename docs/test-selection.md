@@ -10,8 +10,9 @@ report about the result.
 | --- | --- | ---: |
 | Incorrect submission or receipt | One complete simulated delivery with exact attribution and receipt | 1 |
 | Acting without authority | Incomplete review blocks a claim, manual delivery requires permission and a matching marker | 2 |
-| Continuing after a stop or overrun | STOP releases without publication, a budget overrun prevents further work | 2 |
-| Disclosure or duplicate dispatch | Redirects preserve lease secrecy, uncertain GitHub writes never trigger a second route | 2 |
+| Unresolved claim | A successful client exit with a missing or mismatched saved lease blocks the next assignment until reconciliation | 1 |
+| Continuing after a stop | STOP releases the assignment without publication | 1 |
+| Disclosure or duplicate dispatch | Direct and coordinated desk requests preserve lease secrecy, refusals and cooldowns. Pending receipts, changed local bytes and uncertain GitHub writes block unsafe delivery | 2 |
 | Wrong target or stale evidence | Reject invalid live file changes and recheck the inventory before publication | 2 |
 | False verdict or credit | Reject stale or tampered workflow evidence and distinguish batch, merge and credit outcomes | 2 |
 
@@ -19,6 +20,11 @@ The single deadline includes Git checks, startup, selected tests and any relevan
 JavaScript checks. The supervisor reserves two seconds for cleanup. A timeout,
 missing test or skip blocks approval. Keep the timing output with the PR. Reuse
 the verified tree at merge. Do not run a second suite after merging.
+
+The lease check uses shell capture with a synthetic client on Linux. Other
+platforms simulate the shell response and exercise the same file-based guard.
+Live desk access through this helper remains Linux-only. The budget and usage
+identity regression runs for changes to `lts_research/meter.py` or by explicit selection.
 
 ## How to choose a regression
 

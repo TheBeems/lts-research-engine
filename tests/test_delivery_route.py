@@ -388,16 +388,6 @@ class Route(TestCase):
         with self.assertRaises(ConfigError):
             route.refresh(self.root,self.packet,True,clock=self.clock)
 
-    def test_pending_receipt_stop_and_changed_file_do_not_dispatch(self):
-        self.authorize()
-        self.pending={"alpha":{"why":"site"}}
-        result=self.dispatch()
-        self.assertEqual(result["stage"],"blocked")
-        self.assertNotIn("post",self.calls)
-        (self.root/PATH).write_bytes(RAW+b" ")
-        with self.assertRaises(ConfigError):
-            self.dispatch()
-        self.assertNotIn("post",self.calls)
     def test_unsent_signer_repair_reuses_route_without_new_github_attempt(self):
         self.authorize()
         def unavailable(*_):
@@ -434,8 +424,30 @@ class Route(TestCase):
         self.assertNotIn("sign",self.calls)
         self.assertNotIn("post",self.calls)
 
-    def test_github_uncertain_post_is_not_fallback(self):
+    def test_block_pending_changed_and_uncertain_delivery(self):
+        """LTS risk: sending altered proof bytes or dispatching a candidate twice."""
         self.authorize()
+        with self.subTest(reason="changed after review"):
+            (self.root/PATH).write_bytes(RAW+b" ")
+            try:
+                with self.assertRaises(ConfigError):
+                    self.dispatch()
+                self.assertNotIn("post",self.calls)
+                self.assertNotIn("sign",self.calls)
+            finally:
+                (self.root/PATH).write_bytes(RAW)
+
+        # The site signs before its last desk check. Isolate its calls and journal
+        # so the GitHub scenario below must still show zero fallback signatures.
+        with self.subTest(reason="pending site receipt"), \
+                patch.object(self,"calls",[]), \
+                patch.object(route,"dbpath",return_value=self.base/"pending.sqlite"), \
+                patch.dict(self.pending,{"alpha":{"why":"site"}}):
+            result=self.dispatch()
+            self.assertEqual(result["stage"],"blocked")
+            self.assertIn("/api/desk/taken",self.calls)
+            self.assertNotIn("post",self.calls)
+
         spec=dict(origin="original",owner="example",branch="lts-proof-demo",head="b"*40,path=PATH,
                   file=PATH,sha256=digest(RAW))
         evidence=dict(revision=self.screen["main"],observedAt=self.now,leaseUntil=self.now+300,
