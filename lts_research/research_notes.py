@@ -195,7 +195,7 @@ def files(row, note):
     return {path+"research.json": canonical(note)+b"\n", path+"results.md": ("\n\n".join(chunks)+"\n").encode()}
 
 
-def sync(db, source, tree):
+def sync(db, source, tree, projected=None):
     db.execute("CREATE TABLE IF NOT EXISTS research(path TEXT PRIMARY KEY, sha TEXT, data BLOB)")
     known = dict(db.execute("SELECT path,sha FROM research"))
     active = set()
@@ -206,6 +206,9 @@ def sync(db, source, tree):
         active.add(path)
         if known.get(path) == sha:
             raw = db.execute("SELECT data FROM research WHERE path=?", (path,)).fetchone()[0]
+        elif projected and path in projected:
+            raw = projected[path]
+            check(len(raw) <= 524288, "Unsupported archive object.")
         else:
             raw = source.blob(sha)
         check(blob_id(raw) == sha, "Invalid research blob.")

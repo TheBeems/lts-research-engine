@@ -246,6 +246,13 @@ def merge_index(index, projections):
         return index
     return index.replace(marker, marker+"\n"+"\n".join(additions), 1)
 
+def projection_paths(tree, path, packet):
+    paths = [path.removesuffix("record.json")+f for f in
+             ("record.json", "report.md", "research.json", "results.md")] + [packet]
+    check(all(k in tree for k in paths), "Incomplete Dot projection or missing checkpoint.")
+    return paths
+
+
 def sync_rounds(db, source, tree, cfg):
     """Validate each projected record and all its links against the pinned tree.
 
@@ -256,6 +263,8 @@ def sync_rounds(db, source, tree, cfg):
     db.execute("CREATE TABLE IF NOT EXISTS dot_rounds(path TEXT PRIMARY KEY, fingerprint TEXT)")
     prior = dict(db.execute("SELECT path,fingerprint FROM dot_rounds"))
     active = set()
+    notes = {}
+    changed = []
     trusted = dict(repo=cfg["repo"], id=cfg["id"], branch=BRANCH)
     for path, record, raw in db.execute("SELECT path,sha,data FROM records WHERE branch=?", (BRANCH,)):
         row = parse(raw)
@@ -267,22 +276,26 @@ def sync_rounds(db, source, tree, cfg):
         key = p.get("sha256")
         check(isinstance(key, str) and HEX64.fullmatch(key) and p.get("path") == PREFIX+key+".json",
               "Invalid Dot checkpoint reference.")
-        paths = [path.removesuffix("record.json")+f for f in
-                 ("record.json", "report.md", "research.json", "results.md")] + [p["path"]]
-        check(all(k in tree for k in paths) and tree[path] == record,
-              "Incomplete Dot projection or missing checkpoint.")
+        paths = projection_paths(tree, path, p["path"])
+        check(tree[path] == record, "Changed Dot record.")
         fp = digest(canonical({k: tree[k] for k in paths}))
         active.add(path)
         if prior.get(path) == fp:
             continue
+        changed.append((path, p, key, fp))
+    # Reject incomplete trees before fetching any potentially large packets.
+    for path, p, key, fp in changed:
         packet = source.blob(tree[p["path"]], limit=PACKET_LIMIT)
         check(blob_id(packet) == tree[p["path"]], "Changed checkpoint blob.")
         expected = round_projection(packet, trusted, key, p.get("creationCommit"), p.get("observedAt"))
         check(path == f"rounds/{expected['id']}/record.json" and
               all(tree.get(k) == blob_id(v.encode("utf-8")) for k, v in expected["files"].items()),
               "Dot projection does not match its checkpoint.")
+        note = path.removesuffix("record.json")+"research.json"
+        notes[path] = expected["files"][note].encode("utf-8")
         db.execute("INSERT OR REPLACE INTO dot_rounds VALUES(?,?)", (path, fp))
     db.executemany("DELETE FROM dot_rounds WHERE path=?", [(p,) for p in prior.keys()-active])
+    return notes
 
 def restore(root, key, target, upstream, file):
     row, body = checked_packet(inbox_packet(root, key, file), binding(root), key)

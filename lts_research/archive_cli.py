@@ -1,11 +1,11 @@
 """CLI for the opt-in private research archive."""
-from contextlib import closing
+from contextlib import closing, contextmanager, nullcontext
 from pathlib import Path
 import sqlite3
 
 from . import shared
 from .archive_remote import LEAN, MAIN, Remote, blob_id, oid
-from .config import check, fields, parse
+from .config import ConfigError, check, fields, parse
 from .ledger import canonical, digest
 from .project import local
 from .store import Store
@@ -106,7 +106,27 @@ def queue(db, cfg, state, summary, tokens, *, root=None):
     return row["id"]
 
 
+@contextmanager
+def archive_lock(root):
+    """Serialize private publication and replay independently of campaign records."""
+    path = local(root, "vault/archive-lock.sqlite")
+    local(root, "vault/archive-lock.sqlite-journal")
+    with closing(sqlite3.connect(path, timeout=0)) as db:
+        try:
+            db.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as exc:
+            if exc.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                raise
+            raise ConfigError("Archive busy. Check archive pending and retry after the current operation.") from exc
+        yield
+
+
 def pending(root, cfg, source=None, key=None, *, merge=False, refresh=False):
+    with archive_lock(root) if key is not None else nullcontext():
+        return flush_locked(root, cfg, source, key, merge=merge, refresh=refresh)
+
+
+def flush_locked(root, cfg, source, key, *, merge=False, refresh=False):
     check(not refresh or merge, "Index refresh requires an explicit round merge.")
     path = local(root, "vault/sessions.sqlite")
     if not path.exists():

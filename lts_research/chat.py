@@ -203,8 +203,7 @@ def bundle(key, data, details):
                 selection=selection, attempts=rows)
 
 
-def archive(root, cfg, access, row):
-    source = shared.remote(cfg, access)
+def queue_archive(root, cfg, row):
     key = row["id"]
     with closing(sqlite3.connect(project.local(root, "vault/sessions.sqlite"))) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS research_sessions(id TEXT PRIMARY KEY, data BLOB)")
@@ -214,11 +213,29 @@ def archive(root, cfg, access, row):
         db.execute("INSERT OR IGNORE INTO archive_queue VALUES(?,?,?,NULL)", (key, cfg["id"], raw))
         check(db.execute("SELECT repo, record FROM archive_queue WHERE id=?", (key,)).fetchone()
               == (cfg["id"], raw), "Conflicting private checkpoint.")
-    return archive_cli.pending(root, cfg, source, key, merge=bool(cfg.get("autoMerge")))
+    return key
+
+
+def update(root, args, access, team=None):
+    root = project.project_root(root)
+    result, cfg, key, numbers = _record(root, args, access, team)
+    if key or numbers:
+        with archive_cli.archive_lock(root):
+            check(shared.config(root) == cfg, "Archive binding changed. Check pending rounds.")
+            source = shared.remote(cfg, access)
+            if key:
+                result["archive"] = archive_cli.flush_locked(root, cfg, source, key, merge=bool(cfg.get("autoMerge")))
+            if numbers:
+                from . import vault_events
+                check(shared.config(root) == cfg, "Archive binding changed. Reconcile separately.")
+                if key:
+                    source = shared.remote(cfg, access)
+                result["followup"] = vault_events.reconcile(root, cfg, source, numbers)
+    return result
 
 
 @campaign.exclusive
-def update(root, args, access, team=None):
+def _record(root, args, access, team):
     onboarding.require_closed(root)
     campaign.require_owner(root)
     key = args.round
@@ -351,20 +368,19 @@ def update(root, args, access, team=None):
     if data.get("incidents"):
         result.update(incidents=len(data["incidents"]), interrupted=bool(data.get("interrupted")))
     archive_round = args.action == "close" and args.archive and (items or data.get("empty"))
+    checkpoint = None
+    numbers = []
     if archive_round:
         row = bundle(key, data, bool(cfg.get("researchNotes")))
-        result["archive"] = archive(root, cfg, access, row)
+        checkpoint = queue_archive(root, cfg, row)
     if (getattr(args, "native", False) and cfg and cfg.get("autoMerge") and cfg.get("researchNotes")
             and data["closed"] and data["binding"] == cfg and
             (args.action == "outcome" or archive_round)):
-        from . import vault_events
         from .verification import UPSTREAM
         selected = items if args.action == "close" else [items[args.number-1]]
         numbers = [int(m[1]) for i in selected if (m := re.search(
             r"https://github\.com/"+re.escape(UPSTREAM)+r"/pull/([1-9]\d*)\b", i.get("receipt", "")))]
-        if numbers:
-            result["followup"] = vault_events.reconcile(root, cfg, shared.remote(cfg, access), numbers)
-    return result
+    return result, cfg, checkpoint, numbers
 
 
 def execute(args):

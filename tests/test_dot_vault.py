@@ -265,7 +265,16 @@ class DotVaultTests(unittest.TestCase):
         src.add("research-vault", "rounds/native/record.json",
                 canonical(dict(ROW, id="native", target="alpha", tokens=11)))
         sync = lambda: shared.sync(self.root, cfg, src)
+        tree = src.trees[src.heads["research-vault"]]
+        results = f"rounds/{p['id']}/results.md"
+        valid = tree.pop(results)
+        with self.assertRaisesRegex(ConfigError, "Incomplete Dot projection"):
+            sync()
+        self.assertEqual(src.reads, 1)  # Stop at the incomplete record, before any packet.
+        tree[results] = valid
+        src.reads = 0
         self.assertEqual(sync()["records"], 2)
+        self.assertEqual(src.reads, 3)  # Two records and one packet, no redundant research GET.
         card = dossier.find(self.root, P, "catalogue/example/R1/H2", expand=True)["matches"][0]
         self.assertEqual(card["origin"], dot_vault.ORIGIN)
         self.assertEqual(card["checkpoint"]["path"], source_path)
@@ -299,7 +308,7 @@ class DotVaultTests(unittest.TestCase):
         src.heads["research-vault"] = "8"*40
         src.trees["8"*40] = dict(src.trees["9"*40])
         for broken_path in (source_path, f"rounds/{p['id']}/report.md",
-                            f"rounds/{p['id']}/research.json"):
+                            f"rounds/{p['id']}/research.json", f"rounds/{p['id']}/results.md"):
             valid_sha = src.trees["8"*40].pop(broken_path)
             with self.assertRaises(ConfigError):
                 sync()

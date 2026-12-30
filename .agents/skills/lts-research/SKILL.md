@@ -221,6 +221,10 @@ after releasing workers. Keep it within the original budget. Missing analysis
 must never delay release or reconciliation.
 
 Finish with `chat close ROUND`. Append `--archive` for authorized automatic private archiving.
+For consecutive rounds, track that command until it exits. Once local closure and the queued
+checkpoint are confirmed, independent work may continue within existing permissions and budgets.
+Keep verification pending until confirmed. If the archive is busy, inspect `archive pending`
+and retry the same close after the writer exits. Preserve all freshness and delivery checks.
 For a connected Vault follow the private main gate in lts-submit before every delivery or repair.
 Record the canonical public PR URL and exact head in receipt and each verdict. On a verified
 archive close, reconcile any remaining outcomes with `archive reconcile PR ... --handle HANDLE`

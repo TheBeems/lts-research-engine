@@ -103,6 +103,8 @@ def extract(path, raw):
 
 def cache(root, cfg, write=False):
     path = local(root, f"vault/shared-{cfg['id']}.sqlite")
+    for suffix in ("-journal", "-wal", "-shm"):
+        local(root, "vault/" + path.name + suffix)
     if not write:
         return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
     return sqlite3.connect(path)
@@ -112,6 +114,9 @@ def sync(root, cfg, source):
     """Both refs advance together. Reuse an unchanged tree or a validated row by Git blob."""
     changed = removed = 0
     with closing(cache(root, cfg, True)) as db, db:
+        # Keep the previous committed snapshot readable during long network reads.
+        check(db.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",),
+              "Shared Vault cache requires a local filesystem with SQLite WAL support.")
         db.execute("BEGIN IMMEDIATE")
         heads = {b: source.head(b) for b in (HISTORY, MAIN)}
         db.execute("CREATE TABLE IF NOT EXISTS refs(branch TEXT PRIMARY KEY, sha TEXT)")
@@ -137,6 +142,8 @@ def sync(root, cfg, source):
             if old.get(branch) == head and (branch != HISTORY or initialized and indexed and dot_ready and manifest):
                 continue
             tree = source.tree(head)
+            if branch == HISTORY:
+                from . import dot_vault, research_notes
             pattern = RECORD if branch == HISTORY else ENTRY
             wanted = {k: v for k, v in tree.items() if pattern.fullmatch(k)}
             prior = dict(db.execute("SELECT path,sha FROM records WHERE branch=?", (branch,)))
@@ -149,6 +156,8 @@ def sync(root, cfg, source):
                     continue
                 raw = source.blob(sha)
                 row = extract(path, raw)
+                if branch == HISTORY and "checkpoint" in row:
+                    dot_vault.projection_paths(tree, path, row["checkpoint"])
                 db.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?)", (path, sha, branch, raw))
                 db.execute("DELETE FROM targets WHERE path=?", (path,))
                 for target in row["target"].split(","):
@@ -156,9 +165,8 @@ def sync(root, cfg, source):
                 changed += 1
             if branch == HISTORY:
                 history_tree = tree
-                from . import dot_vault, research_notes
-                dot_vault.sync_rounds(db, source, tree, cfg)
-                research_notes.sync(db, source, tree)
+                projected = dot_vault.sync_rounds(db, source, tree, cfg)
+                research_notes.sync(db, source, tree, projected)
                 dossier.sync_files(db, source, tree)
             db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))
         if not indexed or heads != old or not dot_ready:
