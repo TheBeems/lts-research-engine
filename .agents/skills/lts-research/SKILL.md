@@ -113,6 +113,11 @@ No suggestion grants permission. With observation enabled
 save a fresh `chat models` since value before each claim as the measurement start.
 
 Every next is a real claim. Require permission for that public action. Without it stay read-only.
+A direct official next HTTP 503 JSON `steps_paused` is a definitive temporary assignment pause,
+not an empty queue, an uncertain incident or a named-desk busy exception. Follow the
+[assignment pause policy](references/assignment-pause.md):
+wait before another authorized request, preserve active leases and continue eligible delivery.
+Never issue another request solely to obtain the response metadata.
 For an existing assignment keep its ID and lease. Never replace it silently. Check the returned task
 and complete original sources, revision, corrections, assumptions, siblings and exact target.
 Follow current join.txt for heartbeat, STOP and release. Confirm a recovered lease for this

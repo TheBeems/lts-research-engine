@@ -99,7 +99,7 @@ class Busy(TestCase):
                     {"error":"busy","owner_action_required":True},
                     {"error":"busy","retryable":False},
                     {"cloudflare_error":True,"status":503,"retryable":True,"owner_action_required":False},
-                    {"error":"rate_limited"}]
+                    {"error":"rate_limited"},{"error":"steps_paused","hint":"Try later."}]
         for body in bad_bodies:
             b=canonical(body)
             with self.subTest(body=body),self.assertRaises(ConfigError):

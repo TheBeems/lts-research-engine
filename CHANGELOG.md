@@ -6,6 +6,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Add an optional compact exact-certificate workflow for finite recurrence stitching and symbolic structural obstructions: independent frozen replay, kernel-checked rows, explicit coverage/return bridge and actual consumer theorem. Link it from research, certificate design, Lean formalization and structural obstruction; expose specific advisory method gaps. No new submission gate, service, runtime verifier or private-data transfer.
 
+- Recognize a directly observed official `steps_paused` HTTP 503 assignment pause separately from empty queues and uncertain desk incidents. Provide an offline sanitized retry deadline with the existing 120-second preference and any longer Retry-After, preserve existing leases and eligible delivery, and retain all named busy, 1102, STOP and verification controls. No automatic claim, retry, redirect, or authority change.
+
 - Continue after verified Cloudflare 1102 assignment failures within the authorized time and budget. Wait 30, 60, 120, 240 and then 300 seconds without an attempt cap. A delayed Activity timestamp no longer prevents a new round's reset for these failures alone. Keep all lease checks.
 
 - Allow an explicitly selected GPT-6.3-astra Medium reasoning effort in saved teams and generated lead configuration, subject to the existing actual host capability checks. Keep all template defaults and other effort choices unchanged.

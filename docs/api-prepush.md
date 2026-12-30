@@ -231,6 +231,11 @@ authority requirements are satisfied.
 
 ## Documented HTTP 503 busy exception (manual named math step only)
 
+The assignment-only JSON `steps_paused` HTTP 503 is **not** a qualifying busy
+response. It pauses new assignments while the solved-step list is renewed.
+Follow the [assignment pause policy](decisions/0024-native-chat.md#temporary-assignment-pause);
+do not use pause status as a lease substitute or to bypass the actual proof checks.
+
 Current official [join.txt](https://lefttosolve.com/join.txt) explicitly says
 that a checked proof may be filed when the desk answers **503 (busy)**, with
 `Lease: none` in the manual PR attribution. The maintainer confirmed to the
