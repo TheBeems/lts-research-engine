@@ -12,7 +12,7 @@
   },
   "lts-certificate-design": {
     "category": "proof",
-    "when": ["finite-search", "interval-certificate", "inequality-certificate", "analytic-tail", "remainder-bound", "dyadic-enclosure", "weighted-matching", "orbital-flow", "certificate-design"],
+    "when": ["finite-search", "interval-certificate", "inequality-certificate", "analytic-tail", "remainder-bound", "dyadic-enclosure", "weighted-matching", "orbital-flow", "certificate-design", "compact-certificate", "packed-recurrence"],
     "avoid": ["unbounded"],
     "roles": ["lead", "search_engineer", "lean_formalizer", "strategist"],
     "capabilities": ["assemble", "exact-linear-replay", "tail-certificate"],
@@ -122,7 +122,7 @@
   },
   "lts-lean-formalization": {
     "category": "formalization",
-    "when": ["syntax", "typing"],
+    "when": ["syntax", "typing", "checked-assembler"],
     "avoid": ["exploratory"],
     "roles": ["lean_formalizer", "lead"],
     "capabilities": ["formalize"],
@@ -243,7 +243,7 @@
   },
   "lts-structural-obstruction": {
     "category": "refutation",
-    "when": ["impossibility", "necessary-condition", "odd-group-order", "perfect-group", "simple-group-classification", "sylow-structure", "order-obstruction", "group-rank", "normalized-failure"],
+    "when": ["impossibility", "necessary-condition", "odd-group-order", "perfect-group", "simple-group-classification", "sylow-structure", "order-obstruction", "group-rank", "normalized-failure", "exact-obstruction-certificate"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "strategist", "search_engineer"],
     "capabilities": ["exclude"],

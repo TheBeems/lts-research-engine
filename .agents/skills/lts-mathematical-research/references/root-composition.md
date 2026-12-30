@@ -1,5 +1,9 @@
 # Root-first proof composition
 
+When explicitly asked to maintain a private map or evaluate a pilot, open the
+[offline proof map guide](proof-maps.md) for the requested operation only.
+The map records decisions. Existing authority, review and STOP rules still apply.
+
 Use this for a difficult request to settle the whole original claim. A direct
 argument is preferable when it works. This is an ordinary research method,
 not a new desk route, tracking system, submission gate or permission.
