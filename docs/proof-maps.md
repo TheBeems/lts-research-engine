@@ -139,3 +139,22 @@ separate formalization. Graph or review changes retire the plan.
 the reserve during synthesis ends planning. Time and totals are supplied
 observations. Per-worker limits are assignments, enforced by the host.
 This offline record does not supervise live work, dispatch or authorize Lean.
+
+## Skill assessment
+
+Read `rubric` for registered methods and checks. GLN and CFSG are reference
+tags. WST maps to lts-witness-preservation and ATG to lts-arithmetic-tensor.
+Use `rate` with id, binding and assessment. Include method, actor, reviewer,
+applicable, recognized, selected, performed, correct, useful, mode (explicit,
+implicit, absent or unknown), evidence (digest), reason and effect. Booleans
+may be null. Use independent reviewers, one assessment per reviewer, actor,
+method and exact obligation. Review actual mathematical work and record
+harm or avoidable effort in effect. A skill name or invocation is insufficient.
+
+The ordinal anchors are missed (0), recognized (1), selected (2), attempted
+incorrectly (3), correct without demonstrated benefit (4) and correct with
+demonstrated benefit (5). Implicit execution can qualify with evidence.
+Unknown stages stay null. For inapplicable or uncertain opportunities use
+null stages and unknown mode. `ratings` reports distributions and measured
+denominators per stage. Counts are reviews, including disagreements, and
+cannot be treated as independent runs or automatic training decisions.

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an independent review rubric for explicit and implicit method use. Track recognition through impact and distinguish missed opportunities from unknown or inapplicable cases.
+
 - Stage complementary route briefs, two linked syntheses and a fresh adversarial check under explicit offline limits. Emit formalization candidates only and never launch work.
 
 - Prepare identical private briefs and compare three independent assessments only after all commitments and matching reveals. Retain dissent and leave the decision to the lead.
