@@ -43,3 +43,37 @@ def plan(root, access, registered, requests):
             row.update(via="lts_tools")
         rows[key] = row
     return dict(reads=list(rows.values()), dispatched=False)
+
+
+def inspect_host(root, access, registered, observations):
+    """Compare a host's sanitized inventory to the project. Never invoke a tool."""
+    fields(observations, (), catalog.READS)
+    host = official(root, access)
+    reports = {}
+    for server, probe in ((catalog.OFFICIAL, "lts_status"), (catalog.LOCAL, "lts_status"),
+                          (catalog.WIKI, "index_info")):
+        expected = catalog.tools(server)
+        enabled = registered and access["network"]
+        if server == catalog.LOCAL:
+            expected = {"lts_status", "lts_tools"}
+        if server == catalog.OFFICIAL:
+            expected = expected.difference(host.get("excluded", []))
+            enabled = host["reads"]
+        row = dict(enabled=enabled, visible=None, reachable=None)
+        if server in observations:
+            evidence = observations[server]
+            fields(evidence, ("visible",), ("succeeded",))
+            names = evidence["visible"]
+            check(isinstance(names, list) and all(isinstance(n, str) for n in names)
+                  and len(names) == len(set(names)), "Expected distinct tool names per server.")
+            surface = set(names)
+            if "succeeded" in evidence:
+                check(probe in surface and type(evidence["succeeded"]) is bool, "Invalid host probe.")
+            unexpected = surface - expected
+            if server == catalog.OFFICIAL:
+                unexpected -= catalog.tools(server, catalog.RESTRICTED)
+            row.update(visible=len(surface), reachable=evidence.get("succeeded"),
+                       missing=sorted(expected - surface), unexpected=len(unexpected),
+                       restrictedVisible=len(surface & catalog.tools(server, catalog.RESTRICTED)))
+        reports[server] = row
+    return dict(servers=reports, dispatched=False, actions=False)

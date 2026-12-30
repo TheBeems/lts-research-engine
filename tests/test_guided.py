@@ -369,7 +369,15 @@ class Guided(unittest.TestCase):
                 self.assertTrue(status()["reads"])
                 self.assertFalse(status()["actions"])
                 self.assertIsNone(status()["reachable"])
-                from lts_research.mcp_reads import plan
+                from lts_research.mcp_reads import inspect_host, plan
+                inventory = {"left-to-solve": dict(visible=["lts_status"], succeeded=True),
+                             "lts-mcp": dict(visible=["lts_status", "lts_tools", "lts_load_pack"])}
+                report = inspect_host(self.root, {"network": True}, True, inventory)["servers"]
+                self.assertIn("lts_track", report["left-to-solve"]["missing"])
+                self.assertEqual(report["lts-mcp"]["unexpected"], 1)
+                self.assertIsNone(report["wiki-mcp"]["reachable"])
+                self.assertFalse(inspect_host(self.root, {"network": False}, False, inventory)
+                                 ["servers"]["left-to-solve"]["enabled"])
                 request = dict(scope="public", revision="v1", decision="start", tool="lts_status")
                 rows = plan(self.root, {"network": True}, False,
                             [request, request, dict(request, tool="local_index"),

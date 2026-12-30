@@ -14,7 +14,7 @@ Work from a trusted checkout or a verified wheel. In the checkout run `python -I
 1. Find the intended private project. Confirm Python 3.11+, venv, pip, SQLite FTS5 trigram and the required host tools. Use an isolated environment. Never change global policy, copy credentials, install Lean during normal setup or initiate research as an installation test. For an explicit separate local Lean request follow INSTALL.md's optional Lean section and keep the default off.
 2. The checkout installer above runs guided install. With an already verified environment use `lts-research install DIRECTORY --preview` and then omit --preview. Supply --tokens N only when approved. Leave the optional cap unset unless requested. Periodic Codex uses weekly balance and time by default. Stop after installation checks.
 3. For an older closed project, verify the backup and use the new interpreter with `--project OLD upgrade NEW`. Compare both sides of preview including permissions, archive, generated files and interpreter. Missing policy keeps public submission disabled. Preserve personal changes and resolve every conflict before a separately authorized --apply. Keep the old project and environment intact.
-4. For a normal connected installation complete both external MCP steps below. Keep offline installations offline and report the two outstanding connections.
+4. Use the existing official connection first. Check the two optional project supplements below. Preserve offline installations.
 5. Verify doctor, setup codex --preview and ready --text in the destination. Locate git, gh and the trusted Codex host. Check authentication and approved sources only when needed. For physics and biology check the current verifier, its sandbox dependencies and duplicate rules.
 6. Complete the private Vault choice below. Give the user the project path, interpreter, outstanding prerequisites and instruction “Start LTS research”. Open the project as its own trusted workspace if required. Installation never grants permission to spend, delegate or publish.
 
@@ -26,11 +26,18 @@ For GitHub, confirm the signed-in personal owner and permission to create and in
 
 ## Connect the official servers
 
-Use a trusted private Codex project. Inspect existing host registrations first with `codex mcp list`. Reuse equivalent approved connections. Avoid duplicate registrations and preserve personal settings. Never install a package named wiki-mcp.
+Prefer the global left-to-solve registration at https://lefttosolve.com/mcp. With permission
+run setup codex --official-mcp read --preview then omit --preview. Inspect chat status.
+Use off to disable the preference. Never duplicate or edit a global entry. Use the
+following steps for authorized supplemental services only. Never install a wiki-mcp package.
 
 1. Install [Hawktalktech lts-mcp](https://github.com/Hawktalktech/lts-mcp) from [PyPI](https://pypi.org/project/lts-mcp/0.3.0/) in the isolated environment with `python -I -m pip install --only-binary=:all: --no-deps lts-mcp==0.3.0`. Use the absolute environment Python. Verify `python -I -m lts_research.desk_mcp --help` with that interpreter. The managed adapter runs upstream core and aligns its instructions with official desk allocation. Never run a project-supplied executable.
 2. Use the installed 0.3.0 server with `--packs core`. Keep existing local indexes. Inspect coverage and freshness separately. No catalogue rebuild, live refresh, skill installation or desk calls during setup.
-3. The [Wiki MCP](https://wiki.lefttosolve.com/agents.txt) is hosted. Register its Streamable HTTP URL `https://wiki.lefttosolve.com/mcp`. For a fresh project use the trusted engine interpreter with `-I -B -m lts_research` in place of lts-research if its launcher is unavailable. Run `lts-research --project . setup codex --connect-mcp --preview`, then repeat without --preview. This registers the six initial local Hawktalk tools and the restricted hosted Wiki reads in the project's .codex/config.toml. Explain local writes, network reads and teamwork tools. Registration grants no action permission. No global edit or local Wiki service is needed. If a host already provides one connection, use the engine's client for the other and avoid duplicate server starts.
+3. Register local lts-mcp and the hosted Wiki (https://wiki.lefttosolve.com/mcp)
+   via setup codex --connect-mcp --preview then omit --preview. Use the trusted
+   interpreter with -I -B -m lts_research --project . before these commands.
+   Explain network access and local state. Only two local entry points and six Wiki
+   reads are expected. Preserve custom settings and avoid duplicate registrations.
 4. In a new trusted session check chat status. For an opted-in left-to-solve registration
    verify official lts_status with no arguments. For managed supplements expect only
    local lts_status(live=false) and lts_tools. Try search_skills, get_skill for lefttosolve,

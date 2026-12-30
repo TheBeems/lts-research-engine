@@ -76,7 +76,7 @@ Verify the origin and record the revision locally. Keep credentials out of repor
 
 Read the checkout's [research guide](AGENTS.md) and [installation skill](.agents/skills/lts-install/SKILL.md). Use the [agent checklist](#agent-checklist) to track progress as you run the [Windows](#windows-powershell) or [Linux](#linux) commands below. On macOS use the POSIX commands with a verified Python 3.11+ and check compatibility locally. The supported test platforms are Windows and Linux.
 
-Continue with [both external MCP connections](#external-mcp-connections). The Wiki client uses the host's configured HTTPS proxy, if one is present. Keep TLS verification enabled and use only the official Wiki endpoint. Use the same environment interpreter for installation, registration and checks. The installer writes the Markdown skills and Codex files into the private project. Never copy those generated files, credentials or research history into the source checkout. Keep the optional shared Vault disconnected unless separately requested.
+Continue with [MCP connections](#external-mcp-connections). Keep TLS verification enabled and preserve the configured HTTPS proxy. Keep credentials and private data outside the source checkout.
 
 ### 4. Verify and hand over
 
@@ -91,7 +91,7 @@ lts-research --project . ready --text
 ```
 
 - Check for writable history, zero setup conflicts and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Compare installed skill directories and SKILL.md files with the union of method values and support entries in the [skill manifest](lts_research/templates/skills.json). Check the actual account's model and effort support. Report unavailable models without silently changing the team.
-- Verify the local search and hosted Wiki separately using the installation skill's read-only checks. Registration alone does not establish a working connection. Restart the trusted host in the private folder if necessary.
+- Check the official server and authorized supplements separately. Restart the trusted host after migration.
 - For live research operations that require GitHub authentication, check `gh auth status --hostname github.com`. When needed, offer [browser sign-in](https://cli.github.com/manual/gh_auth_login) with `gh auth login --hostname github.com --web`. Keep this separate from source installation and Codex sign-in.
 - Leave the optional aggregate token ceiling unset unless requested. Report a blocked readiness result with its exact cause. `awaiting-host` means the local checks passed and live host checks are still required. Never invent host data or launch a paid or live trial.
 - Follow the [Vault choice](.agents/skills/lts-install/SKILL.md#private-vault-choice) before handoff. Ask whether to create a private GitHub research Vault or keep history local. Connecting does not authorize archive PRs.
@@ -106,7 +106,22 @@ lts-research --project . ready --text
 
 ## External MCP connections
 
-After the platform steps, follow [Connect the official servers](.agents/skills/lts-install/SKILL.md#connect-the-official-servers) in the installed skill. The agent installs the official [lts-mcp wheel](https://github.com/Hawktalktech/lts-mcp) and registers the [hosted Wiki](https://wiki.lefttosolve.com/agents.txt) with the local solver. The engine wheel contains clients and a [Codex configuration](lts_research/templates/codex/mcp.toml). An offline wheel installation leaves both registrations pending. Check readiness again after restarting the trusted host.
+Use an existing [official connection](https://lefttosolve.com/connect) named
+`left-to-solve` at `https://lefttosolve.com/mcp`. Run `setup codex --official-mcp read --preview`
+with the project interpreter, review, then omit `--preview`. This selects native reads only.
+Use `setup codex --official-mcp off` to undo. The host controls effective access.
+Follow the [installation skill](.agents/skills/lts-install/SKILL.md#connect-the-official-servers)
+for optional local Hawktalktech and hosted Wiki tools. Leave offline profiles disconnected.
+
+After restarting, compare `chat status` to actual tools. Pipe a sanitized JSON object
+to `chat mcp-check` with one field per observed server. For example,
+`{"lts-mcp":{"visible":["lts_status","lts_tools"],"succeeded":true}}`.
+Use only effective tool names. Set succeeded only for an observed status call
+(official lts_status with no arguments, local lts_status with live=false, Wiki index_info).
+Missing observations stay unknown. An unexpected local tool can indicate a stale client.
+Visible restricted methods are outside the read plan even if a global host exposes them.
+No diagnostic grants action permissions. Revert to the prior installation and interpreter
+after reconciling outstanding work. Retain any new private data and receipts.
 
 For models, reasoning effort and skill selection see [Research Five](docs/sprint-10e7.md). Existing projects retain saved teams on upgrade.
 
@@ -185,10 +200,10 @@ For an optional aggregate ceiling, use `lts-research configure --tokens N` in th
 
 Record the verified interpreter and an isolated official open-math-agents checkout in INSTALLATION.md.
 Use the [research skill](.agents/skills/lts-research/SKILL.md) in a new trusted project chat. Check
-`chat status`, lts_status and index_info. Never test installation by taking an assignment.
-Install lts-mcp 0.3.0 alongside the engine before activating a connected upgrade. The local MCP
-registration uses `-I -B -m lts_research.desk_mcp --packs core`. This project-local adapter
-keeps upstream tools and responses intact and aligns assignment guidance with the official desk.
+the registered servers separately. Never take an assignment during setup.
+For connected supplemental upgrades install lts-mcp 0.3.0 alongside the engine.
+The project-local adapter uses `-I -B -m lts_research.desk_mcp --packs core`,
+filters duplicate calls and preserves upstream responses for permitted supplements.
 Use a side-by-side upgrade for the older direct registration. Verify the initialization instructions
 and available tools after opening a fresh chat. See [recovery](docs/decisions/0031-official-desk.md).
 See [migration and rollback](docs/decisions/0027-mcp-core.md). Networking, local indexing, teamwork state and
