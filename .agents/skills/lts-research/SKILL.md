@@ -99,6 +99,13 @@ No skill copying. Keep the engine method skills available independently.
 
 ## Official selection
 
+Follow chat status actionPolicy. Official MCP actions are replay-only. Never execute
+the blocked methods, generated scripts or local desk actions. Use the existing official
+client for both automatic and named work and the existing reviewed delivery channel.
+If a session already holds an MCP lease or has a pending write, reconcile through its
+original client before proceeding. Never transfer it to oma or start a second claim.
+Never put lease secrets, private keys or real assignment data into simulations.
+
 Only the lead takes a lease. Use one exact argument vector from the desk map in chat status.
 For an authorized round without a specified route or assignment, run `chat route ROUND`
 before each claim. Target 30% step, 30% open and 40% formalize across requests, including

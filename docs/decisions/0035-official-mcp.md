@@ -25,3 +25,18 @@ project instructions after reconciling active work. Preserve private receipts.
 
 Verify with synthetic host configurations, incomplete replies and interrupted
 actions. Do not take a lease or publish as a test.
+
+## Action rollout
+
+Use `chat mcp-replay` on synthetic JSON only. For example,
+`{"target":"demo","events":[{"target":"demo","event":"workspace"},{"target":"demo","event":"claim"},{"target":"demo","event":"timeout"}]}`
+must report reconciliation. Replay checks transition order only. It cannot verify a
+real approval, signature, heartbeat deadline or remote receipt. The targeted lost
+receipt regression covers this named MCP path, outside the existing shell tests.
+Select it when the transitions change and retire it when one shared transport test
+covers both clients.
+
+The current host has no equivalent automatic allocation or recovery contract
+for switching clients. Keep MCP writes disabled until live equivalence has been
+separately approved and verified, including the exact candidate, owner and local
+signing controls. Keep existing assignment-pause, busy, PR and batch handling.
