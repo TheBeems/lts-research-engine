@@ -24,6 +24,13 @@ COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "to
 def commands(groups):
     actions = groups.add_parser("chat", help="native Codex round records").add_subparsers(dest="action", required=True)
     actions.add_parser("status")
+    pause = actions.add_parser("assignment-pause", help="classify a directly observed steps_paused response on stdin")
+    pause.add_argument("--status", type=int, required=True)
+    pause.add_argument("--content-type", required=True)
+    pause.add_argument("--observed-at", type=int, required=True, metavar="UNIX_SECONDS")
+    pause.add_argument("--retry-after", help="actual HTTP Retry-After header, if captured")
+    pause.add_argument("--direct-next", action="store_true",
+                       help="confirm direct official next response, without redirect or challenge")
     models = actions.add_parser("models", help="native launch arguments or local host verification")
     models.add_argument("--check", nargs=3, action="append", metavar=("ROLE", "THREAD", "SINCE"))
     models.add_argument("--round")
@@ -361,6 +368,10 @@ def update(root, args, access, team=None):
 
 
 def execute(args):
+    if args.action == "assignment-pause":
+        return desk_backoff.assignment_pause(
+            args.status, args.content_type, sys.stdin.buffer.read(65537),
+            args.observed_at, args.retry_after, direct_next=args.direct_next)
     if args.action == "overlap":
         from .screen import overlap
         raw = sys.stdin.buffer.read(2000001)

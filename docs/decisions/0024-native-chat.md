@@ -24,6 +24,15 @@ edit must cause a migration conflict. Reopen the private project after a staged 
 the full MCP role in the preview. Do not change global settings. Restore the closed project and
 previous interpreter together for rollback after reconciling newer leases and receipts.
 
+## Temporary assignment pause
+
+The exact official HTTP 503 JSON `steps_paused` response is a definitive
+temporary assignment refusal. Use the [installed assignment pause guide](../../.agents/skills/lts-research/references/assignment-pause.md)
+and its offline classifier; preserve the deadline without adding an uncertain
+incident, empty response or new assignment. Keep any existing lease or
+uncertain receipt, retry only within the same authority, and use the unchanged
+named-desk and proof-delivery rules.
+
 ## Interrupted requests
 
 For an uncertain request before allocation, use `chat incident ROUND ROUTE REQUEST_ID`.

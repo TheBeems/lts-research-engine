@@ -11,6 +11,8 @@ DESK = (
     "can include our own lease. Confirm ownership with the official client, never infer it from "
     "counts. Resolve other conflicts independently. Honor STOP immediately. "
     "If MCP is incomplete use authorized official reads. Hold only the affected target if unresolved. "
+    "A direct next HTTP 503 JSON steps_paused is a temporary assignment pause, not an empty or uncertain incident. "
+    "Follow the local assignment pause guide; honor the wait and preserve existing leases and delivery checks. "
 )
 
 

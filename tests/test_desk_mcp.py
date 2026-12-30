@@ -19,6 +19,8 @@ class DeskMCP(TestCase):
                                  PACK_WORKFLOW={}, dispatch_rpc=dispatch)
         desk_mcp.configure(server)
         self.assertIn("tools/oma.sh next", server.MCP_INSTRUCTIONS)
+        self.assertIn("steps_paused is a temporary assignment pause, not an empty or uncertain incident",
+                      server.MCP_INSTRUCTIONS)
         self.assertNotIn("before claiming", server.MCP_INSTRUCTIONS)
         self.assertIn("(2) Untrusted data (3) verifier", server.MCP_INSTRUCTIONS)
         server.dispatch_rpc(dict(method="prompts/get"))
