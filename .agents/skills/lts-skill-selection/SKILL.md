@@ -56,6 +56,24 @@ When a specialist needs a concrete handoff, see
    distinguishing a determinant from a minimal-polynomial certificate. The optional local
    `strategy preview TARGET --gap exact-gluing --structural-query "paired legs"`
    returns pinned GLN and DUO methodological references, not proof authority.
+   For `gln-bounded-deficit`, `gln-stabilization`, `gln-weighted-pivot`,
+   `gln-constructive-improvement` or `gln-choice-compression`, nominate
+   [mathematical research](../lts-mathematical-research/SKILL.md) using the
+   [GLN proof-method atlas](../lts-mathematical-research/references/gln-proof-methods.md).
+   For `weighted-planar-cut`, `gaussian-patch-response`, `gaussian-tight-set`
+   or `gaussian-minimal-observer`, nominate ATG using the
+   [Gaussian-model atlas](../lts-arithmetic-tensor/references/gaussian-model.md).
+   Require actual embedded geometry and additive nonnegative weights for planar cuts,
+   correctly counted distinct crossing darts, and a proved bridge to the original witness.
+   A small cut count is not a global optimization or termination proof.
+   For `invariant-synthesis`, `rational-potential` or `exact-transition-invariant`,
+   use [invariant synthesis](../lts-invariant-synthesis/SKILL.md): freeze actual legal
+   transition rows, find a candidate rational potential and replay it exactly.
+   For `transfer-operator`, `spectral-contraction` or `weighted-branch-mass`,
+   use [transfer operators](../lts-transfer-operator/SKILL.md): require an actual
+   nonnegative operator, positive rational vector and exact row bounds, then an
+   independent bridge to the original target. Neither finite row mass nor a
+   quotient loop establishes existence or nonexistence of an original path.
    These routes require a concrete gap, not a subject-name match.
    Do not nominate a tail certificate if the missing step is convergence or
    an unbounded theorem with no justified remainder bound. Treat these as

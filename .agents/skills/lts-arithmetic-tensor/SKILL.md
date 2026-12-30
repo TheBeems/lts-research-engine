@@ -125,6 +125,15 @@ filtration choose `spectral-filtration`; confirm its representation and
 prime-power premises instead of transferring monotonicity to an unrelated
 rank or descent.
 
+For an actual embedded planar graph with nonnegative additive weights, see
+[weighted planar cut decay](references/gaussian-model.md#independent-weighted-extension-of-the-cut-decay).
+The bound controls distinct oriented crossing darts, not arbitrary constraint
+projections, legality of merged witnesses, or full response-state complexity.
+For a genuine local patch response, tight-region tradeoff or minimal observer,
+see the [Gaussian-model atlas](references/gaussian-model.md). Verify shared
+labels, realization, exact return and joint charge first. No imported Collatz
+or Faber result or Lean version change follows.
+
 ## 5. Stress-test and report
 
 Use the [worked transfer and failure drills](references/examples.md) before

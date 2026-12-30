@@ -52,6 +52,29 @@ reassign can trigger a rethink. The host and lead enforce actual time,
 capacity and cost. An overrun cannot be made free by rejecting the advice.
 Trials freeze their policy and do not allow extra consultations.
 
+## Exact structural and dynamical methods
+
+The GLN proof-method and Gaussian-model ATG references are installed locally,
+with source commit/blob provenance and scope checks. The weighted planar cut
+extension requires an actual planar map, additive nonnegative vertex masses,
+and distinct crossing darts. It bounds the cut inventory, not arbitrary graph
+optimization or Collatz termination. For the new optional skills, use concrete
+gaps instead of domain names:
+
+```sh
+lts-research strategy preview TARGET --gap gln-constructive-improvement
+lts-research strategy preview TARGET --gap weighted-planar-cut
+lts-research strategy preview TARGET --gap gaussian-patch-response
+lts-research strategy preview TARGET --gap invariant-synthesis
+lts-research strategy preview TARGET --gap transfer-operator
+```
+
+Inspect the installed skill or reference selected for the actual obstruction.
+Invariant synthesis needs a complete transition domain, candidate search and
+separate exact replay. Transfer operators need actual nonnegative rows, a
+positive test vector and a separately proved original-theorem implication.
+No advice, local check or external Lean declaration is an official LTS verdict.
+
 ## Optional public Math literature
 
 Use the maintained [OpenAI Math catalogue](https://github.com/openai/math),

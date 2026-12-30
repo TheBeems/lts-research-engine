@@ -1,0 +1,4 @@
+interface:
+  display_name: "Invariant Synthesis"
+  short_description: "Synthesize and verify exact potentials for genuine transitions"
+  default_prompt: "Use $lts-invariant-synthesis to freeze the actual transitions, search for a rational potential, independently verify its rows, and prove its return to the original target."

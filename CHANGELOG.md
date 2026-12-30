@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Package the upstream Apache-2.0 GLN proof-method and Gaussian-model references, including the weighted planar cluster-cut decay extension, with exact provenance. Add dedicated invariant-synthesis and transfer-operator skills, concrete optional Strategist gap tags, exact validation examples and conservative original-witness return checks. Guidance remains advisory and offline; no imported proof, new gate or deployment.
+
 - Aim to settle open theorems and test the hardest premise after a reduction. Surface the reminder on clear open roots while respecting narrower requests and existing limits.
 
 - Add an optional compact exact-certificate workflow for finite recurrence stitching and symbolic structural obstructions: independent frozen replay, kernel-checked rows, explicit coverage/return bridge and actual consumer theorem. Link it from research, certificate design, Lean formalization and structural obstruction; expose specific advisory method gaps. No new submission gate, service, runtime verifier or private-data transfer.

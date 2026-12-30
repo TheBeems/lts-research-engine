@@ -1,0 +1,4 @@
+interface:
+  display_name: "Transfer Operator Method"
+  short_description: "Certify exact spectral bounds on actual transitions"
+  default_prompt: "Use $lts-transfer-operator to build the actual transition kernel, verify a rational comparison vector, and prove its return to the original theorem."
