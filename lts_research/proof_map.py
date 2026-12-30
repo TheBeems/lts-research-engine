@@ -12,7 +12,8 @@ from .store import Store
 
 READ = {"show", "history", "graph", "progress", "costs", "dashboard", "inventory", "brief", "panel"}
 WRITE = {"create", "node", "revise", "route", "review", "link", "charge", "receipt", "reconstruct"}
-READ.add("pilot")
+READ.update(("pilot", "rubric", "ratings"))
+WRITE.add("rate")
 WRITE.update(("seal", "reveal", "plan", "synthesize", "challenge", "halt"))
 LIMIT = 2**20
 
@@ -49,6 +50,10 @@ def statement(data):
 
 
 def change(state, action, data, root):
+    if action == "rate":
+        from .proof_rubric import record
+        record(state, data)
+        return state
     if action in ("plan", "synthesize", "challenge", "halt"):
         from .proof_pilot import advance
         advance(state, action, data)
@@ -137,6 +142,9 @@ def run(root, access, action, key, at=None, data=None):
         if not write:
             version = latest if at is None else at
             state = read(db, key, version)
+            if action in ("rubric", "ratings"):
+                from .proof_rubric import ratings, rubric
+                return dict(version=version, **(rubric() if action == "rubric" else ratings(state)))
             if action == "pilot":
                 from .proof_pilot import status
                 return dict(version=version, **status(state))
