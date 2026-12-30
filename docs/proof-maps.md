@@ -115,3 +115,27 @@ nonce (fresh random 32 bytes as lowercase hex). Keep the exact JSON.
 Only the coordinator may access the database and raw snapshots. Separate
 contexts and honest identity attribution are operator responsibilities.
 Commitments bind submitted answers. They cannot prevent collusion.
+
+## Offline pilot protocol
+
+Use `plan` once per completed panel. Supply digest, gap (one nominated by
+the panel), why, lead, reviewer (fresh), capacity including lead and reviewer,
+now and deadline (positive epoch seconds), budget and reserve (integer gross
+tokens), stop (boolean), and workers (two or three objects with actor, method,
+deliverable and limit). Allocate distinct methods. Keep synthesis room beyond
+worker limits and reserve. Send each worker only its question and inputs.
+
+Read `pilot` after each step. `synthesize` twice as lead. Supply actor, now,
+spent (cumulative gross tokens), stop, inputs (actor to distinct report
+hash), structure, witnesses, compatibility, argument and gaps (list).
+First identify common structure and unresolved interfaces. Then incorporate
+targeted results and include previous (first draft digest). `challenge` takes
+actor, now, spent, stop, draft (second digest), attack, evidence (SHA-256)
+and verdict (gap, refuted or survived). Require a fresh attempt to break
+the composition. Only a surviving gap-free draft becomes a candidate for
+separate formalization. Graph or review changes retire the plan.
+
+`halt` takes a reason. STOP, deadline, budget exhaustion or encroaching on
+the reserve during synthesis ends planning. Time and totals are supplied
+observations. Per-worker limits are assignments, enforced by the host.
+This offline record does not supervise live work, dispatch or authorize Lean.
