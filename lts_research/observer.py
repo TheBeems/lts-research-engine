@@ -139,7 +139,7 @@ class Observer:
             if self.blocker == "incomplete-statement" and "translation-gap" not in signals:
                 signals.append("translation-gap")
             usable = (not self.warning and bool(gross) and seconds > 0 and not result["overrun"]
-                      and not {"desk detail", "synthesis window", "wiki"}.intersection(self.missing)
+                      and not {"desk detail", "synthesis window", "wiki", "full specialist guide"}.intersection(self.missing)
                       and lesson != "unverified"
                       and set(self.answers) == set(self.selection["roles"]))
             row = dict(session=result["session"], round=self.state.get("campaign") or result["session"],
