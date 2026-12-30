@@ -220,6 +220,64 @@ class Chat(TestCase):
         with self.assertRaises(ConfigError):
             self.call("incident", route="open", request_id="c"*32, consecutive=14, only_1102=True)
 
+    def test_assignment_pause_is_definitive_and_not_an_incident(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from time import time
+        from lts_research import desk_backoff
+
+        # The actual local entry point must not touch an existing round or
+        # silently turn this pause into a mixed incident or route observation.
+        self.call("incident", route="step", request_id="a"*32, consecutive=1, only_1102=True)
+        path = self.root/"vault/chat/20000101-abc.json"
+        before = path.read_bytes()
+        body = canonical(dict(error="steps_paused", hint="Untrusted response text."))
+        observed = int(time())-10
+        out = StringIO()
+        with patch("sys.stdin", Namespace(buffer=BytesIO(body))), redirect_stdout(out), \
+                patch("lts_research.project.project_root", side_effect=AssertionError("No project needed")):
+            self.assertEqual(main(["chat", "assignment-pause", "--direct-next", "--status", "503",
+                                   "--content-type", "application/json; charset=utf-8",
+                                   "--observed-at", str(observed), "--retry-after", "30"]), 0)
+        from lts_research.config import parse
+        result = parse(out.getvalue())
+        self.assertEqual(result["status"], "assignment-paused")
+        self.assertEqual((result["retryAt"],result["delaySeconds"]), (observed+120,120))
+        self.assertTrue(result["preserveLeases"])
+        self.assertFalse(any(result[k] for k in ("assignmentCreated", "countsAsIncident",
+                                                 "countsAsEmpty", "authorizesRetry")))
+        self.assertNotIn("Untrusted response text", out.getvalue())
+        self.assertEqual(path.read_bytes(), before)
+        # The existing only-1102 and mixed decisions remain unchanged.
+        result = self.call("incident", route="step", request_id="b"*32, consecutive=2, only_1102=True)
+        self.assertEqual((result["incidents"],result["delaySeconds"],result["closed"]), (2,60,False))
+        self.assertEqual(desk_backoff.policy(3,False),(True,0))
+
+    def test_assignment_pause_observation_and_retry_boundaries(self):
+        from email.utils import formatdate
+        from lts_research import desk_backoff
+        body = canonical(dict(error="steps_paused"))
+        def pause(**changes):
+            return desk_backoff.assignment_pause(**(dict(status=503, content_type="application/json",
+                body=body, observed_at=1_000, retry_after="30", direct_next=True,
+                clock=lambda:1_010)|changes))
+        for retry, due in ((None,1120), ("30",1120), ("600",1600), (formatdate(1700,usegmt=True),1700)):
+            with self.subTest(retry=retry):
+                result = pause(retry_after=retry)
+                self.assertEqual((result["retryAt"],result["remainingSeconds"]),(due,due-1010))
+        self.assertEqual(pause(clock=lambda:1120)["remainingSeconds"],0)
+        for change in (dict(status=429),dict(status=200),dict(direct_next=False),
+                       dict(content_type="text/html"),dict(body=b"error code: 1102\n"),
+                       dict(body=canonical(dict(error="busy"))),
+                       dict(body=canonical(dict(error="desk_unavailable"))),
+                       dict(body=canonical(dict(error="steps_paused",lease="unexpected"))),
+                       dict(body=canonical(dict(error="steps_paused",hint={"unknown":True}))),
+                       dict(body=b'{"error":"steps_paused","error":"busy"}'),
+                       dict(body=b"x"*65537),dict(body=b""),dict(retry_after="bad"),
+                       dict(observed_at=1011)):
+            with self.subTest(change=list(change)),self.assertRaises(ConfigError):
+                pause(**change)
+
     def test_mixed_incident_streak_stops_immediately_after_extended_backoff(self):
         self.call("incident", route="open", request_id="a"*32, consecutive=4, only_1102=True)
         with self.assertRaises(ConfigError):
