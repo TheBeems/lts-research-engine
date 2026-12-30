@@ -22,7 +22,7 @@ Skip unrelated tasks. For a direct check of an existing candidate see
    Check the sign, direction, equality cases, field and quantifiers.
    A passing test gives no converse. A search miss needs exhaustive
    coverage before it proves absence. If finite replay or exact rational
-   cancellation can discharge N, use [compact certificates](../lts-lean-formalization/references/compact-certificates.md)
+   cancellation can establish ¬N, use [compact certificates](../lts-lean-formalization/references/compact-certificates.md)
    and prove the original-to-system implication independently.
 3. Trace the contradiction back to its precise scope. To refute existence
    exclude every admissible witness. To refute a universal statement

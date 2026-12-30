@@ -5,8 +5,7 @@ actually supplies the next missing implication. It is not a way to make
 sampling prove an unbounded theorem. The lead can nominate
 `compact-certificate`, `packed-recurrence`, `exact-obstruction-certificate`
 or `checked-assembler` in the existing local method preview, for example
-`lts-research strategy preview TARGET --gap compact-certificate`. A fit is
-advice, not permission or a proof verdict.
+`lts-research strategy preview TARGET --gap compact-certificate`. A fit is advice, not permission or proof.
 
 ## Freeze the mathematical bridge
 
@@ -116,7 +115,7 @@ x ≤ 1 and -x ≤ -3/2. The reviewer fixes the two ordered inequalities;
 a proposed multiplier vector (1/2,1/2) cancels the left-hand side and
 gives a strictly negative bound -1/4. The local
 `verification freeze/check` family `farkas` accepts exact integers and
-reduced [numerator, positive denominator] pairs. Here the matrix is
+reduced [numerator, denominator] pairs (denominator > 1). The matrix is
 `[[1],[-1]]`, bounds `[1,[-3,2]]`, kind `infeasible`, and proposed
 multipliers `[[1,2],[1,2]]`. Replacing the second bound by -1 makes cancellation
 yield zero; this no longer proves infeasibility. Negative or missing
