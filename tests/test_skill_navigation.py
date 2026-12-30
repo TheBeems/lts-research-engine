@@ -64,6 +64,27 @@ class SkillNavigation(unittest.TestCase):
             (source / entry[1]).write_text("custom coordinator notes", "utf8")
             self.assertIn(entry[1], onboarding.upgrade(source, dest.with_name("other"), {}, False)["conflicts"])
 
+    def test_compact_certificate_guide_reachable_and_preserves_local_edits(self):
+        guide = ".agents/skills/lts-lean-formalization/references/compact-certificates.md"
+        entries = ("lts-mathematical-research", "lts-lean-formalization",
+                   "lts-structural-obstruction", "lts-certificate-design")
+        with TemporaryDirectory() as tmp:
+            source, dest = Path(tmp).resolve() / "old", Path(tmp).resolve() / "new"
+            onboarding.install(source, {})
+            for skill in entries:
+                path = source / ".agents/skills" / skill / "SKILL.md"
+                self.assertIn("compact-certificates.md", path.read_text("utf8"))
+            self.assertEqual((source / guide).read_bytes(), skill_files.installed()[guide])
+            (source / guide).unlink()
+            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertEqual((dest / guide).read_bytes(), skill_files.installed()[guide])
+            self.assertFalse((source / guide).exists())
+            local = source / ".agents/skills/lts-lean-formalization/SKILL.md"
+            local.write_text("personal guide", "utf8")
+            preview = onboarding.upgrade(source, dest.with_name("conflict"), {}, False)
+            self.assertIn(local.relative_to(source).as_posix(), preview["conflicts"])
+            self.assertEqual(local.read_text("utf8"), "personal guide")
+
     def test_strategy_upgrade(self):
         self.check_skill_upgrade("lts-skill-selection", "strategist.md", "workflow.md")
 

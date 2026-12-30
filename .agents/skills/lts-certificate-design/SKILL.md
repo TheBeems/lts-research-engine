@@ -5,6 +5,9 @@ description: Design, generate, and replay large bounded Lean certificates using 
 
 # Finite Certificates
 
+For a concrete stitched trace or exact structural obstruction, see the
+[compact certificate workflow and pinned public example](../lts-lean-formalization/references/compact-certificates.md).
+
 When a certificate relies on a numerical optimum, see
 [an exact dual check](references/boundary.md).
 

@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add an optional compact exact-certificate workflow for finite recurrence stitching and symbolic structural obstructions: independent frozen replay, kernel-checked rows, explicit coverage/return bridge and actual consumer theorem. Link it from research, certificate design, Lean formalization and structural obstruction; expose specific advisory method gaps. No new submission gate, service, runtime verifier or private-data transfer.
+
 - Ship the optional proof map guide on demand from the existing root-composition reference. Recognize the exact previous stock reference on upgrade.
 
 - Add offline, fixed-intake presets for Reducer timing, B/C Strategist advice and free versus directed briefs. Require matched baseline evidence for B/C and keep deviations visible without automatic promotion.

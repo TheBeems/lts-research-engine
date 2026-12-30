@@ -40,6 +40,11 @@ with an independent proof where possible.
 
 ## Make one proof change
 
+When a finite exact check or symbolic obstruction is the missing input,
+use [compact certificates](references/compact-certificates.md) on demand:
+independent replay, kernel-valid rows, exact stitching and the original
+consumer theorem. Keep the unbounded bridge explicit.
+
 Before editing, inspect the target file's role and every reused declaration's
 exact owner, signature, namespace and hypotheses. Keep the contribution in
 the one exact LTS file required by the current protocol. For a proof or
