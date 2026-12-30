@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Let private desk guards carry an unexpired 1102 streak into a newly authorized round when Activity lags. Preserve the counter, wait and attempt limit. Strict resets still require a newer snapshot.
+
 - Allow an explicitly selected GPT-6.3-astra Medium reasoning effort in saved teams and generated lead configuration, subject to the existing actual host capability checks. Keep all template defaults and other effort choices unchanged.
 
 - Make difficult full-proof research root-first and compositional: genuinely complementary mechanisms with exact shared witness interfaces, real bounded independent work when available, lead synthesis, and review of the assembled proof. Keep sequential fallback, original scope, existing delivery/Lean checks and observational telemetry unchanged.

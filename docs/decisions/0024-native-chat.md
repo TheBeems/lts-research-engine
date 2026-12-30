@@ -58,3 +58,21 @@ requests but cannot reset. The adapter uses curl only when explicitly invoked.
 It grants no permission and leaves parked receipts and round records intact.
 To roll back, restore the previous guard with its matching engine and retain
 receipts, markers and the current streak.
+
+### Delayed Activity at a round boundary
+
+Keep the default strict reset. When a complete, successful Activity check
+predates or ties the last response, a locked guard may opt into
+`reset_once(..., carry_1102=True)` **only** after verifying every response
+in the persisted streak as plain 1102. The standalone implementation is in
+`desk_backoff` and remains available from `desk_profile`. A missing or
+future snapshot, possible lease, pending receipt, STOP, mixed streak, active
+delay or exhausted limit blocks carry. Verify these local conditions under
+the lock. Use the latest response time and recheck the delay after a restart.
+
+Carry consumes the new round's marker with `carried1102=true` and preserves
+every incident and its timestamp. A later snapshot cannot reset that round.
+The next failure increments the existing streak, even across multiple rounds.
+No request is sent. Stale Activity cannot establish current allowance or
+settle a receipt. Recheck the site, authorization, limits and deadline before
+any fresh request. To disable carry, omit the option and keep existing markers.
