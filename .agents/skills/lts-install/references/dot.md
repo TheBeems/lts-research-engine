@@ -43,7 +43,9 @@ outstanding live work, leases or PRs.
    Consult private history where authorized. The preparation connector below
    is read-only. Its trial-specific planning step applies only to trials.
 3. Coordinate cancellable workers within actual capacity and authorized
-   limits. For difficult full proofs use [root-first proof composition](../../lts-mathematical-research/references/root-composition.md).
+   limits. On open assignments aim to settle the theorem unless scoped more narrowly.
+   After a reduction [test its hardest premise](../../lts-mathematical-research/SKILL.md#cover-the-whole-claim).
+   For difficult full proofs use [root-first proof composition](../../lts-mathematical-research/references/root-composition.md).
    Give independent workers complementary obligations with a shared exact
    return; the lead assembles the verified arguments against the original
    target. If independent work is unavailable, continue sequentially. Never

@@ -23,7 +23,7 @@ Check live statements and dependencies against the pinned source, including miss
 
 ## Cover the whole claim
 
-When the user wants a full proof, check coverage **before** choosing a
+For open or full-proof tasks, check coverage **before** choosing a
 restricted family, writing a helper or starting a long run. Repeat the
 check when a method fails or the work resumes.
 
@@ -124,7 +124,7 @@ independent complementary work when capacity allows; otherwise one route at a ti
 Stop using an unsupported step. State the missing lemma, the evidence
 available and what the caller needs. Continue authorized research from the
 last valid comparison. Avoid building interfaces or convenient helper
-families around an unproved source. After a real reduction, move the
+families around an unproved source. At the requested scope move the
 [proof into Lean](../lts-lean-formalization/SKILL.md) or identify the specific
 formalization blocker.
 
