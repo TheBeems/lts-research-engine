@@ -6,6 +6,20 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Add an optional compact exact-certificate workflow for finite recurrence stitching and symbolic structural obstructions: independent frozen replay, kernel-checked rows, explicit coverage/return bridge and actual consumer theorem. Link it from research, certificate design, Lean formalization and structural obstruction; expose specific advisory method gaps. No new submission gate, service, runtime verifier or private-data transfer.
 
+- Ship the optional proof map guide on demand from the existing root-composition reference. Recognize the exact previous stock reference on upgrade.
+
+- Add offline, fixed-intake presets for Reducer timing, B/C Strategist advice and free versus directed briefs. Require matched baseline evidence for B/C and keep deviations visible without automatic promotion.
+
+- Freeze controls and eligibility strata, allocate unseen roots in balanced pairs and retain missing or unmatched outcomes. Prevent root reuse across private studies.
+
+- Freeze a deterministic twelve-case retrospective sample, isolate question packets and require all predictions before disclosure of hash-bound originals. Separate agreement from quality.
+
+- Add an independent review rubric for explicit and implicit method use. Track recognition through impact and distinguish missed opportunities from unknown or inapplicable cases.
+
+- Stage complementary route briefs, two linked syntheses and a fresh adversarial check under explicit offline limits. Emit formalization candidates only and never launch work.
+
+- Prepare identical private briefs and compare three independent assessments only after all commitments and matching reveals. Retain dissent and leave the decision to the lead.
+
 - Rebuild a proposed map from a bounded local source manifest. Reject duplicate or mismatched extracts atomically and retain disagreement without promoting historical claims.
 
 - Show outstanding proof obligations reachable from the theorem alongside review gaps, costs and observations. Separate reported local Lean checks and official receipts by artifact.

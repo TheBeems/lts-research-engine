@@ -219,7 +219,7 @@ def dispatch(args):
         if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "observer", "campaign-status", "campaign-recover"):
             from .guided import execute
             return execute(args)
-        if args.group == "proof-map":
+        if args.group in ("proof-map", "proof-study"):
             from .proof_map import execute
             print(json.dumps(execute(args), ensure_ascii=False))
             return 0

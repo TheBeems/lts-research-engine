@@ -10,9 +10,14 @@ from .config import check, fields, parse
 from .ledger import canonical, digest
 from .store import Store
 
-READ = {"show", "history", "graph", "progress", "costs", "dashboard", "inventory"}
+READ = {"show", "history", "graph", "progress", "costs", "dashboard", "inventory", "brief", "panel"}
 WRITE = {"create", "node", "revise", "route", "review", "link", "charge", "receipt", "reconstruct"}
+READ.update(("pilot", "rubric", "ratings"))
+WRITE.add("rate")
+WRITE.update(("seal", "reveal", "plan", "synthesize", "challenge", "halt"))
 LIMIT = 2**20
+STUDY_READ = {"questions", "comparison", "design", "analysis"}
+STUDY_WRITE = {"sample", "predict", "disclose", "register", "enroll", "observe", "preset"}
 
 
 def commands(groups):
@@ -20,6 +25,10 @@ def commands(groups):
     cmd.add_argument("action", choices=sorted(READ | WRITE))
     cmd.add_argument("key", help="local map ID")
     cmd.add_argument("--at", type=int, help="snapshot to read or expected current version to update")
+    study = groups.add_parser("proof-study", help="frozen private comparative studies")
+    study.add_argument("action", choices=sorted(STUDY_READ | STUDY_WRITE))
+    study.add_argument("key")
+    study.add_argument("--at", type=int)
 
 
 def ident(value):
@@ -47,6 +56,21 @@ def statement(data):
 
 
 def change(state, action, data, root):
+    if action == "rate":
+        from .proof_rubric import record
+        record(state, data)
+        return state
+    if action in ("plan", "synthesize", "challenge", "halt"):
+        from .proof_pilot import advance
+        advance(state, action, data)
+        return state
+    if action in ("seal", "reveal"):
+        from .proof_panel import panel
+        panel(state, action, data)
+        return state
+    if action in ("node", "route", "review", "reconstruct"):
+        state.pop("panel", None)
+        state.pop("pilot", None)
     if action == "reconstruct":
         from .proof_history import reconstruct
         reconstruct(state, data)
@@ -103,8 +127,11 @@ def read(db, key, version):
 
 def run(root, access, action, key, at=None, data=None):
     ident(key)
-    write = action in WRITE
-    check(write or action in READ, "Unknown proof map action.")
+    study = action in STUDY_READ | STUDY_WRITE
+    if study:
+        key = "study/"+key
+    write = action in WRITE | STUDY_WRITE
+    check(write or action in READ | STUDY_READ, "Unknown proof map action.")
     check(access["storage"] in (("vault",) if write else ("vault", "vault-read")), "Check Vault access.")
     path = project.local(root, "vault/proof-maps.sqlite")
     for suffix in ("-journal", "-shm", "-wal"):
@@ -124,6 +151,22 @@ def run(root, access, action, key, at=None, data=None):
         if not write:
             version = latest if at is None else at
             state = read(db, key, version)
+            if study:
+                if action in ("design", "analysis"):
+                    from .proof_study import summary
+                    check(state["kind"] == "prospective", "Select a prospective study.")
+                    return dict(version=version, **(state if action == "design" else summary(state)))
+                from .proof_replay import report
+                return dict(version=version, **report(state, action))
+            if action in ("rubric", "ratings"):
+                from .proof_rubric import ratings, rubric
+                return dict(version=version, **(rubric() if action == "rubric" else ratings(state)))
+            if action == "pilot":
+                from .proof_pilot import status
+                return dict(version=version, **status(state))
+            if action in ("brief", "panel"):
+                from .proof_panel import brief, compare
+                return dict(version=version, **(brief if action == "brief" else compare)(state))
             if action == "inventory":
                 from .proof_history import inventory
                 return dict(version=version, **inventory(state))
@@ -140,12 +183,36 @@ def run(root, access, action, key, at=None, data=None):
                 from .proof_graph import report
                 return dict(version=version, **report(state))
             return dict(version=version, state=state)
-        if action == "create":
+        if action in ("create", "sample", "register", "preset"):
             check(not latest and at is None, "Map already exists or unexpected --at.")
         else:
             check(latest and at == latest, "Supply --at with the current version. Reload before editing.")
         state = read(db, key, latest) if latest else {}
-        updated = change(state, action, data, root)
+        if action == "preset":
+            from .proof_contrasts import prepare
+            updated = prepare(data)
+        elif action == "register":
+            from .proof_study import register
+            updated = register(data)
+        elif action in ("enroll", "observe"):
+            from .proof_study import enroll, observe, reserve
+            check(state["kind"] == "prospective", "Select a prospective study.")
+            if action == "enroll":
+                enroll(state, data)
+                reserve(db, [data["question"]["target"]])
+            else:
+                observe(state, data)
+            updated = state
+        elif study:
+            from .proof_replay import record, sample
+            updated = sample(data) if action == "sample" else state
+            if action == "sample":
+                from .proof_study import reserve
+                reserve(db, [case["question"]["target"] for case in updated["cases"].values()])
+            else:
+                record(updated, action, data)
+        else:
+            updated = change(state, action, data, root)
         raw = canonical(updated)
         db.execute("INSERT INTO snapshots VALUES(?,?,?,?,?)", (key, latest+1, action, raw, digest(raw)))
         return dict(version=latest+1, sha256=digest(raw))
@@ -156,7 +223,7 @@ def execute(args):
     with Store(project.settings(root), readonly=True) as db:
         access = db.bind({})["permissions"]
     data = None
-    if args.action in WRITE:
+    if args.action in WRITE | STUDY_WRITE:
         raw = sys.stdin.buffer.read(LIMIT+1)
         check(len(raw) <= LIMIT, "Maximum map input is one MiB.")
         data = parse(raw)

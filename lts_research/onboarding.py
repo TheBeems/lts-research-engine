@@ -26,6 +26,10 @@ BEFORE_COMPACT_CERTIFICATES = {
     ".agents/skills/lts-mathematical-research/SKILL.md": "6b91bd0264b24bc24a9c7d9c1cd3516cb9500154fdec4002ea1a4302a843cc58",
 }
 # Exact stock guides shipped before root-first compositional research.
+BEFORE_MAP_GUIDE = {
+    ".agents/skills/lts-mathematical-research/references/root-composition.md":
+        "06eb5bebce16f756ec904298d604d3987406f2228ba22e20782908581d8a6213",
+}
 BEFORE_ROOT_COMPOSITION = {
     ".agents/skills/lts-mathematical-research/SKILL.md": "8a8727517f36e68ddecdb3d50344db123369bdbc718a26d0651f68c860724a1e",
     ".agents/skills/lts-research/SKILL.md": "601ca13772315eb69a7ed055ceec90ce047f1292b08c8b066838537484d8e024",
@@ -472,6 +476,7 @@ def migration_plan(source, changes):
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
                 BEFORE_COMPACT_CERTIFICATES,
+                BEFORE_MAP_GUIDE,
                 BEFORE_ROOT_COMPOSITION,
                 BEFORE_WST_HODGE_METHODS,
                 BEFORE_SKILL_CORRECTIONS,
