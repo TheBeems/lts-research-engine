@@ -36,6 +36,34 @@ class DeskMCP(TestCase):
         self.assertFalse(result["claimable"] or result["safe_to_attempt"])
         self.assertEqual(result["blocked_reasons"], ["live_agents", "pending"])
 
+    def test_lost_receipt_cannot_authorize_replay(self):
+        """LTS risk: a lost response can lead to duplicate claims, public submissions or releases."""
+        from lts_research.mcp_actions import replay
+        from lts_research.config import ConfigError
+
+        def trace(steps):
+            return replay(dict(target="example", events=[dict(target="example", event=e) for e in steps.split()]))
+
+        claim = "workspace claim timeout restart"
+        self.assertTrue(trace(claim)["reconcile"])
+        with self.assertRaises(ConfigError):
+            trace(claim+" claim")
+        active = claim+" confirmed beat"
+        with self.assertRaises(ConfigError):
+            trace(active+" stop reviewed")
+        self.assertEqual(trace(active+" stop release released")["state"], "closed")
+        pending = active+" continue reviewed checked prepare signed submit timeout restart"
+        for event in ("submit", "release-submitted", "claim", "oma"):
+            with self.assertRaises(ConfigError):
+                trace(pending+" "+event)
+        done = pending+" receipt release-submitted timeout restart released"
+        result = trace(done)
+        self.assertEqual(result["state"], "closed")
+        self.assertEqual(result["simulated"].count("lts_submit_proof"), 1)
+        self.assertFalse(result["authorized"] or result["dispatched"])
+        with self.assertRaises(ConfigError):
+            trace(done+" release")
+
     def test_unknown_instruction_layout_is_not_silently_overwritten(self):
         server = SimpleNamespace(MCP_INSTRUCTIONS="different protocol")
         with self.assertRaises(ValueError):

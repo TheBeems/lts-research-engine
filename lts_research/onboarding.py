@@ -18,6 +18,9 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_MCP_ACTIONS = {
+    ".agents/skills/lts-research/SKILL.md": "d5af50444503897c589e4f3888e10170d9246f98d421c6572e4cd540e1fbc8c9",
+}
 BEFORE_OFFICIAL_READS = {
     ".agents/skills/lts-submit/SKILL.md": "aef18418258ce438ea666226eb14f9d642a1bdd401efe2411f028444a82a15ac",
     ".agents/skills/lts-install/SKILL.md": "7b325f1a89b582e7dccef94b1688d535182fbb9c4978a614bc3136af1b19b6a4",
@@ -514,7 +517,7 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
-                BEFORE_OFFICIAL_READS, BEFORE_KIMIHIRO_METHODS,
+                BEFORE_MCP_ACTIONS, BEFORE_OFFICIAL_READS, BEFORE_KIMIHIRO_METHODS,
                 BEFORE_OPEN_FOCUS,
                 BEFORE_COMPACT_CERTIFICATES,
                 BEFORE_MAP_GUIDE,

@@ -24,6 +24,7 @@ COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "to
 def commands(groups):
     actions = groups.add_parser("chat", help="native Codex round records").add_subparsers(dest="action", required=True)
     actions.add_parser("status")
+    actions.add_parser("mcp-replay", help="validate an offline named assignment trace on stdin")
     actions.add_parser("mcp-reads", help="group native reads from a JSON list on stdin")
     pause = actions.add_parser("assignment-pause", help="classify a directly observed steps_paused response on stdin")
     pause.add_argument("--status", type=int, required=True)
@@ -401,6 +402,11 @@ def _record(root, args, access, team):
 
 
 def execute(args):
+    if args.action == "mcp-replay":
+        from .mcp_actions import replay
+        raw = sys.stdin.buffer.read(100001)
+        check(len(raw) <= 100000, "Expected a compact synthetic trace.")
+        return replay(parse(raw))
     if args.action == "assignment-pause":
         return desk_backoff.assignment_pause(
             args.status, args.content_type, sys.stdin.buffer.read(65537),
@@ -460,12 +466,14 @@ def execute(args):
         return dict(skills=catalogue(getattr(args, "role", None), getattr(args, "details", False)))
     if args.action == "status":
         from .mcp_config import official
+        from .mcp_actions import policy as action_policy
         state = journey.route(root)
         registered = native.connected(root, native.files_for(team))
         # A status read never grants permission for an individual public operation.
         state.pop("publicAuthorized", None)
         return dict(state, workflow="codex-chat", mcpRegistered=registered, learning=access["learning"],
                     assignment="official-next-first", mcpRole="advisory", officialMcp=official(root, access),
+                    actionPolicy=action_policy(),
                     deliveryChecks="per-candidate" if state["projectApproved"] else "private-only",
                     policy=onboarding.policy(root), team=team, access=access["providers"],
                     limit=run["team"]["effectiveLimit"], storage=access["storage"], network=access["network"],
