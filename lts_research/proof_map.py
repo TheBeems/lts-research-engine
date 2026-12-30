@@ -17,7 +17,7 @@ WRITE.add("rate")
 WRITE.update(("seal", "reveal", "plan", "synthesize", "challenge", "halt"))
 LIMIT = 2**20
 STUDY_READ = {"questions", "comparison", "design", "analysis"}
-STUDY_WRITE = {"sample", "predict", "disclose", "register", "enroll", "observe"}
+STUDY_WRITE = {"sample", "predict", "disclose", "register", "enroll", "observe", "preset"}
 
 
 def commands(groups):
@@ -183,12 +183,15 @@ def run(root, access, action, key, at=None, data=None):
                 from .proof_graph import report
                 return dict(version=version, **report(state))
             return dict(version=version, state=state)
-        if action in ("create", "sample", "register"):
+        if action in ("create", "sample", "register", "preset"):
             check(not latest and at is None, "Map already exists or unexpected --at.")
         else:
             check(latest and at == latest, "Supply --at with the current version. Reload before editing.")
         state = read(db, key, latest) if latest else {}
-        if action == "register":
+        if action == "preset":
+            from .proof_contrasts import prepare
+            updated = prepare(data)
+        elif action == "register":
             from .proof_study import register
             updated = register(data)
         elif action in ("enroll", "observe"):

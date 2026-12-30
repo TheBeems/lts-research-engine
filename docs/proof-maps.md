@@ -208,3 +208,39 @@ reviewer, evidence or outcome. Preserve deviations against the assigned arm.
 `analysis` counts attrition, matched pairs and outcomes. Completion counts
 recorded rows. Only complete comparable pairs enter outcome totals. This
 is descriptive and requires independent checks of the supplied evidence.
+
+## Isolated pilot designs
+
+Use `proof-study preset` in place of register. Keep seed, primary, seen,
+controls and strata. Supply mix=fixed, otherTrials=[] and one test. The
+engine chooses pair count and contrast. No live trial configuration changes.
+
+| test | Control | Candidate | Pairs |
+| --- | --- | --- | ---: |
+| reducer | normal role selection | early Reducer only | 8 |
+| bc | enhanced lead B | same lead plus independent Strategist C | 4 |
+| targeted | free specialist brief | same specialist with gap-directed brief | 8 |
+
+B/C requires mode=adaptive, an advisor (model, reasoningEffort,
+allowOpeningPlan) and baseline rows. Supply five distinct comparable roots
+over at least two rounds per planned stratum. Each row takes target, round,
+controls fingerprint, evidence hash, stratum, usable=true, advised=false,
+trial=false. Baseline roots are excluded from allocation. Eligibility uses
+the existing strategy phase, signal and time allowance. B and C are arms,
+independent of the difficulty labels.
+
+Include context at enrollment with mix=fixed, otherTrials=[], phase
+(opening or blocker), signal ID, available=true and opportunity digest.
+Reducer timing starts at opening. Freeze actual settings, question,
+specialist availability and the opportunity before seeing the arm.
+During observe keep treatment set to the assigned ID. Include delivery
+with otherTrials=[] and the following fields for the actual intervention.
+
+- Reducer uses earlyReducer (boolean).
+- B/C uses enhancedLead=true and advisor (null or the frozen advisor).
+- Brief comparison uses targeted (boolean).
+
+Unknown delivery (null) and protocol deviations remain visible as attrition.
+A full matched pilot becomes readyForReview only. Review evidence, costs,
+confounders and dissent before proposing changes. No replacements, automatic
+policy changes, live research, external checks or distribution are triggered.

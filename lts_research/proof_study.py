@@ -16,7 +16,7 @@ def root_id(target):
     return fingerprint(key)
 
 
-def register(data):
+def register(data, *, minimum=5):
     fields(data, ("seed", "controls", "strata", "seen", "primary", "contrast", "pairs"))
     sha(data["seed"])
     check(data["primary"] in ENDPOINTS, "Freeze one primary outcome.")
@@ -27,7 +27,7 @@ def register(data):
     positive(controls["maxTokens"])
     positive(controls["maxSeconds"])
     check(ident(controls["lead"]) != ident(controls["reviewer"]), "Reserve independent review.")
-    check(5 <= positive(data["pairs"]) <= 500, "Specify at least five matched pairs.")
+    check(minimum <= positive(data["pairs"]) <= 500, "Invalid matched pair count.")
     strata = data["strata"]
     check(isinstance(strata, dict) and strata, "Declare strata in advance.")
     for name, spec in strata.items():
@@ -49,8 +49,14 @@ def register(data):
 
 
 def enroll(state, data):
-    fields(data, ("question", "stratum", "round", "intake", "fresh"))
     protocol = state["protocol"]
+    required = ("question", "stratum", "round", "intake", "fresh")
+    if "test" in protocol:
+        from .proof_contrasts import intake
+        fields(data, (*required, "context"))
+        intake(protocol, data["context"])
+    else:
+        fields(data, required)
     statement(data["question"])
     key = root_id(data["question"]["target"])
     ident(data["round"])
@@ -72,8 +78,10 @@ def enroll(state, data):
 
 
 def observe(state, data):
-    fields(data, ("target", "assignment", "controls", "treatment", "seconds", "tokens",
-                  "reviewer", "evidence", "success", "deviation"))
+    required = ("target", "assignment", "controls", "treatment", "seconds", "tokens",
+                "reviewer", "evidence", "success", "deviation")
+    preset = "test" in state["protocol"]
+    fields(data, (*required, "delivery") if preset else required)
     key = root_id(data["target"])
     row = state["assignments"][key]
     controls = state["protocol"]["controls"]
@@ -84,6 +92,10 @@ def observe(state, data):
     if data["deviation"] is not None:
         note(data["deviation"])
     reasons = []
+    if preset:
+        from .proof_contrasts import matched
+        if not matched(state["protocol"], row, data["delivery"]):
+            reasons.append("delivery")
     if sha(data["controls"]) != fingerprint(controls):
         reasons.append("controls")
     for name, limit in (("seconds", "maxSeconds"), ("tokens", "maxTokens")):
@@ -117,10 +129,14 @@ def summary(state):
                          rounds=len({rows[k]["round"] for k in pairs}),
                          tokens=sum(observations[k]["tokens"] for k in pairs) if pairs else None,
                          seconds=sum(observations[k]["seconds"] for k in pairs) if pairs else None)
-    return dict(arms=arms, enrolled=len(rows), pending=len(rows)-len(observations),
+    report = dict(arms=arms, enrolled=len(rows), pending=len(rows)-len(observations),
                 excluded=len(observations)-len(usable), matchedPairs=len(matched)//2,
                 unmatched=len(usable)-len(matched), complete=len(observations) == 2*state["protocol"]["pairs"],
                 applied=False, promoted=False)
+    if "test" in state["protocol"]:
+        from .proof_contrasts import readiness
+        report.update(readiness(state, report))
+    return report
 
 
 def reserve(db, targets):

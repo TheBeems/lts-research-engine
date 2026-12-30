@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Add offline, fixed-intake presets for Reducer timing, B/C Strategist advice and free versus directed briefs. Require matched baseline evidence for B/C and keep deviations visible without automatic promotion.
+
 - Freeze controls and eligibility strata, allocate unseen roots in balanced pairs and retain missing or unmatched outcomes. Prevent root reuse across private studies.
 
 - Freeze a deterministic twelve-case retrospective sample, isolate question packets and require all predictions before disclosure of hash-bound originals. Separate agreement from quality.

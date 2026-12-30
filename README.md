@@ -103,4 +103,5 @@ additional projects, pinned sources, adaptations and third-party terms.
 
 - [Agent instructions](AGENTS.md) · [Install, upgrade and recover](INSTALL.md) · [Troubleshooting and settings](CONFIGURATION.md)
 - [Research methods, desk routes and Vault](docs/research-workflow.md) · [Advanced examples](docs/advanced.md)
+- [Optional private proof maps, skill assessment and offline study plans](docs/proof-maps.md)
 - [Developer guide](DEVELOPER.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
