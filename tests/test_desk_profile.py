@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -52,3 +53,36 @@ class ActivityTests(unittest.TestCase):
             reset_once(result, marker, ["second"], 1, 0, save)
             save.assert_called_once_with([])
             self.assertEqual(json.loads(marker.read_text())["previous"], ["first"])
+
+    def test_only_1102_can_reset_after_delay_despite_stale_activity(self, curl):
+        curl.side_effect = [page(1), page(2)]
+        snapshot = dict(profile("Example"), localLeases=0)
+        stamp = datetime.fromisoformat(snapshot["asOf"]).timestamp()
+        save = Mock()
+        with TemporaryDirectory() as folder:
+            marker = Path(folder) / "new-round"
+            ids = ["first", "second"]
+            with self.assertRaises(ValueError):
+                reset_once(snapshot, marker, ids, stamp, 0, save)
+            for change, count, wait in [
+                ({"complete": False}, 2, 0), ({"visibleLease": True}, 2, 0),
+                ({"localLeases": 1}, 2, 0), ({"visibleLease": None}, 2, 0),
+                ({}, 2, 1),
+                ({"asOf": "2099-01-01T00:00:00+00:00"}, 2, 0),
+            ]:
+                with self.assertRaises(ValueError):
+                    reset_once(snapshot | change, marker, [str(n) for n in range(count)], stamp, wait,
+                               save, only_1102=True)
+                self.assertFalse(marker.exists())
+            with patch("lts_research.desk_backoff.time.time", return_value=stamp + 59):
+                with self.assertRaises(ValueError):
+                    reset_once(snapshot, marker, ids, stamp, 0, save, only_1102=True)
+                self.assertFalse(marker.exists())
+            reset_once(snapshot, marker, ids, stamp + 3600, 0, save, only_1102=True)
+            self.assertEqual(snapshot["consecutive"], 0)
+            record = json.loads(marker.read_text())
+            self.assertTrue(record["only1102"])
+            self.assertEqual(record["previous"], ids)
+            # A later fresh page for the same round must not clear the next incident.
+            reset_once(snapshot, marker, ids + ["third"], stamp - 1, 0, save)
+            save.assert_called_once_with([])

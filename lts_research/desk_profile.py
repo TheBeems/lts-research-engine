@@ -2,13 +2,11 @@
 
 from datetime import datetime, timezone
 from html import unescape
-import json
-import os
-from pathlib import Path
 import re
 import subprocess
 import time
 
+from .desk_backoff import reset_once as reset_once
 from .network import attempt, Deferred
 
 
@@ -82,25 +80,3 @@ def profile(handle, *, full=True):
     # Taken is history, not a live lease indicator. Report it independently.
     return dict(asOf=at.isoformat(), visibleLease=visible, problemsChecked=len(records), complete=full,
                 takenWithoutReturn=sum(e == "Taken" for e in records.values()))
-
-
-def reset_once(snapshot, marker: Path, ids, latest_response, wait_seconds, save_streak):
-    """Caller verifies authorization, account, pending state and holds the desk lock."""
-    if snapshot["visibleLease"] or snapshot["localLeases"] or not snapshot["complete"]:
-        raise ValueError("Possible active lease or incomplete check. Counter unchanged.")
-    if marker.exists():
-        return
-    if ids:
-        at = datetime.fromisoformat(snapshot["asOf"]).timestamp()
-        if at <= latest_response or at > time.time() or wait_seconds:
-            raise ValueError("Ineligible snapshot or wait still active. Counter unchanged.")
-    # Record intent first. A crash may leave the hold in place but cannot clear
-    # a later incident when the same round is resumed.
-    marker.parent.mkdir(mode=0o700, exist_ok=True)
-    with marker.open("x") as file:
-        json.dump(dict(snapshot, previous=ids, checked=int(time.time())), file)
-        file.flush()
-        os.fsync(file.fileno())
-    if ids:
-        save_streak([])
-    snapshot.update(previousCount=len(ids), consecutive=0)

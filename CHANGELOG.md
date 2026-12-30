@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Continue after verified Cloudflare 1102 assignment failures within the authorized time and budget. Wait 30, 60, 120, 240 and then 300 seconds without an attempt cap. A delayed Activity timestamp no longer prevents a new round's reset for these failures alone. Keep all lease checks.
+
 - Allow an explicitly selected GPT-6.3-astra Medium reasoning effort in saved teams and generated lead configuration, subject to the existing actual host capability checks. Keep all template defaults and other effort choices unchanged.
 
 - Make difficult full-proof research root-first and compositional: genuinely complementary mechanisms with exact shared witness interfaces, real bounded independent work when available, lead synthesis, and review of the assembled proof. Keep sequential fallback, original scope, existing delivery/Lean checks and observational telemetry unchanged.
@@ -24,7 +26,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Add two optional WST Hodge-lab-informed methods for graded operators and symbolic rank certificates, strengthen the legal witness return/section and boundary-residual guidance, and expose precise Method Strategist gap tags. External claims remain conditional; existing proof and submission controls are unchanged.
 
-- Record uncertain desk requests separately from assignments and empty responses. Allow ten attempts with increasing delays for Cloudflare 1102 streaks. Keep the three-incident limit otherwise and close incident-only rounds locally.
+- Record uncertain desk requests separately from assignments and empty responses. Keep the three-incident limit for mixed and other failures and close incident-only rounds locally.
 
 - Treat a contiguous chain of command-scoped Lean options before `theorem main` as part of the theorem rather than the final reduction hypothesis; retain all intervening declaration and official verification checks.
 

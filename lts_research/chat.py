@@ -70,7 +70,7 @@ def commands(groups):
         if name == "incident":
             cmd.add_argument("route", choices=DESK)
             cmd.add_argument("request_id", help="random local request ID, 32 lowercase hex digits")
-            cmd.add_argument("--consecutive", type=int, choices=range(1, desk_backoff.MAX_ATTEMPTS+1))
+            cmd.add_argument("--consecutive", type=int, help="positive persisted incident count")
             cmd.add_argument("--only-1102", action="store_true", help="entire streak is confirmed Cloudflare 1102")
         elif name == "empty":
             cmd.add_argument("route", choices=DESK)
@@ -236,6 +236,7 @@ def update(root, args, access, team=None):
         only = getattr(args, "only_1102", False)
         check(not only or streak is not None, "1102 backoff needs a guard streak.")
         if streak is not None:
+            check(type(streak) is int and streak > 0, "Expected a positive incident count.")
             closing_round, result["delaySeconds"] = desk_backoff.policy(streak, only)
             check(data.setdefault("streaks", {}).setdefault(args.request_id, streak) == streak,
                   "Conflicting incident streak.")
