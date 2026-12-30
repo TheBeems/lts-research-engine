@@ -18,3 +18,21 @@ Keep the private SQLite file in vault/proof-maps.sqlite. Snapshots and their
 index commit together under a write lock. This trades disk space for exact
 replay. Keep secrets out of records. No remote sync or official proof verdict
 is implied. Roll back by retaining the database and stopping use of this CLI.
+
+## Dependencies
+
+Read `graph` for the current graph hash and bindings (exact statement and assumptions).
+Write `route` with id, parent (root or node ID), output (parent binding),
+inputs (node ID to binding object), op, author and bridge (argument from inputs
+to output). AND needs all premises, OR needs any independently sufficient
+premise, IMPLIES needs one. CASES needs all plus a coverage argument in
+coverage. DEPENDS records context only. Routes with different IDs are alternatives.
+Reusing a route ID replaces it. Reconnect stale bindings after node edits.
+
+Write `review` with graph, kind (node or route), id, reviewer, decision
+(accept or reject), evidence (private SHA-256) and rationale. Independently
+check each candidate and bridge including case coverage, quantifiers and
+witnesses. Names and evidence are local attestations. Latest decision applies.
+Graph edits clear reviews. Read reviewed, remaining and via on `graph` for the
+local result. A rejected direct argument does not refute a distinct derivation.
+Use refuted status for a false claim. No Lean or official verdict is inferred.

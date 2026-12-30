@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Check typed dependencies, cycles, exact scope and reviewed bridges. Distinguish local review from official verification and invalidate reviews on graph edits.
+
 - Add optional proof-map snapshots with pinned statements, scoped obligations, read-only access and stale edit rejection. Preserve previous revisions without carrying conclusions forward.
 
 - Recognize a directly observed official `steps_paused` HTTP 503 assignment pause separately from empty queues and uncertain desk incidents. Provide an offline sanitized retry deadline with the existing 120-second preference and any longer Retry-After, preserve existing leases and eligible delivery, and retain all named busy, 1102, STOP and verification controls. No automatic claim, retry, redirect, or authority change.
