@@ -69,7 +69,7 @@ def commands(groups):
     plan.add_argument("--skill", choices=desk_observer.METHODS)
     plan.add_argument("--fit", nargs="+", choices=desk_skills.OPTIONAL,
                       help="optional methods judged suitable by the lead for this specific problem")
-    for name in ("incident", "empty", "reflect", "record", "close", "outcome"):
+    for name in ("incident", "empty", "reflect", "record", "close", "outcome", "mcp-outcome"):
         cmd = actions.add_parser(name)
         cmd.add_argument("round")
         if name == "reflect":
@@ -324,11 +324,27 @@ def _record(root, args, access, team):
             if sensitive:
                 data.setdefault("publicTargets", {})[str(args.number)] = public_binding(key, args.number, item)
         items.append(dict(item, end=int(time()), observed=observing))
+    elif args.action == "mcp-outcome":
+        from .mcp_config import official as host_status
+        from .mcp_outcomes import observe
+        host = host_status(root, access)
+        check(host["reads"] and observing and 0 < args.number <= len(items), "Observation unavailable.")
+        item = items[args.number-1]
+        check(item["stage"] == "submitted" and item["observed"], "Expected an observed submission.")
+        raw = sys.stdin.buffer.read(4097)
+        check(len(raw) <= 4096, "Expected one compact observation.")
+        prior = data["outcomes"].get(str(args.number), {})
+        current = observe(item, prior, parse(raw), host["excluded"])
+        result.update(changed=current != prior, scope="local")
+        if current == prior:
+            return result, cfg, None, []
+        data["outcomes"][str(args.number)] = current
     elif args.action == "outcome":
         check(0 < args.number <= len(items) and items[args.number-1]["stage"] == "submitted",
               "Expected a submitted attempt.")
         check(len(research_notes.safe(args.evidence)) <= 300, "Expected a short official reference.")
         official = data["outcomes"].setdefault(str(args.number), {})
+        check(not any(k.endswith("Source") for k in official), "Keep the receipt-bound MCP stream separate.")
         if args.verdict in NO_VERDICT:
             check(not any(getattr(args, k, None) is not None for k in ("lean", "credit", "points")),
                   "A missing check or checker fault establishes no Lean result or award.")

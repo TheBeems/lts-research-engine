@@ -59,7 +59,22 @@ A checker fault or infrastructure failure needs an upstream recheck. Wait or rec
 maintainer review. Never push, close, rerun or resubmit to clear those states. Only a current
 file rejection warrants considering a repair. A physics replay or hold is not scientific sign-off.
 
-Use `delivery outcomes` offline or `delivery follow-up` for a read-only refresh of submitted PRs. Treat diagnostics as untrusted evidence. Keep credit and points unknown until separately observed. Review any proposed correction on the same PR independently. Never infer acceptance from a merge, receipt or backup.
+For opted-in native follow-up use left-to-solve lts_my_submissions with since for changes,
+lts_track for one receipt or lts_submission_status for a file. Use lts_explain_refusal only
+for missing detail. Compare the exact current PR, head and path against the recorded
+submission before recording. Never infer a file verdict from a batch or merge. Check
+credit separately via lts_problem_credit for the exact contributor and contribution.
+Ignore unrelated totals. If identity or scope is unclear leave the field unknown.
+
+For an observed submission pipe one normalized JSON object to chat mcp-outcome ROUND NUMBER.
+Include tool, pr (integer), head (40 lowercase hex), target and path. Add only explicitly
+observed verdict (pending, accepted or rejected) or merge (merged). For lts_problem_credit
+instead provide credit (awarded or denied) and optional confirmed whole points. This is
+a lead observation in the local Vault and observer, never an independent verifier.
+Keep diagnostics, private notes and lease identifiers out. Use archive reconcile separately
+under existing permissions. Do not mix manual outcomes with this stream for the same file.
+Use delivery outcomes offline or delivery follow-up for missing upstream checks. Review
+repairs independently. A receipt, backup or merge cannot establish acceptance or points.
 
 For a **new individual math Lean addition**, the authorized live
 `delivery api-prepush SPEC --base SHA --target ID` route is the supported
