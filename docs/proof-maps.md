@@ -97,3 +97,21 @@ hypotheses under distinct IDs. A single locator may supply multiple nodes.
 Use `inventory` to find different accounts of one claim, and `show` to audit
 extracts. Hash checks establish consistency only. Every imported node starts
 open. Originals stay untouched. No retrieval or proof search occurs.
+
+## Independent gap assessment
+
+Distribute only the packet and digest from `brief` in three separate contexts.
+Ask mathematics, method and critic reviewers to select the gap with greatest
+impact on the theorem and justify a discriminating test. Each privately
+prepares digest, role, actor, gap, approach, obstruction, test, impact and
+nonce (fresh random 32 bytes as lowercase hex). Keep the exact JSON.
+
+1. Collect `seal` objects with digest, role, actor and commitment (engine
+   config.fingerprint of that complete private response).
+2. After all three are sealed, use `reveal` with each original response.
+3. Read `panel` to compare gap choices, reasoning and objections. Review
+   or graph changes retire the panel. No decision follows automatically.
+
+Only the coordinator may access the database and raw snapshots. Separate
+contexts and honest identity attribution are operator responsibilities.
+Commitments bind submitted answers. They cannot prevent collusion.
