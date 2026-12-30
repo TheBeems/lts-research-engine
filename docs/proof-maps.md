@@ -77,3 +77,23 @@ evidence (SHA-256 each), outcome (pass, fail or pending) and scope (text).
 The latest report per artifact and channel is visible, older snapshots remain
 readable. This is an offline transcription. The official field stays null.
 Use the normal verifier workflow for authority. Graph edits invalidate receipts.
+
+## Historical reconstruction
+
+For a historical dossier (including a future Faber replay), freeze the
+original theorem first. Prepare extracts locally, keeping exact source
+locators and revisions. Never import secrets. `reconstruct` on an empty map
+takes root (exact create object), sources (1–512) and routes (possibly empty).
+Each source has sha256 (engine config.fingerprint of extract) and extract with
+
+- root (the root binding from graph), type (vault, wiki, paper, lean, review or pr),
+  ref (specific locator), revision (source version),
+- id, claim and assumptions for the obligation,
+- kind (lemma, family, witness, obstruction, counterexample or gap) and finding.
+
+Routes use the route schema with children (node ID list) replacing inputs
+and output. Distinguish family coverage from examples and keep incompatible
+hypotheses under distinct IDs. A single locator may supply multiple nodes.
+Use `inventory` to find different accounts of one claim, and `show` to audit
+extracts. Hash checks establish consistency only. Every imported node starts
+open. Originals stay untouched. No retrieval or proof search occurs.

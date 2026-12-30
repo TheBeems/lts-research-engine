@@ -185,3 +185,29 @@ class Dashboard(MapCase):
         self.save("node", NODE | dict(claim="updated"))
         self.assertEqual(self.get("dashboard")["gaps"], ["root"])
         self.assertFalse(self.get("dashboard")["recordedReceipts"])
+
+
+class History(MapCase):
+    def test_all_or_nothing_and_disagreement(self):
+        from lts_research.config import fingerprint
+        self.save("create", ROOT)
+        row = dict(root=fingerprint(ROOT), type="wiki", ref="one", revision="v1", id="edge",
+                   claim=NODE["claim"], assumptions=NODE["assumptions"], kind="lemma", finding="reported")
+        def source(record):
+            return dict(sha256=fingerprint(record), extract=record)
+        one = source(row)
+        two = source(row | dict(type="review", kind="gap", finding="missing hypothesis"))
+        route = dict(id="direct", parent="root", op="IMPLIES", children=["edge"], author="archivist",
+                     bridge="check remainder")
+        manifest = dict(root=ROOT, sources=[one, two], routes=[route])
+        for bad in (one, dict(two, sha256="0"*64), source(row | dict(root="f"*64)),
+                    source(row | dict(ref="two", assumptions="weaker"))):
+            with self.assertRaises(ConfigError):
+                self.save("reconstruct", manifest | dict(sources=[one, bad]))
+            self.assertEqual(self.get()["state"]["nodes"], {})
+        self.save("reconstruct", manifest)
+        self.assertCountEqual(self.get("inventory")["byNode"]["edge"]["kinds"], ["lemma", "gap"])
+        self.assertEqual(self.get("dashboard")["gaps"], ["edge"])
+        self.assertFalse(self.get("graph")["reviewed"])
+        self.save("node", NODE | dict(claim="stronger"))
+        self.assertTrue(self.get("inventory")["byNode"]["edge"]["stale"])
