@@ -31,10 +31,13 @@ Use the same random local 32-digit lowercase hexadecimal ID on replay. Never pas
 lease, raw response or support message. Pass `--consecutive N` from the persistent
 project guard to close locally on the third consecutive incident. Add `--only-1102`
 only for a streak consisting entirely of confirmed Cloudflare 1102 responses.
-This permits up to ten attempts with delays of 30, 30, 60, 120, 180, 240, 300,
-420 and 420 seconds. The guard persists failure times, enforces the remaining
-delay across restarts and blocks further requests at the limit. The Lead waits
-within budget and checks authority again before a fresh assignment. A delay
+Wait 30, 60, 120, 240 and then 300 seconds after each subsequent 1102.
+Only the delay is capped. The guard persists failure times and enforces the
+remaining delay across restarts. The Lead continues autonomously within the
+authorized window, reserving closeout time. Check remaining budget, authority,
+STOP and lease allowance again after waiting and before each fresh assignment.
+If a later failure changes the classification, apply the ordinary limit to the
+entire streak. This policy never applies to submission or named-desk retries. A delay
 does not resolve a lease. Never replay a request to recover it. Confirmation or
 definitive refusal resets the guard. Never derive the streak from the round total.
 Omitting the option records only the incident. The ID stays in local history. Only counts
@@ -61,18 +64,12 @@ receipts, markers and the current streak.
 
 ### Delayed Activity at a round boundary
 
-Keep the default strict reset. When a complete, successful Activity check
-predates or ties the last response, a locked guard may opt into
-`reset_once(..., carry_1102=True)` **only** after verifying every response
-in the persisted streak as plain 1102. The standalone implementation is in
-`desk_backoff` and remains available from `desk_profile`. A missing or
-future snapshot, possible lease, pending receipt, STOP, mixed streak, active
-delay or exhausted limit blocks carry. Verify these local conditions under
-the lock. Use the latest response time and recheck the delay after a restart.
-
-Carry consumes the new round's marker with `carried1102=true` and preserves
-every incident and its timestamp. A later snapshot cannot reset that round.
-The next failure increments the existing streak, even across multiple rounds.
-No request is sent. Stale Activity cannot establish current allowance or
-settle a receipt. Recheck the site, authorization, limits and deadline before
-any fresh request. To disable carry, omit the option and keep existing markers.
+A locked guard may pass `only_1102=True` to `reset_once` after verifying
+every persisted response as plain 1102. Once the last delay has elapsed, a
+complete Activity snapshot may predate the latest such error. The timestamp
+still has to be valid. All other streaks require a newer snapshot. A failed
+check, possible lease, pending receipt or STOP still blocks continuation.
+Stale history cannot establish allowance or settle a receipt. A reset affects
+only the delay counter and consumes the round's single marker. Preserve the
+receipts and existing markers. Upgrade the guard and CLI together. Older
+clients reject streaks longer than ten, so reconcile before rolling back.

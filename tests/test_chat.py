@@ -200,20 +200,25 @@ class Chat(TestCase):
         self.assertEqual(chat.statistics(self.root, ACCESS)["topic"]["parity"]["recurring"],
                          {"missing source": 3})
 
-    def test_only_1102_backoff_and_terminal_close(self):
-        from lts_research import desk_backoff
-        delays = []
-        for n, seconds in enumerate([30,30,60,120,180,240,300,420,420,0], 1):
+    def test_only_1102_has_a_delay_cap_but_no_attempt_limit(self):
+        from lts_research import cli, desk_backoff
+        for n, seconds in enumerate([30, 60, 120, 240] + [300]*8, 1):
             result = self.call("incident", route="open", request_id=f"{n:032x}", consecutive=n, only_1102=True)
-            self.assertEqual(result["closed"], n == 10)
+            self.assertFalse(result["closed"])
             self.assertEqual(result["delaySeconds"], seconds)
-            delays.append(seconds)
             self.assertEqual(desk_backoff.remaining(seconds, 100, 110.5), max(0, seconds-10))
             self.assertEqual(desk_backoff.remaining(seconds, 100, 100+seconds), 0)
-        self.assertEqual(sum(delays), 1800)
-        self.assertEqual((result["incidents"], result["assignments"]), (10, 0))
+        self.assertEqual((result["incidents"], result["assignments"]), (12, 0))
+        cmd = cli.parser().parse_args(["chat", "incident", "20000101-abc", "open",
+                                       "f"*32, "--consecutive", "10000", "--only-1102"])
+        self.assertEqual(desk_backoff.policy(cmd.consecutive, cmd.only_1102), (False, 300))
+        for invalid in (0, -1, True, 1.5):
+            with self.assertRaises(ValueError):
+                desk_backoff.policy(invalid, True)
+        result = self.call("incident", route="open", request_id="b"*32, consecutive=13)
+        self.assertTrue(result["closed"])
         with self.assertRaises(ConfigError):
-            self.call("incident", route="open", request_id="b"*32, consecutive=1)
+            self.call("incident", route="open", request_id="c"*32, consecutive=14, only_1102=True)
 
     def test_mixed_incident_streak_stops_immediately_after_extended_backoff(self):
         self.call("incident", route="open", request_id="a"*32, consecutive=4, only_1102=True)
