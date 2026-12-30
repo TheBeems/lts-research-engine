@@ -10,8 +10,8 @@ from .config import check, fields, parse
 from .ledger import canonical, digest
 from .store import Store
 
-READ = {"show", "history", "graph", "progress", "costs"}
-WRITE = {"create", "node", "revise", "route", "review", "link", "charge"}
+READ = {"show", "history", "graph", "progress", "costs", "dashboard"}
+WRITE = {"create", "node", "revise", "route", "review", "link", "charge", "receipt"}
 LIMIT = 2**20
 
 
@@ -47,6 +47,10 @@ def statement(data):
 
 
 def change(state, action, data, root):
+    if action == "receipt":
+        from .proof_dashboard import receipt
+        receipt(state, data)
+        return state
     if action == "charge":
         from .proof_cost import charge
         charge(state, data)
@@ -68,6 +72,7 @@ def change(state, action, data, root):
         attest(state, data)
         return state
     state.pop("reviews", None)
+    state.pop("receipts", None)
     if action == "route":
         from .proof_graph import connect
         connect(state, data)
@@ -115,6 +120,9 @@ def run(root, access, action, key, at=None, data=None):
         if not write:
             version = latest if at is None else at
             state = read(db, key, version)
+            if action == "dashboard":
+                from .proof_dashboard import dashboard
+                return dict(version=version, **dashboard(state))
             if action == "costs":
                 from .proof_cost import costs
                 return dict(version=version, **costs(state))

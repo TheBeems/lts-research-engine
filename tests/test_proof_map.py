@@ -161,3 +161,27 @@ class Costs(MapCase):
         self.assertEqual(result["total"]["gross"], 220)
         for key in ("estimatedCredits", "net", "cacheRatio", "cached"):
             self.assertIsNone(result["total"][key])
+
+
+class Dashboard(MapCase):
+    def test_only_relevant_gaps_and_separate_checks(self):
+        self.save("create", ROOT)
+        self.save("node", NODE)
+        self.save("node", NODE | dict(id="unrelated"))
+        scope = self.get("graph")["bindings"]
+        self.save("route", dict(id="main", parent="root", op="AND", inputs={"edge": scope["edge"]},
+                                output=scope["root"], author="bob", bridge="transfer"))
+        dashboard = self.get("dashboard")
+        self.assertEqual(dashboard["gaps"], ["edge"])
+        self.assertEqual(dashboard["bridges"], ["main"])
+        record = dict(graph=dashboard["graph"], source="local-lean", artifact="a"*64, evidence="e"*64,
+                      outcome="pass", scope="root")
+        self.save("receipt", record)
+        self.save("receipt", record | dict(source="official-ci", outcome="fail"))
+        result = self.get("dashboard")
+        self.assertEqual(len(result["recordedReceipts"]["a"*64]), 2)
+        self.assertFalse(result["rootReviewed"])
+        self.assertIsNone(result["official"])
+        self.save("node", NODE | dict(claim="updated"))
+        self.assertEqual(self.get("dashboard")["gaps"], ["root"])
+        self.assertFalse(self.get("dashboard")["recordedReceipts"])
