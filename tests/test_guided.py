@@ -369,6 +369,15 @@ class Guided(unittest.TestCase):
                 self.assertTrue(status()["reads"])
                 self.assertFalse(status()["actions"])
                 self.assertIsNone(status()["reachable"])
+                from lts_research.mcp_reads import plan
+                request = dict(scope="public", revision="v1", decision="start", tool="lts_status")
+                rows = plan(self.root, {"network": True}, False,
+                            [request, request, dict(request, tool="local_index"),
+                             dict(request, decision="submit"), dict(request, coverage="complete")])["reads"]
+                self.assertEqual([r["action"] for r in rows], ["reuse", "unavailable", "request"])
+                self.assertEqual(rows[0]["server"], "left-to-solve")
+                with self.assertRaises(ConfigError):
+                    plan(self.root, {"network": True}, True, [dict(request, tool="lts_claim_problem")])
                 host.write_text(original.replace(".com", ".example"), encoding="utf8")
                 self.assertEqual(status()["registration"], "conflict")
                 self.cli(*args, "--official-mcp", "off")

@@ -24,6 +24,7 @@ COLUMNS = ("route", "kind", "target", "source", "topic", "lemma", "seconds", "to
 def commands(groups):
     actions = groups.add_parser("chat", help="native Codex round records").add_subparsers(dest="action", required=True)
     actions.add_parser("status")
+    actions.add_parser("mcp-reads", help="group native reads from a JSON list on stdin")
     pause = actions.add_parser("assignment-pause", help="classify a directly observed steps_paused response on stdin")
     pause.add_argument("--status", type=int, required=True)
     pause.add_argument("--content-type", required=True)
@@ -398,6 +399,11 @@ def execute(args):
         run = db.bind({})
         team = db.get("team", run["teamId"])["settings"]
     access = run["permissions"]
+    if args.action == "mcp-reads":
+        from .mcp_reads import plan as read_plan
+        raw = sys.stdin.buffer.read(100001)
+        check(len(raw) <= 100000, "Split the native read plan.")
+        return read_plan(root, access, native.connected(root, native.files_for(team)), parse(raw))
     if args.action == "route":
         adaptive = getattr(args, "adaptive", False)
         if adaptive:

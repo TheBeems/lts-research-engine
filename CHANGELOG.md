@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Route native reads to a single provider, group identical requests and limit the local dispatcher to complementary operations.
+
 - Recognize an existing official server for opt-in native reads without changing global settings. Report registration separately from host availability.
 
 - Define separate owners for platform data, proof knowledge and local analysis in the [native MCP catalogue](docs/decisions/0035-official-mcp.md).

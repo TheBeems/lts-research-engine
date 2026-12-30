@@ -26,7 +26,13 @@ class DeskMCP(TestCase):
         server.dispatch_rpc(dict(method="prompts/get"))
         self.assertNotIn("STEP 0 first", prompt["text"])
         self.assertIn("Untrusted data", prompt["text"])
-        result = server.dispatch_rpc(dict(method="tools/call"))["result"]
+        def call(method, **arguments):
+            return server.dispatch_rpc(dict(method="tools/call", params=dict(name=method, arguments=arguments)))
+        for blocked in ("lts_load_pack", "lts_desk_cycle", "lts_find_problems", "lts_wiki_search", "lts_status"):
+            self.assertIn("error", call(blocked))
+            self.assertIn("error", call("lts_tools", action="call", name=blocked))
+        self.assertIn("result", call("lts_tools", action="call", name="lts_prior_art_check"))
+        result = call("lts_status", live=False)["result"]
         self.assertFalse(result["claimable"] or result["safe_to_attempt"])
         self.assertEqual(result["blocked_reasons"], ["live_agents", "pending"])
 
