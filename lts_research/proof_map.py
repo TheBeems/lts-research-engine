@@ -16,8 +16,8 @@ READ.update(("pilot", "rubric", "ratings"))
 WRITE.add("rate")
 WRITE.update(("seal", "reveal", "plan", "synthesize", "challenge", "halt"))
 LIMIT = 2**20
-STUDY_READ = {"questions", "comparison"}
-STUDY_WRITE = {"sample", "predict", "disclose"}
+STUDY_READ = {"questions", "comparison", "design", "analysis"}
+STUDY_WRITE = {"sample", "predict", "disclose", "register", "enroll", "observe"}
 
 
 def commands(groups):
@@ -152,6 +152,10 @@ def run(root, access, action, key, at=None, data=None):
             version = latest if at is None else at
             state = read(db, key, version)
             if study:
+                if action in ("design", "analysis"):
+                    from .proof_study import summary
+                    check(state["kind"] == "prospective", "Select a prospective study.")
+                    return dict(version=version, **(state if action == "design" else summary(state)))
                 from .proof_replay import report
                 return dict(version=version, **report(state, action))
             if action in ("rubric", "ratings"):
@@ -179,15 +183,30 @@ def run(root, access, action, key, at=None, data=None):
                 from .proof_graph import report
                 return dict(version=version, **report(state))
             return dict(version=version, state=state)
-        if action in ("create", "sample"):
+        if action in ("create", "sample", "register"):
             check(not latest and at is None, "Map already exists or unexpected --at.")
         else:
             check(latest and at == latest, "Supply --at with the current version. Reload before editing.")
         state = read(db, key, latest) if latest else {}
-        if study:
+        if action == "register":
+            from .proof_study import register
+            updated = register(data)
+        elif action in ("enroll", "observe"):
+            from .proof_study import enroll, observe, reserve
+            check(state["kind"] == "prospective", "Select a prospective study.")
+            if action == "enroll":
+                enroll(state, data)
+                reserve(db, [data["question"]["target"]])
+            else:
+                observe(state, data)
+            updated = state
+        elif study:
             from .proof_replay import record, sample
             updated = sample(data) if action == "sample" else state
-            if action != "sample":
+            if action == "sample":
+                from .proof_study import reserve
+                reserve(db, [case["question"]["target"] for case in updated["cases"].values()])
+            else:
                 record(updated, action, data)
         else:
             updated = change(state, action, data, root)

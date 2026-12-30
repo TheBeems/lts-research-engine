@@ -182,3 +182,29 @@ viewing results. Choose an independent seed in advance. Keep inputs locally.
 - `comparison` is coordinator-only. Inspect exclusions, pending cases,
   agreement and quality separately. Preserve the raw manifest externally
   for replay. No outcome retrieval, model calls or policy promotion.
+
+## Prospective comparisons
+
+Use a separate `proof-study` name and `register` before intake. Freeze seed
+(SHA-256), primary (reviewed-gap, verified-root or correct-method), pairs
+(5–500), seen (historical target names), contrast (factor, control and
+candidate IDs), controls and strata. Controls contain configuration and
+intake policy hashes, lead and reviewer IDs, maxTokens and maxSeconds.
+Strata map IDs to family, task, gap and difficulty (A, B or C). Specify
+definitions and ordering before allocating. Keep the seed and allocations
+away from intake selectors. Check unseen status against external history.
+
+`enroll` takes question (exact create object), stratum, round (local ID),
+intake (case digest) and fresh=true. Always enroll in the frozen order.
+`design` shows the immutable protocol, assignments and subsequent observations.
+Within stratum each successive pair receives both arms in seeded order.
+Whole roots including reduction aliases are reserved across studies in this
+database, including prior replay samples. Keep the database for audit.
+
+`observe` once with target, assignment digest, controls (fingerprint of used
+controls), treatment ID, seconds, tokens, reviewer, evidence digest, success
+(boolean) and deviation (reason or null). Use null for unknown measurements,
+reviewer, evidence or outcome. Preserve deviations against the assigned arm.
+`analysis` counts attrition, matched pairs and outcomes. Completion counts
+recorded rows. Only complete comparable pairs enter outcome totals. This
+is descriptive and requires independent checks of the supplied evidence.
