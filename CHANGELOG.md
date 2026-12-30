@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Estimate private proof work per model, effort, role, phase and obligation with the existing versioned rate card. Preserve partial costs and tolerate unknown cache counters.
+
 - Attach pinned private assignment observations without rewriting Vault rounds. Report missing measurements, observed zero and stale links separately.
 
 - Check typed dependencies, cycles, exact scope and reviewed bridges. Distinguish local review from official verification and invalidate reviews on graph edits.
