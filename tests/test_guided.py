@@ -357,6 +357,24 @@ class Guided(unittest.TestCase):
         before = path.read_bytes()
         args = ("--project", self.root, "setup", "codex")
         with patch("subprocess.Popen", side_effect=AssertionError("unexpected process")):
+            with patch.dict("os.environ", CODEX_HOME=str(self.other)):
+                self.other.mkdir()
+                host = self.other/"config.toml"
+                original = '[mcp_servers.left-to-solve]\nurl="https://lefttosolve.com/mcp"\n'
+                host.write_text(original, encoding="utf8")
+                def status():
+                    return self.cli("--project", self.root, "chat", "status")["officialMcp"]
+                self.assertFalse(status()["reads"])
+                self.cli(*args, "--official-mcp", "read")
+                self.assertTrue(status()["reads"])
+                self.assertFalse(status()["actions"])
+                self.assertIsNone(status()["reachable"])
+                host.write_text(original.replace(".com", ".example"), encoding="utf8")
+                self.assertEqual(status()["registration"], "conflict")
+                self.cli(*args, "--official-mcp", "off")
+                self.assertEqual(path.read_bytes(), before)
+                host.unlink()
+                self.other.rmdir()
             self.assertFalse(self.cli(*args, "--connect-mcp", "--preview")["applied"])
             self.assertEqual(path.read_bytes(), before)
             self.assertTrue(self.cli(*args, "--connect-mcp")["applied"])

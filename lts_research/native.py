@@ -127,6 +127,26 @@ def install(root, team, *, preview=False, check_host=False):
     return result
 
 
+def select_official(root, db, mode, preview):
+    """Set a project preference without touching the user's Codex configuration."""
+    from .onboarding import require_closed
+    from .mcp_config import OPT_IN, catalog
+    require_closed(root)
+    if mode == "read":
+        check(db.bound({})["permissions"]["network"], "Offline project.")
+    path = local(root, OPT_IN)
+    old = path.read_bytes() if path.exists() else None
+    desired = catalog.URL.encode() if mode == "read" else None
+    check(old in (None, catalog.URL.encode()), "Custom official registration preference.")
+    if not preview and old != desired:
+        if desired is None:
+            path.unlink()
+        else:
+            with path.open("xb") as handle:
+                handle.write(desired)
+    return dict(applied=not preview and old != desired, requested=mode, launch=False)
+
+
 def register(root, db, enable, preview):
     """Serialize host registration with profile edits. Disconnect independently of the roster."""
     from .onboarding import require_closed
@@ -202,6 +222,7 @@ def commands(groups):
     probes.add_argument("--probe", action="store_true", help="isolated configuration check, preview only")
     probes.add_argument("--signed-in", action="store_true",
                         help="read the trusted signed-in Codex catalogue only, without installing files")
+    probes.add_argument("--official-mcp", choices=("read", "off"), help="use an existing official Codex server")
     probes.add_argument("--connect-mcp", action="store_true", help="register external LTS and Wiki servers")
     probes.add_argument("--disconnect-mcp", action="store_true", help="remove the managed project MCP block")
     session = groups.add_parser("session", help="manage the lead's native Codex handoffs",
@@ -215,6 +236,10 @@ def execute(args):
     check(args.project is not None, "Select a research project with --project.")
     with Store(args.config_dir) as db:
         if args.group == "setup":
+            if args.official_mcp:
+                with db.db:
+                    db.db.execute("BEGIN IMMEDIATE")
+                    return select_official(args.project, db, args.official_mcp, args.preview)
             if args.connect_mcp or args.disconnect_mcp:
                 with db.db:
                     db.db.execute("BEGIN IMMEDIATE")
