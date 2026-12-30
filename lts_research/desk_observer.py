@@ -307,7 +307,7 @@ def stats(pairs, waits=()):
     avoided = [r for r in duplicates if exact_skip(r)]
     screens = [r["observation"]["screenSeconds"] for r in avoided if "screenSeconds" in r["observation"]]
     incidents = [r["observation"]["incidentSeconds"] for r in rows if "incidentSeconds" in r.get("observation", {})]
-    merged = sum(v.get("verdict") == "merged" for r, v in pairs if r["stage"] == "submitted")
+    merged = sum(v.get("merge", v.get("verdict")) == "merged" for r, v in pairs if r["stage"] == "submitted")
     cases = [r.get("report", r)["counterexample"] for r in rows if "counterexample" in r.get("report", r)]
     refuted = {step for case in cases for step in case["steps"]}
     confirmed = {step for case in cases if case["confirmation"] == "lts" for step in case["steps"]}

@@ -219,6 +219,27 @@ class Chat(TestCase):
         with self.assertRaises(ConfigError):
             self.call("outcome", verdict="awaiting-run", evidence="No list")
 
+        head = "c"*40
+        receipt = "https://github.com/lefttosolve2/open-math-agents/pull/31 " + head
+        self.call("record", 2, item=dict(TRY, receipt=receipt))
+        event = dict(tool="lts_track", pr=31, head=head, target="b", path="proofs/b.lean", merge="merged")
+        with patch("lts_research.mcp_config.official", return_value=dict(reads=True, excluded=[])):
+            def observe(**values):
+                return self.call("mcp-outcome", 2, item=event | values)
+            self.assertTrue(observe()["changed"])
+            self.assertFalse(observe()["changed"])
+            total = chat.statistics(self.root, ACCESS)["total"]
+            self.assertEqual(total["outcomes"], {"accepted": 1, "pending": 1})
+            self.assertIsNone(total["points"])
+            del event["merge"]
+            with self.assertRaises(ConfigError):
+                observe(head="d"*40, verdict="accepted")
+            observe(verdict="accepted")
+            with self.assertRaises(ConfigError):
+                observe(verdict="pending")
+            observe(tool="lts_problem_credit", credit="awarded", points=3)
+            self.assertEqual(chat.statistics(self.root, ACCESS)["total"]["points"], 3)
+
     def test_off_and_archive_permissions(self):
         off = dict(ACCESS, learning="off")
         self.call("record", 1, SKIP, off)

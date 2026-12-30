@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Match native MCP observations to an existing receipt and retain separate file verdict, merge and later credit without counting repeated events.
+
 - Route native reads to a single provider, group identical requests and limit the local dispatcher to complementary operations.
 
 - Recognize an existing official server for opt-in native reads without changing global settings. Report registration separately from host availability.
