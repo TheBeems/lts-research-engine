@@ -29,6 +29,10 @@ Use `chat summary ROUND` for one private round. A visible observer interprets th
 
 Record each assignment with `chat record` and close once with `chat close`. When automatic private archiving is authorized, add `--archive`. Each round has one selection log and at most one private PR. Individual attempts remain searchable. Never pass live credentials, prompts or raw sessions to the archive.
 
+The close command still waits for its archive receipt. A host running consecutive rounds can monitor it concurrently. After local closure and checkpoint persistence, the campaign lock is free for the next assignment. Private publication, merge verification and chat follow-up use a separate writer lock. If busy or interrupted, inspect `archive pending` and retry the same close after the writer exits. A proposed receipt can already have a remote merge. Only verified readback confirms archival. Keep existing freshness and delivery requirements.
+
+Keep the SQLite cache on local storage. Refresh uses WAL so readers can see the last committed snapshot while both branch references advance atomically. Stop writers and close readers before moving the cache. Preserve SQLite sidecars or rebuild via `archive sync`. A Dot projection must include every expected file. Refresh reuses the generated research note only after matching the pinned Git blob and still validates the note against its record.
+
 ## Reuse private research
 
 In a closed project with a connected private Vault, use `archive research-notes on` to include screened lead findings, specialist responses, candidate text and final assessments in future private round PRs. This expands what leaves the machine. Keep it off for local-only work. Reconfirm settings after changing this option. Existing automatic PR and merge choices still apply. Use `archive research-notes off` to stop future detailed exports. Existing records stay in place.

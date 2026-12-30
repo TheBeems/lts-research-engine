@@ -36,6 +36,49 @@ class Chat(TestCase):
         with patch("sys.stdin", Namespace(buffer=BytesIO(canonical(item)))):
             return chat.update(self.root, cmd, access)
 
+    def test_archive_allows_next_round_but_excludes_duplicate_flush(self):
+        src = Vault()
+        self.call("record", item=TRY)
+        sync = shared.sync
+
+        def during_sync(root, cfg, source):
+            entry, = chat.archive_cli.pending(root, cfg)
+            self.assertEqual(entry["receipt"]["status"], "proposed")
+            with self.assertRaisesRegex(ConfigError, "Archive busy"):
+                chat.archive_cli.pending(root, cfg, src, entry["key"], merge=True)
+            cmd = Namespace(action="record", round="20000101-next", number=1)
+            with patch("sys.stdin", Namespace(buffer=BytesIO(canonical(SKIP)))):
+                self.assertEqual(chat.update(root, cmd, ACCESS)["assignments"], 1)
+            return sync(root, cfg, source)
+
+        with patch.object(shared, "remote", return_value=src), patch.object(shared, "sync", during_sync):
+            self.assertTrue(self.call("close", archive=True)["archive"]["verified"])
+        self.assertEqual((src.proposals, src.puts), (1, 1))
+
+    def test_offline_close_keeps_checkpoint_for_replay(self):
+        self.call("record", item=TRY)
+        with patch.object(shared, "remote", side_effect=OSError), self.assertRaises(OSError):
+            self.call("close", archive=True)
+        entry, = chat.archive_cli.pending(self.root, self.cfg)
+        self.assertIsNone(entry["receipt"])
+        with patch.object(shared, "remote", return_value=Vault()):
+            self.assertTrue(self.call("close", archive=True)["archive"]["verified"])
+
+    def test_busy_archive_leaves_closed_round_retryable(self):
+        self.call("record", item=TRY)
+        with chat.archive_cli.archive_lock(self.root), patch.object(shared, "remote") as remote:
+            with self.assertRaisesRegex(ConfigError, "Archive busy"):
+                self.call("close", archive=True)
+            remote.assert_not_called()
+            entry, = chat.archive_cli.pending(self.root, self.cfg)
+            self.assertIsNone(entry["receipt"])
+            with self.assertRaisesRegex(ConfigError, "Closed round"):
+                self.call("record", 2, SKIP)
+        src = Vault()
+        with patch.object(shared, "remote", return_value=src):
+            self.assertTrue(self.call("close", archive=True)["archive"]["verified"])
+        self.assertEqual((src.proposals, src.puts), (1, 1))
+
     def test_one_pr_searchable_reports_and_replay(self):
         source = Vault()
         with patch.object(shared, "remote", return_value=source):

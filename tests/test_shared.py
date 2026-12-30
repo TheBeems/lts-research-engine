@@ -1,3 +1,4 @@
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -56,6 +57,26 @@ class Shared(unittest.TestCase):
 
     def sync(self):
         return shared.sync(self.root, CFG, self.src)
+
+    def test_reader_sees_last_commit_during_large_refresh(self):
+        self.sync()
+        self.src.heads["research-vault"] = "3"*40
+        self.src.trees["3"*40] = {}
+        for i in range(8):
+            self.src.add("research-vault", f"rounds/{i}/record.json",
+                         canonical(dict(ROW, id=str(i), target="new", method="x"*400000)))
+        fetch = self.src.blob
+
+        def read_while_writing(sha):
+            if self.src.reads == 8:
+                with closing(shared.cache(self.root, CFG)) as reader:
+                    reader.execute("PRAGMA busy_timeout=0")
+                    self.assertEqual(reader.execute("SELECT path FROM records").fetchall(), [(PATH,)])
+            return fetch(sha)
+
+        with patch.object(self.src, "blob", read_while_writing):
+            self.assertEqual(self.sync()["records"], 8)
+        self.assertEqual(self.src.reads, 9)
 
     def test_optional_notes_are_scoped_bounded_and_invalidated(self):
         from lts_research import notes
