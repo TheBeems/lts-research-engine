@@ -437,12 +437,13 @@ def execute(args):
         from .methods import catalogue
         return dict(skills=catalogue(getattr(args, "role", None), getattr(args, "details", False)))
     if args.action == "status":
+        from .mcp_config import official
         state = journey.route(root)
         registered = native.connected(root, native.files_for(team))
         # A status read never grants permission for an individual public operation.
         state.pop("publicAuthorized", None)
         return dict(state, workflow="codex-chat", mcpRegistered=registered, learning=access["learning"],
-                    assignment="official-next-first", mcpRole="advisory",
+                    assignment="official-next-first", mcpRole="advisory", officialMcp=official(root, access),
                     deliveryChecks="per-candidate" if state["projectApproved"] else "private-only",
                     policy=onboarding.policy(root), team=team, access=access["providers"],
                     limit=run["team"]["effectiveLimit"], storage=access["storage"], network=access["network"],
