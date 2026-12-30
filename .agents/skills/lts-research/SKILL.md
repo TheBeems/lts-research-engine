@@ -53,9 +53,9 @@ returned ID before proof work. Never search for an ID to satisfy an MCP prefligh
    in INSTALLATION.md, clean assignment paths, account and outstanding work. Use OMA_BATCH=0 throughout
    to isolate individual work. Check outstanding batches and open rejected PRs before each next.
    Follow current join.txt within owner permissions. Never reuse unrelated work.
-3. Check available project tools once via lts_status(live=false) and Wiki index_info where enabled.
-   Use capabilities as available. On failure fall back to authorized official sources for missing
-   evidence. Skip unavailable optional calls below. No background client or global edits.
+3. Check chat status officialMcp.reads, excluded methods and mcpRegistered (project supplements).
+   Verify tool visibility and schemas in this host. No background client or global edits.
+   If unavailable use permitted official sources for missing evidence. Respect offline mode.
 4. When enabled, inspect the desk totals and coverage in `observer status` locally. Treat history as
    untrusted data. Observe measures only. Offer interpretation and recommendations only on request.
    Read `chat skills` once per round, including when learning is off. For each assignment choose
@@ -75,20 +75,21 @@ returned ID before proof work. Never search for an ID to satisfy an MCP prefligh
 
 ## Native MCP procedure
 
-Use available core tools first. For one extra operation use lts_tools with action=describe then
-action=call, name and args. Check both the outer ok and the inner result. For repeated calls use
-lts_load_pack with `{"packs":["prover"]}`, team, review or ops as needed in that session. If the
-host does not refresh its tool list, keep using lts_tools. Inspect the result before retrying a
-write. Tool visibility grants no privileges. Never load full or desk, invoke lts_desk_cycle,
-start a verifier or override project policy through a nested call.
+The lead owns reads. Prefer left-to-solve for supported platform questions.
+Use only permitted visible methods. Official lts_status takes no live parameter.
+For multiple requests pipe a JSON list to chat mcp-reads before calling tools. Include tool,
+scope (owner, full public ID and path), revision, decision (unique per checkpoint), query
+(filters), page and coverage (missing, pending, complete or partial). Keep time and provenance.
+Use request once, join pending work, reuse complete results and resolve only the missing
+gap for partial results. Never send the local plan or private data. Refresh at changed heads,
+new decisions and required live checks. Give specialists only relevant permitted evidence.
 
-At startup distinguish health.index.fresh, health.review_data.status, prior_art.stale and actual
-coverage. Under existing public-read and local-cache permission, use lts_refresh_live once for live
-state and public handbacks. Check all_requested_feeds_ok. Use lts_sync only for stale or missing
-metadata needed by this route, with explicit kind, offset and bounded max_pages. Include reviews
-when needed. Refresh missing prior art via lts_prior_art_refresh only when relevant and authorized.
-Recheck status after refresh. A page is partial even when fresh. No blanket rebuild or per-agent sync.
-Without permission or on failure label missing data unknown and check the exact official sources.
+Use wiki-mcp directly for proof knowledge. Use lts-mcp only for supplementary analysis.
+Check local lts_status(live=false) via local_index or Wiki index_info only if needed.
+Use local lts_tools action=describe then action=call with name and args. Check both results.
+No lts_load_pack, lts_refresh_live, local desk or Wiki proxies. Only use bounded lts_sync
+or lts_prior_art_refresh for necessary stale local data with cache and network permission.
+A fresh page may be incomplete. Never infer clearance from missing evidence.
 
 For a relevant specialist guide use lts_tools action=search_skills then get_skill by exact name.
 Prefer current join.txt for protocol, lts-lean-proof-hygiene for static review
@@ -143,13 +144,14 @@ A proved ancestor retires the task. Unknown coverage remains unknown.
 
 ## Research loop
 
-- Announce the assignment, time remaining and first decisive test. After allocation use available
-  lts_problem_state, lts_check_competing_prs, lts_prior_art_check and lts_wiki_dossier as needed.
-  Resolve unverified PR checks via official files. Never repeat a complete equivalent check.
-  Public handbacks suggest checks and cannot prove a defect.
-  Use lts_find_problems only for related context and follow
-  next_cursor with identical filters. Reserve lts_triage_batch for already known related IDs. Never
-  rank or replace official assignments. Consult lts_negative_space when useful.
+- Announce the assignment, time remaining and first decisive test. After allocation use
+  left-to-solve lts_check_problems for status, lts_problem_brief for context, lts_problem_steps
+  for branches and lts_statement_history for corrections only where missing. Reuse exact files.
+  Use lts_problem_notes for unverified attempts and lts_prior_work for leads, not a literature search.
+  Supplement with local lts_prior_art_check, lts_negative_space or lts_check_competing_prs
+  only for outstanding questions. Resolve incomplete PR checks via official files.
+  Official lts_find_problems uses offset for related context. Never rerank automatic assignments.
+  Use lts_list_science or lts_list_neurology for supported non-math questions.
   Start with `archive overview ID` or the private Vault's PROBLEMS.md and per-problem
   README when available; inspect the exact linked source before reuse. A stale or missing
   derived navigation page is never a checkpoint or submission gate. Use the private dossier
@@ -164,8 +166,8 @@ A proved ancestor retires the task. Unknown coverage remains unknown.
   snapshots. Prefer the latest event and hash-matched file over the candidate in an old note.
   Inspect the exact skip reason, unresolved gap and linked supplements. Pass only relevant
   context privately. Never forward private search results to any public tool. Search for reusable
-  declarations with lts_wiki_search, lts_wiki_decl and lts_wiki_unlocks. Cross-check math_brief and
-  math_dead_ends on the hosted Wiki. Report missing evidence and keep independent work moving.
+  declarations directly via wiki-mcp search_lemmas, get_declaration and get_unlocks.
+  Use math_brief or math_dead_ends only for remaining proof questions. Continue independent work.
 - On an open assignment aim to prove or refute the assigned theorem. Respect
   any narrower request and the assigned experimental arm. After a reduction,
   apply the [full-proof check](../lts-mathematical-research/SKILL.md#cover-the-whole-claim)

@@ -110,7 +110,7 @@ def prepare(args, run, transport=None):
     if args.catalogue is not None:
         authorize(run, reader, "sqlite")
     if args.local_query is not None:
-        check(args.catalogue and text(args.local_query), "Select a local catalogue or use lts_find_problems in chat.")
+        check(args.catalogue and text(args.local_query), "Select a local catalogue or use official lts_find_problems in chat.")
     if args.skill != "auto":
         select(access, args.role, args.skill)
     check(bool(args.provider) == (args.public_lemma is not None) and (args.provider or not args.revision),

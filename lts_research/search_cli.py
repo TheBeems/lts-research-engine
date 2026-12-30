@@ -111,7 +111,7 @@ def execute(args):
         name = args.provider or grants.get("problem.search", {}).get("primary")
         check(name in ("sqlite", "snapshot", "hawktalk"), "No local provider for this role.")
         authorize(run, args.role, name)
-        check(name != "hawktalk", "Use native lts_find_problems in chat or explicitly select sqlite or snapshot.")
+        check(name != "hawktalk", "Use official lts_find_problems in chat or explicitly select sqlite or snapshot.")
         if name == "sqlite":
             source = SQLite(args.file)
         else:

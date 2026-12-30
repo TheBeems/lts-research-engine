@@ -16,17 +16,45 @@ DESK = (
 )
 
 
+def allowed(params):
+    from .mcp_catalog import LOCAL, RESTRICTED, tools
+    if not isinstance(params, dict):
+        return False
+    name = params.get("name")
+    args = params.get("arguments")
+    if not isinstance(args, dict):
+        return False
+    if name == "lts_status":
+        return args.get("live") is False
+    if name != "lts_tools":
+        return False
+    if args.get("action") in ("get_skill", "search_skills"):
+        return True
+    if args.get("action") not in ("call", "describe"):
+        return False
+    target = args.get("name")
+    return (isinstance(target, str) and target not in ("lts_status", "lts_tools")
+            and target in tools(LOCAL) | tools(LOCAL, RESTRICTED))
+
+
 def configure(server):
     # Change only the selection rule. Retain all upstream data, verifier and fencing rules.
     text = server.MCP_INSTRUCTIONS
     start = text.index("(1) STEP 0 ")
     end = text.index("(2) Untrusted data", start)
     server.MCP_INSTRUCTIONS = text[:start] + "(1) " + DESK + text[end:]
-    server.PACK_WORKFLOW["core"] = "Use triage for known IDs after automatic allocation."
+    server.PACK_WORKFLOW["core"] = "Only local index health and approved supplements via lts_tools."
     dispatch = server.dispatch_rpc
 
     def route(msg, *args, **kwargs):
+        method = msg.get("method") if isinstance(msg, dict) else None
+        if method == "tools/call" and not allowed(msg.get("params")):
+            return dict(jsonrpc="2.0", id=msg.get("id"),
+                        error=dict(code=-32602, message="Outside managed local supplements."))
         reply = dispatch(msg, *args, **kwargs)
+        if method == "tools/list" and reply and "result" in reply:
+            result = reply["result"]
+            result["tools"] = [item for item in result["tools"] if item["name"] in ("lts_status", "lts_tools")]
         if (isinstance(msg, dict) and msg.get("method") == "prompts/get"
                 and reply and "result" in reply):
             for entry in reply["result"]["messages"]:

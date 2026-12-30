@@ -627,7 +627,7 @@ class Chat(TestCase):
         skill = (other/".agents/skills/lts-research/SKILL.md").read_text("utf8")
         for command in status["desk"].values():
             self.assertIn("| " + " ".join(command) + " |", skill)
-        for tool in ("lts_status", "lts_problem_state", "lts_prior_art_check", "lts_wiki_dossier"):
+        for tool in ("lts_status", "lts_check_problems", "lts_prior_art_check", "search_lemmas"):
             self.assertIn(tool, skill)
         self.assertTrue(status["mcpRegistered"])
         self.assertEqual(status["mcpRole"], "advisory")
