@@ -1,5 +1,5 @@
 """Actual local admission/transport fixtures; never call public providers."""
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from io import StringIO
 import json
 import multiprocessing
@@ -171,7 +171,7 @@ class Admission(unittest.TestCase):
             # Synchronize queue arrival, not a race-prone sleep.
             end=monotonic()+3
             while monotonic()<end:
-                with sqlite3.connect(self.path) as db:
+                with closing(sqlite3.connect(self.path)) as db:
                     if db.execute("SELECT count(*) FROM waiting").fetchone()[0]==3:break
                 sleep(.01)
             else:self.fail("waiters did not arrive")
