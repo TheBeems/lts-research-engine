@@ -32,6 +32,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 - Estimate private proof work per model, effort, role, phase and obligation with the existing versioned rate card. Preserve partial costs and tolerate unknown cache counters.
 
+- Separate accepted root proofs, step proofs, reductions and statements in desk reports. Show reported progress and missing evidence alongside skill combinations.
+
 - Attach pinned private assignment observations without rewriting Vault rounds. Report missing measurements, observed zero and stale links separately.
 
 - Check typed dependencies, cycles, exact scope and reviewed bridges. Distinguish local review from official verification and invalidate reviews on graph edits.

@@ -269,7 +269,15 @@ def outcome(item, evidence):
     contribution = item.get("observation", {}).get("contribution")
     if not contribution and item["reason"].startswith("Reduction submitted for official checking"):
         contribution = "reduction"
-    return dict(evidence, lean=lean or "unknown", contribution=contribution or "unknown")
+    scope = contribution or "unknown"
+    if contribution == "proof":
+        if is_statement(item):
+            scope = "unknown"
+        elif shared.identity(item["target"])[1] or item["route"] == "step" or item["kind"] == "step":
+            scope = "stepProof"
+        else:
+            scope = "rootProof"
+    return dict(evidence, lean=lean or "unknown", contribution=contribution or "unknown", scope=scope)
 
 
 def totals(rows):
@@ -330,6 +338,7 @@ def stats(pairs, waits=()):
                 outcomes=Counter(v.get("verdict", "pending") for v in submitted), lean=lean,
                 passedPerHour=3600*lean["passed"]/seconds if seconds and lean["passed"]+lean["failed"] else None,
                 contributions=Counter(v["contribution"] for v in submitted),
+                **desk_skills.proof_results(rows, submitted),
                 credit=Counter(v.get("credit", "unknown") for v in submitted),
                 points=sum(points) if points else None, unknownPoints=len(submitted)-len(points))
 
@@ -341,6 +350,8 @@ def diary(key, data):
     if not pairs and not waits and not incidents:
         return ""
     s = stats(pairs, waits)
+    accepted = s["acceptedByScope"]
+    progress = s["proofProgress"]
     lines = [f"# Desk round {key}", "",
              f"- {len(pairs)} assignments, {len(waits)} empty, {s['attempts']} attempts in {s['seconds']}s",
              f"- {s['duplicates']} reported duplicates ({s['duplicateSeconds']}s), "
@@ -349,6 +360,10 @@ def diary(key, data):
              f"{s['ltsConfirmedFindings']} findings confirmed by LTS ({s['ltsConfirmedSteps']} steps)",
              f"- {sum(s['outcomes'].values())} submitted, {s['lean']['passed']} passed Lean, "
              f"{s['outcomes']['pending']} pending, {s['unknownPoints']} without reported points",
+             f"- Accepted or merged by recorded scope · {accepted['rootProof']} root proofs, "
+             f"{accepted['stepProof']} step proofs, {accepted['reduction']} reductions, "
+             f"{accepted['statement']} statements, {accepted['unknown']} unknown",
+             f"- Proof progress reported for {progress['observed']} attempts, {progress['missing']} unknown",
              f"- {s['unknownUsage']} assignments without measured usage"]
     if incidents:
         lines.append(f"- {incidents} pre-assignment desk incidents")

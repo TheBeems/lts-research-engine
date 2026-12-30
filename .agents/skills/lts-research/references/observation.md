@@ -50,6 +50,12 @@ list and their actual status. If no reference is available omit it and disclose 
 List every actually applied engine or bundled MCP skill in each role's skills array, primary
 first, once per name across follow-ups. Omit the list if none. Reading a catalogue, planning
 or assigning a skill does not establish use. Do not mix the legacy skill/value fields with a list.
+For submitted work record contribution as proof, reduction or statement.
+Use proof only for a proof of the exact assignment. For a substantive attempt
+with traceable evidence, use the existing [proof progress](../../lts-proof-progress/SKILL.md#optional-observer-feedback)
+observation to distinguish resolved obligations from open assumptions.
+At closeout compare acceptedByScope and proofProgress per skill combination.
+A route ruled out can be useful even when the theorem stays open.
 Record time and tokens once per role. Give each entry a name and a value of helped, neutral,
 blocked, prevented-error or unknown with each skill. Seconds and tokens may be null. Report elapsed
 assignment seconds once including selection, never sum parallel durations. Use unknown for missing
