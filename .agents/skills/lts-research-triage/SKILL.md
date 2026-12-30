@@ -16,6 +16,16 @@ needs a concrete argument for the remaining inputs. If that is missing,
 investigate the gap before committing to the family. Respect a request
 that explicitly targets only a special case or a reduction.
 
+## Test the blocking implication
+
+Choose from the ordinary catalogue within the assigned arm. When counting
+cases that may reuse a witness, apply [witness preservation](../lts-witness-preservation/SKILL.md#count-distinct-witnesses)
+to the required multiplicity. For shared indices with a concrete tensor
+model, test the opposing bounds in [ATG](../lts-arithmetic-tensor/SKILL.md).
+For a finite pattern, test the [general step](../lts-pattern-to-proof/SKILL.md).
+Use the relevant test on the actual premise. State what survived and how
+it changes the proof. Shared notation alone is insufficient for ATG.
+
 ## Establish the baseline
 
 - Find the original statement, its current status and the strongest primary

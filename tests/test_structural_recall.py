@@ -290,6 +290,11 @@ class StrategyIntegration(TestCase):
         for name, (extra, replacement) in replacements.items():
             path=self.root/name
             raw=path.read_bytes()
+            if name in onboarding.BEFORE_MULTIPLICITY:
+                start = raw.index(b"Describe the actual gap beyond")
+                end = raw.index(b"If the gap is equal observations", start)
+                raw = raw[:start] + raw[end:]
+                self.assertEqual(onboarding.digest(raw), onboarding.BEFORE_MULTIPLICITY[name])
             if extra:
                 old=raw.replace(extra.encode(),replacement.encode())
             else:

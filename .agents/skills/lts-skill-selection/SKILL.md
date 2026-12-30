@@ -18,7 +18,14 @@ When a specialist needs a concrete handoff, see
    frozen inputs; this does not request an extra consultation.
 3. Identify structure and feasible operations. Check the field, resources,
    permissions, time and actual observations. A subject label alone cannot
-   establish suitability. If the gap is equal observations with different
+   establish suitability. Describe the actual gap beyond `missing-lemma`.
+   For repeated use of one witness in a count, use `witness-multiplicity`
+   or `shared-witness`. For a tensor model with shared labels and competing
+   bounds use `shared-index-bound`. Exclude ATG with `no-tensor-model`
+   or `incompatible-field` when appropriate. Open the selected skill,
+   run its cheapest applicable test and give the implication it resolves
+   or the obstruction it exposes. Reconsider the fit when the gap changes.
+   If the gap is equal observations with different
    enabled transitions or futures, nominate witness preservation with
    `transition-stability`. For information lost in a projection use
    `projection-loss`; for exact rational enclosure use `interval-certificate`;
