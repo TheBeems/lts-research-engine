@@ -114,6 +114,14 @@ check appropriate to the claim. Numerical exploration needs no Lean edit.
 
 ## When the next step fails
 
+For a normalized failing sequence, bounded finite deficit, stabilized family,
+weighted determinant pivot, constructive decrement or exact choice-space
+compression, consult the [GLN proof-method atlas](references/gln-proof-methods.md)
+on the concrete missing implication. The methods are optional, provenance-pinned,
+and require their actual hypotheses. Do not substitute a model claim for the
+original theorem, or assume uniformity or a constructive algorithm from an
+existential bound.
+
 For a stalled bound use [Earlier, Together, Inside](../lts-earlier-together-inside/SKILL.md).
 For constraints on shared arithmetic labels, test
 [arithmetic tensor geometry](../lts-arithmetic-tensor/SKILL.md).

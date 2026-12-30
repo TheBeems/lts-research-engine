@@ -19,6 +19,8 @@
     "lts-computer-science",
     "lts-file-witness",
     "lts-graded-operator-method",
+    "lts-invariant-synthesis",
+    "lts-transfer-operator",
     "lts-biology",
     "lts-physics",
     "lts-coset-witness-lifting",

@@ -70,6 +70,19 @@ rank certificate skill. A minimal-polynomial degree certificate has its own
 Use no fresh evidence in shadow/control A; the Riemann-8K pointer is only
 for manual discovery/evaluation, with held-out theorem families.
 
+For a concrete GLN bounded-deficit, stabilization, weighted-pivot, constructive
+improvement or choice-compression gap, use the [GLN method reference](../../lts-mathematical-research/references/gln-proof-methods.md)
+with mathematical research. For a weighted planar cut, Gaussian patch response,
+tight set or minimal observer use the [Gaussian-model atlas](../../lts-arithmetic-tensor/references/gaussian-model.md)
+with ATG. Confirm actual embedded topology, additive nonnegative charges,
+unique crossing accounting, exact shared correction and original return as applicable.
+For invariant synthesis, freeze the true transition relation, synthesize a rational
+potential and nominate an independently replayable certificate. For a transfer
+operator, demand positive rational test vector, exact nonnegative rows and a
+separate implication to the original theorem. Use the corresponding concrete
+selection tags; return no match for unproved or misleading realization. A
+summable branch mass or projected loop is not an original trajectory argument.
+
 Start fresh. Apply the selection guide to the pinned target, definitions,
 verified premises, roles and one blocker. For a live full-proof request,
 consider [complementary root-proof mechanisms](../../lts-mathematical-research/references/root-composition.md)

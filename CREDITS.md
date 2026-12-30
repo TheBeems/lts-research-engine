@@ -11,6 +11,13 @@ materials retain their own terms. References do not imply endorsement.
   falsification, tensor design and static Lean review. We changed the workflow
   to respect the engine's separate permissions and verification rules.
   [Apache 2.0](licenses/Apache-2.0.txt).
+  The GLN proof-method and Gaussian-model references additionally retain the
+  upstream mathematical text at [cc77778](https://github.com/kimihiro64/math-research-template/tree/cc777781ced92efa78514926b1c5274a7fc9479b),
+  including weighted planar cut decay [9b472b9](https://github.com/kimihiro64/math-research-template/commit/9b472b92331848e6b95d4b7905bf43e7ab34393b).
+  GLN introducing commit `557fe26b50544b866f116db65e49b5c0b60fd802`, upstream blob
+  `4c6529815681306537a2bcdf443b6db2a6421d9d` (local link adaptation marked).
+  Gaussian-model introducing commit `33a959b1ba6324ab7dc3ff47b9a85eb8087eb097`,
+  upstream blob `93315a6b4a2001ce54a1f080955220c54fc62020` is retained verbatim.
 - **[Hugh Armstrong – ThEbLoBiNc, Witness State Theory](https://github.com/theblobinc/Witness-State-Theory/tree/13a091b69ba54aaa2946d7d44f739b412a96578d)**.
   Copyright © 2026 Hugh Armstrong - ThEbLoBiNc. We condensed and reorganized
   general witness principles into review prompts and original exercises,

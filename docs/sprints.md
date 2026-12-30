@@ -44,6 +44,13 @@ submission gate. Generic rank, invalid transitions and unrealized
 parameterizations must not imply method applicability. Scientific impact
 requires independent prospective research, not a passed unit test.
 
+The GLN proof-method and Gaussian-model atlases retain upstream provenance,
+including weighted planar cut decay. Invariant synthesis and transfer operators
+are targeted optional skills: freeze legal transition rows and replay a rational
+certificate, then verify the original-domain bridge independently. Offline
+method selection, installed navigation, stock upgrade and exact failure drills
+validate the engine contract; no live research or proof-credit claim follows.
+
 ## Sprint 11 · Agent-led onboarding
 
 The [Vault continuity follow-up](vault-continuity.md) joins the private archive, recall and verified contribution work in 11P, 11T and 11Z.

@@ -1,7 +1,29 @@
 {
+  "lts-invariant-synthesis": {
+    "category": "proof",
+    "when": ["invariant-synthesis", "rational-potential", "exact-transition-invariant"],
+    "avoid": ["syntax", "unrealized-transition", "incomplete-transition-domain"],
+    "roles": ["lead", "reducer", "strategist", "search_engineer", "lean_formalizer", "proof_reviewer"],
+    "capabilities": ["invariant-synthesis", "exact-rational-replay"],
+    "complements": ["lts-witness-preservation", "lts-certificate-design"],
+    "outcomes": ["invariant", "bound"],
+    "stop": ["unrealized-transition", "incomplete-transition-domain", "failed-exact-replay", "unproved-return"],
+    "cost": "medium"
+  },
+  "lts-transfer-operator": {
+    "category": "structure",
+    "when": ["transfer-operator", "spectral-contraction", "weighted-branch-mass"],
+    "avoid": ["syntax", "unrealized-transition", "invalid-operator", "negative-weights"],
+    "roles": ["lead", "reducer", "strategist", "search_engineer", "lean_formalizer", "proof_reviewer"],
+    "capabilities": ["positive-vector", "exact-row-bound", "spectral-replay"],
+    "complements": ["lts-invariant-synthesis", "lts-witness-preservation", "lts-countercheck"],
+    "outcomes": ["bound", "identity"],
+    "stop": ["invalid-operator", "unchecked-rows", "unproved-return"],
+    "cost": "medium"
+  },
   "lts-arithmetic-tensor": {
     "category": "structure",
-    "when": ["tensor", "tensor-rank", "shared-index-bound", "arithmetic-tensor", "spectral-price", "exact-gluing", "shared-boundary", "seam-correction", "residual-complexity", "joint-rank", "exact-intersection", "defect-budget", "spectral-filtration"],
+    "when": ["tensor", "tensor-rank", "shared-index-bound", "arithmetic-tensor", "spectral-price", "exact-gluing", "shared-boundary", "seam-correction", "residual-complexity", "joint-rank", "exact-intersection", "defect-budget", "spectral-filtration", "weighted-planar-cut", "gaussian-patch-response", "gaussian-tight-set", "gaussian-minimal-observer"],
     "avoid": ["syntax", "no-tensor-model", "incompatible-field"],
     "roles": ["lead", "reducer", "strategist", "search_engineer"],
     "capabilities": ["rank-bounds"],
@@ -155,7 +177,7 @@
   },
   "lts-mathematical-research": {
     "category": "proof",
-    "when": ["missing-lemma", "estimate"],
+    "when": ["missing-lemma", "estimate", "gln-bounded-deficit", "gln-stabilization", "gln-weighted-pivot", "gln-constructive-improvement", "gln-choice-compression"],
     "avoid": ["syntax"],
     "roles": ["lead", "reducer", "strategist"],
     "capabilities": ["prove-implication"],

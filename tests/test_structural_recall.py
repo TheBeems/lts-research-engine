@@ -290,6 +290,11 @@ class StrategyIntegration(TestCase):
         for name, (extra, replacement) in replacements.items():
             path=self.root/name
             raw=path.read_bytes()
+            if name in onboarding.BEFORE_KIMIHIRO_METHODS:
+                start = raw.index(b"   For `gln-bounded-deficit`")
+                end = raw.index(b"   These routes require a concrete gap", start)
+                raw = raw[:start] + raw[end:]
+                self.assertEqual(onboarding.digest(raw), onboarding.BEFORE_KIMIHIRO_METHODS[name])
             if name in onboarding.BEFORE_MULTIPLICITY:
                 start = raw.index(b"Describe the actual gap beyond")
                 end = raw.index(b"If the gap is equal observations", start)
