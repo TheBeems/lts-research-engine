@@ -158,3 +158,27 @@ Unknown stages stay null. For inapplicable or uncertain opportunities use
 null stages and unknown mode. `ratings` reports distributions and measured
 denominators per stage. Counts are reviews, including disagreements, and
 cannot be treated as independent runs or automatic training decisions.
+
+## Blinded retrospective
+
+Use `proof-study ACTION NAME` with the same storage and version rules as
+proof-map, in a separate namespace. Freeze the candidate manifest before
+viewing results. Choose an independent seed in advance. Keep inputs locally.
+
+- `sample` takes seed (SHA-256) and candidates. Each has question (the create
+  object, public and available at intake), source (private assignment digest),
+  actor, eligible, reason, sanitized and original (commitment below). Verify
+  question text and use canonical target names. Only eligible, sanitized,
+  distinct targets can enter. First 12 by fingerprint of [seed, source] win.
+- Give independent readers only individual `questions` packets. Never grant
+  access to the project, later material, the lead decision or the coordinator
+  report. Sanitization and temporal eligibility require human review.
+- `predict` freezes case, digest, reviewer, method (or null), reason and test.
+- After all twelve, `disclose` takes case, original and assessment (rubric).
+  Original is the exact precommitted object containing source, method or
+  null, work digest and random 32-byte hex nonce. Commit with the engine
+  fingerprint. Assess the predicted method on the original work, falling
+  back to the historical method for abstentions. When both abstain use null.
+- `comparison` is coordinator-only. Inspect exclusions, pending cases,
+  agreement and quality separately. Preserve the raw manifest externally
+  for replay. No outcome retrieval, model calls or policy promotion.
