@@ -72,6 +72,23 @@ class DeskChecks(TestCase):
             with self.assertRaises(ConfigError):
                 chat.validate(dict(TRY, report=dict(TRY["report"], work=work)))
 
+    def test_proof_focus_only_for_clear_open_root(self):
+        rev = "a"*40
+        for route, target in (("open", "T"), ("step", "T"), ("formalize", "T"), ("open", "T.R1.H2")):
+            def read(raw=None):
+                return desk.screen({}, route, target, rev, raw)
+            self.assertNotIn("proofFocus", read())
+            self.assertNotIn("proofFocus", read(b"{}"))
+            keys = re.findall(r"(p[0-9a-f]+):object", read()["query"])
+            repo = dict.fromkeys(keys)
+            repo.update(nameWithOwner=desk.UPSTREAM, ref=dict(target=dict(oid=rev)))
+            reply = dict(data=dict(repository=repo))
+            result = read(canonical(reply))
+            self.assertEqual(result["status"], "clear")
+            self.assertEqual("proofFocus" in result, route == "open" and target == "T")
+            repo[keys[0]] = dict(__typename="Blob", oid="c"*40)
+            self.assertNotIn("proofFocus", read(canonical(reply)))
+
     def test_deep_ancestor_null_and_partial_results(self):
         target = "Example" + ".R12.H3"*17
         rev = "a"*40
