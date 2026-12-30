@@ -211,3 +211,33 @@ class History(MapCase):
         self.assertFalse(self.get("graph")["reviewed"])
         self.save("node", NODE | dict(claim="stronger"))
         self.assertTrue(self.get("inventory")["byNode"]["edge"]["stale"])
+
+
+class Panel(MapCase):
+    def test_freeze_before_comparison(self):
+        from lts_research.config import fingerprint
+        self.save("create", ROOT)
+        brief = self.get("brief")
+        reports = [dict(role=role, digest=brief["digest"], actor="reader"+str(i), gap="root",
+                        approach="route "+str(i), obstruction="missing label", test="boundary",
+                        impact="covers all cells", nonce=str(i)*64)
+                   for i, role in enumerate(brief["roles"])]
+        for report in reports:
+            with self.assertRaises(ConfigError):
+                self.save("reveal", reports[0])
+            seal = dict(role=report["role"], digest=brief["digest"], actor=report["actor"],
+                        commitment=fingerprint(report))
+            if report != reports[0]:
+                with self.assertRaises(ConfigError):
+                    self.save("seal", seal | dict(actor=reports[0]["actor"]))
+            self.save("seal", seal)
+        with self.assertRaises(ConfigError):
+            self.save("reveal", reports[0] | dict(test="changed"))
+        for report in reports:
+            self.assertIsNone(self.get("panel")["assessments"])
+            self.assertEqual(self.get("brief"), brief | dict(version=self.v))
+            self.save("reveal", report)
+        self.assertEqual(self.get("panel")["byGap"]["root"], brief["roles"])
+        self.assertIsNone(self.get("panel")["selected"])
+        self.save("node", NODE)
+        self.assertFalse(self.get("panel")["complete"])
