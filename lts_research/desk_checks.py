@@ -135,6 +135,9 @@ def screen(data, route, target, revision, response=None):
                 hits.append(path)
         if head != revision:
             return dict(result, refresh=screen(data, route, target, head))
+        if route == "open" and not hits and len(files) == 1:
+            result["proofFocus"] = ("Unless scoped more narrowly, settle the assigned theorem. "
+                                    "Test the hardest remaining premise before another reduction.")
         return dict(result, status="duplicate" if hits else "clear", hits=hits)
     except (ValueError, KeyError, TypeError):
         return result

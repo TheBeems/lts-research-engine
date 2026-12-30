@@ -18,6 +18,12 @@ POLICY = ".lts/policy.json"
 DEFAULT = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 # Projects made with the low-level editor have no spending or publication preferences.
 LEGACY = dict(DEFAULT, publicSubmission=False)
+BEFORE_OPEN_FOCUS = {
+    ".agents/skills/lts-mathematical-research/references/root-composition.md": "b8593aa09f41964a4f6cd71d72c7257f0ac13d91186c42a8ffacf8920f21a1d7",
+    ".agents/skills/lts-research/SKILL.md": "1c651aa1748317c979677ebf6d5cf0689fa96c0f7fe4b3ec34b68d6d2fed17d9",
+    ".agents/skills/lts-install/references/dot.md": "a79dee24cc5c2d6de0297ef6d71eb1681fdc39674725687d2bb70c645fae8ae3",
+    ".agents/skills/lts-mathematical-research/SKILL.md": "14ba33326ec3f328f88b9fa21ef0bef22c2f12234ce44fd75e9781764e65cab4",
+}
 # Exact stock guides shipped before the compact certificate workflow.
 BEFORE_COMPACT_CERTIFICATES = {
     ".agents/skills/lts-lean-formalization/SKILL.md": "7463311f2faa508ac94dc1875131701e17af98eee8cdb5be08a6ecbfba95e05b",
@@ -90,6 +96,11 @@ BEFORE_SHADOW_EVIDENCE = {
 BEFORE_PROOF_ROUTES = {
     ".agents/skills/lts-skill-selection/references/workflow.md": "4f04b1bc2e2916b4fd93803d5176a49323a7a9b00d078998d9a4cf62f27ac510",
     ".agents/skills/lts-skill-selection/references/strategist.md": "7163912f4a60ef39247d9c91287b3c5becbc9575454dd91efb36c4f51030aa08",
+}
+BEFORE_MULTIPLICITY = {
+    ".agents/skills/lts-skill-selection/SKILL.md": "528f85c3a82b27e4e83d8d0b3573531c71245801e605e1f761431dcf6983a80f",
+    ".agents/skills/lts-witness-preservation/SKILL.md": "299217cfb03f8adc7cdfce30100e86fadd0f46f06dfa72bede1bdf4845e2abd4",
+    ".agents/skills/lts-research-triage/SKILL.md": "9786fc45e97776d817d79dadd29f76d41e65b4efa55bf633b086a476c65b8681",
 }
 BEFORE_STRUCTURAL_RECALL = {
     ".agents/skills/lts-skill-selection/SKILL.md": "1fc4639e9b75ee7bb3057d2773751fbd8fabb580f1f636c28c4fcfcc6f50a324",
@@ -485,10 +496,12 @@ def migration_plan(source, changes):
                                before == digest(content.replace(b"Return a draft or a precise blocker with evidence. If the explicitly enabled isolated local Lean CLI is ready, request a lead-run check and use its private diagnostics. Never run raw Lean, Lake, Elan or setup tools.", b"Return a static draft or a precise blocker with evidence. Never run Lean, Lake, Elan or setup tools.")))
         recognized = before == after or previous_lean_agent or (name == native.CONFIG and (connected or before_config == previous)) or any(
             name in table and before == table[name] for table in (
+                BEFORE_OPEN_FOCUS,
                 BEFORE_COMPACT_CERTIFICATES,
                 BEFORE_MAP_GUIDE,
                 BEFORE_ROOT_COMPOSITION,
                 BEFORE_WST_HODGE_METHODS,
+                BEFORE_MULTIPLICITY,
                 BEFORE_SKILL_CORRECTIONS,
                 BEFORE_FILE_WITNESS,
                 BEFORE_CS_PACKAGE,

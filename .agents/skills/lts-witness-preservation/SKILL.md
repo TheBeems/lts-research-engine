@@ -1,6 +1,6 @@
 ---
 name: lts-witness-preservation
-description: Test whether a reduction, quotient, finite cutoff or compressed state retains what the next proof step needs. Use before extrapolating from finite checks or to repair a failed reduction.
+description: Check witness recovery, shared witnesses and multiplicity in counting arguments. Test what a reduction, quotient, finite cutoff or compressed state retains for the next step.
 ---
 
 # Audit a reduction
@@ -52,6 +52,22 @@ proved equivalence/simulation for the relevant terminal condition.
   return. For a shared output, check that one witness works for every
   input in each class. Separate witnesses per input can fail this test.
   For a finite cutoff identify the argument covering every omitted case.
+
+## Count distinct witnesses
+
+For `witness-multiplicity` or `shared-witness`, write the finite set of
+occurrences C and the legal assignment f from C to witnesses. First derive
+the threshold the proof needs. If each witness serves at most m occurrences
+for an integer m ≥ 1, then |f(C)| ≥ ⌈|C|/m⌉. Substitute this into the target.
+Check that the bound holds uniformly over the required parameters.
+
+Try to realize m+1 different occurrences with the same witness under the
+original constraints. Two disjoint paths can still cite the same external
+edge. An oversized fiber refutes the proposed bound for that assignment. If the
+assignment is free, try a different legal choice or prove that every choice
+fails. For a single existence claim, one valid return may already suffice.
+
+## Joint observations
 
 For `joint-observation`, `distinguishing-witness`, `temporal-observability`
 or `witness-descent`, open

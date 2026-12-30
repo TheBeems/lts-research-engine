@@ -70,6 +70,10 @@ def select(tags, roles, *, failed=(), evidence=None):
         pool = {n: set(m["when"]) & signals for n, m in data.items()
                 if m["category"] not in FIXED and role in m["roles"] and n not in failed
                 and signals.intersection(m["when"]) and not signals.intersection(m["avoid"])}
+        # A generic missing lemma adds no distinct test when a concrete method fits.
+        general = "lts-mathematical-research"
+        if len(pool) > 1 and pool.get(general) == {"missing-lemma"}:
+            del pool[general]
         picks = []
         while pool and len(picks) < 3:
             def priority(n):

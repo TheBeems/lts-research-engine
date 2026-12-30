@@ -4,7 +4,7 @@ When explicitly asked to maintain a private map or evaluate a pilot, open the
 [offline proof map guide](proof-maps.md) for the requested operation only.
 The map records decisions. Existing authority, review and STOP rules still apply.
 
-Use this for a difficult request to settle the whole original claim. A direct
+Use this for open assignments and requests to settle the whole claim. A direct
 argument is preferable when it works. This is an ordinary research method,
 not a new desk route, tracking system, submission gate or permission.
 
@@ -46,6 +46,19 @@ not a new desk route, tracking system, submission gate or permission.
    formalization blocker; only official upstream evidence is an LTS verdict.
    Submit only an existing eligible target within the user's authorization and
    existing submission checks. This method changes none of them.
+
+## After a reduction on a full-proof route
+
+Expand the new assumptions. Which obstacle actually became easier? Try to
+prove or refute the hardest remaining premise using the best fitting method.
+If it fails, change the mechanism or test the original claim directly.
+A counterexample to a premise alone only rules out that route.
+
+Keep working on the same target while a concrete test can close a gap or
+combine verified results. Preserve time for synthesis and independent review.
+Respect STOP, the lease and all limits. If no viable test remains, report the
+exact gap and preserve any useful partial result under the existing rules.
+Skip this extra work for a specifically requested reduction or special case.
 
 ## Example — a terminating process
 

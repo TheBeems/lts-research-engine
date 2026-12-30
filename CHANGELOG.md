@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Aim to settle open theorems and test the hardest premise after a reduction. Surface the reminder on clear open roots while respecting narrower requests and existing limits.
+
 - Add an optional compact exact-certificate workflow for finite recurrence stitching and symbolic structural obstructions: independent frozen replay, kernel-checked rows, explicit coverage/return bridge and actual consumer theorem. Link it from research, certificate design, Lean formalization and structural obstruction; expose specific advisory method gaps. No new submission gate, service, runtime verifier or private-data transfer.
 
 - Ship the optional proof map guide on demand from the existing root-composition reference. Recognize the exact previous stock reference on upgrade.
@@ -13,6 +15,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Freeze controls and eligibility strata, allocate unseen roots in balanced pairs and retain missing or unmatched outcomes. Prevent root reuse across private studies.
 
 - Freeze a deterministic twelve-case retrospective sample, isolate question packets and require all predictions before disclosure of hash-bound originals. Separate agreement from quality.
+
+- Prefer concrete methods over a generic missing lemma. Test shared witnesses for multiplicity and use arithmetic tensor bounds only with a compatible model.
 
 - Add an independent review rubric for explicit and implicit method use. Track recognition through impact and distinguish missed opportunities from unknown or inapplicable cases.
 
