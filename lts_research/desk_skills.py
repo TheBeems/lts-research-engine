@@ -133,6 +133,17 @@ def comparisons(rows):
     return result
 
 
+def proof_results(rows, delivered):
+    """Count assignments, never infer a root proof from a closed local obligation."""
+    accepted = Counter(v["scope"] for v in delivered if v.get("verdict") in ("accepted", "merged"))
+    attempts = [r.get("observation", {}).get("proofProgress") for r in rows if r["stage"] != "skip"]
+    observed = [p for p in attempts if p is not None]
+    return dict(acceptedByScope=accepted, proofProgress=dict(
+        observed=len(observed), missing=len(attempts)-len(observed),
+        withClosure=sum(bool(p["closed"]) for p in observed) if observed else None,
+        byEvidenceClass=Counter(p["evidenceClass"] for p in observed)))
+
+
 def combinations(pairs, outcome):
     """Per-role and per-team associations. Charge a whole attempt only once per group."""
     groups = defaultdict(list)
@@ -162,7 +173,7 @@ def combinations(pairs, outcome):
                          for name in names} for role, names in methods}
         exits = route_exits(r["observation"]["roles"].get("lead", {}).get("routeExit") for r in rows)
         result.append(dict(level=level, route=route, kind=kind, matched=matched, skills=dict(methods),
-                           routeExits=exits,
+                           routeExits=exits, **proof_results(rows, delivered),
                            leadModel=model or None, leadEffort=effort or None, values=values,
                            attempts=len(rows), stages=Counter(r["stage"] for r in rows),
                            submitted=len(delivered), verdicts=counts, lean=Counter(v["lean"] for v in delivered),

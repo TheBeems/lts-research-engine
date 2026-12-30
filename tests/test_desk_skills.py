@@ -23,6 +23,34 @@ def turn(*names, effect="continue"):
 
 
 class SkillEvidence(TestCase):
+    def test_accepted_scope_is_independent_of_local_closure_and_lean(self):
+        from lts_research.config import fingerprint
+        root = dict(TRY, route="open", kind="open", target="T",
+                    observation=dict(roles=dict(lead=turn(PRIMARY)), contribution="proof"))
+        reduction = dict(root, observation=dict(root["observation"], contribution="reduction"))
+        accepted = dict(verdict="accepted")
+        pairs = [(root, accepted), (dict(root, target="T.R1.H2.R3.H1"), dict(verdict="merged")),
+                 (reduction, accepted), (root, dict(verdict="pending", lean="passed")),
+                 (root, dict(verdict="rejected")), (SKIP, {})]
+        result = desk.breakdown(pairs, [])
+        group, = result["skillCombinations"]
+        expected = dict(rootProof=1, stepProof=1, reduction=1)
+        self.assertEqual(group["acceptedByScope"], expected)
+        self.assertEqual(result["total"]["acceptedByScope"], expected)
+        self.assertIsNone(group["proofProgress"]["withClosure"])
+        self.assertEqual(group["proofProgress"]["missing"], 5)
+        self.assertEqual(desk.stats([(TRY, accepted), (dict(root, route="formalize"), accepted)])
+                         ["acceptedByScope"], {"unknown": 2})
+        p = dict(routeSha256="1"*64, firstMissingBefore="2"*64, firstMissingAfter=None,
+                 closed=["2"*64], evidenceClass="ruled-out-approach", scopeSha256="3"*64,
+                 evidenceSha256=fingerprint(root["report"]["work"]))
+        row = dict(root, observation=dict(roles=dict(lead=turn(PRIMARY)), proofProgress=p))
+        chat.validate(row)
+        stats = desk.stats([(row, {}), (SKIP, {})])
+        self.assertFalse(stats["acceptedByScope"])
+        self.assertEqual(stats["proofProgress"], dict(observed=1, missing=0, withClosure=1,
+                                                      byEvidenceClass={"ruled-out-approach": 1}))
+
     def test_exit_needs_a_real_decision_within_assignment_time(self):
         def attempt(event, role="lead", effect="pivot", item=TRY):
             return dict(item, observation=dict(roles={role: dict(effect=effect, routeExit=event)}))

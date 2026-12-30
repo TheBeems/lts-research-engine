@@ -5,6 +5,21 @@ scope and a distinct next test. Observe/Evolve can retain this compact
 measurement in the existing native assignment and Dot round. It is advisory,
 not a new proof language, database, workflow, approval gate or scoring rule.
 
+## Read the result of a desk round
+
+In `chat summary ROUND` compare `acceptedByScope` and `proofProgress` in the
+total, route and skill combination reports. Count submitted assignments
+with a recorded accepted or merged verdict by reported scope. A proof of
+a reduction child or a step assignment counts as `stepProof`. A submitted
+reduction counts as `reduction` even when the assignment is a root.
+Missing scope stays unknown. These are diary observations, not new verdicts.
+
+Progress counts attempts excluding skips. `withClosure` counts attempts
+reporting at least one resolved obligation, including negative results.
+It is null without observations. Inspect the evidence class and independent
+review before attributing improvement. A group includes the whole attempt's
+time and usage. Groups can overlap and do not establish causal skill effects.
+
 ## Record a real observation
 
 After actual work, keep readable statements of the route, first unsupported

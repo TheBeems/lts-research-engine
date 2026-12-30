@@ -151,6 +151,9 @@ BEFORE_CHAT = {
     ".agents/skills/lts-submit/SKILL.md": "2e4c16af24e3e3639436bc5507d0bb600127115d1ec38de8a28d74c8b97df740",
     ".agents/skills/lts-install/SKILL.md": "8cf5fc243901082b42be8eca88f8780a3dbd7a62da702eb2adbecdff0696f1dc",
 }
+BEFORE_SCOPE_REPORT = {
+    ".agents/skills/lts-research/references/observation.md": "6ea3551463d9497221f18db85a2fd44093cdf1ce3a807518e429af6b8cc4020d",
+}
 BEFORE_AGENT_DISCOVERY = {
     "AGENTS.md": "ea5b6625f2715edcf484b917b4e1ae27eaa24378f5174722d9da20361802ebe1",
     ".agents/skills/lts-research/SKILL.md": "5fbcbe04da30270a56f06ae7199a7275fe3e7b5a9ec0c1636439777165e9dd8b",
@@ -507,6 +510,7 @@ def migration_plan(source, changes):
                 BEFORE_TIMED_RESEARCH, BEFORE_PROBLEM_SCREEN,
                 BEFORE_MIXED_DISCOVERY, BEFORE_STATEMENTS, BEFORE_OPTIONAL_CAP,
                 BEFORE_11I, BEFORE_11H, BEFORE_11G, BEFORE_11F,
+                BEFORE_SCOPE_REPORT,
                 BEFORE_11C, BEFORE_11A, BEFORE_11B))
         if path.exists() and not recognized:
             conflicts.append(name)
