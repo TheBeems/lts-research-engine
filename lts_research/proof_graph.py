@@ -6,6 +6,7 @@ from .proof_map import ident, note, sha
 
 
 def bindings(state):
+    check("root" not in state["nodes"], "Legacy node named root. Read the snapshot and rebuild under a new ID.")
     scope = {"root": fingerprint(state["root"])}
     for key, node in state["nodes"].items():
         scope[key] = fingerprint([state["root"], node])
