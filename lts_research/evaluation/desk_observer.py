@@ -1,10 +1,10 @@
-"""Optional measurements from the visible team. Only local observations enter trials."""
+"""Optional measurements from the visible team. Record actual work without selecting trials."""
 import re
 from collections import Counter, defaultdict
 
 from lts_research.research import agent_models, proof_progress
 from lts_research.skills import desk_skills, skill_files
-from lts_research.evaluation import evolution, observer_store
+from lts_research.evaluation import observer_store
 from lts_research import project
 from lts_research.memory import shared
 from lts_research.config import check, fields, fingerprint
@@ -12,6 +12,20 @@ from lts_research.ledger import digest
 from lts_research.store import Store
 from lts_research.lts.verification import positive
 
+SIGNALS = {
+    "source-gap": "lead",
+    "translation-gap": "lead",
+    "missing-lemma": "wiki_scout",
+    "duplicate-work": "reducer",
+    "broad-search": "wiki_scout",
+    "type-mismatch": "lean_formalizer",
+    "late-formalization": "lean_formalizer",
+    "missed-boundary": "lead",
+    "counterexample": "lead",
+    "lemma-transfer": "lead",
+    "induction": "lead",
+    "repeated-gap": "lead",
+}
 EFFECTS = {
     "lead": ("continue", "pivot", "stop"),
     "wiki_scout": ("relevant", "duplicate", "irrelevant", "unindexed", "outage"),
@@ -84,7 +98,7 @@ TIMINGS = ("screenSeconds", "incidentSeconds")
 
 
 def validate(obs):
-    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256", "overlap", "skillTest", "proofProgress", "firstTestSeconds", "reuse", *TIMINGS))
+    fields(obs, ("roles",), ("cause", "signal", "contribution", "mcp", "reviewedSha256", "overlap", "skillTest", "proofProgress", "firstTestSeconds", "reuse", *TIMINGS))
     if obs.get("reuse") is not None:
         evidence = obs["reuse"]
         fields(evidence, ("source", "effect"))
@@ -101,15 +115,11 @@ def validate(obs):
     fields(signals, (), MCP)
     for name, value in signals.items():
         check(value in (*MCP[name], "unknown"), "Unknown MCP observation.")
-    for key, choices in (("signal", evolution.RULES), ("cause", CAUSES), ("contribution", CONTRIBUTIONS)):
+    for key, choices in (("signal", SIGNALS), ("cause", CAUSES), ("contribution", CONTRIBUTIONS)):
         if key in obs:
             check(obs[key] in choices, "Unknown diagnostic.")
-    if "trial" in obs:
-        fields(obs["trial"], ("version", "arm"))
-        check(re.fullmatch("[0-9a-f]{64}", obs["trial"]["version"]) and
-              obs["trial"]["arm"] in ("control", "candidate", "active"), "Invalid trial.")
     for role, turn in obs["roles"].items():
-        fields(turn, ("effect",), ("seconds", "tokens", "netTokens", "skill", "value", "runtime", "skills", "routeExit"))
+        fields(turn, ("effect",), ("seconds", "tokens", "netTokens", "runtime", "skills", "routeExit"))
         if "routeExit" in turn:
             event = turn["routeExit"]
             fields(event, ("kind",), ("seconds",))
@@ -152,32 +162,8 @@ def context(root, route, kind, skill, *, lead=None):
             team = db.get("team", run["teamId"])["settings"]
             lead = agent_models.verify({"lead": team["lead"]}, "lead")["actual"]
     access = {k: v for k, v in run["permissions"].items() if k != "learning"}
-    skills = {k: digest(v) for k, v in skill_files.installed().items()}
-    return fingerprint(["desk-v2", route, kind, skill, run["teamDigest"], lead, access, skills])
-
-
-def plan(root, access, route, kind, target, skill, fit=()):
-    if access["learning"] != "evolve" or access["storage"] != "vault":
-        return {}
-    scope = context(root, route, kind, skill)
-    version, arm = observer_store.schedule(root, scope, shared.problem(target))
-    if not version:
-        from lts_research.evaluation.strategy_log import pending
-        assigned = pending(root, route, kind, target)
-        if assigned:
-            return assigned
-    if not version and fit:
-        return desk_skills.propose(root, scope, shared.problem(target), skill, fit)
-    return instructions(version, arm)
-
-
-def instructions(version, arm):
-    if not version:
-        return {}
-    proposal = evolution.instruction(version["signal"], "desk")
-    check(proposal == version["proposal"], "Modified proposal.")
-    return dict(trial=dict(version=version["version"], arm=arm),
-                adjustment=None if arm == "control" else proposal)
+    skills = digest(skill_files.markdown(skill).encode()) if skill in skill_files.NAMES else skill
+    return fingerprint(["desk-v3", route, kind, skill, run["teamDigest"], lead, access, skills])
 
 
 def record(root, access, key, number, item):
@@ -196,17 +182,7 @@ def record(root, access, key, number, item):
     route, kind = item["route"], item["kind"]
     lead = roles.get("lead", {}).get("runtime", {}).get("actual", agent_models.UNKNOWN)
     scope = context(root, route, kind, skills.get("lead"), lead=lead)
-    version, arm = (observer_store.schedule(root, scope, shared.problem(item["target"]))
-                    if access["learning"] == "evolve" else (None, None))
-    planned = instructions(version, arm)
-    trial = obs.get("trial", {})
-    check(trial == planned.get("trial", {}), "Unmatched trial.")
     test = obs.get("skillTest")
-    if test is not None:
-        desk_skills.validate_test(obs)
-        check(access["learning"] == "evolve" and not version, "Skill test unavailable.")
-        expected = desk_skills.propose(root, scope, shared.problem(item["target"]), skills["lead"], [test["extra"]])
-        check(test == expected.get("skillTest"), "Unmatched skill comparison.")
     signals = [obs["signal"]] if "signal" in obs else []
     wiki = roles.get("wiki_scout", {}).get("effect")
     missing = {"outage": ["wiki"], "unindexed": ["wiki index entry"]}.get(wiki, [])
@@ -218,20 +194,17 @@ def record(root, access, key, number, item):
               and item["stage"] in ("reviewed", "submitted", "incomplete")
               and (reviewed or item["stage"] == "incomplete"))
     for signal in signals:
-        check(evolution.RULES[signal][1] in roles, "Missing affected role.")
-    if trial:
-        role = evolution.RULES[version["signal"]][1]
-        usable = usable and role in roles and skills[role] == version.get("skill")
+        check(SIGNALS[signal] in roles, "Missing affected role.")
     row = dict(session=f"chat/{key}/{number}", round=key, problem=shared.problem(item["target"]),
                family="desk", route=route, kind=kind, scope=scope, seconds=item["seconds"], gross=item["tokens"],
                lesson="reviewed" if reviewed else "incomplete", turns=[], skills=skills, signals=signals,
-               missing=missing, usable=usable, diagnosticVersion=2, version=trial.get("version"), arm=trial.get("arm"))
+               missing=missing, usable=usable, diagnosticVersion=2, version=None, arm=None)
+    if test:
+        # Record an externally assigned study, without selecting the next arm.
+        row.update(skillTest=test, version=test["version"], arm=test["arm"])
     row["skillUses"] = uses
     if "routeExit" in roles.get("lead", {}):
         row["routeExit"] = roles["lead"]["routeExit"]
-    if test:
-        # Keep both arms out of instruction proposal and activation evidence.
-        row.update(skillTest=test, version=test["version"], arm=test["arm"])
     if shadow:
         row["leadMatched"] = "lead" in roles and agent_models.comparable({"lead": roles["lead"]})
         row["teamMatched"] = team_ok and row["leadMatched"]
@@ -258,9 +231,8 @@ def record(root, access, key, number, item):
             and obs.get("contribution") is None) else None
     if not team_ok and "methodPlan" not in row:
         return dict(usable=False, reason="Unverified or mismatched model settings.")
-    mode = "observe" if row.get("selectionTest") or not team_ok else access["learning"]
-    version = observer_store.record(root, row, mode)
-    return dict(usable=row["usable"], status=version["status"] if version else None)
+    observer_store.record(root, row)
+    return dict(usable=row["usable"])
 
 
 def cause(item):
@@ -276,14 +248,8 @@ def cause(item):
 
 
 def outcome(item, evidence):
-    # Compatibility with the first native round format. Never equate compilation with credit.
     lean = evidence.get("lean")
-    if not lean and evidence.get("verdict") in ("pending", "accepted", "merged", None) and (
-            evidence.get("evidence", "").startswith("Upstream verdict ok=true,")):
-        lean = "passed"
     contribution = item.get("observation", {}).get("contribution")
-    if not contribution and item["reason"].startswith("Reduction submitted for official checking"):
-        contribution = "reduction"
     scope = contribution or "unknown"
     if contribution == "proof":
         if is_statement(item):
@@ -310,10 +276,31 @@ def exact_skip(row):
             and obs.get("overlap", {}).get("kind") == "exact")
 
 
+def submissions(pairs):
+    """Preserve every attempt for costs. Count official facts once per submitted version."""
+    from lts_research.lts.mcp_outcomes import identity
+    unique = {}
+    for n, (item, evidence) in enumerate(pairs):
+        if item["stage"] != "submitted":
+            continue
+        key = identity(item) if item.get("receipt") else n
+        row = unique.setdefault(key, outcome(item, {}))
+        for field in ("verdict", "lean", "credit", "points", "merge"):
+            if field in evidence:
+                prior = row.get(field)
+                if prior in (None, "pending", "unknown") or evidence[field] == prior:
+                    row[field] = evidence[field]
+                elif evidence[field] not in ("pending", "unknown"):
+                    row[field] = None if field == "points" else "conflict"
+    return list(unique.values())
+
+
 def research_metrics(pairs):
     """Never infer net usage from gross usage, or acceptance from a merge."""
     from statistics import median
-    timed, accepted, reuse = [], set(), Counter()
+    timed, reuse = [], Counter()
+    accepted = sum(v.get("verdict") == "accepted" for v in
+                   submissions([(item, v) for item, v in pairs if item.get("receipt")]))
     measured = net = attempts = 0
     for row, verdict in pairs:
         obs = row.get("observation", {})
@@ -324,8 +311,6 @@ def research_metrics(pairs):
                 timed.append(obs["firstTestSeconds"])
             if "reuse" in obs:
                 reuse[(obs["reuse"] or {}).get("effect", "unchanged")] += 1
-        if row["stage"] == "submitted" and verdict.get("verdict") == "accepted" and row.get("receipt"):
-            accepted.add(row["receipt"])
         if ("lead" in roles and all(t.get("netTokens") is not None for t in roles.values())
                 and sum(t["tokens"] for t in roles.values()) == row["tokens"]):
             measured += 1
@@ -334,9 +319,9 @@ def research_metrics(pairs):
     return dict(medianFirstTestSeconds=median(timed) if timed else None, missingFirstTest=attempts-len(timed),
                 changedByVault=(observed-reuse["unchanged"])/observed if observed else None,
                 reuseEvidence=dict(reuse), unknownReuse=attempts-observed,
-                acceptedReceipts=len(accepted), netTokens=net if measured else None,
+                acceptedReceipts=accepted, netTokens=net if measured else None,
                 missingTeamUsage=len(pairs)-measured,
-                acceptedPerMillion=len(accepted)*1_000_000/net if net and measured == len(pairs) else None)
+                acceptedPerMillion=accepted*1_000_000/net if net and measured == len(pairs) else None)
 
 
 def stats(pairs, waits=()):
@@ -352,11 +337,11 @@ def stats(pairs, waits=()):
     timed = [r for r in avoided if "screenSeconds" in r["observation"]]
     screens = [r["observation"]["screenSeconds"] for r in timed]
     incidents = [r["observation"]["incidentSeconds"] for r in rows if "incidentSeconds" in r.get("observation", {})]
-    merged = sum(v.get("merge", v.get("verdict")) == "merged" for r, v in pairs if r["stage"] == "submitted")
+    submitted = submissions(pairs)
+    merged = sum(v.get("merge") == "merged" for v in submitted)
     cases = [r.get("report", r)["counterexample"] for r in rows if "counterexample" in r.get("report", r)]
     refuted = {step for case in cases for step in case["steps"]}
     confirmed = {step for case in cases if case["confirmation"] == "lts" for step in case["steps"]}
-    submitted = [outcome(r, v) for r, v in pairs if r["stage"] == "submitted"]
     lean = Counter(v["lean"] for v in submitted)
     seconds = sum(r["seconds"] for r in [*rows, *waits])
     usage, lost = totals(rows), totals(skipped)
@@ -407,7 +392,7 @@ def diary(key, data):
              f"{s['ltsConfirmedFindings']} findings confirmed by LTS ({s['ltsConfirmedSteps']} steps)",
              f"- {sum(s['outcomes'].values())} submitted, {s['lean']['passed']} passed Lean, "
              f"{s['outcomes']['pending']} pending, {s['unknownPoints']} without reported points",
-             f"- Accepted or merged by recorded scope · {accepted['rootProof']} root proofs, "
+             f"- Accepted by recorded scope · {accepted['rootProof']} root proofs, "
              f"{accepted['stepProof']} step proofs, {accepted['reduction']} reductions, "
              f"{accepted['statement']} statements, {accepted['unknown']} unknown",
              f"- Proof progress reported for {progress['observed']} attempts, {progress['missing']} unknown",
@@ -503,7 +488,7 @@ def breakdown(pairs, waits, incidents=0):
              distinct=len({shared.problem(r["target"]) for r in rows}),
              stages=Counter(r["stage"] for r in rows), **totals(rows))
         for (route, kind, name, value), rows in sorted(signals.items())]
-    result["skillCombinations"] = desk_skills.combinations(pairs, outcome)
+    result["skillCombinations"] = desk_skills.combinations(pairs)
     result["structuredAssignments"] = sum("observation" in r for r, _ in pairs)
     result["byRouteAndKind"] = []
     combinations = defaultdict(list)

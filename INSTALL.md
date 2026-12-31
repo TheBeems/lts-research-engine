@@ -221,12 +221,14 @@ Use the new environment's verified interpreter. Keep the source closed and
 all writers stopped, including external Dot workers. Record the installed
 revision, pending receipts and both Vault revisions if connected.
 
-1. Preview with `--project OLD upgrade NEW` using a fresh private destination.
+1. Preview with `python -I -B RELEASE/tools/migrate.py OLD NEW` using a fresh private destination.
    Compare the profile, team, limits, method choices, route weights, permissions,
    interpreter and managed files. Resolve personal edits separately.
 2. When the move is authorized, repeat with `--apply`. Only the new copy
    receives updated templates and the combined policy. An old standalone
-   method file is removed there after conversion. Conflicting settings stop
+   method file stays in OLD. Review every excluded file in the preview.
+   Only approved data paths transfer. Personal instructions, local environments,
+   workspace scripts and project-bound consent stay outside NEW. Conflicting settings stop
    the move. No Vault branch is rewritten by this operation.
 3. Open NEW in the chosen host. Compare settings, open work, receipts and
    exact source revisions before starting research. Verify host connections

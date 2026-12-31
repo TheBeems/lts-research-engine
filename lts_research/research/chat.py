@@ -1,9 +1,7 @@
 """Local bookkeeping for a Codex-led desk round. No desk client, model or scheduler."""
-from lts_research.memory.round_bundle import DESK, COLUMNS, bundle, queue_archive, validate_wait, validate, public_binding
-from contextlib import closing
+from lts_research.memory.round_bundle import DESK, bundle, queue_archive, validate_wait, validate, public_binding
 from pathlib import Path
 import re
-import sqlite3
 import sys
 from time import time
 
@@ -13,10 +11,7 @@ from lts_research import journey, native, onboarding, preferences, project
 from lts_research.research import agent_models, attestations
 from lts_research.lts import desk_backoff, desk, overlap as path_checks
 from lts_research.evaluation import desk_observer
-from lts_research.skills import desk_skills
-from lts_research.evaluation.desk_history import statistics
-from lts_research.config import check, fields, fingerprint, parse
-from lts_research.ledger import canonical
+from lts_research.config import check, fields, parse
 from lts_research.store import Store
 
 INCIDENT_LIMIT = desk_backoff.INCIDENT_LIMIT
@@ -66,13 +61,6 @@ def commands(groups):
     skills = actions.add_parser("skills", help="list local and bundled MCP skill choices without loading services")
     skills.add_argument("--details", action="store_true")
     skills.add_argument("--role", choices=ROLES)
-    plan = actions.add_parser("plan")
-    plan.add_argument("route", choices=DESK)
-    plan.add_argument("kind")
-    plan.add_argument("target")
-    plan.add_argument("--skill", choices=desk_observer.METHODS)
-    plan.add_argument("--fit", nargs="+", choices=desk_skills.OPTIONAL,
-                      help="optional methods judged suitable by the lead for this specific problem")
     for name in ("incident", "empty", "reflect", "record", "close", "outcome", "mcp-outcome"):
         cmd = actions.add_parser(name)
         cmd.add_argument("round")
@@ -121,13 +109,15 @@ def update(root, args, access, team=None):
 
 @campaign.exclusive
 def _record(root, args, access, team):
-    onboarding.require_closed(root)
-    campaign.require_owner(root)
     key = args.round
     check(re.fullmatch("[0-9]{8}-[a-z0-9]{1,24}", key), "Use YYYYMMDD-suffix.")
     check(access["storage"] == "vault", "Private storage disabled.")
     name = f"vault/chat/{key}.json"
     path = project.local(root, name)
+    if not path.exists():
+        onboarding.require_closed(root, starting=True)
+    elif args.action in ("record", "empty"):
+        check(not project.local(root, ".lts/STOP").exists(), "Stop requested. Close the existing round.")
     cfg = shared.config(root)
     observing = access["learning"] != "off"
     path.parent.mkdir(exist_ok=True, mode=0o700)
@@ -152,7 +142,7 @@ def _record(root, args, access, team):
             check(data.setdefault("only1102", {}).setdefault(args.request_id, only) == only,
                   "Conflicting desk classification.")
     elif args.action == "empty":
-        check(observing and not data["closed"], "Observer disabled or round closed.")
+        check(not data["closed"], "Round closed.")
         wait = dict(route=args.route, seconds=args.seconds, afterItems=len(items))
         validate_wait(wait)
         data.setdefault("empty", []).append(wait)
@@ -184,6 +174,8 @@ def _record(root, args, access, team):
             check(observing and "lead" in item.get("observation", {}).get("roles", {}),
                   "Measurement needs an observed lead.")
         if not observing:
+            if desk_observer.exact_skip(item):
+                data.setdefault("exactSkips", []).append(len(items))
             item.pop("observation", None)
         elif "observation" in item:
             roles = item["observation"]["roles"]
@@ -227,21 +219,14 @@ def _record(root, args, access, team):
         check(0 < args.number <= len(items) and items[args.number-1]["stage"] == "submitted",
               "Expected a submitted attempt.")
         check(len(research_notes.safe(args.evidence)) <= 300, "Expected a short official reference.")
-        official = data["outcomes"].setdefault(str(args.number), {})
-        check(not any(k.endswith("Source") for k in official), "Keep the receipt-bound MCP stream separate.")
+        from lts_research.lts.mcp_outcomes import manual
+        item = items[args.number-1]
+        facts = {k: getattr(args, k, None) for k in ("lean", "credit", "points")}
         if args.verdict in NO_VERDICT:
-            check(not any(getattr(args, k, None) is not None for k in ("lean", "credit", "points")),
+            check(not any(v is not None for v in facts.values()),
                   "A missing check or checker fault establishes no Lean result or award.")
-            check(official.get("verdict") not in ("merged", "accepted", "rejected"),
-                  "Keep the recorded verdict. Investigate conflicting evidence separately.")
-            official.pop("lean", None)
-        official.update(verdict=args.verdict, evidence=args.evidence)
-        if observing and items[args.number-1]["observed"]:
-            for field in ("lean", "credit", "points"):
-                value = getattr(args, field, None)
-                if value is not None:
-                    check(field != "points" or value >= 0, "Invalid points.")
-                    official[field] = value
+        prior = data["outcomes"].get(str(args.number), {})
+        data["outcomes"][str(args.number)] = manual(item, prior, args.verdict, args.evidence, **facts)
     if closing_round:
         check(items or data.get("empty") or data.get("incidents"), "No desk activity recorded.")
         if args.action == "incident" or (not items and not data.get("empty")):
@@ -308,13 +293,12 @@ def execute(args):
         operation = inspect_host if args.action == "mcp-check" else read_plan
         return operation(root, access, native.connected(root, native.files_for(team)), parse(raw))
     if args.action == "route":
-        adaptive = getattr(args, "adaptive", False)
-        if adaptive:
-            check(access["storage"] == "vault" and access["learning"] == "evolve",
-                  "Adaptive advice requires Evolve and the Vault.")
         from lts_research.config import project_values
+        saved = project_values(root)
+        adaptive = getattr(args, "adaptive", False) or (
+            saved["advice"] == "adaptive" and set(args.allow) == set(desk.DEFAULT_WEIGHTS))
         return desk.recommend(desk.history(root, access, args.round), args.allow,
-                                     adaptive=adaptive, weights=project_values(root)["routes"])
+                              adaptive=adaptive, weights=saved["routes"])
     if args.action == "screen":
         data = desk.history(root, access, args.round, optional=True)
         combined = getattr(args, "with_prs", False)
@@ -358,8 +342,11 @@ def execute(args):
         state = journey.route(root)
         registered = native.connected(root, native.files_for(team))
         # A status read never grants permission for an individual public operation.
-        state.pop("publicAuthorized", None)
-        return dict(state, workflow="codex-chat", handoff=onboarding.handoff(root), mcpRegistered=registered, learning=access["learning"],
+        state.update({k: settings[k] for k in ("vault", "dotVault", "networkMode", "deliveryRoute", "restrictions")})
+        state.update(profileId=run["profileId"], teamId=run["teamId"],
+                     profileRevision=run["profileRevision"], teamRevision=run["teamRevision"],
+                     mode=run["researchMode"], strategy=run["searchStrategy"])
+        return dict(state, workflow="codex-chat", mcpRegistered=registered, learning=access["learning"],
                     assignment="official-next-first", mcpRole="advisory", officialMcp=official(root, access),
                     actionPolicy=action_policy(),
                     deliveryChecks="per-candidate" if state["projectApproved"] else "private-only",
@@ -377,12 +364,6 @@ def execute(args):
         report["observerModel"] = data.get("observerModel")
         return {k: report[k] for k in ("total", "route", "roles", "skills", "models", "byLead", "observerModel", "mcp",
                                        "byRouteAndKind", "skillCombinations") if k in report}
-    if args.action == "plan":
-        try:
-            return desk_observer.plan(root, access, args.route, args.kind, args.target, args.skill,
-                                      getattr(args, "fit", None))
-        except shared.SAFE:
-            return dict(warning="Observer unavailable. Keep the original task.")
     if args.action == "recall":
         from lts_research.research.context import briefing
         return dict(briefing(root, access, args.target),

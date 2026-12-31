@@ -101,3 +101,24 @@ def select(tags, roles, *, failed=(), evidence=None):
                 pool[alternative] = {"odd-group-order"}
         result[role] = picks
     return result
+
+def granted(signals, allowed):
+    matches = {m["profile"]: len(signals.intersection(m["when"])) for m in METHOD_RULES.values()
+               if m.get("profile") in allowed and signals.intersection(m["when"])
+               and not signals.intersection(m["avoid"])}
+    return min(matches, key=lambda key: (-matches[key], key), default=None)
+
+
+def advice(tags, roles, limit, **options):
+    """Share one small method budget across the roles, one distinct test at a time."""
+    picks = select(tags, roles, **options)
+    chosen, seen = {}, set()
+    for i in range(3):
+        for role, items in picks.items():
+            if i >= len(items) or items[i]["name"] in seen:
+                continue
+            chosen.setdefault(role, []).append(items[i])
+            seen.add(items[i]["name"])
+            if len(seen) == limit:
+                return chosen
+    return chosen

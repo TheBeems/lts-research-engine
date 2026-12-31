@@ -214,11 +214,11 @@ def refill(collect, root, run, *, exclude, deadline, target, stage, checkpoint, 
 
 
 def prepare(root, run, *, target=None, subject="math", stage=True, public=None, github=None, origin="original",
-            exclude=(), mixed=False, discovery_seconds=FRESH, agent_first=False, desk_only=False):
+            exclude=(), mixed=False, discovery_seconds=FRESH, desk_only=False):
     """Build a pinned packet. For an open managed session pass stage=False."""
     check(subject in SUBJECTS, "Unknown preparation subject.")
     marker = desk_only_mode.selection(desk_only, target, subject=subject, origin=origin,
-                                      discovery=mixed or agent_first or bool(exclude))
+                                      discovery=mixed or bool(exclude))
     root = project.project_root(Path(root))
     if marker:
         check(not project.local(root, ".lts/STOP").exists(), "STOP prevents desk-only preparation.")
@@ -236,11 +236,6 @@ def prepare(root, run, *, target=None, subject="math", stage=True, public=None, 
     if origin != "original" or run["searchStrategy"] == "reuse-close" and target is None:
         return dict(status="held", target=target, origin=origin if origin != "original" else "wiki-reuse")
     require_snapshot(access, "scout")
-    if agent_first:
-        from lts_research.research.discovery import shortlist
-        check(not stage and target is None and run["searchStrategy"] in ("one-proof-away", "quick-wins"),
-              "Agent discovery needs unassigned automatic work.")
-        return shortlist(root, run, public, exclude, mixed, discovery_seconds)
     authorize_read(access)
     check(not mixed or (not stage and target is None and run["searchStrategy"] in ("one-proof-away", "quick-wins")),
           "Mixed discovery needs an unassigned periodic mathematics round.")

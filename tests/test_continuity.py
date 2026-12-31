@@ -19,7 +19,7 @@ from lts_research.lts.github_evidence import GitHub
 from lts_research.ledger import canonical, digest
 from lts_research.lts.verification import UPSTREAM, interpret
 from tools.studies.verification_bench import SCOPE
-from tests.test_delivery_session import GUIDE
+from tests.test_automatic import GUIDE
 
 
 class Continuity(unittest.TestCase):
@@ -219,7 +219,7 @@ class Verification(unittest.TestCase):
         data = dict(ok=True, mode="live", submission="demo", receipts=[row])
         def read(payload):
             return site_evidence.inspect(self.access, "demo", 1, SCOPE.path, "a"*64, get=lambda p: canonical(payload))
-        self.assertEqual(read(data)["verdict"], "accepted")
+        self.assertEqual(read(data)["verdict"], "unconfirmed")
         for patch_data in (dict(mode="shadow"), dict(submission="other"), dict(receipts=[row, row]),
                            dict(receipts=[dict(row, sha256="b"*64)]), dict(receipts=[dict(row, status="landed")])):
             self.assertEqual(read(dict(data, **patch_data))["verdict"], "unconfirmed")

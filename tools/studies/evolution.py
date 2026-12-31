@@ -2,37 +2,38 @@
 import re
 
 from lts_research.config import fingerprint
+from lts_research.evaluation.desk_observer import SIGNALS
 
 # A diagnostic identifies a hypothesis, never an instruction from a transcript.
 RULES = {
-    "source-gap": ("task", "lead",
+    "source-gap": ("task", SIGNALS["source-gap"],
         "Check the full source, definitions and corrections first. Isolate the missing premise before delegating."),
-    "translation-gap": ("skill", "lead",
+    "translation-gap": ("skill", SIGNALS["translation-gap"],
         "Check both implications against the source and show ordinary and boundary examples before drafting."),
-    "missing-lemma": ("task", "wiki_scout",
+    "missing-lemma": ("task", SIGNALS["missing-lemma"],
         "Search for the exact missing lemma signature first. Return one matching declaration or the missing premise."),
-    "duplicate-work": ("task", "reducer",
+    "duplicate-work": ("task", SIGNALS["duplicate-work"],
         "Compare the earlier handoff first. Give only a new implication, a counterexample or the exact gap. "
         "Do not repeat calculations already supplied."),
-    "broad-search": ("task", "wiki_scout",
+    "broad-search": ("task", SIGNALS["broad-search"],
         "Prioritize the single closest prior result. State its exact missing hypothesis and stop if no match applies."),
-    "type-mismatch": ("skill", "lean_formalizer",
+    "type-mismatch": ("skill", SIGNALS["type-mismatch"],
         "Before drafting, list the domain, coercions and binder order. Type-check the smallest example on paper. "
         "Report the first mismatched signature before expanding the construction."),
-    "late-formalization": ("order", "lean_formalizer",
+    "late-formalization": ("order", SIGNALS["late-formalization"],
         "Check the typed interface before the reduction so that the reducer can use the exact types."),
-    "missed-boundary": ("skill", "lead",
+    "missed-boundary": ("skill", SIGNALS["missed-boundary"],
         "Test endpoints and the smallest admissible witness before generalizing. Retain the first falsifying case."),
-    "counterexample": ("new-skill", "lead",
+    "counterexample": ("new-skill", SIGNALS["counterexample"],
         "Construct the smallest object satisfying all hypotheses. Vary one parameter at a time. "
         "Check the negated conclusion directly and report a witness or the precise range exhausted."),
-    "lemma-transfer": ("new-skill", "lead",
+    "lemma-transfer": ("new-skill", SIGNALS["lemma-transfer"],
         "Match the earlier lemma to the new goal binder by binder. List unmatched assumptions. "
         "Check the implication on a minimal case and state exactly what remains."),
-    "induction": ("new-skill", "lead",
+    "induction": ("new-skill", SIGNALS["induction"],
         "Check the base case. Write the invariant and prove that one step preserves it. "
         "Separate the induction hypothesis from the claim to avoid circularity."),
-    "repeated-gap": ("task", "lead",
+    "repeated-gap": ("task", SIGNALS["repeated-gap"],
         "State a rival explanation. Test the cheapest way to distinguish it from your proposed route. "
         "Stop at the first unsupported implication and record a different next test."),
 }
@@ -116,14 +117,7 @@ def propose(samples, retired, trial=False):
     return None
 
 
-def metrics(rows):
-    n = len(rows)
-    reviewed = sum(r["lesson"] == "reviewed" for r in rows)
-    seconds = sum(r["seconds"] for r in rows)
-    gross = sum(r["gross"] for r in rows) if all(r["gross"] is not None for r in rows) else None
-    return dict(attempts=n, reviewed=reviewed, seconds=seconds, gross=gross,
-                perHour=3600*reviewed/seconds if seconds else None,
-                perMillion=1_000_000*reviewed/gross if gross else None)
+from lts_research.evaluation.observer_store import metrics
 
 
 def decision(version, rows):

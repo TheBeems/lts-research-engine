@@ -1,4 +1,5 @@
 """Actual local admission/transport fixtures; never call public providers."""
+from tools import migrate
 from contextlib import closing, redirect_stdout
 from io import StringIO
 import json
@@ -280,7 +281,7 @@ class Admission(unittest.TestCase):
         with redirect_stdout(StringIO()):
             self.assertEqual(cli.main(["--project",str(source),"network","configure","coordinate"]),0)
         before=(source/network.POLICY).read_bytes()
-        result=onboarding.upgrade(source,dest,{},True)
+        result=migrate.upgrade(source,dest,{},True)
         self.assertTrue(result["applied"])
         self.assertEqual((dest/network.POLICY).read_bytes(),before)
         self.assertEqual((source/network.POLICY).read_bytes(),before)

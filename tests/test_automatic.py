@@ -400,6 +400,20 @@ class Delivery(unittest.TestCase):
         self.assertEqual(journey.route(self.root)["action"], "resume-required")
         self.assertEqual(len(self.wiki), 1)
         self.assertEqual(self.desk[-1][0], "release")
+        from lts_research.lts.delivery_cli import journal
+        from lts_research import onboarding
+        import sqlite3
+        from contextlib import closing
+        self.assertTrue(onboarding.pending_delivery(self.root))
+        key = automatic.status(self.root)[0]["job"]
+        def read(repo, path):
+            return self.github("repos/"+repo+"/"+path)
+        with closing(sqlite3.connect(self.root/"vault/delivery.sqlite")) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM dispatch").fetchone()[0], 1)
+        self.assertEqual(journal(self.root, "resume", key, get=read)["pr"], 7)
+        self.assertTrue(automatic.status(self.root)[0]["submitted"])
+        self.assertFalse(onboarding.pending_delivery(self.root))
+        self.assertEqual(len(self.posts), 5)
 
     def test_old_periodic_confirmation_does_not_grant_writes(self):
         with patch.object(preferences, "periodic_key", lambda key, mode:

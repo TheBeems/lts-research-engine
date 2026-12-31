@@ -1,4 +1,5 @@
 """Offline integration of the imported research references and optional methods."""
+from tools import migrate
 from contextlib import redirect_stdout
 from fractions import Fraction
 from hashlib import sha1
@@ -82,11 +83,11 @@ class MethodExtensions(TestCase):
             path = Path(root_prefix + "lts-transfer-operator/references/examples.md")
             (root / path).unlink()
             target = root.with_name("updated")
-            self.assertTrue(onboarding.upgrade(root, target, {}, True)["applied"])
+            self.assertTrue(migrate.upgrade(root, target, {}, True)["applied"])
             self.assertEqual((target / path).read_bytes(), skill_files.installed()[path.as_posix()])
             (root / path).write_text("local guide", "utf8")
             blocked = root.with_name("conflict")
-            self.assertIn(path.as_posix(), onboarding.upgrade(root, blocked, {}, True)["conflicts"])
+            self.assertIn(path.as_posix(), migrate.upgrade(root, blocked, {}, True)["conflicts"])
             self.assertFalse(blocked.exists())
             self.assertEqual((root / path).read_text("utf8"), "local guide")
 

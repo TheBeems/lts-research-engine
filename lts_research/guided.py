@@ -21,8 +21,7 @@ def commands(groups):
     from .preferences import MODES_SUBMISSION
     from .config import LEARNING
     monitor = groups.add_parser("observer", help="inspect local findings or change the active profile")
-    monitor.add_argument("action", choices=("status", "advice", "strategy", "skill-gaps", "rollback", *LEARNING), nargs="?", default="status")
-    monitor.add_argument("--version", help="proposal ID to retire")
+    monitor.add_argument("action", choices=("status", *LEARNING), nargs="?", default="status")
     view = groups.add_parser("settings", help="show effective configuration and preview tighter limits")
     view.add_argument("--text", action="store_true")
     view.add_argument("--seconds", type=int)
@@ -42,17 +41,14 @@ def commands(groups):
     entry = groups.add_parser("next", help="resolve the first action in this chat without starting a model")
     entry.add_argument("--target")
     groups.add_parser("local-only", help="record a declined GitHub Vault offer")
-    for name in ("install", "upgrade", "configure"):
+    for name in ("install", "configure"):
         cmd = groups.add_parser(name, help={"install": "prepare an isolated research project",
-                                          "upgrade": "preview a side-by-side upgrade",
                                           "configure": "save a closed project's limits"}[name])
         if name != "configure":
             cmd.add_argument("directory", type=Path)
         if name == "install":
             cmd.add_argument("--preview", action="store_true")
             cmd.add_argument("--pages", type=Path, help="complete local public discovery capture")
-        if name == "upgrade":
-            cmd.add_argument("--apply", action="store_true", help="create the new copy")
         budget = cmd.add_mutually_exclusive_group()
         budget.add_argument("--tokens", type=int, help="optional aggregate token ceiling for periodic Codex")
         if name == "configure":
@@ -62,6 +58,7 @@ def commands(groups):
             cmd.add_argument("--mode", dest="researchMode", choices=MODES)
             cmd.add_argument("--strategy", dest="searchStrategy", choices=STRATEGIES)
             cmd.add_argument("--methods", dest="methodMode", choices=METHOD_MODES)
+            cmd.add_argument("--advice", choices=("fixed", "adaptive"))
             cmd.add_argument("--weights", nargs=3, type=int, metavar=("STEP", "OPEN", "FORMALIZE"))
             cmd.add_argument("--effort", choices=METHOD_EFFORT)
             for key in ("extras", "exploration", "retries"):
@@ -80,9 +77,7 @@ def commands(groups):
                                 help="restrict periodic discovery to new mathematics statements")
         cmd.add_argument("--text", action="store_true", help="readable checklist")
         cmd.add_argument("--tokens", type=int, help="lower this round's aggregate ceiling")
-        cmd.add_argument("--seconds", type=int, help="round limit or total continuous duration")
-        cmd.add_argument("--continuous", action="store_true",
-                         help="keep selecting fresh problems under one shared periodic budget")
+        cmd.add_argument("--seconds", type=int, help="round limit")
         cmd.add_argument("--reserve", type=float, help="raise this round's weekly floor")
         cmd.add_argument("--archive-authorized", action="store_true", help="authorize the configured private round PR and merge policy")
         if name == "ready":
@@ -101,9 +96,11 @@ def subject_for(subject, target):
 
 
 def describe(root, db, subject, target, *, readiness_options=None, auto=False, private_trial=False):
-    run = db.bind({})
+    from .config import project_settings
+    settings = project_settings(root, db, (readiness_options or {}).get("assignment"))
+    run = settings["run"]
     access = run["permissions"]
-    prefs = setup.policy(root)
+    prefs = settings["savedPolicy"]
     info = project.doctor(root)
     state = setup.last(root)
     active = state and not state["closed"]
@@ -131,7 +128,8 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
         else:
             add("mcp", "required", "External MCP servers are managed separately.",
                 "Use lts-install for a connected host or check the authorized engine clients.")
-        check(all(project.local(root, k).read_bytes() == v for k,v in setup.skills().items()), "Skill mismatch.")
+        if readiness_options is not None:
+            check(all(project.local(root, k).read_bytes() == v for k,v in setup.skills().items()), "Skill mismatch.")
     except (OSError, ConfigError):
         add("setup", "blocked", "Codex files or project skills are missing or changed.",
             "Preview setup codex or a side-by-side upgrade. Preserve personal files.")
@@ -247,13 +245,15 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
                 checks=checks)
     if readiness_options is not None:
         from .readiness import extend
+        result["configuration"] = {k: v for k, v in settings.items() if k != "run"}
+        readiness_options["effective"] = settings["policy"]
         extend(result, root, run, profile_record, team_record, state if active else None,
                cfg, catalogue_state, observed, **readiness_options)
     return result
 
 
-def apply_limits(data, changes, *, continuous=False):
-    p = data["policy"] = effective_policy(data["policy"], changes, continuous=continuous)
+def apply_limits(data, changes):
+    p = data["policy"] = effective_policy(data["policy"], changes)
     if p["tokens"] is not None:
         share = 1 if data["delegation"].get("sharedBudget") else HOST_LIMIT
         data["delegation"]["review500Fits"] &= p["tokens"]//share >= data["delegation"]["startupFloor"]+500
@@ -269,7 +269,7 @@ def emit(result):
         print(json.dumps(result, ensure_ascii=True, sort_keys=True), flush=True)
 
 
-def execute(args, *, connect=None):
+def execute(args):
     check(args.config_dir is None, "Use a private project instead of global settings.")
     group = args.group
     changes = {k: getattr(args,k) for k in ("tokens","reserve","seconds") if getattr(args,k,None) is not None}
@@ -289,7 +289,7 @@ def execute(args, *, connect=None):
     check(project.local(root,".lts/project.json").is_file(), "Open the private project or use install DIRECTORY.")
     if group == "observer":
         from lts_research.evaluation.observer import command
-        emit(command(root, args.action, args.version))
+        emit(command(root, args.action))
         return 0
     if group in ("settings", "confirm"):
         from . import preferences
@@ -320,24 +320,20 @@ def execute(args, *, connect=None):
         from .journey import local_only, route
         emit(route(root, args.target) if group == "next" else local_only(root))
         return 0
-    if group == "upgrade":
-        result = setup.upgrade(root, args.directory, changes, args.apply)
-        emit(result)
-        return 2 if result["conflicts"] else 0
     folder = project.settings(root)
     if group == "configure":
-        check(project.local(root, setup.POLICY).exists(), "Configure a guided project. Preview upgrade first.")
+        check(project.local(root, setup.POLICY).exists(), "Configure a guided project. Preview the release migration first.")
         from lts_research import config, preferences
         selection = {k: v for k, v in vars(args).items() if k in config.DEFAULTS and v is not None}
         methods = {k: v for k, v in vars(args).items() if k in config.METHOD_DEFAULT and v is not None}
         if args.methodMode is not None:
             methods["mode"] = args.methodMode
         weights = dict(zip(config.DESK_WEIGHTS, args.weights)) if args.weights else None
-        emit(preferences.configure(root, limits=changes, selection=selection, methods=methods, weights=weights))
+        emit(preferences.configure(root, limits=changes, selection=selection, methods=methods, weights=weights, advice=args.advice))
         return 0
     if group == "start":
         from lts_research.lts.statements import requested
-        check(not requested(args.target) or connect is not None, "Use the current host for statement assignments.")
+        check(not requested(args.target), "Use the current host for statement assignments.")
         from lts_research.research.campaign import require_owner
         previous = setup.last(root)
         if not (args.managed and previous and not previous["closed"]):
@@ -347,36 +343,20 @@ def execute(args, *, connect=None):
         if group == "ready":
             from .readiness import render
             data = describe(root, db, subject, args.target, readiness_options=dict(
-                effective=effective_policy(setup.policy(root), changes, continuous=args.continuous), assignment=changes,
+                assignment=changes,
                 probe=args.probe, archive_authorized=args.archive_authorized, operation=args.operation))
+            data["handoff"] = setup.handoff(root)
+            if data["handoff"]["nextAction"] != "check-host-state":
+                data.update(status="blocked", projectBlocked=True)
             if args.text:
                 print(render(data))
             else:
                 emit(data)
             default_blocked = data["projectBlocked"] if args.operation == "research" else data["status"] == "blocked"
             return 2 if default_blocked or (args.require_ready and data["status"] != "ready") else 0
-        if connect is not None:
-            from .mcp_config import MARKER
-            config = project.local(root, ".codex/config.toml")
-            check(not config.exists() or MARKER not in config.read_text("utf8"),
-                  "Use the lts-research skill in this Codex chat. The desk assigns work.")
-        data = describe(root, db, subject, args.target, auto=connect is not None)
-        apply_limits(data, changes, continuous=args.continuous)
-        if args.continuous:
-            from uuid import uuid4
-            from lts_research.research import campaign
-            check(connect is not None and not args.target and not data["target"] and subject == "math"
-                  and data["status"] != "blocked", "Continuous mode requires unassigned automatic mathematics.")
-            check(not data["privateAutoPR"] or args.archive_authorized, "Authorize private archive PRs first.")
-            policy = data["policy"]
-            result = campaign.run(root, connect, emit, request=uuid4().hex, rounds=None,
-                                  seconds=policy["seconds"], tokens=policy["tokens"], reserve=policy["reserve"],
-                                  archive_authorized=args.archive_authorized)
-            emit(result)
-            return 0 if result["status"] == "closed" else 2
-        if connect is not None:
-            from lts_research.research.rounds import start
-            return start(root, db, data, args.archive_authorized, emit, connect)
+        data = describe(root, db, subject, args.target)
+        apply_limits(data, changes)
+        data["handoff"] = setup.handoff(root)
         if args.text:
             check(not args.managed, "Managed requests use JSONL.")
             print(f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']} [{data['status']}]")

@@ -1,5 +1,7 @@
 # Plan van aanpak — Method Strategist
 
+> Historical design, superseded in 1.0.0rc2. Use the [current workflow](research-workflow.md) and [method guide](strategy-guide.md) for active projects.
+
 Ik zou de Method Strategist ontwikkelen als een nieuwe methodologische laag binnen de LTS Research Engine. Het uiteindelijke doel is dat de engine steeds beter leert **hoe hij onderzoek moet doen**, welke methoden onder welke omstandigheden effectief zijn en wanneer hij zijn eigen aanpak moet heroverwegen.
 
 Ik heb de actuele `main` van GitHub gecontroleerd. Zowel PR #139 als PR #140 is inmiddels gemerged. Daarmee hebben we een goed uitgangspunt met 22 native skills, Evolve en de nieuwe structurele onderzoeksmethoden.

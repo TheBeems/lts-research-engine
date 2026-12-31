@@ -97,7 +97,7 @@ def check(stage, launchers):
     ready = json.loads(call(*guided, "ready"))
     assert json.loads(call(*guided, "strategy", "status"))["settings"]["mode"] == "off"
     hints = json.loads(call(*guided, "strategy", "preview", "demo", "--gap", "quotient"))
-    assert hints["advice"]["reducer"][0]["name"] == "lts-witness-preservation"
+    assert "lts-witness-preservation" in {m["name"] for picks in hints["advice"].values() for m in picks}
     assert not ready["policy"]["publicSubmission"] and not ready["publicAuthorized"]
     assert json.loads(call(*guided, "next"))["action"] == "trial"
     assert json.loads(call(*guided, "trial"))["simulation"]["ledgerClosed"]
@@ -130,7 +130,7 @@ def check(stage, launchers):
     assert json.loads(call(*cli, "snapshot", "sample", "--output", "sample.json"))["discovered"] == 5
     brief = json.loads(call(*project, "research", "prepare", "sample.json", "catalogue/alpha",
                             "--assumptions", "0 < n", "--source-role", "scout", "--skill", "auto"))
-    assert brief["history"]["status"] == "empty" and brief["guide"]["skill"] == "template/mathematical-research"
+    assert brief["history"]["status"] == "empty" and brief["guide"] is None and brief["need"]
     assert (stage/"research/.agents/skills/lts-research/SKILL.md").is_file()
     call(*cli, "catalogue", "build", "sample.json", "--output", "catalogue.sqlite")
     call(*cli, "codex", "preview", "--team", "advanced", "--stage", "codex")

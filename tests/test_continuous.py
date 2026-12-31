@@ -22,8 +22,19 @@ class Continuous(unittest.TestCase):
         self.calls.append(worker)
         yield worker
 
+    def run_campaign(self, seconds):
+        from uuid import uuid4
+        from lts_research.config import policy
+        saved = policy(self.root)
+        events = []
+        result = campaign.run(self.root, self.connect, events.append, request=uuid4().hex, rounds=None,
+                              seconds=seconds, reserve=saved["reserve"], tokens=saved["tokens"])
+        self.assertEqual(result["status"], "closed")
+        return [*events, result]
+
     def test_no_substitution_for_an_assignment(self):
-        self.cli("start", "--continuous", expected=1)
+        with self.assertRaises(ConfigError):
+            self.run_campaign(600)
         self.assertFalse(self.calls)
 
     def test_busy_window_five_roles_then_exhaustion(self):
@@ -46,7 +57,7 @@ class Continuous(unittest.TestCase):
             return result
 
         with patch.object(runtime, "prepare", collect):
-            events = self.cli("start", "--continuous", "--seconds", "600")
+            events = self.run_campaign(600)
         self.assertEqual(windows, [set(), busy, busy | {"catalogue/alpha"}])
         outcome = events[-1]
         self.assertEqual(outcome["reason"], "no-eligible-target")
@@ -64,7 +75,9 @@ class Continuous(unittest.TestCase):
         self.assertFalse(campaign.recent_targets(self.root, time()+86401))
         windows.clear()
         with patch.object(runtime, "prepare", collect):
-            self.cli("start", "--continuous", "--seconds", "600")
+            started = time()
+            result = self.run_campaign(7200)[-1]
+        self.assertGreaterEqual(result["deadline"], started+7200)
         self.assertEqual(windows, [{"catalogue/alpha"}])
 
     def test_too_late_for_specialists_or_two_turn_review(self):
@@ -80,7 +93,7 @@ class Continuous(unittest.TestCase):
             result = self.prepare(root, run, target="alpha", stage=False)
             return dict(result, selection=dict(kind="proof"))
         with patch.object(runtime, "prepare", collect):
-            events = self.cli("start", "--continuous", "--seconds", "100")
+            events = self.run_campaign(100)
         self.assertEqual(next(r["review"]["reason"] for r in events if "review" in r), "review-window")
         self.assertTrue(all(not r["tasks"] for r in events if r.get("closed")))
 

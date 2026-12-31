@@ -1,7 +1,7 @@
 """Selection-policy trials are isolated from prompt and optional-method experiments."""
 from collections import Counter, defaultdict
 
-from lts_research.evaluation import evolution
+from tools.studies import evolution, skill_trials
 from lts_research.skills import desk_skills, methods, strategy_policy
 from lts_research.config import check, fingerprint
 
@@ -107,9 +107,10 @@ def reporting(rows):
     from lts_research.research.proof_progress import metrics as progress_metrics
     calls = [call for r in rows for call in r.get("calls", [])]
     verdicts = Counter(r["official"].get("verdict", "unknown") for r in rows)
-    gross = [r["tokens"] if r.get("costComparable", True) else None for r in rows]
-    accepted = verdicts["accepted"] + verdicts["merged"]
-    tokens = sum(gross) if rows and None not in gross else None
+    net = [r.get("netTokens") if r.get("costComparable", True) else None for r in rows]
+    accepted = len({r["receiptKey"] for r in rows if r.get("receiptKey") and
+                    r["official"].get("verdict") == "accepted"})
+    tokens = sum(net) if rows and None not in net else None
     diagnostics = {}
     for key in ("repeated", "overclaim"):
         known = [r["assessment"][key] for r in rows if r.get("assessment", {}).get(key) is not None]
@@ -118,7 +119,7 @@ def reporting(rows):
                 methodPredictions=output_accuracy(rows),
                 proofProgress=progress_metrics(progress_samples(rows)),
                 acceptedPerMillion=accepted*1_000_000/tokens if tokens and
-                sum(verdicts[k] for k in ("accepted", "merged", "rejected")) == len(rows) else None,
+                sum(verdicts[k] for k in ("accepted", "rejected")) == len(rows) else None,
                 results=Counter(r["result"] for r in rows if r["reviewed"]),
                 calls=len(calls), adviceSeconds=sum(c["seconds"] for c in calls),
                 adviceTokens=sum(c["tokens"] for c in calls) if all(c["tokens"] is not None for c in calls) else None,
@@ -158,3 +159,62 @@ def dashboard(rows):
                 comparable={key: sum(bool(r.get(key)) for r in candidates) for key in
                             ("routeComparable", "teamComparable", "costComparable", "outcomeComparable")},
                 proofRoutes=route_summary(shadow, len(candidates)), promoted=False)
+
+
+def schedule(db, root, plan, test, frozen):
+    from lts_research.evaluation import observer_store
+    from lts_research.evaluation.strategy_log import current
+    check((test, plan["mode"]) in (("AB", "lead"), ("BC", "adaptive"))
+          and plan["context"]["mix"] == "fixed", "Use AB in lead mode or BC in adaptive mode with fixed intake.")
+    check(test != "BC" or strategy_policy.eligible(plan), "Strategist unavailable for this phase.")
+    check(db is not None, "Collect comparable observations before scheduling.")
+    check(not observer_store.seen(db, plan["root"]), "Repeated problem.")
+    check(not any(v["status"] in ("proposed", "testing", "active")
+                  for v in observer_store.load(db, "versions")), "Give instruction trials priority.")
+    samples = {r["session"]: r for r in observer_store.load(db, "samples")}
+    baseline, used = [], 0
+    for previous in frozen:
+        if previous["scope"] != plan["scope"]:
+            continue
+        row = samples.get(previous["session"])
+        if not row:
+            if previous.get("test"):
+                _, key, number = previous["session"].split("/")
+                data = current(root, key)
+                check(data["closed"] or len(data["items"]) >= int(number), "Finish the pending comparison.")
+            continue
+        if not row["usable"] or not row.get("methodScopeMatched"):
+            continue
+        if previous.get("test") == test:
+            used += 1
+        elif not row["version"] and "advice" not in previous:
+            baseline.append(row)
+    check(len({r["problem"] for r in baseline}) >= 5 and len({r["round"] for r in baseline}) >= 2,
+          "Collect five comparable baseline roots across two rounds first.")
+    check(used < (60 if plan.get("extended") else len(skill_trials.ARMS)),
+          "Comparison complete. Review the evidence.")
+    check(not plan.get("extended") or used >= 8, "Complete the pilot before extending the trial.")
+    plan.update(test=test, arm=test[int(skill_trials.ARMS[used % len(skill_trials.ARMS)] == "candidate")])
+
+def freeze(root, access, sid, context, proposal, roles, *, model, test):
+    """Offline selection experiment for an isolated study copy."""
+    from lts_research.evaluation import observer_store, strategy_log as log
+    from lts_research.memory.shared import problem
+    if not test:
+        return log.start(root, access, sid, context, proposal, roles, model=model)
+    check(access["learning"] == "evolve", "Evolve required for selection trials.")
+    policy = strategy_policy.settings(root)
+    plan = dict(context=context, root=problem(context["target"]), roles=roles, capacity=5, model=model,
+                trigger=None, mode=policy["mode"], policy=policy)
+    plan["scope"] = log.selection_scope(root, plan)
+    with observer_store.database(root) as db:
+        schedule(db, root, plan, test, log.plans(db))
+    result = log.start(root, access, sid, context, proposal, roles, model=model)
+    with observer_store.database(root, write=True) as db:
+        saved = log.get(db, sid)
+        check(saved["scope"] == plan["scope"], "Selection changed.")
+        saved.update(test=test, arm=plan["arm"])
+        if plan["arm"] != "C":
+            saved.pop("pending", None)
+        log.save(db, saved)
+    return dict(result, arm=plan["arm"], since=saved.get("pending"))

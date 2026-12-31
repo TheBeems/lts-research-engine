@@ -72,16 +72,13 @@ def history(args, mode, current, plan):
 
 
 def suggest(roles, role, case):
-    allowed = roles[role]["skills"]
-    if role == "researcher":
-        candidates = []
-        if case and case.get("unboundedValues"):
-            candidates.append("template/finite-certificates")
-        candidates.extend(["template/mathematical-research", "template/research-triage"])
-    else:
-        candidates = {"scout": ["template/research-triage"], "lead": ["template/research-progress"],
-                      "formalizer": ["template/lean-formalization", "lean4/draft"]}[role]
-    return next((s for s in candidates if s in allowed), None)
+    """Match an observed obstruction to a granted method. No signal means ask."""
+    from lts_research.skills.methods import granted
+    signals = {"unboundedValues": "finite-search", "missingImport": "typing",
+               "openSibling": "missing-branch", "lostAssumption": "dependency",
+               "refutedHelper": "missing-lemma", "timeoutCount": "stall"}
+    tags = {tag for key, tag in signals.items() if (case or {}).get(key)}
+    return granted(tags, roles[role]["skills"])
 
 
 def public_view(evidence, full):
@@ -142,6 +139,8 @@ def prepare(args, run, transport=None):
         prior["shared"] = shared
     result = dict(target=current, pin=row["pin"], source=row["source"], history=prior, verified=False,
                   reader=reader, role=args.role, execution=False, public=None)
+    if args.skill == "auto" and not skill:
+        result["need"] = "Which precise obstruction should the next test resolve?"
     if plan:
         if prior["status"] in ("analogy", "revalidate"):
             plan["status"] = "revalidate"

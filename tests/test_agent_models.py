@@ -14,6 +14,7 @@ from lts_research import native, onboarding
 from lts_research.evaluation import observer_store
 from lts_research.memory import shared
 from lts_research.config import ConfigError
+from lts_research.evaluation.desk_history import statistics
 from lts_research.ledger import canonical
 from tests.test_archive_merge import AUTO, Vault
 from tests.test_chat import ACCESS, TRY
@@ -269,7 +270,8 @@ class Models(TestCase):
         plan = models.command(self.root, self.team, None)
         self.assertEqual(plan["lead"]["status"], "matched")
         models.validate(plan["lead"], lead=True)
-        models.validate(dict(plan["lead"], status="override"), lead=True)
+        with self.assertRaises(ConfigError):
+            models.validate(dict(plan["lead"], status="override"), lead=True)
         for label in ("override", "matched"):
             with self.assertRaises(ConfigError):
                 models.validate(dict(plan["lead"], status=label))
@@ -278,7 +280,7 @@ class Models(TestCase):
         self.assertEqual(models.status(self.selected["lead"], models.UNKNOWN, lead=True), "unverified")
         self.assertEqual(plan["lead"]["expected"]["reasoningEffort"], "high")
         self.assertIn("proof_reviewer", plan["agents"])
-        roles = dict(lead=dict(effect="continue", skill="lts-proof-progress", value="helped"))
+        roles = dict(lead=dict(effect="continue", skills=[dict(name="lts-proof-progress", value="helped")]))
         item = dict(TRY, stage="incomplete", tokens=None, observation=dict(roles=roles))
         item.pop("receipt")
         report = self.record("record", item, measure_from=SINCE)
@@ -344,7 +346,7 @@ class Models(TestCase):
         self.assertIn(b"mismatch", content)
         file, = directory.glob("*.json")
         file.rename(file.with_suffix(".backup"))
-        restored = chat.statistics(self.root, ACCESS)
+        restored = statistics(self.root, ACCESS)
         self.assertEqual(restored["models"], summary["models"])
         self.assertEqual(sum(restored["observerModels"].values()), 1)
 

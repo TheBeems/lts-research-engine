@@ -107,7 +107,7 @@ class Preparation(unittest.TestCase):
         self.args.skill = "auto"
         plan = prepare(self.args, self.run_data)["experiment"]
         self.assertEqual(plan["status"], "new-evidence-required")
-        self.assertEqual(plan["guide"]["skill"], "template/mathematical-research")
+        self.assertIsNone(plan["guide"])
         with archive(self.history, "vault", write=True) as db:
             for i in range(7):
                 other = fixture(i, step=1)

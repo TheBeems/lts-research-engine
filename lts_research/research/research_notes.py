@@ -6,7 +6,7 @@ import re
 from lts_research.memory import shared
 from lts_research.research import witness_contract
 from lts_research.memory.archive_remote import blob_id
-from lts_research.config import ConfigError, check, fields, parse
+from lts_research.config import check, fields, parse
 from lts_research.ledger import canonical, digest
 from lts_research.project import local
 
@@ -271,8 +271,8 @@ def terms(target, description):
     root = shared.problem(target)
     # Historical descriptive dotted names can supply a related text hint, but
     # never conflate distinct arXiv or other exact catalogue families.
-    legacy = {"."+root.split(".")[0]} if not root.startswith(("arxiv-","oeis-")) else set()
-    return {"="+target, "/"+root, *legacy,
+    related = {"."+root.split(".")[0]} if not root.startswith(("arxiv-","oeis-")) else set()
+    return {"="+target, "/"+root, *related,
             *sorted(keywords(target+" "+description))[:100]}
 
 

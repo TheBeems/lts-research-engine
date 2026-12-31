@@ -259,6 +259,7 @@ class Collection(unittest.TestCase):
         self.assertEqual(result["packet"]["candidateOrder"], [KEY])
 
     def test_quick_wins_preserves_catalogue_order(self):
+        """LTS risk: local ranking changes the assigned catalogue order."""
         from types import SimpleNamespace
         known = SimpleNamespace(index={"short", "long"}, rows=[
             dict(id="short", text="A", status="known"), dict(id="long", text="More", status="warmup")])
@@ -567,7 +568,7 @@ class ExactDeskLeaf(unittest.TestCase):
         self.assertFalse(self.dest.exists())
 
     def explicit_desk(self, *, root_override=None, board_override=None, guide=None, **step):
-        from tests.test_delivery_session import GUIDE
+        from tests.test_automatic import GUIDE
         public = self.desk(**step)
         live_leaf = public.problem
         def problem(node):
@@ -591,7 +592,7 @@ class ExactDeskLeaf(unittest.TestCase):
 
     def checked_explicit(self, public=None, github=None, **options):
         from lts_research.lts import delivery_session as automatic
-        from tests.test_delivery_session import GUIDE
+        from tests.test_automatic import GUIDE
         with patch.object(automatic, "GUIDES", dict(protocol=automatic.guide_digest("protocol", GUIDE), wiki=automatic.guide_digest("wiki","wiki"))):
             return self.collect(public or self.explicit_desk(), github or self.pinned(),
                                 target=self.key, desk_only=True, **options)
@@ -1016,7 +1017,7 @@ class ExactDeskLeaf(unittest.TestCase):
         self.assertEqual(g.exact_comparison.call_count,1);self.assertFalse(self.dest.exists())
 
     def test_desk_scope_changed_guide_blocks_before_coordination_recheck(self):
-        from tests.test_delivery_session import GUIDE
+        from tests.test_automatic import GUIDE
         public=self.explicit_desk()
         public.guides.side_effect=[{"protocol":GUIDE,"wiki":"wiki"},{"protocol":GUIDE+"changed","wiki":"wiki"}]
         g,_=self.moving_scope()
@@ -1305,7 +1306,7 @@ class ExactCatalogueLeaf(unittest.TestCase):
 
     def test_explicit_desk_only_catalogue_stays_private_when_wiki_unavailable(self):
         from lts_research.lts import delivery_session as automatic
-        from tests.test_delivery_session import GUIDE
+        from tests.test_automatic import GUIDE
         public=self.desk()
         public.guides=unittest.mock.Mock(return_value={"protocol":GUIDE})
         for name in ("revision","atlas","dossier","frontier","previous","lemmas","declaration"):
@@ -1332,7 +1333,7 @@ class ExactCatalogueLeaf(unittest.TestCase):
 
     def catalogue_drift(self,g):
         from lts_research.lts import delivery_session as automatic
-        from tests.test_delivery_session import GUIDE
+        from tests.test_automatic import GUIDE
         public=self.desk();public.guides=unittest.mock.Mock(return_value={"protocol":GUIDE})
         with patch.object(automatic,"GUIDES",dict(protocol=automatic.guide_digest("protocol",GUIDE),wiki="unused")):
             return self.collect(public,g,target=self.key,stage=False,desk_only=True)

@@ -124,7 +124,7 @@ def commands(groups):
     registry.add_argument("--disable", action="append", default=[])
     actions.add_parser("handoff").add_argument("input", type=Path)
     actions.add_parser("file-package", help="identify a CS answer folder without executing it").add_argument("folder")
-    for action in ("plan", "record", "screen", "evaluate", "shadow", "cycle"):
+    for action in ("plan", "record", "screen", "shadow", "cycle"):
         actions.add_parser(action).add_argument("input", type=Path)
     actions.add_parser("search").add_argument("tag")
     actions.add_parser("report")
@@ -142,7 +142,7 @@ def execute(args):
     if args.action == "shadow":
         from lts_research.skills.subject_cycle import shadow
         return shadow(data["primary"], data["alternative"])
-    if args.action in ("record", "screen", "report", "search", "evaluate", "cycle") or (args.action == "plan" and args.project):
+    if args.action in ("record", "screen", "report", "search", "cycle") or (args.action == "plan" and args.project):
         from lts_research.memory.subject_vault import execute as vault_action
         return vault_action(args, data if hasattr(args, "input") else {})
     if args.action == "plan":

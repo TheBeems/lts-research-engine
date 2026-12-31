@@ -54,7 +54,7 @@ def configure(root, value):
     from lts_research.research import campaign
     from lts_research import journey
     campaign.require_owner(root)
-    onboarding.require_closed(root)
+    onboarding.require_closed(root, restricting=value == "github-only")
     check(value in MODE, "Unknown delivery route.")
     if value == "github-then-site":
         _approved(root)
@@ -162,7 +162,7 @@ def packet_check(root, packet, confirmed, clock=time):
           and preflight.require_path(raw,packet["path"],packet["owner"])==packet["sha256"],
           "Wrong exact original candidate file.")
     screen_packet=packet["screen"]
-    delivery_cli.reviewed_bytes(packet["path"], raw, packet["review"], screen_packet["main"])
+    authorize_packet(root, packet, raw, confirmed, clock)
     check(not screen_packet.get("researchOnly") and not screen_packet.get("deskOnly")
           and 0<=clock()-screen_packet["observedAt"]<=300,
           "Require an independently reviewed, complete current public source screen, not desk-only research.")
@@ -230,11 +230,18 @@ def packet_check(root, packet, confirmed, clock=time):
     return raw,claim,run
 
 
+def authorize_packet(root, packet, raw, confirmed, clock):
+    screen = packet["screen"]
+    delivery_cli.authorize_version(root, packet["path"], raw, packet["review"], screen["main"],
+                                  packet["target"], screen["observedAt"], authorized=confirmed,
+                                  routed=True, clock=clock)
+
+
 def local_current(root,packet,clock):
     permissions(root)
-    check(0<=clock()-packet["screen"]["observedAt"]<=300, "Evidence expired before dispatch.")
     from lts_research.lts.desk_busy import source_file
-    source_file(root,packet["file"],packet["sha256"],524288)
+    raw = source_file(root,packet["file"],packet["sha256"],524288)
+    authorize_packet(root, packet, raw, True, clock)
 
 
 def fresh(root, packet, claim, *, get, request, clock=time, site=False):
@@ -271,7 +278,8 @@ def fresh(root, packet, claim, *, get, request, clock=time, site=False):
     permissions(root)
     check(0<=clock()-packet["screen"]["observedAt"]<=300, "Evidence expired during fresh checks.")
     from lts_research.lts.desk_busy import source_file
-    source_file(root,packet["file"],packet["sha256"],524288)
+    raw = source_file(root,packet["file"],packet["sha256"],524288)
+    authorize_packet(root, packet, raw, True, clock)
     return True
 
 

@@ -2,9 +2,8 @@
 from collections import Counter, defaultdict
 
 from lts_research.research import agent_models
-from lts_research.evaluation import evolution, observer_store
 from lts_research.skills import skill_files
-from lts_research.config import METHOD_RULES, check, fields, fingerprint
+from lts_research.config import METHOD_RULES, check, fields
 
 VALUES = ("helped", "neutral", "blocked", "prevented-error", "unknown")
 MCP = {
@@ -17,7 +16,6 @@ MCP = {
 NAMES = (*skill_files.NAMES, *MCP)
 # Never vary a required safety check, review, delivery process or service permission.
 OPTIONAL = tuple(name for name, rule in METHOD_RULES.items() if rule.get("optionalTrial") is True)
-ARMS = ("control", "candidate", "candidate", "control") * 2
 
 
 def catalogue():
@@ -28,14 +26,11 @@ def catalogue():
 
 def uses(turn):
     """The first skill is the primary method. Never infer secondary use from the role."""
-    if "skills" in turn:
-        items = turn["skills"]
-        check("skill" not in turn and "value" not in turn and isinstance(items, list)
-              and 0 < len(items) <= len(NAMES), "Use one nonempty skill list.")
-    elif "skill" in turn or "value" in turn:
-        items = [dict(name=turn.get("skill"), value=turn.get("value"))]
-    else:
+    check("skill" not in turn and "value" not in turn, "Use the skills list.")
+    if "skills" not in turn:
         return {}
+    items = turn["skills"]
+    check(isinstance(items, list) and 0 < len(items) <= len(NAMES), "Use one nonempty skill list.")
     result = {}
     for item in items:
         fields(item, ("name",), ("value",))
@@ -49,40 +44,13 @@ def uses(turn):
 def validate_test(obs):
     test = obs["skillTest"]
     fields(test, ("version", "arm", "extra"))
-    check("trial" not in obs and test["extra"] in OPTIONAL and test["arm"] in ARMS
+    check(test["extra"] in OPTIONAL and test["arm"] in ("control", "candidate")
           and isinstance(test["version"], str) and len(test["version"]) == 64
           and all(c in "0123456789abcdef" for c in test["version"]), "Invalid skill comparison.")
     lead = list(uses(obs["roles"].get("lead", {})))
     check(lead and lead[0] in skill_files.NAMES and lead[0] not in (test["extra"], "lts-install")
           and lead[1:] == ([test["extra"]] if test["arm"] == "candidate" else []),
           "Report exactly the assigned lead methods, or omit the test.")
-
-
-def propose(root, scope, problem, primary, fit):
-    """The lead supplies suitable optional methods only. No ranking of desk assignments."""
-    if not fit or primary not in skill_files.NAMES or primary == "lts-install":
-        return {}
-    check(all(n in OPTIONAL and n != primary for n in fit), "Choose suitable additional methods.")
-    with observer_store.database(root) as db:
-        if db is None or observer_store.seen(db, problem):
-            return {}
-        rows = [r for r in observer_store.load(db, "samples", scope) if r["usable"]]
-    baseline = [r for r in rows if not r.get("version") and not r.get("skillTest")]
-    if len({r["problem"] for r in baseline}) < 5 or len({r["round"] for r in baseline}) < 2:
-        return {}
-    counts = Counter(name for r in baseline for name in r.get("skillUses", {}).get("lead", {}))
-    choices = []
-    for extra in dict.fromkeys(fit):
-        version = fingerprint(["skill-test-v1", scope, primary, extra])
-        done = sum(r.get("skillTest", {}).get("version") == version for r in rows)
-        if done < len(ARMS) and (done or counts[extra] < 3):
-            choices.append((not done, counts[extra], extra, version, done))
-    if not choices:
-        return {}
-    _, prior, extra, version, done = min(choices)
-    test = dict(version=version, extra=extra, arm=ARMS[done])
-    return dict(skillTest=test, priorUses=prior, adjustment=None if test["arm"] == "control"
-                else dict(kind="optional-skill", role="lead", skill=extra))
 
 
 def route_exits(events):
@@ -101,37 +69,9 @@ def route_exits(events):
                 meanSeconds={k: seconds[k] / count for k, count in timed.items()})
 
 
-def trial_metrics(rows):
-    return dict(evolution.metrics(rows), routeExits=route_exits(r.get("routeExit") for r in rows))
-
-
-def comparisons(rows):
-    """Only matched, unique local roots enter a trial. Archived summaries remain descriptive."""
-    groups = defaultdict(list)
-    for row in rows:
-        if row.get("skillTest") and row["usable"]:
-            groups[row["skillTest"]["version"]].append(row)
-    result = []
-    for version, rows in sorted(groups.items()):
-        first = rows[0]
-        control, candidate = [trial_metrics([r for r in rows if r["skillTest"]["arm"] == arm])
-                             for arm in ("control", "candidate")]
-        complete = control["attempts"] == candidate["attempts"] == 4
-        delta = {}
-        if complete:
-            for key in ("reviewed", "perHour", "perMillion"):
-                delta[key] = (candidate[key]-control[key]
-                              if None not in (candidate[key], control[key]) else None)
-        result.append(dict(version=version, route=first["route"], kind=first["kind"],
-                           primary=first["skills"]["lead"], extra=first["skillTest"]["extra"],
-                           control=control, candidate=candidate, complete=complete,
-                           candidateMinusControl=delta, applied=False))
-    return result
-
-
 def proof_results(rows, delivered):
     """Count assignments, never infer a root proof from a closed local obligation."""
-    accepted = Counter(v["scope"] for v in delivered if v.get("verdict") in ("accepted", "merged"))
+    accepted = Counter(v["scope"] for v in delivered if v.get("verdict") == "accepted")
     attempts = [r.get("observation", {}).get("proofProgress") for r in rows if r["stage"] != "skip"]
     observed = [p for p in attempts if p is not None]
     return dict(acceptedByScope=accepted, proofProgress=dict(
@@ -140,7 +80,7 @@ def proof_results(rows, delivered):
         byEvidenceClass=Counter(p["evidenceClass"] for p in observed)))
 
 
-def combinations(pairs, outcome):
+def combinations(pairs):
     """Per-role and per-team associations. Charge a whole attempt only once per group."""
     groups = defaultdict(list)
     for item, verdict in pairs:
@@ -159,12 +99,12 @@ def combinations(pairs, outcome):
     result = []
     for (route, kind, matched, model, effort, methods, level), group in sorted(groups.items()):
         rows = [r for r, _ in group]
-        delivered = [outcome(r, v) for r, v in group if r["stage"] == "submitted"]
-        accepted = sum(v.get("verdict") in ("accepted", "merged") for v in delivered)
+        from lts_research.evaluation.desk_observer import research_metrics, submissions
+        delivered = submissions(group)
         tokens = sum(r["tokens"] for r in rows) if all(r["tokens"] is not None for r in rows) else None
         seconds = sum(r["seconds"] for r in rows)
         counts = Counter(v.get("verdict", "pending") for v in delivered)
-        final = set(counts) <= {"accepted", "merged", "rejected"}
+        final = set(counts) <= {"accepted", "rejected"}
         values = {role: {name: Counter(uses(r["observation"]["roles"][role])[name] for r in rows)
                          for name in names} for role, names in methods}
         exits = route_exits(r["observation"]["roles"].get("lead", {}).get("routeExit") for r in rows)
@@ -175,5 +115,5 @@ def combinations(pairs, outcome):
                            submitted=len(delivered), verdicts=counts, lean=Counter(v["lean"] for v in delivered),
                            seconds=seconds, tokens=tokens, unknownUsage=sum(r["tokens"] is None for r in rows),
                            submittedPerHour=3600*len(delivered)/seconds if seconds else None,
-                           acceptedPerMillion=1_000_000*accepted/tokens if tokens and final else None))
+                           acceptedPerMillion=research_metrics(group)["acceptedPerMillion"] if final else None))
     return result

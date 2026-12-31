@@ -103,8 +103,8 @@ def save(db, plan):
 
 
 def start(root, access, sid, context, proposal, roles, *, proof_route=ABSENT,
-          model=None, test=None, trigger=None, capacity=5, extended=False):
-    from lts_research.research.chat import DESK
+          model=None, trigger=None, capacity=5):
+    from lts_research.memory.round_bundle import DESK
     policy = strategy_policy.settings(root)
     check(enabled(access) and policy["mode"] != "off", "Enable selection and private observation first.")
     _, key, number = sid.split("/")
@@ -123,9 +123,8 @@ def start(root, access, sid, context, proposal, roles, *, proof_route=ABSENT,
                            ("gap", "[a-z0-9-]{1,48}")):
         check(isinstance(context[field], str) and re.fullmatch(pattern, context[field]), "Invalid "+field)
     check(trigger is None or trigger in strategy_policy.TRIGGERS, "Invalid consultation trigger.")
-    check(not extended or test, "Choose a trial to extend.")
     initial = selection(proposal, roles, policy["extras"])
-    plan = dict(session=sid, context=context, trigger=trigger, capacity=capacity, extended=extended,
+    plan = dict(session=sid, context=context, trigger=trigger, capacity=capacity,
                 policy=policy, roles=roles, initial=initial,
                 mode=policy["mode"], model=model, root=shared.problem(context["target"]),
                 created=time.time_ns()//1_000_000)
@@ -139,10 +138,7 @@ def start(root, access, sid, context, proposal, roles, *, proof_route=ABSENT,
         data = current(root, key)
         check(not data["closed"] and len(data["items"])+1 == int(number) and not get(db, sid),
               "Freeze once, before the assignment result.")
-        if test:
-            check(access["learning"] == "evolve", "Evolve required for selection trials.")
-            schedule(db, root, plan, test, plans(db))
-        if strategy_policy.eligible(plan) and plan.get("arm") in (None, "C"):
+        if strategy_policy.eligible(plan):
             plan["pending"] = plan["created"]
         db.execute("CREATE TABLE IF NOT EXISTS method_plans(id TEXT PRIMARY KEY, data BLOB)")
         db.execute("INSERT INTO method_plans VALUES(?,?)", (sid, canonical(plan)))
@@ -306,22 +302,6 @@ def bind(root, access, item, row):
         bind_trial(plan, row, item["observation"]["roles"])
 
 
-def pending(root, route, kind, target):
-    """Do not stack an optional skill comparison on an assigned policy arm."""
-    if strategy_policy.settings(root)["mode"] not in ("lead", "adaptive"):
-        return None
-    with observer_store.database(root) as db:
-        for plan in reversed(plans(db)):
-            ctx = plan["context"]
-            if (ctx["route"], ctx["kind"], ctx["target"]) != (route, kind, target) or not plan.get("test"):
-                continue
-            _, key, number = plan["session"].split("/")
-            data = current(root, key)
-            if not data["closed"] and len(data["items"])+1 == int(number):
-                return dict(selectionTest=plan["test"], arm=plan["arm"])
-    return None
-
-
 def usable_sample(row):
     """The ordinary observer accepts lead overrides. Method evidence also needs the frozen scope."""
     return row.get("usable") is True and row.get("methodScopeMatched") is True
@@ -344,7 +324,7 @@ def comparability(plan, row, official):
                 costComparable=team and bool(row.get("costMeasured")) and advisor.get("tokens") is not None
                 and advisor.get("seconds", 0) > 0,
                 outcomeComparable=lead and bool(row.get("reviewMatched"))
-                and official.get("verdict") in ("accepted", "merged", "rejected"))
+                and official.get("verdict") in ("accepted", "rejected"))
 
 
 def reports(root, access, *, key=None, target=None):
@@ -373,7 +353,12 @@ def reports(root, access, *, key=None, target=None):
         plan.pop("owner", None)
         plan.pop("leadBinding", None)
         plan.update(comparability(plan, row, official))
-        out.append(dict(plan, official={k: v for k, v in official.items() if k != "evidence"}, actual=row.get("skillUses"),
+        from lts_research.lts.mcp_outcomes import identity
+        from lts_research.evaluation.desk_observer import research_metrics
+        usage = research_metrics([(recorded, official)]) if recorded else {}
+        out.append(dict(plan, official={k: v for k, v in official.items() if k in ("verdict", "lean", "credit", "points", "merge")},
+                        receiptKey=fingerprint(identity(recorded)) if recorded.get("receipt") else None,
+                        netTokens=usage.get("netTokens"), actual=row.get("skillUses"),
                         result=plan.get("assessment", {}).get("result", row.get("methodResult", "unknown")),
                         reviewed=row.get("lesson") == "reviewed" if row else None,
                         experiment=bool(row.get("version")),
@@ -450,39 +435,6 @@ def selection_scope(root, plan, lead=None):
                         {k: v for k, v in ctx.items() if k not in ("target", "revision")}])
 
 
-def schedule(db, root, plan, test, frozen):
-    check((test, plan["mode"]) in (("AB", "lead"), ("BC", "adaptive"))
-          and plan["context"]["mix"] == "fixed", "Use AB in lead mode or BC in adaptive mode with fixed intake.")
-    check(test != "BC" or strategy_policy.eligible(plan), "Strategist unavailable for this phase.")
-    check(not observer_store.seen(db, plan["root"]), "Repeated problem.")
-    check(not any(v["status"] in ("proposed", "testing", "active")
-                  for v in observer_store.load(db, "versions")), "Give instruction trials priority.")
-    samples = {r["session"]: r for r in observer_store.load(db, "samples")}
-    baseline, used = [], 0
-    for previous in frozen:
-        if previous["scope"] != plan["scope"]:
-            continue
-        row = samples.get(previous["session"])
-        if not row:
-            if previous.get("test"):
-                _, key, number = previous["session"].split("/")
-                data = current(root, key)
-                check(data["closed"] or len(data["items"]) >= int(number), "Finish the pending comparison.")
-            continue
-        if not row["usable"] or not row.get("methodScopeMatched"):
-            continue
-        if previous.get("test") == test:
-            used += 1
-        elif not row["version"] and "advice" not in previous:
-            baseline.append(row)
-    check(len({r["problem"] for r in baseline}) >= 5 and len({r["round"] for r in baseline}) >= 2,
-          "Collect five comparable baseline roots across two rounds first.")
-    check(used < (60 if plan.get("extended") else len(desk_skills.ARMS)),
-          "Comparison complete. Review the evidence.")
-    check(not plan.get("extended") or used >= 8, "Complete the pilot before extending the trial.")
-    plan.update(test=test, arm=test[int(desk_skills.ARMS[used % len(desk_skills.ARMS)] == "candidate")])
-
-
 def bind_trial(plan, row, roles):
     if not plan.get("test"):
         return
@@ -496,3 +448,37 @@ def bind_trial(plan, row, roles):
     version = fingerprint(["method-selection", plan["scope"], plan["test"]])
     row.update(version=version, scope=version, arm=arm, selectionTest=plan["test"],
                usable=bool(row["usable"] and matched))
+
+
+ACTIONS = {"missing-method": "evaluate-new-skill", "unrecorded-method": "document-successful-method",
+           "overlap": "test-combination", "split": "review-split", "conflict": "reconcile-guidance",
+           "not-applied": "clarify-trigger", "narrow-fit": "refine-conditions", "harm": "review-or-suspend"}
+
+
+def signal(root, access, sid, payload):
+    from lts_research.skills.methods import registry
+    check(enabled(access), "Private observation unavailable.")
+    fields(payload, ("kind", "skills"))
+    kind, names = payload["kind"], payload["skills"]
+    check(isinstance(kind, str) and kind in ACTIONS and isinstance(names, list)
+          and all(isinstance(n, str) and n in registry() for n in names)
+          and len(set(names)) == len(names) == (2 if kind in ("conflict", "overlap") else
+              0 if kind in ("missing-method", "unrecorded-method") else 1), "Invalid skill signal.")
+    with observer_store.database(root, write=True) as db:
+        plan = get(db, sid)
+        check(plan and current(root, sid.split("/")[1])["closed"], "Close the round first.")
+        row = db.execute("SELECT data FROM samples WHERE id=?", (sid,)).fetchone()
+        sample = parse(row[0]) if row else {}
+        check(usable_sample(sample) and sample.get("methodPlan") == fingerprint(plan["context"]),
+              "Only usable, matched observations support discovery.")
+        used = {n for uses in sample["skillUses"].values() for n in uses}
+        chosen = {n for picks in plan["chosen"]["methods"].values() for n in picks}
+        check(set(names) <= (chosen-used if kind == "not-applied" else used | chosen)
+              and (kind != "unrecorded-method" or sample["lesson"] == "reviewed"),
+              "Signal lacks observed support.")
+        entry = dict(kind=kind, skills=sorted(names))
+        signals = plan.setdefault("signals", [])
+        check(entry not in signals and len(signals) < 8, "Repeated or excessive signal.")
+        signals.append(entry)
+        save(db, plan)
+    return dict(recorded=kind, applied=False)

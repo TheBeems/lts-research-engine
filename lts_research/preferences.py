@@ -10,14 +10,15 @@ CONFIRMATION = ".lts/confirmation.json"
 
 
 @campaign.exclusive
-def configure(root, *, limits=None, methods=None, weights=None, selection=None):
+def configure(root, *, limits=None, methods=None, weights=None, advice=None, selection=None):
     """Save one policy document or select a versioned profile and team."""
     from . import config
     from .store import Store
     campaign.require_owner(root)
-    onboarding.require_closed(root)
+    onboarding.require_closed(root, restricting=limits == {"publicSubmission": False}
+                              and not (selection or methods or weights or advice))
     if selection:
-        check(not (limits or methods or weights), "Save the profile and team separately from policy changes.")
+        check(not (limits or methods or weights or advice), "Save the profile and team separately from policy changes.")
         with Store(project.settings(root)) as db:
             preview = db.bind(selection)
             db.bind(selection, action="select", expected=preview["digest"])
@@ -27,8 +28,9 @@ def configure(root, *, limits=None, methods=None, weights=None, selection=None):
     policy = config.validate_policy(current["policy"] | (limits or {}))
     strategy = config.validate_method(current["methods"] | (methods or {}))
     routes = current["routes"] if weights is None else config.validate_routes(weights)
-    if current != dict(policy=policy, methods=strategy, routes=routes):
-        config.save_policy(root, policy, methods=strategy, routes=routes)
+    advice = advice or current["advice"]
+    if current != dict(policy=policy, methods=strategy, routes=routes, advice=advice):
+        config.save_policy(root, policy, methods=strategy, routes=routes, advice=advice)
         if current["policy"] != policy:
             project.local(root, CONFIRMATION).unlink(missing_ok=True)
     if methods and not (weights or limits):
@@ -119,7 +121,7 @@ def overview(root, db, overrides=None):
                 learning=run["permissions"]["learning"], independentReview="required for submission",
                 **settings, handoff=onboarding.handoff(root), periodic=periodic, confirmed=confirmation, delivery=confirmation or "research-only",
                 statementApproval=statement_approval(root, run, trial),
-                vault=journey.vault(root), paidCredits=False, localLean=run["permissions"]["localLean"]["enabled"],
+                paidCredits=False, localLean=run["permissions"]["localLean"]["enabled"],
                 choices=dict(profiles=db.listing("profile"), teams=db.listing("team"),
                              modes=MODES, strategies=STRATEGIES, delivery=MODES_SUBMISSION,
                              subjects=list(SUBJECTS)),
@@ -134,8 +136,7 @@ def render(data):
              f"{data['team']} / up to {data['concurrency']} active including the lead",
              f"Reserve {p['reserve']}% / {p['seconds']} seconds / "
              + (f"{p['tokens']} tokens" if p["tokens"] is not None else "no aggregate token cap"),
-             f"Desk {data['desk']['weights']} / method selection {data['methods']['mode']}",
-             f"Open local sessions {len(data['handoff']['openSessions'])} / {data['handoff']['nextAction']}",
+             f"Open local sessions {len(data['handoff']['openSessions'])}",
              f"Learning {data['learning']} / Vault {data['vault']['choice']}",
              ("Periodic checks before and after each turn. The reserve may be crossed during a turn."
               if data["periodic"] else "Hard host controls require a token cap. Periodic Codex checks make it optional."),
@@ -147,7 +148,9 @@ def render(data):
              f"Effective delivery {data['delivery']} / confirmation {data['confirmed'] or 'pending'}"]
     lines.append(f"Methods {data['methods']['mode']} / effort {data['methods']['effort']} / "
                  f"source {data['sources']['methods']}")
-    lines.append("Desk weights " + ", ".join(f"{k}={v}" for k,v in data["desk"]["weights"].items()))
+    lines.append(f"Network {data['networkMode']} / delivery route {data['deliveryRoute']} / "
+                 f"Dot Vault {(data['dotVault'] or {}).get('repo', 'unset')} / next {data['handoff']['nextAction']}")
+    lines.append("Desk "+data["desk"]["advice"]+" "+", ".join(f"{k}={v}" for k,v in data["desk"]["weights"].items()))
     lines.append("Limit sources " + ", ".join(f"{k}={v}" for k,v in data["sources"]["policy"].items()))
     for key in ("subjects", "profiles", "teams", "modes", "strategies"):
         lines.append(key + "  " + ", ".join(item["name"] if isinstance(item, dict) else item for item in c[key]))

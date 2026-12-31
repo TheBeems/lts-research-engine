@@ -1,7 +1,8 @@
-"""Synthetic S03 extension of the frozen S01 paths. No private research data."""
-REVISION = "fixture-r1"
+"""Minimal local example for offline exercises."""
 from lts_research.ledger import digest
 from lts_research.lts.targets import row_pin
+
+REVISION = "fixture-r1"
 
 
 def record(key, status="open", *, children=(), parent=None, signals=(), claim="same",

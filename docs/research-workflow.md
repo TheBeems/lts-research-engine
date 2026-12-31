@@ -19,11 +19,10 @@ The official [LTS desk](https://lefttosolve.com/join.txt) assigns one problem pe
 
 ## Private observer
 
-`chat summary ROUND` and `observer advice` group reported MCP signals by official route and returned problem kind. The observer compares skill outcomes, avoided repeats, team work and stall recommendations. Missing fields remain unmeasured.
-
-Use `chat summary ROUND` for one private round. A visible observer interprets the evidence after the specialists finish. `observer advice` compares recorded roles and skills with the validated local Vault index. Use `archive sync` to refresh it. The [observer contract](decisions/0025-desk-observer.md) defines evidence, unknowns, diary snapshots and trial thresholds.
-
-`observer status` and `observer advice` include desk counts by route, returned kind, topic, source and lemma availability, durations, measured tokens, unknown counts, failed selections and reported LTS outcomes. Investigate repeated reasons on distinct IDs. Compare equivalent workloads and separate pending outcomes from rejections. Observe leaves tasks unchanged. Off omits the learning diary and sample. Evolve allows the lead to test one small reversible improvement at a time.
+Use `chat summary ROUND` to inspect one private round and `observer status` for local observations.
+Compare similar workloads and keep unmeasured costs unknown. Track receipt, technical verdict,
+acceptance, merge and awards separately for each version. Learning off skips samples.
+Keep historical comparisons and experiment selection in detached studies.
 
 ## Several rounds
 
@@ -37,7 +36,7 @@ Keep the SQLite cache on local storage. Refresh uses WAL so readers can see the 
 
 In a closed project with a connected private Vault, use `archive research-notes on` to include screened lead findings, specialist responses, candidate text and final assessments in future private round PRs. This expands what leaves the machine. Keep it off for local-only work. Reconfirm settings after changing this option. Existing automatic PR and merge choices still apply. Use `archive research-notes off` to stop future detailed exports. Existing records stay in place.
 
-Run `archive sync` and then `archive lookup TARGET` for compact unverified leads. Add `--full` for private working text. The lead can compare an exact match with a related attempt. Check the original sources independently. In Observe or Evolve, `observer advice` also shows review stages by method and family after three distinct problems. See [scope and limitations](decisions/0023-research-notes.md).
+Run `archive sync` and then `archive lookup TARGET` for compact unverified leads. Add `--full` for private working text. The lead can compare an exact match with a related attempt. Check the original sources independently. See [scope and limitations](decisions/0023-research-notes.md).
 
 ## Installed research components
 
@@ -47,7 +46,7 @@ Run `archive sync` and then `archive lookup TARGET` for compact unverified leads
 - [Method Strategist](strategy-guide.md) offers optional lead selection, blind replay and controlled Evolve comparisons within the team limit. Selection defaults to off.
 - [Native Markdown skills](../.agents/skills) cover installation, research, independent review, delegation and delivery. Use [`$lts-witness-preservation`](../.agents/skills/lts-witness-preservation/SKILL.md) to check what a reduction retains. When derivatives or shifts can recover a missing quantity or yield a recurrence, try [`$lts-differential-reconstruction`](../.agents/skills/lts-differential-reconstruction/SKILL.md).
 - Try [symmetry analysis](../.agents/skills/lts-symmetry-analysis/SKILL.md) for equivalent cases, decomposition, symmetry breaking or invariants. Use [structural obstruction](../.agents/skills/lts-structural-obstruction/SKILL.md) to test what a contradiction actually excludes. Both support [optional Evolve comparisons](benchmark-protocol.md#structural-methods).
-- Candidate reviews use the [proof coverage audit](../.agents/skills/lts-lean-review/references/coverage.md) in both arms. Check mathematical validity, coverage, formal evidence and novelty separately.
+- Candidate reviews use the [proof coverage audit](../.agents/skills/lts-lean-review/references/coverage.md) for each candidate. Check mathematical validity, coverage, formal evidence and novelty separately.
 - [Install the two external MCP connections](../.agents/skills/lts-install/SKILL.md#connect-the-official-servers). The [project registration](../lts_research/templates/codex/mcp.toml) uses Hawktalktech's core pack and the hosted LTS Wiki.
 
 

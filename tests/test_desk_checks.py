@@ -44,6 +44,19 @@ class DeskChecks(TestCase):
         result = observer.research_metrics(pairs)
         self.assertEqual((result["acceptedReceipts"], result["acceptedPerMillion"]), (1, 6250))
         self.assertEqual(result["changedByVault"], 1)
+        from lts_research.lts.mcp_outcomes import manual
+        url = "https://github.com/Example/team/pull/14 "
+        first = dict(item, receipt=url+"b"*40)
+        accepted = manual(first, {}, "accepted", "b"*40)
+        merged = manual(first, accepted, "merged", "PR merged")
+        corrected = dict(item, receipt=url+"c"*40)
+        replay = dict(first, receipt="Status "+first["receipt"],
+                      observation=dict(first["observation"], reviewedSha256="f"*64))
+        report = observer.research_metrics([(first, merged), (replay, accepted), (corrected, {"merge":"merged"})])
+        self.assertEqual(report["acceptedReceipts"], 1)
+        self.assertEqual(len(observer.submissions([(first, merged), (corrected, {})])), 2)
+        self.assertEqual(merged["verdict"], "accepted")
+        self.assertEqual(merged["merge"], "merged")
         result = observer.research_metrics(pairs+[(dict(item, receipt="other", observation={}), dict(verdict="merged"))])
         self.assertIsNone(result["acceptedPerMillion"])
         self.assertEqual((result["acceptedReceipts"], result["missingTeamUsage"], result["unknownReuse"]), (1, 1, 1))

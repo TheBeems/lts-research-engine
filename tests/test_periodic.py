@@ -60,9 +60,30 @@ class Periodic(unittest.TestCase):
                     publicEvidence=dict(problem={}, previousAttempts={}, lemmas=[], lemmaSearchHasMore=False))
 
     def cli(self, *args, expected=0):
-        with redirect_stdout(StringIO()) as out:
-            self.assertEqual(main(["--project", str(self.root), *args], connect=self.connect if args[0] == "start" else None), expected)
-        return [parse(line) for line in out.getvalue().splitlines()]
+        if args[0] != "start":
+            with redirect_stdout(StringIO()) as out:
+                self.assertEqual(main(["--project", str(self.root), *args]), expected)
+            return [parse(line) for line in out.getvalue().splitlines()]
+        events = []
+        changes = {k: int(args[args.index("--"+k)+1]) for k in ("tokens", "seconds", "reserve") if "--"+k in args}
+        target = args[1] if len(args)>1 and not args[1].startswith("--") else None
+        try:
+            if not journey.route(self.root)["periodic"]:
+                events.append(dict(started=False))
+                code = 2
+            else:
+                code = runtime.dispatch(self.root, self.connect, events.append, target=target, limits=changes,
+                                        archive_authorized="--archive-authorized" in args)
+        except runtime.ReserveReached as exc:
+            events.append(dict(status="blocked", mode="auto", periodic=True, remaining=exc.balance,
+                               nextAction=str(exc), started=False))
+            code = 2
+        except ConfigError:
+            if expected != 1:
+                raise
+            code = 1
+        self.assertEqual(code, expected)
+        return events
 
     def test_auto_uses_observations_and_preserves_target(self):
         self.assertTrue(journey.route(self.root)["periodic"])

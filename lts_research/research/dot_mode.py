@@ -1,6 +1,5 @@
 """Private selection and handoff ledger for an external Dot coordinator."""
 from contextlib import closing
-from pathlib import Path
 import re
 import sqlite3
 from time import monotonic, time
@@ -129,7 +128,7 @@ def execute(args, *, clock=time, ticks=monotonic):
         # Standard session admission also takes this lock. They cannot both open.
         settings.db.execute("BEGIN IMMEDIATE")
         from lts_research.config import project_settings
-        preview = project_settings(root, settings) if args.action in ("plan", "open") else None
+        preview = project_settings(root, settings) if args.action in ("plan", "open", "status") else None
         run = preview["run"] if preview else settings.bound({})
         now, tick = clock(), ticks()
         if args.action in ("plan", "open"):
@@ -140,10 +139,10 @@ def execute(args, *, clock=time, ticks=monotonic):
             result = select(root, run, args.packet, args.screened_target, now)
             if args.action == "plan":
                 return result | dict(mode="dot-private", dispatch=False, publication=False)
-            onboarding.require_closed(root)
+            onboarding.require_closed(root, starting=True)
         path = project.local(root, LEDGER)
         if args.action == "status":
-            return view(root, last(root), now, tick)
+            return view(root, last(root), now, tick) | dict(handoff=onboarding.handoff(root), settings=preview)
         check(path.exists() or args.action == "open", "No Dot trial ledger.")
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("BEGIN IMMEDIATE")

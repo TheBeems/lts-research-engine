@@ -13,7 +13,7 @@ from .config import ConfigError
 
 COMMANDS = {
     "project": "init doctor",
-    "guided": "observer settings confirm trial campaign-status campaign-recover next local-only install upgrade configure ready start",
+    "guided": "observer settings confirm trial campaign-status campaign-recover next local-only install configure ready start",
     "skills.subjects": "subjects",
     "research.chat": "chat",
     "skills.strategy": "strategy",
@@ -70,10 +70,6 @@ def parser(group=None):
     modules = COMMANDS if group is None else [GROUPS[group]] if group in GROUPS else []
     for module in modules:
         import_module("." + module, __package__).commands(groups)
-    if group in (None, "telemetry"):
-        history = groups.add_parser("telemetry", help="replay private perRole reports offline")
-        history.add_argument("reports", type=Path, nargs="+")
-        history.add_argument("--details", action="store_true")
     if group in (None, "snapshot", "target"):
         snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
         sample = snapshots.add_parser("sample", help="write the synthetic demo to a new file")
@@ -104,7 +100,7 @@ def mcp(argv=None):
     return main([*prefix, "catalogue", "serve", *remaining])
 
 
-def main(argv=None, *, connect=None):
+def main(argv=None):
     if argv is None:
         for stream in (sys.stdout, sys.stderr):
             if hasattr(stream, "reconfigure"):
@@ -123,7 +119,7 @@ def main(argv=None, *, connect=None):
             if cfg.name=="settings" and cfg.parent.name==".lts" and (cfg.parent.parent/".lts/project.json").is_file():
                 selected=cfg.parent.parent  # exact engine MCP project config, not arbitrary settings
         with network.project_scope(selected,purpose,args.network_round):
-            return dispatch(args, connect=connect)
+            return dispatch(args)
     except ConfigError as exc:
         print(str(exc), file=sys.stderr)
         return 1
@@ -132,13 +128,13 @@ def main(argv=None, *, connect=None):
         return 1
 
 
-def dispatch(args, *, connect=None):
+def dispatch(args):
     try:
         from . import project
         module = GROUPS.get(args.group)
         handler = import_module("." + module, __package__) if module else None
         if module == "guided":
-            return handler.execute(args, connect=connect)
+            return handler.execute(args)
         if args.group in ("proof-map", "strategy", "subjects", "chat", "dot", "dot-observer"):
             dot = args.group in ("dot", "dot-observer")
             print(json.dumps(handler.execute(args), ensure_ascii=dot, sort_keys=dot))
@@ -167,11 +163,6 @@ def dispatch(args, *, connect=None):
             output = handler.execute(args)
             print(json.dumps(output))
             return 0 if output["eligible"] else 2
-        if args.group == "telemetry":
-            from lts_research.research.telemetry import replay
-            result = replay(args.reports, args.details)
-            print(json.dumps(result))
-            return 0
         if args.group in ("setup", "session"):
             output = handler.execute(args)
             if output is not None:

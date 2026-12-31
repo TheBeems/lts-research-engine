@@ -91,6 +91,7 @@ def bundle(key, data, details):
         entry = {k: item[k] for k in COLUMNS}
         if "receipt" in item:
             entry["receipt"] = item["receipt"]
+            entry["revision"] = item["revision"]
         if "snapshot" in data:
             entry["observed"] = bool(data["snapshot"]["diary"]) and item["observed"]
             if details and entry["observed"] and "observation" in item:

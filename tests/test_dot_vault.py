@@ -327,7 +327,7 @@ class DotVaultTests(unittest.TestCase):
         coverage = Counter()
         observer = desk_history.archive(self.root, cfg, coverage, set(), [], [], Counter())
         self.assertEqual(coverage["dotCheckpoints"], 1)
-        self.assertNotIn("Dot", observer["legacyProfiles"])
+        self.assertNotIn("Dot", observer["archivedProfiles"])
         self.assertEqual(coverage["reports"], 0)
         before = src.reads
         self.assertEqual(sync()["fetched"], 0)

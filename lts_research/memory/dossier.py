@@ -62,6 +62,11 @@ def validate_event(row):
     return row
 
 
+def order_row(rid, card):
+    return (rid, card["target"], normal(card["target"]), shared.identity(card["target"])[0],
+            int(card["kind"] == "attempt"), card.get("date") or "", card.get("pr"))
+
+
 def build(db):
     """Use only verified cached snapshots, including after an offline schema upgrade."""
     db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS dossiers USING fts5("
@@ -122,8 +127,7 @@ def build(db):
         if not previous or previous[1:] != row or not db.execute(
                 "SELECT 1 FROM search_order WHERE rid=?", (rid,)).fetchone():
             db.execute("INSERT OR REPLACE INTO search_order VALUES(?,?,?,?,?,?,?)",
-                       (rid, card["target"], normal(card["target"]), shared.identity(card["target"])[0],
-                        card["kind"] == "attempt", card.get("date") or "", card.get("pr")))
+                       order_row(rid, card))
         if enriched:
             pending.discard(identity)
             knowledge.write(db, card, backfill.inputs(card, hashes))

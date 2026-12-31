@@ -45,14 +45,21 @@ def run(root, cfg, apply=False, batch=100):
         db.execute("BEGIN")
         refs = snapshot(db)
         hashes = inventory(db)
-        cards = [json.loads(raw) for raw, in db.execute("SELECT card FROM dossiers")]
+        from . import dossier, vault_events
+        cards = {rid: json.loads(raw) for rid, raw in db.execute("SELECT rowid,card FROM dossiers")}
+        ordered = {row[0]: row for row in db.execute("SELECT * FROM search_order")}
+        stale = ordered.keys() - cards.keys()
+        expected = (dossier.order_row(i, c) for i, c in cards.items())
+        repairs = [row for row in expected if ordered.get(row[0]) != row]
+        cards = list(cards.values())
         items = {k.key(c): (c, inputs(c, hashes)) for c in cards}
         check(len(cards) == len(items), "Duplicate card identity.")
         unused = set(hashes).difference(*(set(h) for c, h in items.values()))
         historical = sorted(path for path in unused if path.startswith("updates/"))
         unused.difference_update(historical)
         report = dict(refs=json.loads(refs), cards=len(items), sources=len(hashes),
-                      unlinked=sorted(unused), historicalEvents=historical, applied=False)
+                      unlinked=sorted(unused), historicalEvents=historical, applied=False,
+                      indexRepairs=len(stale)+len(repairs), differences=vault_events.differences(root, db, cfg))
         if not apply:
             return report
         db.commit()
@@ -72,6 +79,8 @@ def run(root, cfg, apply=False, batch=100):
         with db:
             db.execute("BEGIN IMMEDIATE")
             check(snapshot(db) == refs, "Vault changed. Restart import.")
+            db.executemany("DELETE FROM search_order WHERE rid=?", [(rid,) for rid in stale])
+            db.executemany("INSERT OR REPLACE INTO search_order VALUES(?,?,?,?,?,?,?)", repairs)
             old = {i for i, in db.execute("SELECT id FROM facts")}
             removed = old-items.keys()
             for table in ("relations", "facts"):

@@ -275,16 +275,23 @@ def pending_packets(tree, projected):
 def index_pending(db, source, tree, trusted, active):
     """Keep only validated summaries of unprojected packets. Never persist proof bytes here."""
     db.execute("CREATE TABLE IF NOT EXISTS pending_dot(path TEXT PRIMARY KEY, sha TEXT, card BLOB)")
+    from .archive_remote import OversizedBlob
     prior = dict(db.execute("SELECT path,sha FROM pending_dot"))
     for path, key in pending_packets(tree, active):
         sha = tree[path]
         if prior.pop(path, None) == sha:
             continue
-        raw = source.blob(sha, limit=PACKET_LIMIT)
-        check(blob_id(raw) == sha, "Changed Dot packet.")
         try:
-            row = round_record(raw, trusted, key)
+            raw = source.blob(sha, limit=PACKET_LIMIT)
+        except OversizedBlob:
+            raw = None
+        if raw is not None:
+            check(blob_id(raw) == sha, "Changed Dot packet.")
+        try:
+            row = round_record(raw, trusted, key) if raw is not None else None
         except ConfigError:
+            row = None
+        if row is None:
             # Keep the source identity for coverage, never index rejected content.
             db.execute("INSERT OR REPLACE INTO pending_dot VALUES(?,?,NULL)", (path, sha))
             continue

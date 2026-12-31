@@ -65,8 +65,8 @@ def read(root):
     return rows
 
 
-def legacy(root):
-    """Read old chat history in place. Preserve ambiguity and leave originals untouched."""
+def chat_history(root):
+    """Include prior chat evidence. Preserve ambiguity and leave originals untouched."""
     for p in sorted(project.local(root, "vault/chat").glob("*.json")):
         data = parse(project.local(root, "vault/chat/" + p.name).read_bytes())
         for item in data.get("items", []):
@@ -95,7 +95,7 @@ def screen(data, rows, old=()):
     check(isinstance(data.get("difference", ""), str), "Describe the difference.")
     status = ("duplicate" if duplicate else "incomplete" if incomplete else
               "compare" if (matches or history) and not data.get("difference", "").strip() else "review")
-    return dict(status=status, missing=incomplete, prior=matches, legacy=history,
+    return dict(status=status, missing=incomplete, prior=matches, history=history,
                 claimAuthorized=False, publicationAuthorized=False)
 
 
@@ -132,21 +132,14 @@ def execute(args, data):
     rows = read(root)
     if args.action == "cycle":
         from lts_research.skills.subject_cycle import decide
-        return decide(data, rows, legacy(root), evolve=access["learning"] == "evolve")
+        return decide(data, rows, chat_history(root))
     if args.action == "screen":
-        return screen(data, rows, legacy(root))
+        return screen(data, rows, chat_history(root))
     if args.action == "search":
         return [r for r in rows if args.tag in r["tags"]]
     if args.action == "report":
-        return dict(subjects=report(rows), historical=list(legacy(root)))
-    if args.action == "evaluate" or (args.action == "plan" and "experiment" in data):
-        from lts_research.skills.subject_cycle import evaluate
-        check(access["learning"] == "evolve", "Evolve required.")
-        advice = evaluate(rows, data["experiment"])
-        if args.action == "evaluate":
-            return advice
-        from lts_research.skills.subject_planner import plan
-        return dict(plan(dict(data, history=rows), changes=advice["changes"]), evaluation=advice)
+        return dict(subjects=report(rows), historical=list(chat_history(root)))
+    check("experiment" not in data, "Evaluate experimental changes offline.")
     if args.action == "plan":
         from lts_research.skills.subject_planner import plan
         return plan(dict(data, history=rows))

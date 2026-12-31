@@ -14,7 +14,7 @@ INVALID = (*shared.SAFE, AttributeError, OverflowError)
 
 
 def archive(root, cfg, coverage, seen, pairs, waits, observers):
-    from lts_research.research.chat import DESK, COLUMNS, validate_wait
+    from lts_research.memory.round_bundle import DESK, COLUMNS, validate_wait
     profiles, contributions, stages, methods, roles = (Counter() for _ in range(5))
     with closing(shared.cache(root, cfg)) as db:
         for path, sha, raw in db.execute("SELECT path,sha,data FROM records ORDER BY path"):
@@ -35,7 +35,7 @@ def archive(root, cfg, coverage, seen, pairs, waits, observers):
                     else:
                         batch = []
                         for i, entry in enumerate(obj["selection"], 1):
-                            fields(entry, COLUMNS, ("record", "receipt", "observation", "observed", "counterexample"))
+                            fields(entry, COLUMNS, ("record", "receipt", "revision", "observation", "observed", "counterexample"))
                             check(entry["route"] in DESK and type(entry["seconds"]) is int
                                   and 0 <= entry["seconds"] <= 31536000 and
                                   (entry["tokens"] is None or type(entry["tokens"]) is int and entry["tokens"] >= 0)
@@ -74,7 +74,7 @@ def archive(root, cfg, coverage, seen, pairs, waits, observers):
             if role in desk_observer.EFFECTS:
                 roles[role] += 1
         coverage["reports"] += 1
-    return dict(legacyProfiles=profiles, contributionVerification=contributions,
+    return dict(archivedProfiles=profiles, contributionVerification=contributions,
                 stages=stages, approaches=methods, reportedRoles=roles)
 
 

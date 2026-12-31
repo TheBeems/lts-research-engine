@@ -244,7 +244,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     data.update(status=status, operation=operation, projectBlocked=project_blocked, nextAction=next_action,
                 settings=dict(savedPolicy=data["policy"] if policy_file else None, defaults=setup.DEFAULT,
                               effectivePolicy=effective, assignment=assignment,
-                              policySource=setup.POLICY if policy_file else "legacy defaults",
+                              policySource=setup.POLICY if policy_file else "defaults",
                               selectionSource=".lts/settings/settings.sqlite3",
                               selectionDefaults={k: DEFAULTS[k] for k in ("researchMode", "searchStrategy")},
                               team={k: team[k] for k in ("source", "revision", "id")},
@@ -282,6 +282,8 @@ def render(data):
              f"Budget control  {data['budgetControl']}",
              f"Policy source {settings['policySource']}, selection source {settings['selectionSource']}",
              f"Profile source {settings['profile']['source']}, team source {settings['team']['source']}"]
+    if "handoff" in data:
+        lines.append("Next action  "+data["handoff"]["nextAction"])
     if data["mixedDiscovery"]:
         lines.append("Automatic choice between proof work and first statements.")
     if data["nextAction"] is not None:

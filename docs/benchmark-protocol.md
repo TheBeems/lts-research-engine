@@ -1,5 +1,7 @@
 # How to evaluate each sprint
 
+> Historical design, superseded in 1.0.0rc2. Use the [current workflow](research-workflow.md) and [method guide](strategy-guide.md) for active projects.
+
 [Implementation plan](sprints.md) · [Measured integration results](evidence.md)
 
 Use this protocol for each increment. The targets in the plan are starting hypotheses. Until an actual run is attached, the result is **unmeasured**. Keep the fixture version, baseline and decision rule fixed for the duration of a comparison.

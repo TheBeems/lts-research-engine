@@ -79,7 +79,7 @@ def compact(view):
     groups = [("exact", context.get("exact", [])), ("family", context.get("family", [])),
               ("index", dossier.get("matches", [])), ("analogy", context.get("possibleConnections", []))]
     for scope, rows in groups:
-        for row in rows:
+        for row in sorted(rows, key=lambda r: not any(r.get(k) for k in ("finding", "gap", "next", "failure"))):
             key = (row.get("source") or row.get("id"), row.get("target"))
             if not key[0] or key in seen:
                 continue

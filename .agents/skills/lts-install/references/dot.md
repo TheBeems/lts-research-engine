@@ -21,8 +21,9 @@ Stop here for setup. Never infer permission for research or publication.
 
 Use this route for ordinary Dot work. The coordinator runs the round outside
 the optional trial ledger. Do not call `dot plan` or `dot open` as a prerequisite.
-`dot status` only describes trials. An empty trial ledger says nothing about
-outstanding live work, leases or PRs.
+Read `handoff` in `dot status` for known local work. Its `session` describes
+private trials only. Verify external workers, leases and PRs with the original
+client even when the local ledger is empty.
 
 1. Check the request, project policy, actual tools, budget, stop conditions
    and existing work. Reconcile interrupted workers, prior writes and live

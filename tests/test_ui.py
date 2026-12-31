@@ -103,6 +103,7 @@ class LocalEditor(unittest.TestCase):
             open_snapshot.assert_not_called()
 
     def test_exact_pins_required_to_inspect(self):
+        """LTS risk: a stale target can replace the inspected assignment."""
         data = dict(digest=self.call("boot")["selected"]["digest"])
         cat = self.call("research",dict(data,action="search"))
         request = dict(data, action="target",

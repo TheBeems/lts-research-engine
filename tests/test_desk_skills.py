@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from lts_research.research import chat
 from lts_research.evaluation import desk_observer as desk, observer_store
+from tools.studies import skill_trials
 from lts_research.skills import desk_skills as methods
 from lts_research import onboarding
 from lts_research.config import ConfigError
@@ -30,14 +31,14 @@ class SkillEvidence(TestCase):
         from lts_research.config import fingerprint
         root = dict(TRY, route="open", kind="open", target="T",
                     observation=dict(roles=dict(lead=turn(PRIMARY)), contribution="proof"))
-        reduction = dict(root, observation=dict(root["observation"], contribution="reduction"))
+        reduction = dict(root, receipt="reduction", observation=dict(root["observation"], contribution="reduction"))
         accepted = dict(verdict="accepted")
-        pairs = [(root, accepted), (dict(root, target="T.R1.H2.R3.H1"), dict(verdict="merged")),
-                 (reduction, accepted), (root, dict(verdict="pending", lean="passed")),
-                 (root, dict(verdict="rejected")), (SKIP, {})]
+        pairs = [(root, accepted), (dict(root, target="T.R1.H2.R3.H1"), dict(merge="merged")),
+                 (reduction, accepted), (dict(root, receipt="waiting"), dict(verdict="pending", lean="passed")),
+                 (dict(root, receipt="failed"), dict(verdict="rejected")), (SKIP, {})]
         result = desk.breakdown(pairs, [])
         group, = result["skillCombinations"]
-        expected = dict(rootProof=1, stepProof=1, reduction=1)
+        expected = dict(rootProof=1, reduction=1)
         self.assertEqual(group["acceptedByScope"], expected)
         self.assertEqual(result["total"]["acceptedByScope"], expected)
         self.assertIsNone(group["proofProgress"]["withClosure"])
@@ -83,7 +84,8 @@ class SkillEvidence(TestCase):
             timed={"route": 2, "target": 1}, meanSeconds={"route": 2, "target": 5}))
 
     def test_single_legacy_and_invalid_lists(self):
-        self.assertEqual(methods.uses(dict(skill=PRIMARY, value="neutral")), {PRIMARY: "neutral"})
+        with self.assertRaises(ConfigError):
+            methods.uses(dict(skill=PRIMARY, value="neutral"))
         self.assertEqual(methods.uses({}), {})
         self.assertEqual(methods.uses(dict(skills=[dict(name=PRIMARY)])), {PRIMARY: "unknown"})
         for bad in (turn(), turn("invented"), turn(PRIMARY, PRIMARY), dict(turn(PRIMARY), value="helped"),
@@ -97,10 +99,10 @@ class SkillEvidence(TestCase):
         for state in ("pending", *chat.NO_VERDICT, "unrecognized", None):
             with self.subTest(state=state):
                 group, = methods.combinations([(item, {"verdict": "merged"}),
-                                               (item, {"verdict": state})], desk.outcome)
+                                               (item, {"verdict": state})])
                 self.assertIsNone(group["acceptedPerMillion"])
-        group, = methods.combinations([(item, {"verdict": "rejected"})], desk.outcome)
-        self.assertEqual(group["acceptedPerMillion"], 0)
+        group, = methods.combinations([(item, {"verdict": "rejected"})])
+        self.assertIsNone(group["acceptedPerMillion"])
 
     def test_exact_sets_ignore_order_and_keep_costs_separate(self):
         def attempt(*names):
@@ -109,6 +111,7 @@ class SkillEvidence(TestCase):
             desk.validate(obs)
             return dict(TRY, observation=obs)
         a, b = attempt(PRIMARY, EXTRA), attempt(EXTRA, PRIMARY)
+        b["receipt"] = "second"
         pairs = [(a, dict(verdict="accepted")), (b, dict(verdict="pending"))]
         report = desk.breakdown(pairs + [(dict(a, route="step"), {}), (dict(a, kind="open"), {}),
                                          (dict(SKIP, observation=a["observation"]), {})], [])
@@ -120,16 +123,16 @@ class SkillEvidence(TestCase):
         self.assertIsNone(both["acceptedPerMillion"])
         self.assertEqual(both["verdicts"], {"accepted": 1, "pending": 1})
         self.assertTrue(both["matched"])
-        pairs[1][1]["verdict"] = "merged"
+        pairs[1][1]["merge"] = "merged"
         current = desk.breakdown(pairs, [])
         self.assertEqual(current["total"]["measuredTokens"], 42)
         self.assertEqual(sum(r["tokens"] or 0 for r in current["skills"]), 8)
         self.assertEqual(sum(r["tokensUnknown"] for r in current["skills"]), 4)
-        self.assertTrue(all(r["acceptedPerMillion"] == 2e6/42 for r in current["skillCombinations"]))
+        self.assertTrue(all(r["acceptedPerMillion"] is None for r in current["skillCombinations"]))
         b["tokens"] = None
-        self.assertTrue(all(r["tokens"] is None for r in methods.combinations(pairs, desk.outcome)))
+        self.assertTrue(all(r["tokens"] is None for r in methods.combinations(pairs)))
         del b["observation"]["roles"]["lead"]["runtime"]
-        self.assertEqual(len(methods.combinations(pairs, desk.outcome)), 6)
+        self.assertEqual(len(methods.combinations(pairs)), 6)
 
 
 class SkillTests(TestCase):
@@ -146,10 +149,25 @@ class SkillTests(TestCase):
         if test:
             obs["skillTest"] = test
         desk.validate(obs)
+        if test:
+            self.assert_valid(test, primary, i)
         return desk.record(self.root, EVOLVE, key, i, dict(TRY, target=f"root{i}", tokens=tokens, observation=obs))
 
-    def plan(self, i, fit=(EXTRA,), mode=EVOLVE, route="level-warmup"):
-        return desk.plan(self.root, mode, route, "known", f"root{i}", PRIMARY, fit)
+    def assert_valid(self, test, primary, i):
+        from lts_research.config import check
+        expected = self.plan(i, [test["extra"]], primary=primary)
+        check(expected.get("skillTest") == test, "Check the frozen offline comparison.")
+
+    def comparisons(self):
+        with observer_store.database(self.root) as db:
+            return skill_trials.comparisons(observer_store.load(db, "samples"))
+
+    def plan(self, i, fit=(EXTRA,), mode=EVOLVE, route="level-warmup", primary=PRIMARY):
+        if not fit or mode["learning"] != "evolve" or mode["storage"] != "vault":
+            return {}
+        from lts_research.memory.shared import problem
+        scope = desk.context(self.root, route, "known", primary)
+        return skill_trials.propose(self.root, scope, problem(f"root{i}"), primary, fit)
 
     def test_catalogue_is_offline_and_does_not_grant_permissions(self):
         with patch.object(observer_store, "database", side_effect=AssertionError):
@@ -174,14 +192,14 @@ class SkillTests(TestCase):
     def test_structure_pair_reports_exits_without_promoting_or_repricing(self):
         for i in range(5):
             self.add(i, primary=SYMMETRY, key="first" if i < 3 else "second")
-        for i, arm in enumerate(methods.ARMS, 5):
-            plan = desk.plan(self.root, EVOLVE, "level-warmup", "known", f"root{i}", SYMMETRY, [OBSTRUCTION])
+        for i, arm in enumerate(skill_trials.ARMS, 5):
+            plan = self.plan(i, [OBSTRUCTION], primary=SYMMETRY)
             test = plan["skillTest"]
             if arm == "control":
                 self.add(i, primary=SYMMETRY, test=test, exit_event=dict(kind="none"))
             else:
                 self.add(i, OBSTRUCTION, primary=SYMMETRY, test=test, exit_event=dict(kind="route", seconds=2))
-        row, = observer_store.status(self.root, "evolve")["skillTests"]
+        row, = self.comparisons()
         self.assertEqual((row["primary"], row["extra"]), (SYMMETRY, OBSTRUCTION))
         self.assertEqual(row["control"]["routeExits"]["counts"], {"none": 4})
         self.assertEqual(row["candidate"]["routeExits"]["meanSeconds"], {"route": 2})
@@ -216,7 +234,7 @@ class SkillTests(TestCase):
         self.assertFalse(self.plan(6, fit=["lts-countercheck"]))
         self.assertFalse(self.plan("0.R2.H1"))
         self.assertFalse(self.plan(6, route="next"))
-        for i, arm in enumerate(methods.ARMS, 6):
+        for i, arm in enumerate(skill_trials.ARMS, 6):
             result = self.plan(i, ["lts-countercheck", EXTRA])
             test = result["skillTest"]
             self.assertEqual((test["extra"], test["arm"]), (EXTRA, arm))
@@ -228,7 +246,7 @@ class SkillTests(TestCase):
                     self.add(i, EXTRA, test=test)
             self.add(i, *([EXTRA] if arm == "candidate" else []), test=test,
                      tokens=None if i == 7 else 21)
-            row, = observer_store.status(self.root, "evolve")["skillTests"]
+            row, = self.comparisons()
             self.assertEqual(row["complete"], i == 13)
             if i < 13:
                 self.assertFalse(row["candidateMinusControl"])
@@ -236,15 +254,15 @@ class SkillTests(TestCase):
         self.assertEqual(row["control"]["attempts"], 4)
         self.assertIsNone(row["candidateMinusControl"]["perMillion"])
         self.assertFalse(row["applied"])
-        self.assertFalse(observer_store.status(self.root, "observe")["skillTests"])
+        self.assertNotIn("skillTests", observer_store.status(self.root, "observe"))
         with observer_store.database(self.root) as db:
             last = observer_store.load(db, "samples")[-2]
         self.assertEqual(last["skills"]["lead"], PRIMARY)
         self.assertEqual(last["skillUses"]["lead"][EXTRA], "helped")
 
     def test_existing_instruction_trial_has_priority(self):
-        with patch.object(observer_store, "schedule", return_value=(dict(signal="source-gap",
-                proposal=desk.evolution.instruction("source-gap", "desk"), version="a"*64), "control")):
-            plan = self.plan(8)
-        self.assertIn("trial", plan)
-        self.assertNotIn("skillTest", plan)
+        self.add(1)
+        with observer_store.database(self.root) as db:
+            row, = observer_store.load(db, "samples")
+            self.assertFalse(row.get("skillTest"))
+            self.assertFalse(row.get("selectionTest"))

@@ -20,7 +20,7 @@ def history(root, access, key, *, optional=False):
         return None
 
 
-def adaptive_goals(items, empty):
+def adaptive_goals(items, empty, exact=()):
     """Accrue percentage targets prospectively so a change never erases past demand."""
     goals, sample = Counter(), []
     mix = {route: 10*w for route, w in DEFAULT_WEIGHTS.items()}
@@ -33,7 +33,7 @@ def adaptive_goals(items, empty):
             continue
         goals.update(mix)
         if row["route"] == "formalize":
-            sample = (sample + [desk_observer.exact_skip(row)])[-10:]
+            sample = (sample + [position in exact or desk_observer.exact_skip(row)])[-10:]
             if len(sample) >= 5:
                 hits = sum(sample)
                 share = 10 if hits*5 > len(sample)*4 else 20 if hits*2 >= len(sample) else 40
@@ -67,7 +67,7 @@ def recommend(data, allowed, *, adaptive=False, weights=DEFAULT_WEIGHTS):
     if adaptive:
         check(weights == dict(DEFAULT_WEIGHTS, other=1), "Adaptive advice requires default weights.")
         check(set(allowed) == set(DEFAULT_WEIGHTS), "Adaptive advice requires the default three routes.")
-        goals, detail = adaptive_goals(items, data.get("empty", []))
+        goals, detail = adaptive_goals(items, data.get("empty", []), set(data.get("exactSkips", [])))
 
     def priority(route):
         if adaptive:

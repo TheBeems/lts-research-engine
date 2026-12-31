@@ -151,7 +151,7 @@ def _thread(connect, worker, deadline, instructions, authorize, *, periodic=Fals
 def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=None, campaign=None, periodic=False,
          mixed=False, private_trial_account=None):
     """Strict receipts by default. Periodic sessions use observed stdio counters explicitly."""
-    onboarding.require_closed(root)
+    onboarding.require_closed(root, in_campaign=campaign is not None, starting=True)
     policy, run = data["policy"], db.bind({})
     deadline = time()+policy["seconds"]
     if campaign is not None:
@@ -209,10 +209,6 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
                                     campaign_request=campaign["request"] if campaign is not None else None,
                                     periodic=periodic, private_trial=private_trial)
         sid = state["session"]
-        from lts_research.evaluation import observer
-        watch = None
-        if periodic and data["target"] is None and run["searchStrategy"] in ("quick-wins", "one-proof-away"):
-            watch = observer.start(root, run, state)
         stop = sessions.work_deadline(state)
         emit(dict(session=sid, mode="auto", periodic=periodic, assigned=data["target"], opening=opening))
 
@@ -283,29 +279,16 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
             check(not step("meter", event=completed)["stop"], "Stop at the metered ceiling.")
             authorize(client, end)
             response = text(answer["answer"])
-            if watch:
-                watch.turn(owner["role"] if task else "lead", payload, response,
-                           monotonic()-started, counter["charged"]+counter["cached"]-spent)
             return answer["id"], response
 
         def lead_turn(**payload):
             return ask(host, thread, lead, canonical(payload).decode(), limit, stop)
 
-        attempt = None
         decision = dict(snapshot=None)
 
-        def close(last, lesson="pending"):
+        def close(last):
             host.deadline = monotonic() + state["deadline"] - time()
-            notes = {}
-            if attempt and not attempt.get("skipped"):
-                if watch:
-                    notes["lesson"] = lesson
-                if onboarding.last(root).get("archiveBinding"):
-                    from lts_research.research.discovery import summary
-                    notes["archive"] = summary(attempt, lesson)
-            result = step("close", balance=guard(state["deadline"]), finalTurn=last, usage=None, **notes)
-            if watch and attempt and not attempt.get("skipped"):
-                result.update(watch.finish(result, lesson))
+            result = step("close", balance=guard(state["deadline"]), finalTurn=last, usage=None)
             emit(result)
             return result
 
@@ -427,34 +410,11 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
                 options = dict(mixed=True, discovery_seconds=(stop-time())/3)
             if continuous:
                 options.update(checkpoint=lambda: guard(stop), until=stop)
-            if periodic and data["target"] is None and run["searchStrategy"] in ("quick-wins", "one-proof-away"):
-                options.update(agent_first=True, discovery_seconds=max(1, stop-time()))
             evidence = collect(root, run, target=data["target"], stage=False, **options)
-            if time() >= stop or (evidence["status"] == "explore" and stop-time() < LEAD_SECONDS):
+            if time() >= stop:
                 emit(dict(status="blocked", reason="Discovery window ended."))
                 close(None)
                 return 2
-            if evidence["status"] == "explore":
-                from lts_research.research.discovery import investigate, verify
-
-                def begin(choice):
-                    step("explore", choice=choice, balance=guard(stop))
-                    emit(dict(exploration=choice, verified=False))
-
-                last, attempt = investigate(root, run, evidence, lead_turn, specialist, begin, stop, sid, watch)
-                if not attempt or attempt.get("skipped"):
-                    emit(dict(status="skipped", reason=(attempt or {}).get("reason", "Occupied target or invalid choice."),
-                              rejected=[dict(target=attempt["key"])] if attempt else []))
-                    close(last)
-                    return 0 if attempt else 2
-                needed = SYNTHESIS_SECONDS + REVIEW_SECONDS
-                prepared = verify(root, run, attempt, stop-needed) if attempt["draft"] else None
-                if not prepared or stop-time() < needed:
-                    outcome = "unverified" if attempt["draft"] else "incomplete"
-                    emit(dict(status=outcome, privateReport="reports/"+sid+"-exploration.json"))
-                    close(last, outcome)
-                    return 0
-                evidence = prepared
             guard(stop)
             compared = evidence["status"] == "choice"
             if compared:
@@ -477,7 +437,7 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
             statement = statements.requested(key)
             check((mixed or statement == statements.requested(data["target"])) and (not statement or periodic),
                   "Unexpected statement route.")
-            assigned = key if attempt or statement and data["target"] in (None, statements.DISCOVER) else data["target"]
+            assigned = key if statement and data["target"] in (None, statements.DISCOVER) else data["target"]
             check(not assigned or assignment.resolve(graph, assigned) == key, "Assignment changed.")
             if statement:
                 if not compared:
@@ -493,10 +453,6 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
                     task="Screen only. Do not attempt a proof. Return JSON with dependency, "
                          "forecast_success (0 to 1) and forecast_minutes (positive whole minutes).")
             decision, report = assignment.choose(root, run, assigned, packet)
-            if attempt and not decision:
-                emit(dict(status="unverified", privateReport="reports/"+sid+"-exploration.json"))
-                close(last, "unverified")
-                return 0
             check(decision and decision["target"] == key, "Screening result changed.")
             state = step("select", finalTurn=last, balance=guard(stop), **decision)
             brief = assignment.brief(root, run, decision, report)
@@ -530,7 +486,7 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
             context = _investigation_context(public)
             from lts_research.research.research_notes import recall
             prior = recall(root, run["permissions"], key, str(context.get("problem", ""))[:600])
-            if continuous and not attempt:
+            if continuous:
                 def excerpt(value):
                     raw = canonical(value)
                     return raw[:1600].decode("utf8", errors="ignore")
@@ -540,13 +496,11 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
                     dict(historyExcerpt=excerpt(context["previousAttempts"]), lemmaExcerpt=excerpt(context["lemmas"]),
                          deskExcerpt=excerpt(context["coordination"]), wikiUnavailable=context["wikiUnavailable"],
                          **({"wikiUnpinned": True, "wikiAdvisory": context["wikiAdvisory"]} if context.get("wikiUnpinned") else {})))
-            dependency = None if attempt else investigate_dependency(decision, report["firstTest"]["unresolved"])
-            if attempt:
-                context["unverifiedDraft"] = attempt["finding"][:12000]
-            if continuous and not attempt and not report["firstTest"]["unresolved"]:
+            dependency = investigate_dependency(decision, report["firstTest"]["unresolved"])
+            if continuous and not report["firstTest"]["unresolved"]:
                 dependency = specialist("reducer", "Prove or refute the key implication. "
                                          "If blocked, give the failed test and surviving claim.", {})
-            if continuous and not attempt:
+            if continuous:
                 context["formalizer"] = specialist("lean_formalizer",
                     "Check the exact Lean types, imports and feasibility. Suggest a construction without running Lean.",
                     dict(brief=context["problem"]))
@@ -567,11 +521,6 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
                 context.pop("problem")  # The problem endpoint supplies a proof skeleton even for empty targets.
             if prior:
                 context["privateResearch"] = prior
-            if attempt and stop-time() < SYNTHESIS_SECONDS:
-                if watch:
-                    watch.missing.append("synthesis window")
-                close(last, "unverified")
-                return 0
             last, finding = lead_turn(dependency=dependency, target=graph.open(key), assumptions=report["assumptions"],
                                       tree=report["firstTest"], question=evidence["firstQuestion"],
                                       publicEvidence=context, task=task)
@@ -591,14 +540,9 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
             candidate = dict(file=proposal, sha256=digest(raw), pin=state["pin"])
             blocker = review_blocker(raw, statement, comparison, public, periodic and deliver is not None)
             checked = dict(status="pending", reason=blocker) if blocker else review(decision, candidate)
-            if watch:
-                watch.blocker = checked.get("reason")
-            if attempt and stop-time() < LEAD_SECONDS:
-                summary = "Closeout window. See the private candidate and independent review record."
-            else:
-                from lts_research.research.research_notes import INSTRUCTION
-                last, summary = lead_turn(review=checked, task="Report surviving findings, discarded work, "
-                                          "unchecked assumptions, remaining obligations and the next test."+INSTRUCTION)
+            from lts_research.research.research_notes import INSTRUCTION
+            last, summary = lead_turn(review=checked, task="Report surviving findings, discarded work, "
+                                      "unchecked assumptions, remaining obligations and the next test."+INSTRUCTION)
             record = dict(session=sid, periodic=periodic, target=key, revision=state["revision"], candidate=candidate,
                           evidence=source, rejected=evidence["rejected"], obligations=evidence["obligations"],
                           dependency=dependency, review=checked, summary=summary, verification="none", official=None)
@@ -616,8 +560,7 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
                 except DeliveryHold as exc:
                     outcome = dict(submitted=False, reason=str(exc))
                 emit(dict(delivery=outcome))
-            approved = checked.get("response") == "APPROVE "+candidate["sha256"]
-            close(last, "reviewed" if approved else "pending")
+            close(last)
             return 0
         except ReserveReached as exc:
             # At a checkpoint the tool-free worker has exited. Preserve missing usage as unknown.
@@ -635,30 +578,6 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
             raise
 
 
-def start(root, db, data, archive_authorized, emit, connect):
-    blockers = [item["action"] for item in data["checks"] if item["status"] == "blocked"]
-    if data["subject"] != "math":
-        blockers.append("Follow the subject verifier and duplicate checks.")
-    if data["privateAutoPR"] and not archive_authorized:
-        blockers.append("Obtain separate authorization for automatic private archive PRs.")
-    if not blockers:
-        if preferences.approval(root, db.bind({}), journey.receipt(root))[1]:
-            limits = {k: data["policy"][k] for k in ("tokens", "seconds", "reserve")}
-            try:
-                return dispatch(root, connect, emit, target=data["target"], limits=limits,
-                                        archive_authorized=archive_authorized)
-            except ReserveReached as exc:
-                emit(dict(status="blocked", mode="auto", periodic=True, remaining=exc.balance,
-                          nextAction=str(exc), started=False))
-                return 2
-    active = data["closeout"]["session"]
-    emit(dict(status="resume-required" if active else "blocked", session=active,
-              target=data["target"], actions=blockers,
-              nextAction=blockers[0] if blockers else "Confirm periodic control before starting.",
-              started=False))
-    return 2
-
-
 def private_trial(root, host, emit, *, authorized=False, seconds=900, target=None):
     """Start one explicitly authorized, time-bounded, private mathematics trial."""
     check(authorized is True, "Explicit private trial authorization is required.")
@@ -670,8 +589,10 @@ def private_trial(root, host, emit, *, authorized=False, seconds=900, target=Non
 def dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=False, campaign=None, exclude=()):
     """A trusted caller supplies the connection. Never start a host from project settings."""
     check(host is not None, "Use the active host.")
-    return _dispatch(root, host, emit, target=target, limits=limits, archive_authorized=archive_authorized,
-                     campaign=campaign, exclude=exclude)
+    from lts_research.lts import network
+    with network.project_scope(root):
+        return _dispatch(root, host, emit, target=target, limits=limits, archive_authorized=archive_authorized,
+                         campaign=campaign, exclude=exclude)
 
 
 def _dispatch(root, host, emit, *, target=None, limits=None, archive_authorized=False, campaign=None, exclude=(),

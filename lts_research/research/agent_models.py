@@ -237,10 +237,7 @@ def validate(runtime, *, lead=False):
     for pair in ("expected", "actual"):
         validate_pair(runtime[pair])
     expected, actual = runtime["expected"], runtime["actual"]
-    # Accept earlier labels without changing historical records or worker semantics.
-    legacy = (lead and runtime["status"] in ("override", "mismatch")
-              and status(expected, actual) == "mismatch")
-    check(legacy or runtime["status"] == status(expected, actual, lead=lead), "Inconsistent runtime.")
+    check(runtime["status"] == status(expected, actual, lead=lead), "Inconsistent runtime.")
 
 
 def verify(selected, role, reference=None, *, stamps=None):

@@ -129,10 +129,11 @@ def connections(root, db, repo):
     return lines
 
 
-def refresh(root, cfg, source):
+def refresh(root, cfg, source, *, synced=False):
     check(shared.config(root) == cfg and cfg.get("autoMerge") and cfg.get("researchNotes"),
           "Detailed private archive permission required.")
-    shared.sync(root, cfg, source)
+    if not synced:
+        shared.sync(root, cfg, source)
     with closing(shared.cache(root, cfg)) as db:
         db.execute("BEGIN")
         heads = dict(db.execute("SELECT branch,sha FROM refs"))
@@ -187,5 +188,6 @@ def refresh(root, cfg, source):
             result[branch] = publish(source, branch, base, files, "docs(vault): refresh private navigation")
         if warning:
             result[branch]["navigationWarning"] = warning
-    shared.sync(root, cfg, source)
+    if any(not item.get("unchanged") for item in result.values()):
+        shared.sync(root, cfg, source)
     return result

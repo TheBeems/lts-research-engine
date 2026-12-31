@@ -25,14 +25,14 @@ Check delivery settings separately if changing observer mode.
 lts-research strategy status
 lts-research chat skills --details --role reducer
 lts-research strategy preview example --domain algebra --gap quotient
-lts-research strategy configure lead --extras 2 --exploration 15 --retries 2
+lts-research configure --methods lead
 ```
 
 Preview is read-only even when selection is off. Omitting --gap uses a
 prior usable local gap for this exact target in lead or adaptive mode when
 available. Confirm the premise again. A missing match returns no methods.
 The registry separates required workflows from optional methods. The CLI
-ranks by uncovered tags, complementarity, established support, cost class
+ranks by uncovered tags, complementarity, cost class
 and stable name after role and exclusion checks. These are suggestions.
 The lead verifies necessary inputs, mathematical fit and stop criteria.
 
@@ -43,10 +43,10 @@ The lead verifies necessary inputs, mathematical fit and stop criteria.
 | shadow | Existing procedure | Replay only after close |
 | adaptive | Apply selection | Eligible opening or blocker and changed evidence |
 
-Use `strategy configure MODE` between rounds. The private settings file is
+Use `configure --methods MODE` between rounds. The private settings file is
 .lts/policy.json (methods). An explicitly configured strategist keeps the
 selected model, effort and opening permission. Stock Research Five uses
-the project worker model and --effort light, standard or deep (medium,
+the project worker model and effort light, standard or deep (medium,
 high or max when supported). Solo and unavailable roles fall back to lead.
 Recheck chat models and actual host capacity at each handoff. A reserve
 role is an option, never a sixth slot.
@@ -57,7 +57,6 @@ and up to two additional windows share that allowance. New milestones
 require a distinct evidence digest. A partial result with MCP refresh or
 reassign can trigger a rethink. The host and lead enforce actual time,
 capacity and cost. An overrun cannot be made free by rejecting the advice.
-Trials freeze their policy and do not allow extra consultations.
 
 ## Exact structural and dynamical methods
 
@@ -143,18 +142,9 @@ official verdicts are read from local chat outcomes when reporting.
 
 - `strategy history TARGET` shows recorded context, choices, use and results.
 - `strategy compare ROUND` separates the first decision, advice and deviations.
-- `observer strategy` reports coverage, agreement, contribution types,
-  diagnostics, route exit timing, consultation costs and trial differences.
-- `observer skill-gaps` groups findings by domain, gap and affected skills.
 
-Only Evolve feeds prior observed associations into preview. Prefer domain
-and gap, then gap, then broader evidence. Two supportive uses with no block
-can be promising. Five with a strict majority and no block in the same
-domain and gap can break a tie. Experimental rows are excluded. A lead
-may mark one optional supporting method with the explore field on choose.
-The default ceiling allows one marked choice by the seventh qualifying
-selection in a cohort. It is a ceiling on explicit nominations, never
-an automatic reason to add a method. Disable with --exploration 0.
+Record the methods actually used and their concrete effects. Compare historical
+outcomes on a detached copy. Saved evidence alone cannot authorize a new action.
 
 For discovery, pass kind and skills to `strategy signal ROUND NUMBER`.
 Use missing-method or unrecorded-method with no skill, conflict or overlap
@@ -202,10 +192,6 @@ learning, review or delivery. The workflow calls for both routes. CLI fields
 are optional to preserve old clients and incomplete observations. Do not
 backfill either route. No database migration is required.
 
-For non-experimental shadow plans, `observer strategy` reports the total
-coverage denominator in proofRoutes.eligible, withoutAdvice, strict pairs,
-missing (incomplete, excluded or legacy pairs), pending, assessed and the
-categorical distributions. shadowCosts includes advice on partial samples.
 Check routeExclusions and excludedRoles in compare. routeComparable requires
 a verified lead and matching frozen scope, both routes and verified isolation
 on a fresh problem. Verified lead overrides qualify. A GPT-6.3 Astra lead at
@@ -217,36 +203,10 @@ requires verified independent review and a definitive recorded verdict.
 Partial evidence never qualifies an otherwise unusable trial for promotion.
 A missing replay is separate from a receipt with incomplete route data.
 
-## Evaluation
+## Offline evaluation
 
-1. Run the synthetic cases in tests/test_strategy.py. They include 72 fit
-   checks and a 60-root replay fixture. These check mechanics only.
-2. In an authorized private project run `strategy evaluate --limit 100`.
-   Aim for 50–100 distinct usable prior selections. Replay uses the
-   frozen gap and roles. It compares predicted names with actual use
-   afterwards. Older untagged chat records cannot be scored reliably.
-3. Collect about 50 eligible shadow cases with separately authorized time.
-   Inspect disagreement, unused suggestions and missing measurements.
-4. For an explicit Evolve comparison, keep intake fixed. Use lead mode for
-   AB or adaptive for BC. Collect five usable nonexperimental baseline
-   roots over two rounds without advice in the same conditions. Run
-   `strategy start ROUND NUMBER --test AB` or `--test BC` on new roots.
-   Keep the same trigger, budget, domain, phase, gap, route, kind, skill
-   bundle, model settings, role availability, policy and permissions.
-   A is ordinary selection, B enhanced lead, C enhanced lead plus one
-   verified independent consultation. Existing instruction trials have
-   priority. Do not combine policy trials with --fit or exploration.
-5. The schedule repeats control, candidate, candidate, control. Inspect
-   four usable observations per arm before explicitly continuing with
-   --extended on each subsequent start up to thirty per arm. Interpret
-   changes only at balanced checkpoints. Review missing evidence, result
-   mix, official verdicts and directional bias separately. A missing cost
-   suppresses the corresponding efficiency estimate. Review progress
-   per million tokens and per hour before comparing official acceptance.
-   No automatic promotion or policy change occurs.
-
-A changed model, incomplete handoff or failed receipt can remove a sample.
-Use the ordinary lead path when advice is unavailable. Disable with
-`strategy configure off`. Disabling preserves earlier observations. A
-missing local database, changed method bundle or loss of observation
-permission is never a reason to start a service or relax review.
+Use `strategy compare ROUND` to review a local decision. For a separate study,
+use the analysis functions in `tools/studies/strategy_trials.py` and
+`tools/studies/strategy_discovery.py` on detached data in the source checkout.
+Study code is excluded from the installed engine. Review proposed changes
+separately. To turn selection off between rounds, request `configure --methods off`.

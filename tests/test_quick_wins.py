@@ -6,10 +6,12 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from lts_research.lts import delivery_session as automatic
-from lts_research.research import discovery as exploration, sessions
+from tools.studies import investigation as exploration
+from lts_research.research import sessions
 from lts_research import config
 from lts_research.lts import discovery, public_evidence
-from lts_research.evaluation import evolution, observer_store
+from tools.studies import evolution
+from tools.studies import experiments as observer_store
 from lts_research.ledger import canonical
 from tests import test_exploration
 
@@ -31,7 +33,7 @@ class Triage(TestCase):
             answer.update(route="Reduce to parity", test="Check both residues", uncertainTypes=True)
         self.lead = Mock(side_effect=[("first", canonical(answer)), ("second", "DRAFT result")])
         self.delegate = Mock(return_value=dict(result="BLOCKED wrong domain" if blocked else "ok"))
-        with patch("lts_research.research.discovery.shared.brief", return_value=None):
+        with patch("tools.studies.investigation.shared.brief", return_value=None):
             return exploration.investigate(self.root, self.run, self.hints, self.lead, self.delegate,
                                            Mock(), time()+seconds, "test")
 
@@ -111,7 +113,7 @@ class Triage(TestCase):
                     public.previous("mo-7")
 
     def test_guide_outage_does_not_hide_a_changed_protocol(self):
-        from tests.test_delivery_session import GUIDE
+        from tests.test_automatic import GUIDE
         with patch.object(automatic, "GUIDES", dict(protocol=automatic.guide_digest("protocol", GUIDE), wiki="other")):
             automatic.guide_check(dict(guides=dict(protocol=GUIDE), wikiGuideOffline=True))
             for guides in [dict(protocol=GUIDE+" change"), dict(protocol=GUIDE, wiki="changed")]:

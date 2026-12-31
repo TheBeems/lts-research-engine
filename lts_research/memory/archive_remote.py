@@ -29,6 +29,10 @@ def blob_id(data):
     return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
 
 
+class OversizedBlob(ConfigError):
+    """Only unlinked optional data may be skipped on a size limit."""
+
+
 class ArchiveUnavailable(ConfigError):
     """The outcome of a private request is unknown."""
 
@@ -77,7 +81,10 @@ class Remote:
 
     def blob(self, sha, limit=524288):
         item = self.api("/git/blobs/" + oid(sha))
-        check(item["encoding"] == "base64" and item["size"] <= limit, "Unsupported archive object.")
+        check(type(item["size"]) is int and item["size"] >= 0, "Invalid archive object size.")
+        if item["size"] > limit:
+            raise OversizedBlob("Unsupported archive object size.")
+        check(item["encoding"] == "base64", "Unsupported archive object.")
         raw = base64.b64decode(item["content"].replace("\n", ""), validate=True)
         check(len(raw) == item["size"] and blob_id(raw) == sha, "Git blob mismatch.")
         return raw

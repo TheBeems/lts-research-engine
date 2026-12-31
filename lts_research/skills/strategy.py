@@ -15,22 +15,14 @@ def commands(groups):
     actions = groups.add_parser("strategy", help="local method selection").add_subparsers(
         dest="action", required=True)
     actions.add_parser("status")
-    actions.add_parser("evaluate").add_argument("--limit", type=int, default=100)
     for name in ("start", "choose", "monitor", "signal", "result", "assess", "replay", "advise"):
         action = actions.add_parser(name)
         if name == "start":
-            action.add_argument("--extended", action="store_true")
             action.add_argument("--trigger", choices=policy.TRIGGERS)
-            action.add_argument("--test", choices=("AB", "BC"))
         action.add_argument("round")
         action.add_argument("number", type=int)
     actions.add_parser("history").add_argument("target")
     actions.add_parser("compare").add_argument("round")
-    config = actions.add_parser("configure")
-    config.add_argument("mode", choices=policy.MODES)
-    config.add_argument("--effort", choices=policy.EFFORT)
-    for name in ("extras", "exploration", "retries"):
-        config.add_argument("--"+name, type=int)
     preview = actions.add_parser("preview")
     preview.add_argument("target")
     preview.add_argument("--domain")
@@ -55,12 +47,7 @@ def execute(args):
     with Store(project.settings(root), readonly=True) as db:
         run = db.bind({})
         team = db.get("team", run["teamId"])["settings"]
-    if args.action == "configure":
-        return policy.configure(root, {k: v for k, v in vars(args).items() if k in policy.DEFAULT and v is not None})
     settings = policy.settings(root)
-    if args.action == "evaluate":
-        from lts_research.evaluation import strategy_trials
-        return strategy_trials.evaluate(log.reports(root, run["permissions"]), args.limit)
     try:
         roles = [r for r in agent_models.roster(root, team, unavailable=[]) if r in methods.ROLES]
     except agent_models.UNAVAILABLE:
@@ -83,16 +70,15 @@ def execute(args):
             check(len(raw) <= 16384, "Selection input too large.")
             payload = parse(raw)
         if args.action == "signal":
-            from lts_research.evaluation.strategy_discovery import signal
-            return signal(root, access, sid, payload)
+            return log.signal(root, access, sid, payload)
         if args.action == "start":
             fields(payload, ("context", "initial"), ("proofRoute",))
             result = log.start(root, access, sid, payload["context"], payload["initial"], roles, model=extra,
                                proof_route=payload.get("proofRoute", log.ABSENT),
-                               test=args.test, extended=args.extended, trigger=args.trigger, capacity=run["team"]["effectiveLimit"])
+                               trigger=args.trigger, capacity=run["team"]["effectiveLimit"])
             # Shadow must retain the original pre-work evidence, never introduce
             # a fresh reference at replay/start after the independent choice.
-            if settings["mode"] in ("lead", "adaptive") and not args.test:
+            if settings["mode"] in ("lead", "adaptive"):
                 from lts_research.skills import cfsg_sources, structural_sources
                 c = payload["context"]
                 result.update(cfsg_sources.optional(c["target"], [c["gap"]], domain=c["domain"]))
@@ -119,9 +105,6 @@ def execute(args):
             if previous:
                 args.gap = [previous["gap"]]
                 args.domain = args.domain or previous["domain"]
-        if args.gap and access["learning"] == "evolve":
-            from lts_research.evaluation import strategy_trials
-            evidence = strategy_trials.evidence(rows, args.gap[0], args.domain)
     sources = {}
     query = getattr(args, "source_query", None)
     pin = getattr(args, "source_revision", None)
@@ -172,6 +155,8 @@ def execute(args):
         sources["proofProgress"] = dict(native=native, dot=dot, applied=False)
     if not args.gap:
         return dict(target=args.target, advice={}, need="Confirm the current gap with --gap.", applied=False) | sources
-    picks = methods.select(args.gap, roles, failed=args.failed, evidence=evidence)
-    return dict(target=args.target, advice={r: p[:1+settings["extras"]] for r, p in picks.items()},
-                applied=False, reviewRequired=True) | sources
+    picks = methods.advice(args.gap, roles, 1+settings["extras"], failed=args.failed, evidence=evidence)
+    result = dict(target=args.target, advice=picks, applied=False, reviewRequired=True)
+    if not picks:
+        result["need"] = "Which precise obstruction should the next test resolve?"
+    return result | sources

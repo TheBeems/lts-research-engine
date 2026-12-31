@@ -15,7 +15,7 @@ class Cycle(TestCase):
                                               authorizedTarget="case1")},
                             pending=False, workers=3, unitSeconds=40,
                             remaining=dict(agents=3, wallSeconds=120, agentSeconds=180))
-                decision = decide(data, [], [], evolve=False)["decision"]
+                decision = decide(data, [], [])["decision"]
                 self.assertFalse(decision["claimAuthorized"])
                 data["decisionId"] = decision["decisionId"]
                 data["assignment"] = dict(subject=key, route=route, target="case1", verifier=spec.checks[0],
@@ -24,14 +24,14 @@ class Cycle(TestCase):
                 sources = {k: dict(subject=key, target="case1", reference=k, results=[], complete=True)
                            for k in SOURCES}
                 data["screen"] = dict(subject=key, target="case1", sources=sources, result="new")
-                result = decide(data, [], [], evolve=False)
+                result = decide(data, [], [])
                 self.assertEqual(result["stage"], "independent-review")
                 self.assertFalse(result["packet"]["publicationAuthorized"])
                 sources["merged"]["results"] = ["new"]
-                self.assertEqual(decide(data, [], [], evolve=False)["stage"], "hold")
+                self.assertEqual(decide(data, [], [])["stage"], "hold")
                 for override in (dict(pending=True), dict(decisionId="wrong"), dict(experiment={})):
                     with self.assertRaises(ValueError):
-                        decide(dict(data, **override), [], [], evolve=False)
+                        decide(dict(data, **override), [], [])
 
     def test_opportunity_cap_and_no_score_fallback(self):
         for scores in (True, False):

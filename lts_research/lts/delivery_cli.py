@@ -117,6 +117,25 @@ def reviewed_bytes(path, raw, evidence, revision):
     check(evidence["revision"] == revision, "Review revision changed.")
 
 
+def authorize_version(root, path, raw, review, revision, target, observed, *, authorized,
+                      routed=False, clock=time):
+    """Common final local veto. The caller must additionally prove its live lease or attribution."""
+    from lts_research.lts.delivery_route import mode, reserved
+    from lts_research.lts.screen import contribution_path
+    from lts_research.lts.targets import path_parts
+    require_public(root)
+    check(authorized is True and 0 <= clock()-observed <= 300, "Authority missing or evidence expired.")
+    if routed:
+        check(mode(root) == "github-then-site", "Delivery route disabled.")
+    else:
+        check(not reserved(root, path), "Reconcile the existing routed delivery first.")
+    base = ".".join(path_parts(target)[1:])
+    check(path == contribution_path(target) or
+          (not target.startswith("statements/") and
+           re.fullmatch("reductions/"+re.escape(base)+r"\.R[1-9][0-9]*\.lean", path)), "Wrong target path.")
+    reviewed_bytes(path, raw, review, revision)
+
+
 def candidate(root, path, file, review):
     """Local disclosure manifest, not a lease, observed identity or publication grant."""
     from lts_research.memory.archive_cli import review as review_exact
@@ -218,6 +237,14 @@ def journal(root, action, arg=None, *, get=None, clock=time):
             changed = db.execute("UPDATE jobs SET state=? WHERE id=? AND state=?",
                                  (canonical(state), key, row[1]))
             check(changed.rowcount == 1, "Concurrent recovery. Reload the journal.")
+            # A lost POST reply can only be settled by this exact job's own readback.
+            if number and stage in ("monitor", "closed") and db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name='individual'").fetchone():
+                for sid, raw in db.execute("SELECT id,summary FROM individual WHERE lease IS NULL"):
+                    attempt = parse(raw)
+                    if attempt.get("job") == key and attempt["stage"] == "dispatch" and attempt["path"] == spec["path"]:
+                        attempt.update(stage=stage, submitted=True, pr=number)
+                        db.execute("UPDATE individual SET summary=? WHERE id=?", (canonical(attempt), sid))
         return state
 
 
@@ -235,9 +262,6 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
     from lts_research.memory.archive_remote import blob_id
     raw = candidate_bytes(root, spec)
     expected = blob_id(raw)
-    if not route_dispatch:
-        from lts_research.lts.delivery_route import reserved
-        check(not reserved(root,spec["path"]), "Reconcile the exact existing routed delivery before another PR.")
     fields(evidence, ("revision", "observedAt", "target", "review", "screen",
                       "deskClear", "workflowSafe", "protocolCurrent", "authorized", "stop"),
            ("archive", "reductionInventory", "deskOnly", "leaseUntil", "deskBusy"))
@@ -261,15 +285,10 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
           and (desk_busy or now < evidence["leaseUntil"]) and evidence["stop"] is False and all(evidence[k] is True for k in
           ("authorized", "protocolCurrent", "deskClear", "workflowSafe")),
           "Check authority, protocol, lease, STOP, desk and workflow triggers.")
-    from lts_research.lts.targets import path_parts
-    base = ".".join(path_parts(evidence["target"])[1:])
     path = spec["path"]
-    from lts_research.lts.screen import contribution_path
-    check(path == contribution_path(evidence["target"]) or
-          (not evidence["target"].startswith("statements/") and
-           re.fullmatch("reductions/"+re.escape(base)+r"\.R[1-9][0-9]*\.lean", path)), "Wrong target path.")
     revision = sha(evidence["revision"])
-    reviewed_bytes(path, raw, evidence["review"], revision)
+    authorize_version(root, path, raw, evidence["review"], revision, evidence["target"], evidence["observedAt"],
+                      authorized=evidence["authorized"], routed=route_dispatch, clock=clock)
     if verify_main:
         # Trusted periodic caller already checked the exact local review and session.
         revision = sha(evidence["screen"]["main"])

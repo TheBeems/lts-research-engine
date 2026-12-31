@@ -46,23 +46,21 @@ def pending(root, trial):
 
 
 def route(root, target=None, *, in_campaign=False):
-    state = onboarding.last(root)
     check(target is None or target.strip(), "Supply an exact target or omit it.")
-    if state and not state["closed"]:
-        return dict(action="resume-required", target=target, sessionTarget=state.get("target"))
-    if not in_campaign:
-        from lts_research.research.campaign import status
-        campaign = status(root)
-        if campaign and campaign["status"] != "closed":
-            return dict(action="resume-required", campaign=campaign["request"], target=target)
-    onboarding.check_install(root)
+    state = onboarding.handoff(root, in_campaign=in_campaign)
+    if state["nextAction"] != "check-host-state":
+        active = state["openSessions"]
+        return dict(action="stop-and-reconcile" if state["stop"] else "resume-required",
+                    target=target, sessionTarget=active[0]["target"] if len(active) == 1 else None,
+                    campaign=(state["campaign"] or {}).get("request"), handoff=state, periodic=False,
+                    projectApproved=False, publicAuthorized=False, delivery="research-only")
     previous = receipt(root)
     from .preferences import approval
     from .store import Store
     with Store(project.settings(root)) as db:
         mode, periodic = approval(root, db.bind({}), previous)
     action = "research" if mode else "settings" if previous else "trial"
-    return dict(action=action, periodic=periodic, target=target or pending(root, previous),
+    return dict(action=action, handoff=state, periodic=periodic, target=target or pending(root, previous),
                 vault=vault(root), delivery=mode or "research-only", projectApproved=mode == "autonomous",
                 publicAuthorized=False)
 

@@ -88,7 +88,8 @@ class MethodFit(TestCase):
 
     def test_method_predictions_are_distinct(self):
         from lts_research.skills import methods
-        from lts_research.evaluation import strategy_log, strategy_trials
+        from lts_research.evaluation import strategy_log
+        from tools.studies import strategy_trials
         from lts_research.config import ConfigError
         for rule in methods.registry().values():
             self.assertLessEqual(set(methods.contributions(rule["outcomes"])), set(strategy_log.RESULTS))

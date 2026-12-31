@@ -4,7 +4,7 @@ import sqlite3
 from time import time
 
 from lts_research import journey, onboarding, project
-from lts_research.config import check, parse
+from lts_research.config import check, effective_policy, parse, token_limit
 from lts_research.ledger import canonical
 
 
@@ -24,21 +24,14 @@ def status(root):
 
 def recent_targets(root, now):
     """Keep recent periodic discoveries out of new automatic windows, including recovered sessions."""
-    path = project.local(root, "vault/sessions.sqlite")
-    if not path.exists() or not path.stat().st_size:
-        return set()
     targets = set()
-    with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True)) as db:
-        for (raw,) in db.execute("SELECT data FROM research_sessions ORDER BY rowid DESC"):
-            state = parse(raw)
+    with closing(onboarding.recent_sessions(root)) as states:
+        for state in states:
             if state.get("closed") and state.get("end", now) <= now - 86400:
                 break
             if (state.get("periodic") and state.get("closed") and state.get("discovery")
-                    and (state.get("target") or state.get("exploration"))):
-                if state.get("target"):
-                    targets.add(state["target"])
-                if state.get("exploration"):
-                    targets.add(state["exploration"]["key"])
+                    and state.get("target")):
+                targets.add(state["target"])
     return targets
 
 
@@ -76,9 +69,9 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
     saved = onboarding.policy(root)
     if continuous:
         check(callable(host) and route["periodic"], "Continuous mode requires approved periodic control.")
-        from lts_research.guided import effective_policy
-        seconds = effective_policy(saved, dict(seconds=seconds), continuous=True)["seconds"]
-        tokens = onboarding.token_limit(saved["tokens"], tokens)
+        tokens = token_limit(saved["tokens"], tokens)
+    # The explicit campaign deadline spans rounds. Project limits still cap each individual round.
+    round_seconds = effective_policy(saved, dict(seconds=seconds), continuous=True)["seconds"]
     check(tokens is not None or (callable(host) and route["periodic"]), "Hard host controls require a token ceiling.")
     onboarding.validate(saved | dict(tokens=tokens, reserve=reserve))
     floor = max(saved["reserve"], reserve)
@@ -117,9 +110,9 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
         reason = "round-limit"
         notify()
         while continuous or len(record["completed"]) < rounds:
-            cap = onboarding.token_limit(saved["tokens"], record["remaining"])
-            seconds_left = min(saved["seconds"], int(record["deadline"]-time()))
-            if continuous and record["completed"] and seconds_left < min(saved["seconds"], 300):
+            cap = token_limit(saved["tokens"], record["remaining"])
+            seconds_left = min(round_seconds, int(record["deadline"]-time()))
+            if continuous and record["completed"] and seconds_left < min(round_seconds, 300):
                 reason = "closeout-window"
                 break
             if (cap is not None and cap < 10) or seconds_left < 2:
@@ -148,10 +141,7 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
             from lts_research.research.sessions import report
             row = report(state)
             gross = None if row["tokens"] is None else row["tokens"] + row["cached"]
-            attempted = row.get("exploration", {}).get("key")
-            if attempted:
-                skipped.add(attempted)
-            record["completed"].append(dict(session=row["session"], target=row["target"] or attempted, gross=gross,
+            record["completed"].append(dict(session=row["session"], target=row["target"], gross=gross,
                                             delivery=record.get("delivery")))
             record.update(inFlight=False, remaining=None if gross is None or tokens is None else record["remaining"]-gross)
             save()
@@ -165,7 +155,7 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
                 save()
                 return record
             moved_on = continuous and len(skipped) > skipped_before
-            if (code or row["closing"] <= floor or not (row["target"] or attempted or moved_on)
+            if (code or row["closing"] <= floor or not (row["target"] or moved_on)
                     or not continuous and record.get("delivery", {}).get("submitted")):
                 reason = "stop"
                 break
@@ -177,7 +167,7 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
 @exclusive
 def acknowledge(root, request):
     """Retire an interrupted campaign after reconciliation. Never restore unknown capacity."""
-    onboarding.require_closed(root)
+    onboarding.require_closed(root, in_campaign=True)
     check(status(root), "No previous campaign.")
     with closing(sqlite3.connect(project.local(root, "vault/campaigns.sqlite"))) as db, db:
         db.execute("BEGIN IMMEDIATE")

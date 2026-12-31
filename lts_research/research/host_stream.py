@@ -33,6 +33,10 @@ def serve(root, db, data, stream, emit):
     req = authorized(hello, data, now)
     run = db.bind({})
     check(data["policy"]["tokens"] and req["tokens"] <= data["policy"]["tokens"], "Check project budget.")
+    pending = onboarding.handoff(root)
+    check(not pending["stop"] and not pending["uncertain"] and not pending["campaign"]
+          and all(row["host"] == "managed" for row in pending["openSessions"]),
+          "Reconcile the active assignment before using the metered host.")
     active = onboarding.last(root)
     assigned = data["target"]
     if "resume" in hello:

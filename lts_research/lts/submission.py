@@ -53,6 +53,9 @@ def submit(root, sid, spec, evidence, transport, guard):
     authority(root, sid, spec, evidence)
     check(evidence["stop"] is False and time() < evidence["leaseUntil"] and 0 <= time()-evidence["observedAt"] <= 300,
           "Lease or current evidence expired. Reconcile dispatch.")
+    delivery_cli.authorize_version(root, spec["path"], delivery_cli.candidate_bytes(root, spec),
+                                   evidence["review"], evidence["revision"], evidence["target"],
+                                   evidence["observedAt"], authorized=evidence["authorized"])
     number = transport.create_individual(payload)
     check(type(number) is int and number > 0, "Missing receipt. Reconcile this dispatch.")
     result = delivery_cli.journal(root, "resume", key, get=transport.read)

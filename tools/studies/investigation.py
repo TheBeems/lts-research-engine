@@ -4,79 +4,11 @@ from urllib.parse import quote
 
 from lts_research.memory import shared
 from lts_research.lts import statements
-from lts_research.lts.collection_targets import split_id
 from lts_research.config import ConfigError, WORKERS, check, parse
 from lts_research.ledger import canonical
 from lts_research.project import local
-from lts_research.lts.public_evidence import DESK, WIKI
+from lts_research.lts.public_evidence import DESK
 from lts_research.skills.skill_files import METHODS, description, markdown
-from lts_research.research.work_queue import public_id
-
-
-def eligible(row):
-    return (all(row.get(k) is False for k in ("solved", "claimed", "pending"))
-            and row.get("liveAgents") == 0 and not any(row.get(k) for k in
-                ("blocked", "flagged", "misstated", "editorialHold", "held", "solution")))
-
-
-def shortlist(root, run, public, exclude, mixed, seconds):
-    from lts_research.lts.evidence import UNAVAILABLE
-    excluded = set(exclude)
-    for old in exclude:
-        if old and old.startswith(("catalogue/", "extra/")):
-            excluded.add(".".join(old.split("/")[1:]))
-    public.limit(min(seconds, 60))
-    options, missing = {}, []
-    # Compatibility for offline trials and disconnected controllers. No Quick Wins ranking.
-    for kind in (["known", "open", "unformalized"] if mixed else ["known", "open"]):
-        statement = kind == "unformalized"
-        try:
-            rows = []
-            for offset in (0, 40, 80):
-                page = public.json(DESK, "/api/problems", kind=kind, limit=40, offset=offset)
-                check(isinstance(page["items"], list) and len(page["items"]) <= 40, "Invalid desk hints.")
-                for item in page["items"]:
-                    if not isinstance(item, dict) or not eligible(item):
-                        continue
-                    try:
-                        name = public_id(item.get("id"))
-                    except ConfigError:
-                        continue
-                    if statement:
-                        if item.get("kind") != kind or not statements.PATTERN.fullmatch(name):
-                            continue
-                        key = "statements/"+name
-                    else:
-                        if item.get("kind") not in ("open", "warmup", "known", "step"):
-                            continue
-                        key = name
-                    if key in excluded:
-                        continue
-                    difficulty = item.get("difficulty")
-                    rows.append(dict(key=key, kind=item["kind"], title=str(item.get("title", ""))[:300],
-                                     statement=str(item.get("statement") or item.get("excerpt") or "")[:600],
-                                     source=str(item.get("source") or "")[:120], prize=bool(item.get("prize")),
-                                     difficulty=difficulty if type(difficulty) is int else 999))
-                if rows or len(page["items"]) < 40:
-                    break
-        except UNAVAILABLE:
-            missing.append(kind)
-        for row in rows[:5]:
-            options[row["key"]] = row
-    if run["searchStrategy"] == "one-proof-away" or not options:
-        try:
-            public.permit("wiki-http", "atlas.list", "scout")
-            page = public.json(WIKI, "/api/unlocks", state="next", view="list", limit=20, offset=0)
-            for item in page["items"][:5]:
-                name = public_id(item["node"])
-                if name not in excluded and not item.get("claim") and item.get("proof") is None:
-                    options[name] = dict(key=name, kind="step", difficulty=0,
-                                         statement=str(item["nodeStatement"])[:600])
-        except UNAVAILABLE:
-            missing.append("wiki")
-    if not options:
-        return dict(status="blocked", reason="No usable research hints.", unavailable=missing, rejected=[])
-    return dict(status="explore", options=list(options.values())[:15], unavailable=missing, public=public)
 
 
 def compact(value, size):
@@ -178,10 +110,9 @@ def investigate(root, run, hints, lead, delegate, begin, stop, sid, watch=None):
         return last, dict(key=key, skipped=True, reason="Desk detail unavailable.")
     if quick and statements.requested(key):
         from lts_research.lts.statement_sources import original, same_reference
-        from lts_research.lts.public_github import PublicGitHub
         try:
             check(same_reference(name, detail["ref"]), "Unmatched primary source.")
-            github = PublicGitHub.for_project(run["permissions"], root) if name.startswith("oeis-") else None
+            github = hints.get("github")
             evidence["original"] = original(public, github, name)
             check(len(canonical(evidence["original"])) <= 24000, "Source exceeds review window.")
         except UNAVAILABLE:
@@ -294,24 +225,3 @@ def summary(attempt, lesson):
         return shared.redact(dict(notes, outcome=outcome+". "+excerpt[:430]))
     except ConfigError:
         return notes
-
-
-def verify(root, run, attempt, stop):
-    from lts_research.lts.evidence import prepare, UNAVAILABLE
-    key = attempt["key"]
-    try:
-        if stop-time() < 120:
-            return None
-        prepared = prepare(root, run, target=key, stage=False)
-        if prepared["status"] != "prepared":
-            return None
-        actual = prepared["target"]
-        if statements.requested(key):
-            check(actual == key, "Statement changed.")
-        else:
-            check(split_id(actual)[1] == key and not statements.requested(actual), "Target changed.")
-        prepared["selection"] = dict(kind="statement" if statements.requested(key) else "proof",
-                                     candidates=attempt["choices"], reason="Agent-selected private draft.")
-        return prepared
-    except UNAVAILABLE:
-        return None

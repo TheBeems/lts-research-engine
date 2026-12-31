@@ -100,6 +100,38 @@ def combine(event, listing):
     return dict(event, observed=observed, tracker=row["state"])
 
 
+def differences(root, db, cfg):
+    """Read both pinned branches and local receipts. A cache entry never authorizes an action."""
+    from lts_research.lts.mcp_outcomes import identity
+    local_items, archived, contributions = {}, {}, {}
+    def collect(items, key, target):
+        for item in items:
+            if item.get("stage") == "submitted" and item.get("receipt"):
+                target[identity(item)] = key
+
+    for f in local(root, "vault/chat").glob("????????-*.json"):
+        diary = parse(local(root, "vault/chat/"+f.name).read_bytes())
+        if diary.get("binding") == cfg:
+            collect(diary["items"], f.stem, local_items)
+    for path, branch, raw in db.execute("SELECT path,branch,data FROM records"):
+        row = parse(raw)
+        if branch == HISTORY:
+            collect(row.get("selection", ()), path, archived)
+        elif branch == MAIN and shared.ENTRY.fullmatch(path):
+            contributions[row["path"]] = row["sha256"]
+    latest = events(db)
+    pending = list(db.execute("SELECT path,card IS NULL FROM pending_dot ORDER BY path"))
+    def missing(source, other):
+        return sorted([dict(source=path, receipt=key[0], target=key[1], revision=key[3])
+                       for key, path in source.items() if key not in other], key=canonical)
+    return dict(archiveOnly=missing(archived, local_items), localOnly=missing(local_items, archived),
+                missingOrChangedFile=sorted(pr for pr, row in latest.items()
+                                            if contributions.get(row["path"]) != row["sha256"]),
+                withoutEvent=sorted(set(contributions)-{row["path"] for row in latest.values()}),
+                pending=[p for p, invalid in pending if not invalid],
+                invalid=[p for p, invalid in pending if invalid], authority=False)
+
+
 def capture(root, cfg, source, numbers=None, read=github, listing=None):
     """Only the local lead's recorded upstream receipts supply a public PR number."""
     files = {}
@@ -149,10 +181,10 @@ def capture(root, cfg, source, numbers=None, read=github, listing=None):
                 check(digest(source.blob(tree[code])) == checksum, "Private file hash differs.")
             outcome = diary.get("outcomes", {}).get(str(n), {})
             observed = {}
-            if live["head"] in outcome.get("evidence", ""):
-                observed = {k: outcome[k] for k in ("verdict", "lean", "credit", "points") if k in outcome}
-            elif previous.get(pr, {}).get("head") == live["head"]:
-                observed = previous[pr].get("observed", {})
+            for field in ("verdict", "lean", "credit", "points"):
+                reference = outcome.get(field+"Evidence", outcome.get("evidence", ""))
+                if field in outcome and live["head"] in reference:
+                    observed[field] = outcome[field]
             event = dict(live, source="rounds/"+saved["record"]+"/research.json",
                          target=saved["target"], sha256=checksum, observed=observed)
             if previous.get(pr, {}).get("head") == live["head"]:
@@ -185,7 +217,10 @@ def apply(root, cfg, source, files):
     except (*shared.SAFE, AttributeError, RecursionError):
         pass
     result = publish(source, HISTORY, base, files, "docs(vault): record private follow-up evidence")
-    shared.sync(root, cfg, source)
+    try:
+        shared.sync(root, cfg, source)
+    except shared.SAFE:
+        return dict(result, indexVerified=False, nextAction="refresh-index-only")
     return result
 
 def reconcile(root, cfg, source, numbers, handle=None):
@@ -194,4 +229,10 @@ def reconcile(root, cfg, source, numbers, handle=None):
     shared.sync(root, cfg, source)
     files = capture(root, cfg, source, numbers, listing=tracker(handle) if handle else None)
     result = apply(root, cfg, source, files)
-    return dict(events=len(files), update=result, navigation=refresh(root, cfg, source))
+    if result.get("indexVerified") is False:
+        return dict(events=len(files), update=result, navigation=dict(verified=False, nextAction="refresh-index-only"))
+    try:
+        navigation = refresh(root, cfg, source, synced=True)
+    except shared.SAFE:
+        navigation = dict(verified=False, nextAction="refresh-index-only")
+    return dict(events=len(files), update=result, navigation=navigation)

@@ -53,9 +53,16 @@ class Continuity(TestCase):
     def test_backfill(self):
         from lts_research.memory.backfill import run
         self.fixture()
-        self.assertFalse(run(self.root, self.cfg)["applied"])
+        preview = run(self.root, self.cfg)
+        self.assertFalse(preview["applied"])
+        self.assertEqual(len(preview["differences"]["archiveOnly"]), 1)
+        self.assertFalse(preview["differences"]["authority"])
         self.assertTrue(run(self.root, self.cfg, True, 1)["changed"])
-        self.assertEqual(run(self.root, self.cfg, True)["changed"], 0)
+        with closing(shared.cache(self.root, self.cfg, True)) as db, db:
+            db.execute("INSERT INTO search_order(rid,target) VALUES(?,?)", (999999, "missing"))
+        self.assertEqual(run(self.root, self.cfg, True)["indexRepairs"], 1)
+        repeat = run(self.root, self.cfg, True)
+        self.assertEqual((repeat["changed"], repeat["indexRepairs"]), (0, 0))
 
     def test_context(self):
         from lts_research.research import context
@@ -172,6 +179,14 @@ class Continuity(TestCase):
                 vault_events.attachment("a"*24, name, data)
 
     def test_review_and_revision_binding(self):
+        from lts_research.lts.delivery_cli import reviewed_bytes
+        rev = self.meta["revision"]
+        corrected = self.raw + b" "
+        with self.assertRaises(ConfigError):
+            reviewed_bytes(self.path, self.raw, dict(self.meta, review="objection"), rev)
+        with self.assertRaises(ConfigError):
+            reviewed_bytes(self.path, corrected, self.meta, rev)
+        reviewed_bytes(self.path, corrected, dict(self.meta, sha256=digest(corrected)), rev)
         meta = vault_seal.approved(self.path, self.raw, self.meta)
         self.assertNotEqual(meta["author"], self.meta["author"])
         for raw, fields in ((self.raw+b" ", {}), (self.raw, {"reviewer": "lead"})):

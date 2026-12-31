@@ -4,6 +4,12 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Share project settings and the next safe action across hosts. Preserve open
+  work, time limits and uncertain deliveries when resuming.
+- Track outcomes per exact version and repair divergent private references selectively.
+- Move historical studies and side-by-side conversion to release tools. Review
+  the [migration and rollback instructions](INSTALL.md#move-a-private-project-to-the-new-layout).
+
 - Coordinate research in the active Codex or Dot conversation. The ordinary
   start helper reports readiness without launching another lead.
 - Resolve budget, desk mix and methods through project settings. Show open local

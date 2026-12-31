@@ -7,16 +7,12 @@ and keep the assigned target, delivery gates and required checks unchanged.
 ## Before work
 
 Read `strategy status` once. Off keeps ordinary selection. In lead or adaptive
-mode read [the selection procedure](../SKILL.md) unless assigned control A.
+mode read [the selection procedure](../SKILL.md).
 In shadow use ordinary selection and defer the independent comparison until
 after close. When private observation is disabled, use the lead procedure
 without a journal, experiment or independent consultation.
 
-1. Record the lead's first idea before requesting advice. First check
-   `chat plan ROUTE KIND TARGET --skill PRIMARY` in Evolve. Give an instruction
-   or skill test priority and skip the selection experiment in that case.
-   To run a policy trial, omit --fit and wait to see the arm before applying
-   any new procedure. Do not change intake to obtain a better comparison.
+1. Record the lead's first idea before requesting advice. Preserve the original assignment.
 2. Use `strategy start ROUND NUMBER` for the next local chat record. Pass
    one JSON document on stdin. Use the actual lowercase pinned revision,
    approved seconds, short categorical domain and gap, fixed or adaptive
@@ -37,9 +33,8 @@ without a journal, experiment or independent consultation.
    Keep the gap neutral. Never put the route in context. No identifiers,
    private material, URLs, drafts or transcripts. Leave the route absent if
    unavailable. Never reconstruct a first idea from the result.
-3. A uses the ordinary procedure. B applies selection. C adds independent
-   advice. In B and C report lts-skill-selection in actual lead skills after
-   the primary when used. Never nominate the selection procedure for --fit.
+3. In lead or adaptive mode, report lts-skill-selection after the primary
+   method only when actually used.
    Use `strategy preview TARGET --domain algebra --gap quotient lost-information`
    after initial analysis. Supply --failed with exhausted methods. Confirm every
    assumption and check the current target even on a historical match.
@@ -49,8 +44,7 @@ without a journal, experiment or independent consultation.
    add `--evidence` for a bounded public packet. The optional private
    [structural recall](structural-history.md) compares admitted witness
    contracts and obstruction boundaries without changing the selection.
-   Do not copy private cards into the public theorem packet. No fresh retrieval for
-   shadow or control A, and no automatic skill dispatch.
+   Do not copy private cards into the public theorem packet. Keep shadow isolated. The lead decides which methods to use.
 4. In adaptive mode a blocker or an explicit --trigger ambiguous, costly,
    unfamiliar, repeated-gap or conflict can open an advice window. Only with
    a positive allowance, an available slot and authorized budget, follow the
@@ -110,9 +104,9 @@ Choose relation same-mechanism, complementary, alternative or unclear,
 rationale convincing, partial, unsupported or unknown, and testOutcome
 survived, refuted, inconclusive or untested. Give one short mathematical
 evidence statement under the same limits. Report counts and missing pairs
-from `observer strategy` separately from skill agreement. A surviving test
+from `strategy compare ROUND` separately from skill agreement. A surviving test
 does not establish a proof, benefit or official result.
 
 Use `strategy signal ROUND NUMBER` after close for a supported gap, for example
-{"kind":"missing-method","skills":[]}. Inspect `observer skill-gaps` before
+{"kind":"missing-method","skills":[]}. Review `strategy history TARGET` before
 proposing any change. Never edit a skill or start new work from a finding.
