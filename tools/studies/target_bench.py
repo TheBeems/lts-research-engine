@@ -14,7 +14,7 @@ from tools.studies.benchmark import peak_rss
 from lts_research.config import TEMPLATES, fingerprint, resolve_team
 from tools.studies.config_bench import decision, measure, timed_case
 from lts_research.ledger import canonical, require
-from lts_research.research.planning import EFFORT, brief, schedule
+from tools.studies.planning import EFFORT, brief, schedule
 from tools.studies.suite import seal
 from tools.studies.fixtures import obligations, population
 from lts_research.lts.targets import Graph, row_pin

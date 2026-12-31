@@ -78,7 +78,7 @@ The collector reads the current public protocol and Wiki guide, pins GitHub main
 
 A successful result identifies the exact revision and target, rejected candidates, remaining obligations and the first question. The validated packet is staged atomically at `workspace/current.json` and supporting public evidence stays in the private project. A revision mismatch, incomplete screening or expired capture blocks preparation. Active desk notes can require review. Read the resulting evidence before starting. Use the already-authorized managed or isolated start flow when ready.
 
-The collector uses read-only public requests. It opens no lease and starts no session. Use `--subject physics` or `--subject biology` for the official verifier handoff. Subject-specific research and biology's exact prior-submission review continue through their existing routes. Managed controllers can call `lts_research.lts.collector.prepare(..., stage=False)` for the same packet in memory.
+The collector uses read-only public requests. It opens no lease and starts no session. Use `--subject physics` or `--subject biology` for the official verifier handoff. Subject-specific research and biology's exact prior-submission review continue through their existing routes. Managed controllers can call `lts_research.lts.evidence.prepare(..., stage=False)` for the same packet in memory.
 
 ### Cold inventory and recovery
 

@@ -5,7 +5,7 @@ import re
 
 from lts_research.lts import file_witness
 from lts_research.config import check
-from lts_research.lts.desk_checks import DEFAULT_WEIGHTS, recommend
+from lts_research.lts.desk import DEFAULT_WEIGHTS, recommend
 from lts_research.skills.subjects import guide, contract
 
 

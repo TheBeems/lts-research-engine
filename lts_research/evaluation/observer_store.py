@@ -54,12 +54,10 @@ def schedule(root, scope, problem):
         if not versions:
             return None, None
         version = versions[-1]
-        if version["status"] not in ("proposed", "testing", "active"):
+        if version["status"] not in ("proposed", "testing"):
             return None, None
         if seen(db, problem):
             return None, None
-        if version["status"] == "active":
-            return version, "active"
         rows = load(db, "samples", scope)
         count = sum(r["version"] == version["version"] and r["usable"] for r in rows)
         return version, ("control", "candidate", "candidate", "control")[count % 4]
@@ -76,14 +74,14 @@ def record(root, row, mode):
             return None
         rows = load(db, "samples", scope)
         versions = load(db, "versions", scope)
-        if versions and versions[-1]["status"] in ("proposed", "testing", "active"):
+        if versions and versions[-1]["status"] in ("proposed", "testing"):
             version = versions[-1]
             if row["version"] == version["version"]:
                 change(db, version, evolution.decision(version, rows))
             return version
         version = evolution.propose(rows, {v["signal"] for v in versions}, trial=True)
         if version:
-            if any(v["status"] in ("proposed", "testing", "active") and
+            if any(v["status"] in ("proposed", "testing") and
                    v["proposal"]["role"] == version["proposal"]["role"] for v in load(db, "versions")):
                 return None
             db.execute("INSERT INTO versions VALUES(?,?,?)", (version["version"], scope, canonical(version)))
@@ -95,7 +93,7 @@ def rollback(root, version_id):
         row = db.execute("SELECT data FROM versions WHERE id=?", (version_id,)).fetchone()
         check(row, "Unknown proposal version.")
         version = parse(row[0])
-        check(version["status"] in ("active", "proposed", "testing"), "Version already retired.")
+        check(version["status"] in ("review", "active", "proposed", "testing"), "Version already retired.")
         change(db, version, "rolled-back")
         return version
 

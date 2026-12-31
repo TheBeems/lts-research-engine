@@ -49,7 +49,13 @@ discards the entire map. Never fill in runtime yourself. Report any roles in the
 list and their actual status. If no reference is available omit it and disclose the unknown.
 List every actually applied engine or bundled MCP skill in each role's skills array, primary
 first, once per name across follow-ups. Omit the list if none. Reading a catalogue, planning
-or assigning a skill does not establish use. Do not mix the legacy skill/value fields with a list.
+or assigning a skill does not establish use. A name alone is sufficient. Omit ratings
+unless the effect is known. Reuse observed facts when available. Never run extra
+steps to populate metrics. Optional firstTestSeconds measures time to the first
+substantive test. Per-role netTokens counts uncached input and output. For reuse
+record the exact source digest and an effect of avoided-repeat, changed-test or
+reused-step. Use null for checked history that did not affect the decision.
+Omit the field when unknown. Keep private references out of public submissions.
 For submitted work record contribution as proof, reduction or statement.
 Use proof only for a proof of the exact assignment. For a substantive attempt
 with traceable evidence, use the existing [proof progress](../../lts-proof-progress/SKILL.md#optional-observer-feedback)

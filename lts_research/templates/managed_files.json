@@ -211,10 +211,12 @@
     "e807201c18200c8d22e133de674b6c395871af7850f313bae5553dec944ce14e",
     "f20eeddf69a31b7cb9e6ee02fc3842a0b25980f70ba82ac4b35feefc38893f36",
     "fe15b054f8bd4b85b9c9c1878403709712ec93d68033e2043e8ea58de41446d2",
-    "4d7d9103882eb36892ce77aa88ccdee7807225acde0cf1b83303721188938cea"
+    "4d7d9103882eb36892ce77aa88ccdee7807225acde0cf1b83303721188938cea",
+    "46049a80457d82ec3f87156490d9f6457e2ebfea4376d4dae5e74609582a8a77"
   ],
   ".agents/skills/lts-research/references/observation.md": [
-    "6ea3551463d9497221f18db85a2fd44093cdf1ce3a807518e429af6b8cc4020d"
+    "6ea3551463d9497221f18db85a2fd44093cdf1ce3a807518e429af6b8cc4020d",
+    "0e8ba1aa8d9d9272d816bcc4ccbaa2f41b8d9f7eea10245c0eeb12a36a9eea09"
   ],
   ".agents/skills/lts-research/references/subject-cycle.md": [
     "1142d2e37d5646ea6224d192bd896f298d21282db967559dce553fdf3b5d5975",
@@ -316,5 +318,8 @@
   ],
   ".agents/skills/lts-witness-preservation/references/collatz.md": [
     "b29f7d35442056749b20fcb561b467754375f83dc4c3e193835cf92faf18ff8e"
+  ],
+  ".agents/skills/lts-mathematical-research/references/proof-maps.md": [
+    "c3496cd8b72848088e5297ccb681d3e147070000a20c5a5aa8292770aab92e55"
   ]
 }

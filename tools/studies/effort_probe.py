@@ -176,7 +176,7 @@ def main(argv=None):
     if not (a.preflight or a.live):
         print(canonical(dict(plan=plan, reserve=a.reserve, cap=a.cap, live=False)).decode())
         return 0
-    from lts_research.evaluation.probe_host import connect
+    from tools.studies.probe_host import connect
     try:
         models = tuple(dict.fromkeys(case["model"] for case in plan))
         efforts = tuple(dict.fromkeys(e for case in plan for e in case["efforts"] if e))

@@ -4,12 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lts-research-engine"
-version = "0.1.0b1"
+dynamic = ["version"]
 license = "MIT"
 license-files = ["LICENSE", "CREDITS.md", "licenses/*.txt"]
-description = "Local research, evidence and offline evaluation for Left to Solve"
+description = "Agent skills, research memory and evidence for Left to Solve"
 requires-python = ">=3.11"
 dependencies = []
+
+[tool.setuptools.dynamic]
+version = {attr = "lts_research.__version__"}
 
 [project.scripts]
 lts-research = "lts_research.cli:main"

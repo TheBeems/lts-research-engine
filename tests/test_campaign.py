@@ -20,7 +20,7 @@ class Campaign(unittest.TestCase):
         self.opts = dict(request="one", rounds=2, tokens=90500, seconds=600, reserve=40)
         self.calls = []
         self.rows = []
-        self.enterContext(patch("lts_research.research.runtime.dispatch", self.dispatch))
+        self.enterContext(patch("lts_research.research.rounds.dispatch", self.dispatch))
         self.enterContext(patch("lts_research.research.sessions.report", lambda row: row))
         self.enterContext(patch.object(onboarding, "last", lambda root: self.rows[-1] if self.rows else None))
 
@@ -33,7 +33,7 @@ class Campaign(unittest.TestCase):
         return 0
 
     def execute(self):
-        return campaign.run(self.root, None, lambda event: None, **self.opts)
+        return campaign.run(self.root, self.dispatch, lambda event: None, **self.opts)
 
     def test_aggregate_cost_and_exclusions(self):
         self.opts["tokens"] = 180000
@@ -46,7 +46,7 @@ class Campaign(unittest.TestCase):
             self.execute()
 
     def test_lost_round_is_not_replayed(self):
-        with patch("lts_research.research.runtime.dispatch", side_effect=OSError), self.assertRaises(OSError):
+        with patch("lts_research.research.rounds.dispatch", side_effect=OSError), self.assertRaises(OSError):
             self.execute()
         self.assertTrue(campaign.status(self.root)["inFlight"])
         self.assertIsNone(campaign.status(self.root)["remaining"])
@@ -84,7 +84,7 @@ class Campaign(unittest.TestCase):
             emit(dict(delivery=dict(submitted=len(self.calls) == 1)))
             return result
         self.opts.update(rounds=None, tokens=90000)
-        with patch("lts_research.research.runtime.dispatch", dispatch):
+        with patch("lts_research.research.rounds.dispatch", dispatch):
             outcome = self.execute()
         self.assertEqual(outcome["reason"], "budget")
         self.assertEqual([item["limits"]["tokens"] for item in self.calls], [90000, 60000, 30000])

@@ -1,7 +1,7 @@
 import unittest
 
 from lts_research.config import ConfigError
-from lts_research.research.host_feasibility import assess_host, require_host
+from tools.studies.host_feasibility import assess_host, require_host
 from lts_research.research.meter import ingest, settle
 from tests.test_meter import event, totals
 

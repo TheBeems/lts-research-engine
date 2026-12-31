@@ -3,8 +3,9 @@ from hashlib import sha1
 import unittest
 from unittest.mock import patch, Mock
 
-from lts_research.research import automatic, runtime
-from lts_research.lts import collector, preflight, statements, statement_sources as sources
+from lts_research.lts import delivery_session as automatic
+from lts_research.research import rounds as runtime
+from lts_research.lts import evidence as collector, preflight, statements, statement_sources as sources
 from lts_research import preferences
 from lts_research.evaluation import trial
 from lts_research.config import ConfigError, parse
@@ -112,7 +113,7 @@ class StatementDelivery(unittest.TestCase):
         return proof.Delivery.request(self, host, endpoint, query=query, attempt=attempt)
 
     def test_discovery_to_receipt(self):
-        events = self.cli("start", "--auto", "--statements")
+        events = self.cli("start", "--statements")
         self.assertTrue(events[-1]["closed"])
         result = events[-2]["delivery"]
         self.assertEqual((result["kind"], result["pr"], result["humanReview"]), ("statement", 7, "pending"))
@@ -130,7 +131,7 @@ class StatementDelivery(unittest.TestCase):
 
     def test_research_only_exact_target(self):
         self.cli("confirm", "--delivery", "research-only", "--periodic")
-        events = self.cli("start", "--auto", "--target", PATH)
+        events = self.cli("start", "--target", PATH)
         self.assertEqual(events[-2]["target"], PATH[:-5])
         self.assertEqual(len(self.reviewer.prompts), 2)
         self.assertFalse(self.wiki or self.posts or self.desk)
@@ -163,7 +164,7 @@ class StatementDelivery(unittest.TestCase):
         self.db.bind({"searchStrategy": "quick-wins"}, action="select")
         self.unassigned("statement")
         self.sources.previous = lambda node: dict(coverage="not-indexed", pages=[])
-        events = self.cli("start", "--auto")
+        events = self.cli("start")
         self.assertEqual(len(self.reviewer.prompts), 2)
         self.assertEqual(events[-2]["delivery"]["humanReview"], "pending")
         self.assertIn("Correction includes zero", self.lead.prompts[1])
@@ -172,7 +173,7 @@ class StatementDelivery(unittest.TestCase):
     def test_auto_compares_then_submits_only_statement(self):
         self.unassigned("statement")
         self.assertTrue(self.cli("ready")[0]["mixedDiscovery"])
-        events = self.cli("start", "--auto")
+        events = self.cli("start")
         self.assertEqual(len(self.lead.prompts), 5)
         decision = events[-3]["selection"]
         self.assertCountEqual(decision["candidates"], ["example.R1.H1", PATH[:-5]])
@@ -185,7 +186,7 @@ class StatementDelivery(unittest.TestCase):
     def test_auto_can_choose_proof_with_both_available(self):
         self.unassigned("proof", "research-only")
         self.answer = "Private test of the exact proof goal"
-        events = self.cli("start", "--auto")
+        events = self.cli("start")
         self.assertEqual(events[-2]["selection"]["kind"], "proof")
         self.assertEqual(events[-1]["target"], evidence.KEY)
         self.assertNotIn("Correction includes zero", self.reviewer.prompts[0])
@@ -193,7 +194,7 @@ class StatementDelivery(unittest.TestCase):
 
     def test_invalid_choice_cannot_inject_assignment(self):
         self.unassigned("statements/mo-999.lean")
-        events = self.cli("start", "--auto", expected=2)
+        events = self.cli("start", expected=2)
         self.assertEqual(events[-2]["status"], "skipped")
         self.assertTrue(events[-1]["closed"])
         self.assertFalse(self.posts or self.desk or self.wiki or self.reviewer.started)
@@ -211,34 +212,34 @@ class StatementDelivery(unittest.TestCase):
             return read(host, path, **params)
 
         with patch.object(self.sources, "json", side_effect=proofs_only), \
-                patch.object(automatic.Automatic, "begin", side_effect=ConfigError("proof only")) as begin:
+                patch.object(automatic.DeliverySession, "begin", side_effect=ConfigError("proof only")) as begin:
             with self.assertRaisesRegex(ConfigError, "proof only"):
-                runtime.dispatch(self.root, None, self.ignore)
+                runtime.dispatch(self.root, self.connect, self.ignore)
             self.assertEqual(begin.call_args.args[1]["id"], evidence.KEY)
 
     def test_campaign_exclusion_selects_remaining_statement(self):
         self.unassigned("unused", "research-only")
         events = []
-        runtime.dispatch(self.root, None, events.append, exclude={evidence.KEY})
+        runtime.dispatch(self.root, self.connect, events.append, exclude={evidence.KEY})
         self.assertEqual(events[-2]["selection"]["candidates"], [PATH[:-5]])
         self.assertFalse(self.posts or self.desk or self.wiki)
 
     def test_uncertain_question_kept_private(self):
         self.answer = '{"blocked":"Ambiguous domain"}'
-        events = self.cli("start", "--auto", "--statements")
+        events = self.cli("start", "--statements")
         self.assertIsNone(events[-2]["comparison"])
         self.assertFalse(self.reviewer.started or self.posts or self.desk)
 
     def test_no_review_no_claim(self):
         self.approve = False
-        self.cli("start", "--auto", "--statements")
+        self.cli("start", "--statements")
         self.assertFalse(self.posts or self.desk)
 
     def test_previous_proof_scope_does_not_expand(self):
         path = self.root/preferences.CONFIRMATION
         path.write_bytes(canonical(dict(binding=parse(path.read_bytes())["binding"])))
         self.assertEqual(self.cli("ready", "--statements")[0]["status"], "blocked")
-        self.cli("start", "--auto", "--statements", expected=1)
+        self.cli("start", "--statements", expected=1)
         self.assertFalse(self.calls or self.wiki or self.desk)
 
     def test_wrong_lease_released(self):
@@ -249,7 +250,7 @@ class StatementDelivery(unittest.TestCase):
 
     def held(self, reason):
         events = []
-        self.assertEqual(runtime.dispatch(self.root, None, events.append, target=PATH), 0)
+        self.assertEqual(runtime.dispatch(self.root, self.connect, events.append, target=PATH), 0)
         self.assertTrue(events[-1]["closed"])
         self.assertFalse(events[-2]["delivery"]["submitted"])
         self.assertIn(reason, events[-2]["delivery"]["reason"])

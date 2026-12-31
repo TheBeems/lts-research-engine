@@ -5,11 +5,11 @@ from tempfile import TemporaryDirectory
 
 from tools.studies.benchmark import distribution
 from lts_research.config import fingerprint
-from lts_research.evaluation.learning import Index, capture, enabled, project
+from tools.studies.learning import Index, capture, enabled, project
 from lts_research.ledger import require
-from lts_research.research.scheduler import simulate
+from tools.studies.scheduler import simulate
 from lts_research.store import Store
-from lts_research.evaluation.target_fixture import demo
+from lts_research.evaluation.sample import demo
 from lts_research.lts.targets import Graph
 from tools.studies.trials import Payloads, gated, samples, time_call
 from lts_research.memory.vault import actor, archive

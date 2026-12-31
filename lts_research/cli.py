@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
+from . import __version__
 from .ledger import canonical, require
 from .config import ConfigError
 
@@ -16,14 +17,14 @@ COMMANDS = {
     "skills.subjects": "subjects",
     "research.chat": "chat",
     "skills.strategy": "strategy",
-    "research.proof_map": "proof-map proof-study",
+    "research.proof_map": "proof-map",
     "research.dot_mode": "dot",
     "memory.dot_observer": "dot-observer",
     "research.work_queue": "queue",
     "lts.source_cache": "source-cache",
     "skills.math_sources": "math-sources",
     "skills.lean_patterns": "lean-patterns",
-    "lts.collector": "prepare",
+    "lts.prepare_cli": "prepare",
     "native": "setup session",
     "lts.screen": "screen",
     "editor": "profile team run",
@@ -37,7 +38,7 @@ COMMANDS = {
     "lts.verification_cli": "verification",
     "lts.delivery_cli": "delivery",
     "lts.network": "network",
-    "evaluation.learning_cli": "learning",
+    "evaluation.progress": "learning",
 }
 
 
@@ -47,7 +48,7 @@ GROUPS = {group: module for module, names in COMMANDS.items() for group in names
 def options(*, probe=False):
     root = argparse.ArgumentParser(prog="lts-research", description=__doc__, add_help=not probe)
     if not probe:
-        root.add_argument("--version", action="version", version="%(prog)s 0.1.0b1")
+        root.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     root.add_argument("--network-round", help="opaque actual local round ID for optional transport metrics")
     access = root.add_mutually_exclusive_group()
     access.add_argument("--config-dir", type=Path)
@@ -73,12 +74,7 @@ def parser(group=None):
         history = groups.add_parser("telemetry", help="replay private perRole reports offline")
         history.add_argument("reports", type=Path, nargs="+")
         history.add_argument("--details", action="store_true")
-        history.add_argument("--standard-correct", type=int, metavar="N",
-                             help="confirmed correct results across Standard-speed reports")
-        history.add_argument("--weekly-drop", type=int, help="observed weekly percentage points spent")
-        history.add_argument("--awarded-points", type=float, help="verified unique LTS points")
     if group in (None, "snapshot", "target"):
-        from . import editor
         snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
         sample = snapshots.add_parser("sample", help="write the synthetic demo to a new file")
         sample.add_argument("--profile", dest="profileId")
@@ -88,28 +84,14 @@ def parser(group=None):
         incoming.add_argument("--output", type=Path, required=True)
         incoming.add_argument("--profile", dest="profileId")
         targets = groups.add_parser("target").add_subparsers(dest="action", required=True)
-        for action in ("explain", "open", "rank", "plan"):
+        for action in ("explain", "open"):
             cmd = targets.add_parser(action)
             cmd.add_argument("file", type=Path)
             cmd.add_argument("--pin", help="expected snapshot SHA-256")
             cmd.add_argument("--profile", dest="profileId")
-            if action != "rank":
-                cmd.add_argument("id")
+            cmd.add_argument("id")
             if action == "open":
                 cmd.add_argument("--raw", action="store_true", help="emit only exact UTF-8 declaration bytes")
-            if action in ("rank", "plan"):
-                cmd.add_argument("--team", dest="teamId")
-                cmd.add_argument("--mode", dest="researchMode")
-                cmd.add_argument("--strategy", dest="searchStrategy")
-            if action == "rank":
-                cmd.add_argument("--assigned")
-                cmd.add_argument("--context", type=Path)
-                cmd.add_argument("--limit", type=editor.positive, default=5)
-            if action == "plan":
-                cmd.add_argument("--tokens", type=editor.positive, required=True)
-                cmd.add_argument("--seconds", type=editor.positive, required=True)
-                cmd.add_argument("--blocker")
-                cmd.add_argument("--opening", action="store_true")
     return root
 
 
@@ -122,7 +104,7 @@ def mcp(argv=None):
     return main([*prefix, "catalogue", "serve", *remaining])
 
 
-def main(argv=None):
+def main(argv=None, *, connect=None):
     if argv is None:
         for stream in (sys.stdout, sys.stderr):
             if hasattr(stream, "reconfigure"):
@@ -141,7 +123,7 @@ def main(argv=None):
             if cfg.name=="settings" and cfg.parent.name==".lts" and (cfg.parent.parent/".lts/project.json").is_file():
                 selected=cfg.parent.parent  # exact engine MCP project config, not arbitrary settings
         with network.project_scope(selected,purpose,args.network_round):
-            return dispatch(args)
+            return dispatch(args, connect=connect)
     except ConfigError as exc:
         print(str(exc), file=sys.stderr)
         return 1
@@ -150,14 +132,14 @@ def main(argv=None):
         return 1
 
 
-def dispatch(args):
+def dispatch(args, *, connect=None):
     try:
         from . import project
         module = GROUPS.get(args.group)
         handler = import_module("." + module, __package__) if module else None
         if module == "guided":
-            return handler.execute(args)
-        if args.group in ("proof-map", "proof-study", "strategy", "subjects", "chat", "dot", "dot-observer"):
+            return handler.execute(args, connect=connect)
+        if args.group in ("proof-map", "strategy", "subjects", "chat", "dot", "dot-observer"):
             dot = args.group in ("dot", "dot-observer")
             print(json.dumps(handler.execute(args), ensure_ascii=dot, sort_keys=dot))
             return 0
@@ -187,17 +169,7 @@ def dispatch(args):
             return 0 if output["eligible"] else 2
         if args.group == "telemetry":
             from lts_research.research.telemetry import replay
-            if args.standard_correct is None:
-                require(args.weekly_drop is None and args.awarded_points is None,
-                        "Supply --standard-correct for efficiency metrics.")
-                result = replay(args.reports, args.details)
-            else:
-                from lts_research.evaluation.review_cost import efficiency
-                result = replay(args.reports, True)
-                result["efficiency"] = efficiency(result["rows"], args.standard_correct,
-                                                  args.weekly_drop, args.awarded_points)
-                if not args.details:
-                    del result["rows"]
+            result = replay(args.reports, args.details)
             print(json.dumps(result))
             return 0
         if args.group in ("setup", "session"):
@@ -208,7 +180,7 @@ def dispatch(args):
         if args.group == "ui":
             handler.execute(args)
             return 0
-        if module and module.endswith("_cli"):
+        if args.group == "learning" or (module and module.endswith("_cli")):
             output = handler.execute(args)
             if output is not None:
                 sys.stdout.buffer.write(canonical(output) + b"\n")

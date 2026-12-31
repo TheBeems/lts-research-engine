@@ -7,11 +7,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from lts_research.config import ConfigError, SKILLS
-from lts_research.research.research import CARDS, Diagnostics, Project, Review, changes, draft, experiment, select
+from tools.studies.diagnostics import Diagnostics, Project, changes
+from lts_research.skills.experiments import CARDS, Review, draft, experiment, select
 from tools.studies.research_bench import ACCESS, Fake, GUIDE, ON, PROJECT, cases
-from lts_research.research.scheduler import simulate
+from tools.studies.scheduler import simulate
 from lts_research.store import Store
-from lts_research.evaluation.target_fixture import demo
+from lts_research.evaluation.sample import demo
 from lts_research.lts.targets import Graph, row_pin
 
 

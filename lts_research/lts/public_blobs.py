@@ -7,7 +7,7 @@ import stat
 
 from lts_research.config import ConfigError, check
 from lts_research.lts.screen import sha
-from lts_research.lts.source_reconstruction import git_hash
+from lts_research.lts.git_tree import git_hash
 
 MAX_ENTRY = 16 * 1024 * 1024
 MAX_BYTES = 64 * 1024 * 1024

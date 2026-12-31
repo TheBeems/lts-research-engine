@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 from lts_research.lts import delivery_route as route, network, site_transport as site
 from lts_research import onboarding
-from lts_research.evaluation import rehearsal
+from lts_research.evaluation import trial
 from lts_research.cli import main
 from lts_research.config import ConfigError, parse
 from lts_research.lts.github_backoff import GitHubCliUnavailable, GitHubLoginRequired, GitHubTransient, RateLimited, GitHubLocalCaptureFailure, GitHubReadUnavailable, gh
@@ -36,7 +36,7 @@ class Route(TestCase):
         self.root=self.base/"project"
         onboarding.install(self.root,dict(publicSubmission=True))
         self.now=time()
-        self.screen=rehearsal.packet()
+        self.screen=trial.packet()
         self.screen["desk"][TARGET]["notes"]=[]
         self.screen["observedAt"]=self.now
         self.join=(b"SITE RECEIPTS\nOnly the public key is sent.\n"
@@ -268,7 +268,7 @@ class Route(TestCase):
             self.assertNotIn("retryAt",result)
 
     def test_second_github_read_hold_can_refresh_directly_to_site(self):
-        self.enterContext(patch("lts_research.research.managed.time",side_effect=self.clock))
+        self.enterContext(patch("lts_research.research.assignment.time",side_effect=self.clock))
         self.authorize()
         def busy(*_):
             self.calls.append("github-read")
@@ -304,7 +304,7 @@ class Route(TestCase):
 
     def test_shared_actual_github_cooldown_is_not_a_fallback_or_third_retry(self):
         from types import SimpleNamespace
-        self.enterContext(patch("lts_research.research.managed.time",side_effect=self.clock))
+        self.enterContext(patch("lts_research.research.assignment.time",side_effect=self.clock))
         self.authorize()
         c=network.Coordinator(self.base/"shared"/"requests.sqlite",clock=self.clock,elapsed=self.clock,
                               pause=lambda dt:setattr(self,"now",self.now+dt))
@@ -336,7 +336,7 @@ class Route(TestCase):
 
     def test_local_capture_after_real_incident_respects_shared_hold(self):
         from types import SimpleNamespace
-        self.enterContext(patch("lts_research.research.managed.time",side_effect=self.clock))
+        self.enterContext(patch("lts_research.research.assignment.time",side_effect=self.clock))
         self.authorize()
         c=network.Coordinator(self.base/"shared"/"requests.sqlite",clock=self.clock,elapsed=self.clock,
                               pause=lambda dt:setattr(self,"now",self.now+dt))

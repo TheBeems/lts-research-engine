@@ -280,7 +280,7 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
         check(gate.get("archiveVerified") is True and gate.get("path") == path
               and gate.get("sha256") == spec["sha256"] and sha(gate.get("merge")),
               "Verify the exact private archive before delivery.")
-    from lts_research.research.managed import choose
+    from lts_research.research.assignment import choose
     with Store(local(root, ".lts/settings")) as db:
         run = db.bind({})
     check(evidence["screen"]["main"] == revision, "Refresh delivery evidence.")
@@ -427,7 +427,7 @@ def execute(args):
             followup.refresh(args.project, permissions)
         return dict(outcomes=followup.saved(args.project))
     if args.action == "attempts":
-        from lts_research.research.automatic import status
+        from lts_research.lts.delivery_session import status
         return status(args.project)
     if args.action == "prepare":
         return handoff(args.project, parse(args.spec.read_bytes()), parse(args.evidence.read_bytes()), read,

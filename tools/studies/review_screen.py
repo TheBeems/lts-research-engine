@@ -10,7 +10,7 @@ from lts_research.config import check
 from tools.studies.effort_probe import HEADROOM, MODELS, allowance, usage
 from lts_research.ledger import canonical, count, digest
 from tools.studies.review_cases import cases
-from lts_research.evaluation.review_cost import efficiency
+from tools.studies.review_cost import efficiency
 from lts_research.research.review_context import instructions
 from lts_research.research.telemetry import delta, summarize
 
@@ -205,7 +205,7 @@ def main(argv=None):
     if not args.live:
         print(json.dumps(plan(args.seed, args.split)))
         return 0
-    from lts_research.evaluation.probe_host import connect
+    from tools.studies.probe_host import connect
     try:
         with args.output.open("xb") as stream, connect(MODELS) as host:
             host.turn_timeout = 360

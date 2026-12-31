@@ -6,7 +6,7 @@ import re
 
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, count, digest
-from lts_research.evaluation.review_cost import efficiency
+from tools.studies.review_cost import efficiency
 from tools.studies.review_screen import ARMS
 
 POLICIES = {a: ARMS[a] for a in ("B", "E")}

@@ -55,3 +55,8 @@ RESTRICTED = {
 
 def tools(server, catalogue=READS):
     return frozenset(name for names in catalogue.get(server, {}).values() for name in names)
+
+
+def action_policy():
+    return dict(automatic="oma", named="oma", delivery="existing", officialActions="replay-only",
+                blocked=sorted(name for group in RESTRICTED[OFFICIAL].values() for name in group))

@@ -1,7 +1,7 @@
 """Long unsigned metadata fixtures only, no network, no real source commit."""
 import unittest
 from unittest.mock import patch
-from lts_research.lts.source_reconstruction import authenticated_commit,git_hash,Refusal,UNSIGNED_MESSAGE_BYTES,UNSIGNED_LONG_MESSAGE_BYTES
+from lts_research.lts.git_tree import authenticated_commit,git_hash,Refusal,UNSIGNED_MESSAGE_BYTES,UNSIGNED_LONG_MESSAGE_BYTES
 
 def fixture(message,*,author_offset="+0000",committer_offset="+0000",date_a="1970-01-01T00:00:02Z",date_c="1970-01-01T00:00:02Z",terminal=True):
     root="a"*40
@@ -37,7 +37,7 @@ class TestLongUnsigned(unittest.TestCase):
         # Simulate ambiguous digest evidence without attempting a real SHA
         # collision. Even two exact candidate matches must refuse.
         commit,_=fixture("x"*UNSIGNED_MESSAGE_BYTES)
-        with patch("lts_research.lts.source_reconstruction.git_hash",return_value=commit["sha"]) as mocked:
+        with patch("lts_research.lts.git_tree.git_hash",return_value=commit["sha"]) as mocked:
             with self.assertRaisesRegex(Refusal,"ambiguity"):
                 authenticated_commit(commit,commit["sha"])
             self.assertGreater(mocked.call_count,1)

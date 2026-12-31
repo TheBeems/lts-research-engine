@@ -4,10 +4,11 @@ from tempfile import TemporaryDirectory
 
 from lts_research.config import TEMPLATES, resolve_profile
 from lts_research.ledger import digest, require
-from lts_research.research.research import CARDS, Diagnostics, Project, Review, card, changes, experiment
-from lts_research.research.scheduler import simulate
+from tools.studies.diagnostics import Diagnostics, Project, changes
+from lts_research.skills.experiments import CARDS, Review, card, experiment
+from tools.studies.scheduler import simulate
 from lts_research.store import Store
-from lts_research.evaluation.target_fixture import demo, document, record
+from lts_research.evaluation.sample import demo, document, record
 from lts_research.lts.targets import Graph
 from tools.studies.trials import Payloads, gated, samples
 

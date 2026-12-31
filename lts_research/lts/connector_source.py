@@ -1,7 +1,7 @@
 """Bounded exact-tree compare acquisition. Explicit connector route, no fallback."""
 from lts_research.config import ConfigError, check
 from lts_research.lts.screen import sha
-from lts_research.lts.source_reconstruction import (API, Refusal, VerifiedTree, authenticated_commit,
+from lts_research.lts.git_tree import (API, Refusal, VerifiedTree, authenticated_commit,
     baseline, reconstruct_next, tree_root, git_hash, git, oid)
 from lts_research.lts.source_cache import SourceCache
 from lts_research.ledger import canonical, digest

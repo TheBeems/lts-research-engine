@@ -9,9 +9,9 @@ from lts_research.config import fingerprint, schemas
 from tools.studies.holdout import COUNT, assess, snapshot, solve
 from lts_research.ledger import canonical, digest, require
 from lts_research.lts.reads import Reads
-from lts_research.research.research import Review, draft, experiment
+from lts_research.skills.experiments import Review, draft, experiment
 from lts_research.lts.search import Search
-from lts_research.research.scheduler import simulate
+from tools.studies.scheduler import simulate
 from lts_research.lts.search_cli import tools
 from lts_research.store import Store
 from lts_research.lts.targets import Graph

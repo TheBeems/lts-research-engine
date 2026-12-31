@@ -85,6 +85,7 @@ class SkillEvidence(TestCase):
     def test_single_legacy_and_invalid_lists(self):
         self.assertEqual(methods.uses(dict(skill=PRIMARY, value="neutral")), {PRIMARY: "neutral"})
         self.assertEqual(methods.uses({}), {})
+        self.assertEqual(methods.uses(dict(skills=[dict(name=PRIMARY)])), {PRIMARY: "unknown"})
         for bad in (turn(), turn("invented"), turn(PRIMARY, PRIMARY), dict(turn(PRIMARY), value="helped"),
                     dict(skills={}), dict(skills=[dict(name=PRIMARY, value="unknown", text="free")]),
                     dict(skills=[dict(name=PRIMARY, value="maybe")])):

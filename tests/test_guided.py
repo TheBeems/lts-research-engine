@@ -1,3 +1,4 @@
+from lts_research.research import host_stream
 from contextlib import closing
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -12,13 +13,13 @@ import unittest
 from unittest.mock import patch
 
 from lts_research import guided, native, onboarding as setup, project
-from lts_research.research import managed, sessions
+from lts_research.research import assignment as managed, sessions
 from lts_research.cli import main
 from lts_research.config import MODELS, ConfigError, fingerprint
 from lts_research.lts.delivery_cli import blob, handoff
 from lts_research.ledger import canonical, digest
 from lts_research.store import Store
-from lts_research.evaluation.target_fixture import document, record
+from lts_research.evaluation.sample import document, record
 from lts_research.lts.verification import UPSTREAM
 from tests.test_meter import event, totals
 
@@ -543,7 +544,7 @@ class Guided(unittest.TestCase):
             stream = BytesIO(b"".join(canonical(m)+b"\n" for m in messages))
             with patch("lts_research.research.sessions.uuid4") as uuid:
                 uuid.return_value.hex = "sid"
-                self.assertEqual(managed.serve(self.root,db,meta,stream,out.append),expected)
+                self.assertEqual(host_stream.serve(self.root,db,meta,stream,out.append),expected)
         return out
 
     def test_discovery_reject_then_select_measure_close(self):

@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from time import time
 
 from lts_research.memory import archive_cli, shared
-from lts_research.research import exploration, research_notes as notes
+from lts_research.research import discovery as exploration, research_notes as notes
 from lts_research.memory.archive_remote import HISTORY
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical, digest

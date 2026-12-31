@@ -143,7 +143,7 @@ def coordination(public,github,pinned,key,packet,context):
 
 
 def guide_identity(guides, *, reviewed=False):
-    from lts_research.research.automatic import desk_only_guide_check, guide_digest
+    from lts_research.lts.delivery_session import desk_only_guide_check, guide_digest
     check(isinstance(guides,dict) and set(guides) in ({'protocol'},{'protocol','wiki'})
           and all(isinstance(body,str) for body in guides.values()),
           'Invalid scoped guide identity.')

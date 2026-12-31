@@ -13,7 +13,7 @@ import sqlite3
 
 from lts_research.config import check, fields, parse, ConfigError
 from lts_research.ledger import canonical, digest
-from lts_research.lts.source_reconstruction import oid
+from lts_research.lts.git_tree import oid
 
 MAX_NODES=1400  # At most 14 metadata pages (18 reads minus minimum four segments).
 MAX_PARENTS=32

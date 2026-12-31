@@ -65,7 +65,7 @@ def exclusive(operation):
 
 @exclusive
 def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, archive_authorized=False):
-    from lts_research.research import runtime
+    from lts_research.research.rounds import dispatch, ReserveReached
     root = project.project_root(root)
     route = journey.route(root)
     check(route["action"] == "research" and not route["target"], "Resolve the exact assignment separately.")
@@ -75,11 +75,11 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
           "Require a unique request, count and time limit.")
     saved = onboarding.policy(root)
     if continuous:
-        check(host is None and route["periodic"], "Continuous mode requires approved periodic control.")
+        check(callable(host) and route["periodic"], "Continuous mode requires approved periodic control.")
         from lts_research.guided import effective_policy
         seconds = effective_policy(saved, dict(seconds=seconds), continuous=True)["seconds"]
         tokens = onboarding.token_limit(saved["tokens"], tokens)
-    check(tokens is not None or (host is None and route["periodic"]), "Hard host controls require a token ceiling.")
+    check(tokens is not None or (callable(host) and route["periodic"]), "Hard host controls require a token ceiling.")
     onboarding.validate(saved | dict(tokens=tokens, reserve=reserve))
     floor = max(saved["reserve"], reserve)
     record = dict(request=request, status="running", deadline=time()+seconds, reserve=floor, rounds=rounds,
@@ -134,10 +134,10 @@ def run(root, host, emit, *, request, rounds, tokens=None, seconds, reserve, arc
             save()
             limits = dict(tokens=cap, seconds=seconds_left, reserve=floor)
             try:
-                code = runtime.dispatch(root, host, observe, limits=limits, campaign=owner,
+                code = dispatch(root, host, observe, limits=limits, campaign=owner,
                                         archive_authorized=archive_authorized,
                                         exclude=skipped | {row["target"] for row in record["completed"]})
-            except runtime.controller.ReserveReached:
+            except ReserveReached:
                 if record.get("session"):
                     raise
                 record["inFlight"] = False

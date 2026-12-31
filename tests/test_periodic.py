@@ -7,14 +7,14 @@ import unittest
 from unittest.mock import patch
 
 from lts_research import journey, onboarding, preferences, project
-from lts_research.evaluation import rehearsal, trial
-from lts_research.research import runtime
+from lts_research.evaluation import trial
+from lts_research.research import rounds as runtime
 from lts_research.cli import main
 from lts_research.config import MODELS, ConfigError, parse
 from lts_research.store import Store
 
 
-class Observed(rehearsal.Synthetic):
+class Observed(trial.Synthetic):
     available_models = {name: list(levels) for name, levels in MODELS.items()}
     balance = 90
 
@@ -43,7 +43,6 @@ class Periodic(unittest.TestCase):
         self.db = self.enterContext(Store(project.settings(self.root)))
         self.lead, self.reviewer = Observed("main"), Observed("reviewer")
         self.calls = []
-        self.enterContext(patch("lts_research.evaluation.probe_host.connect", self.connect))
         self.collect = self.enterContext(patch.object(runtime, "prepare", self.prepare))
         self.enterContext(patch("subprocess.Popen", side_effect=AssertionError))
         self.cli("confirm", "--delivery", "research-only", "--periodic")
@@ -56,19 +55,19 @@ class Periodic(unittest.TestCase):
 
     def prepare(self, root, run, *, target, stage):
         self.assertEqual(target, "alpha")
-        return dict(status="prepared", target="catalogue/alpha", packet=rehearsal.packet(),
+        return dict(status="prepared", target="catalogue/alpha", packet=trial.packet(),
                     firstQuestion="What remains?", rejected=[], obligations=[],
                     publicEvidence=dict(problem={}, previousAttempts={}, lemmas=[], lemmaSearchHasMore=False))
 
     def cli(self, *args, expected=0):
         with redirect_stdout(StringIO()) as out:
-            self.assertEqual(main(["--project", str(self.root), *args]), expected)
+            self.assertEqual(main(["--project", str(self.root), *args], connect=self.connect if args[0] == "start" else None), expected)
         return [parse(line) for line in out.getvalue().splitlines()]
 
     def test_auto_uses_observations_and_preserves_target(self):
         self.assertTrue(journey.route(self.root)["periodic"])
         self.assertEqual(self.cli("ready")[0]["budgetControl"], "periodic")
-        events = self.cli("start", "--auto")
+        events = self.cli("start")
         self.assertFalse(events[0]["deliveryTransport"])
         self.assertEqual(events[-1]["target"], "catalogue/alpha")
         self.assertTrue(events[-1]["periodic"] and events[-1]["closed"])
@@ -91,7 +90,7 @@ class Periodic(unittest.TestCase):
         with self.assertRaises(ConfigError):
             runtime.dispatch(self.root, object(), self.fail)
         self.assertFalse(self.calls)
-        result = self.cli("start", "--auto")[-1]
+        result = self.cli("start")[-1]
         self.assertIsNone(result["budget"])
         self.assertFalse(result["overrun"])
         self.assertEqual((result["tokens"], result["cached"]), (700, 100))
@@ -99,19 +98,19 @@ class Periodic(unittest.TestCase):
 
     def test_optional_one_round_ceiling_is_enforced(self):
         self.uncapped()
-        result = self.cli("start", "--auto", "--tokens", "5000")[-1]
+        result = self.cli("start", "--tokens", "5000")[-1]
         self.assertEqual(result["budget"], 5000)
         self.assertFalse(self.reviewer.started)
         self.assertIsNone(onboarding.policy(self.root)["tokens"])
 
     def test_no_individual_ceiling_even_on_review_revision(self):
         self.uncapped()
-        original = rehearsal.totals
+        original = trial.totals
         def large(n, cached=20, out=40):
             return original(n*140, cached, out)
-        with patch.object(rehearsal, "totals", large), patch.object(
+        with patch.object(trial, "totals", large), patch.object(
                 self.reviewer, "turn", wraps=self.reviewer.turn) as turns:
-            result = self.cli("start", "--auto")[-1]
+            result = self.cli("start")[-1]
         task, = result["tasks"].values()
         self.assertEqual([c.args[-1] for c in turns.call_args_list], [None, None])
         self.assertTrue(task["cost"] > 20500 and task["status"] == "ok")
@@ -125,7 +124,7 @@ class Periodic(unittest.TestCase):
         self.uncapped()
         with patch.object(self.reviewer, "turn", wraps=self.reviewer.turn) as review, patch.object(
                 self.lead, "turn", wraps=self.lead.turn) as lead:
-            result = self.cli("start", "--auto", "--tokens", "30000")[-1]
+            result = self.cli("start", "--tokens", "30000")[-1]
         self.assertEqual([c.args[-1] for c in lead.call_args_list], [30000, 30000, 29680])
         self.assertEqual([c.args[-1] for c in review.call_args_list], [29680, 29680])
         self.assertEqual(result["tokens"]+result["cached"], 800)
@@ -133,7 +132,7 @@ class Periodic(unittest.TestCase):
 
     def test_shared_gross_overrun_still_stops(self):
         self.uncapped()
-        self.cli("start", "--auto", "--tokens", "155", expected=1)
+        self.cli("start", "--tokens", "155", expected=1)
         self.assertTrue(onboarding.last(self.root)["meter"]["overrun"])
         self.assertFalse(self.reviewer.started)
 
@@ -149,7 +148,7 @@ class Periodic(unittest.TestCase):
         for floor in (30, 55):
             self.calls.clear()
             self.lead.balance = floor
-            result = self.cli("start", "--auto", "--reserve", str(floor), expected=2)
+            result = self.cli("start", "--reserve", str(floor), expected=2)
             self.assertFalse(result[-1]["started"])
             self.assertFalse(self.lead.started)
             self.assertIsNone(onboarding.last(self.root))
@@ -163,7 +162,7 @@ class Periodic(unittest.TestCase):
             self.lead.balance = 29 if self.lead.prompts else 31
             return limits()
         with patch.object(self.lead, "limits", read):
-            event = self.cli("start", "--auto", expected=2)[-1]
+            event = self.cli("start", expected=2)[-1]
         self.assertTrue(event["closed"])
         self.assertEqual((event["reason"], event["closing"], event["tokens"]), ("weekly-reserve", 29, 140))
         self.assertEqual(len(self.lead.prompts), 1)
@@ -171,7 +170,7 @@ class Periodic(unittest.TestCase):
 
     def test_reviewer_at_floor_releases_reservation(self):
         self.reviewer.balance = 30
-        result = self.cli("start", "--auto", expected=2)[-1]
+        result = self.cli("start", expected=2)[-1]
         self.assertTrue(result["closed"])
         self.assertFalse(self.reviewer.started)
         self.assertIsNone(result["tokens"])
@@ -179,10 +178,10 @@ class Periodic(unittest.TestCase):
     def test_approval_is_specific_and_not_inferred(self):
         preferences.confirm(self.root, self.db, "research-only")
         self.assertFalse(journey.route(self.root)["periodic"])
-        self.assertFalse(self.cli("start", "--auto", expected=2)[-1]["started"])
+        self.assertFalse(self.cli("start", expected=2)[-1]["started"])
         self.assertFalse(self.calls)
         with self.assertRaises(ConfigError):
-            runtime.dispatch(self.root, None, self.fail)
+            runtime.dispatch(self.root, self.connect, self.fail)
 
     def test_campaign_blocked_before_first_session_does_not_consume_tokens(self):
         from lts_research.research import campaign
@@ -190,7 +189,7 @@ class Periodic(unittest.TestCase):
         trial.run(self.root, None)
         preferences.confirm(self.root, self.db, "research-only", periodic=True)
         self.lead.balance = 30
-        result = campaign.run(self.root, None, self.fail_if_started, request="weekly", rounds=2,
+        result = campaign.run(self.root, self.connect, self.fail_if_started, request="weekly", rounds=2,
                               tokens=100000, seconds=1000, reserve=30)
         self.assertEqual((result["status"], result["reason"], result["remaining"]),
                          ("closed", "weekly-reserve", 100000))
@@ -204,7 +203,7 @@ class Periodic(unittest.TestCase):
             result["totals"]["input"] += 10
             return result
         with patch.object(self.lead, "turn", wrong), self.assertRaisesRegex(ConfigError, "Observed usage"):
-            runtime.dispatch(self.root, None, lambda event: None)
+            runtime.dispatch(self.root, self.connect, lambda event: None)
         self.assertEqual(journey.route(self.root)["action"], "resume-required")
         self.assertFalse(self.reviewer.started)
 
@@ -215,7 +214,7 @@ class Periodic(unittest.TestCase):
         for limits in ({}, dict(ordinaryUsageAllowed=True, rateLimits=dict(credits=dict(hasCredits=True)))):
             self.calls.clear()
             with patch.object(self.lead, "limits", return_value=limits), self.assertRaises(ConfigError):
-                runtime.dispatch(self.root, None, self.fail_if_started)
+                runtime.dispatch(self.root, self.connect, self.fail_if_started)
             self.assertFalse(self.lead.started)
             self.assertIsNone(onboarding.last(self.root))
 

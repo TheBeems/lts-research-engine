@@ -6,7 +6,7 @@ import sqlite3
 from time import monotonic, time
 from uuid import uuid4
 
-from lts_research.research import managed
+from lts_research.research import assignment
 from lts_research import onboarding, project
 from lts_research.lts import screen
 from lts_research.memory import shared
@@ -88,10 +88,10 @@ def select(root, run, packet_path, targets, now):
     check(type(when) in (int, float) and 0 <= now-when <= 300, "Refresh stale upstream and desk evidence.")
     check(set(targets) <= graph.rows.keys() and all(k.split("/")[0] in ("catalogue", "extra") for k in targets),
           "Use exact pinned mathematics paths.")
-    order = managed.pool_for(graph, run, None, packet)
-    check(not order["missing"], "Missing ranking evidence.")
-    for row in (r for r in order["candidates"] if r["id"] in targets):
-        key = row["id"]
+    for key in targets:
+        row = graph.explain(key)
+        if not row["eligible"]:
+            continue
         inventory, desk = packet["inventories"].get(key), packet["desk"].get(key, {})
         if (not inventory or row["progress"] != "open" or desk.get("revision") != graph.revision
                 or desk.get("complete") is not True or desk.get("matches") != []):
@@ -101,7 +101,7 @@ def select(root, run, packet_path, targets, now):
             return dict(target=key, revision=graph.revision, pin=row["pin"], snapshot=pin,
                         screen=verdict["evidence"], desk=fingerprint(desk),
                         assumptions=text(packet["assumptions"].get(key)),
-                        firstTest=managed.tree_test(graph, key)["nextTest"], strategy=run["searchStrategy"],
+                        firstTest=assignment.tree_test(graph, key)["nextTest"], strategy=run["searchStrategy"],
                         **({"deskOnly": selected_mode, "researchOnly": True,
                             "protocolReporting": packet["protocolReporting"], "wikiAdvisory": packet["wikiAdvisory"],
                             "observedMain":packet.get("observedMain",graph.revision),

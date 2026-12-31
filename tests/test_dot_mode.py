@@ -11,7 +11,7 @@ from lts_research.research import dot_mode
 from lts_research import onboarding, project
 from lts_research.cli import main
 from lts_research.ledger import canonical
-from lts_research.evaluation.rehearsal import packet
+from lts_research.evaluation.trial import packet
 from lts_research.config import ConfigError, parse
 
 

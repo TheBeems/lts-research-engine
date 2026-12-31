@@ -12,14 +12,14 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = (
-    "test_automatic.Delivery.test_auto_through_verified_individual_receipt",
-    "test_automatic.Delivery.test_incomplete_review_never_claims",
-    "test_automatic.Delivery.test_stop_releases_without_publishing",
+    "test_delivery_session.Delivery.test_auto_through_verified_individual_receipt",
+    "test_delivery_session.Delivery.test_incomplete_review_never_claims",
+    "test_delivery_session.Delivery.test_stop_releases_without_publishing",
     "test_network.Admission.test_desk_errors_stop_and_cooldown_protect_lease",
     "test_delivery.Recovery.test_manual_desk_only_requires_matching_marker_and_public_permission",
     "test_delivery_route.Route.test_block_pending_changed_and_uncertain_delivery",
     "test_api_delivery_gate.LiveGate.test_live_gate_refuses_multi_file_mode_rename_pagination_and_stale",
-    "test_automatic.Delivery.test_inventory_changed_before_pr",
+    "test_delivery_session.Delivery.test_inventory_changed_before_pr",
     "test_desk_receipt.Guard.test_zero_exit_without_matching_lease_blocks_next",
     "test_verification.Adapter.test_wrong_workflow_stale_or_tampered",
     "test_verification.Replay.test_batch_and_separate_outcomes",

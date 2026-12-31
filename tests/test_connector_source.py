@@ -4,7 +4,7 @@ from unittest.mock import patch, Mock
 from lts_research.lts.connector_source import CompareSource
 from lts_research.config import ConfigError
 from lts_research.lts.github_backoff import RateLimited
-from lts_research.lts.source_reconstruction import git_hash
+from lts_research.lts.git_tree import git_hash
 from lts_research.lts.public_github import PublicGitHub
 from lts_research.lts.dot_github import client
 import test_source_reconstruction as fixtures
@@ -531,13 +531,13 @@ class Integration(unittest.TestCase):
             actual=client(self.root,{},None,use_compare_cache=True)
             self.assertEqual(actual.historical_source(head,'proofs/old.lean'),'old proposal'); self.assertEqual(calls,[raw]); actual.require_untainted()
     def test_collector_optional_wiki_cannot_hide_terminal_taint(self):
-        from lts_research.lts import collector
+        from lts_research.lts import evidence as collector
         gh=Fake(self.cache,{}); src=CompareSource(gh); github=Mock(); github.revision.return_value=self.new; github.tree.return_value={}
         def malformed(): raise ConfigError('Synthetic malformed comparison')
         github.problem_changes.side_effect=lambda *a:src.guard(malformed); github.require_untainted=src.require_untainted
         public=Mock(); public.guides.return_value={}; public.revision.return_value=(self.old,{})
         run={'permissions':{},'searchStrategy':'quick-wins'}
-        with patch.object(collector.onboarding,'require_closed'),patch.object(collector,'require_snapshot'),patch.object(collector,'authorize_read'),patch.object(collector,'_proof') as proof,patch.object(collector.managed,'save_input') as save,patch.object(collector.intake,'write') as stage:
+        with patch.object(collector.onboarding,'require_closed'),patch.object(collector,'require_snapshot'),patch.object(collector,'authorize_read'),patch.object(collector,'_proof') as proof,patch.object(collector.assignment,'save_input') as save,patch.object(collector.intake,'write') as stage:
             self.assertRaises(ConfigError,collector.prepare,self.root,run,target='example',public=public,github=github)
             proof.assert_not_called(); save.assert_not_called(); stage.assert_not_called(); self.assertTrue(src.failed)
 

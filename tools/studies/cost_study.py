@@ -7,7 +7,7 @@ from time import monotonic
 from lts_research.config import check
 from tools.studies.effort_probe import HEADROOM, MODELS, allowance
 from lts_research.ledger import canonical, count, digest
-from lts_research.evaluation.review_cost import RATE_CARD, efficiency, estimate
+from tools.studies.review_cost import RATE_CARD, efficiency, estimate
 from tools.studies.review_screen import ARMS, grade, run_panel
 from tools.studies.review_workload import design, schedule, workload
 
@@ -130,7 +130,7 @@ def main(argv=None):
     if not args.live:
         print(json.dumps(spec))
         return 0
-    from lts_research.evaluation.probe_host import connect
+    from tools.studies.probe_host import connect
     try:
         with args.output.open("xb") as stream, connect(MODELS) as host:
             host.turn_timeout = 360

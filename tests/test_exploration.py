@@ -4,8 +4,8 @@ from time import time
 import unittest
 from unittest.mock import patch
 
-from lts_research.research import campaign, exploration, runtime
-from lts_research.lts import collector
+from lts_research.research import campaign, discovery as exploration, rounds as runtime
+from lts_research.lts import evidence as collector
 from lts_research import guided, onboarding
 from lts_research.evaluation import observer, trial
 from lts_research.config import ConfigError, parse
@@ -79,7 +79,7 @@ class Directed(unittest.TestCase):
 
     def test_three_hours_private_attempts_learn_and_move_on(self):
         started = time()
-        events = self.cli("start", "--auto", "--continuous", "--seconds", "10800")
+        events = self.cli("start", "--continuous", "--seconds", "10800")
         closed = [r for r in events if r.get("lesson")]
         self.assertEqual([r["exploration"]["key"] for r in closed], ["alpha", "statements/mo-7"])
         self.assertAlmostEqual(events[-1]["deadline"] - started, 10800, delta=30)
@@ -104,7 +104,7 @@ class Directed(unittest.TestCase):
 
     def test_draft_kept_when_github_unavailable(self):
         with patch.object(Agent, "draft", True):
-            result = self.cli("start", "--auto")
+            result = self.cli("start")
         self.assertEqual(result[-1]["lesson"], "unverified")
         self.assertIsNone(result[-1]["target"])
         self.assertEqual(self.verify.call_args.kwargs["target"], "alpha")
@@ -113,7 +113,7 @@ class Directed(unittest.TestCase):
     def test_verified_route_still_gets_fresh_reviewer(self):
         self.verify.side_effect = test_periodic.Periodic.prepare.__get__(self)
         with patch.object(Agent, "draft", True):
-            result = self.cli("start", "--auto")
+            result = self.cli("start")
         self.assertEqual(result[-1]["target"], "catalogue/alpha")
         self.assertEqual(result[-1]["lesson"], "pending")
         self.assertEqual(len(self.calls), 5)

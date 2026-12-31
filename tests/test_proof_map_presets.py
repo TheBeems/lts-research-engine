@@ -7,8 +7,8 @@ from lts_research.cli import main
 from lts_research.config import ConfigError, fingerprint, parse
 from lts_research.ledger import canonical
 from lts_research.project import initialize
-from lts_research.evaluation.proof_contrasts import prepare
-from lts_research.evaluation.proof_study import root_id
+from tools.studies.proof_contrasts import prepare
+from tools.studies.proof_study import root_id
 from tests.test_proof_map import MapCase, ROOT
 from tests.test_proof_map_study import PROTOCOL, CONTROLS, observation, intake
 
@@ -80,10 +80,14 @@ class Presets(MapCase):
         initialize(root, pilot=True)
         guides = root/".agents/skills/lts-mathematical-research/references"
         self.assertIn("proof-maps.md", (guides/"root-composition.md").read_text("utf8"))
-        self.assertIn("proof-study preset", (guides/"proof-maps.md").read_text("utf8"))
+        self.assertNotIn("proof-study preset", (guides/"proof-maps.md").read_text("utf8"))
         def invoke(group, action, data):
             with patch("sys.stdin", Namespace(buffer=BytesIO(canonical(data)))), redirect_stdout(StringIO()) as out:
-                self.assertEqual(main(["--project", str(root), group, action, "same"]), 0)
+                from tools.studies import maps
+                if group == "proof-map" and action == "create":
+                    self.assertEqual(main(["--project", str(root), group, action, "same"]), 0)
+                else:
+                    self.assertEqual(maps.main(["--project", str(root), action, "same"]), 0)
                 return parse(out.getvalue())
         invoke("proof-map", "create", ROOT)
         invoke("proof-study", "preset", SPEC)

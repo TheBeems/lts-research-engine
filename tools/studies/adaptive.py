@@ -6,7 +6,7 @@ from time import monotonic
 from lts_research.config import check, parse
 from tools.studies.field_study import GRADES, POLICIES, ROUTE, RULES, SOLVE, SOLVED, identifier
 from lts_research.ledger import Usage, canonical, count, digest
-from lts_research.evaluation.review_cost import RATE_CARD, estimate
+from tools.studies.review_cost import RATE_CARD, estimate
 
 VERSION = "10E.5h.7"
 KIND = "field-outcome-v1"

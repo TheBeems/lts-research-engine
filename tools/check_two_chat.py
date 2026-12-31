@@ -5,7 +5,7 @@ import sys
 import time
 
 GUIDED = "tests.test_guided.Guided."
-CONTROLLER = "tests.test_controller.Controller."
+CONTROLLER = "tests.test_rounds.Controller."
 SCENARIOS = [
     GUIDED+"test_new_chat_and_vault_choice",
     CONTROLLER+"test_two_chat_workflow_rehearsal_to_individual_receipt",

@@ -41,8 +41,8 @@ def submit(root, sid, spec, evidence, transport, guard):
     delivery_cli.validate(spec)
     authority(root, sid, spec, evidence)
     guard()
-    from lts_research.research.automatic import Automatic
-    verify = transport.verify_main if isinstance(transport, Automatic) else None
+    from lts_research.lts.delivery_session import DeliverySession
+    verify = transport.verify_main if isinstance(transport, DeliverySession) else None
     payload = delivery_cli.handoff(root, spec, evidence, transport.read, verify_main=verify)
     key = payload["key"]
     with closing(sqlite3.connect(project.local(root, "vault/delivery.sqlite"))) as db, db:

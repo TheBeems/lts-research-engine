@@ -4,10 +4,8 @@ import sqlite3
 
 from .config import ConfigError, check, fingerprint, parse
 from .ledger import Usage
-from lts_research.research.planning import rank
-from lts_research.research.scheduler import simulate
 from lts_research.lts.target_cli import read_snapshot, require_snapshot
-from lts_research.evaluation.target_fixture import demo
+from lts_research.evaluation.sample import demo
 from lts_research.lts.targets import Graph
 from lts_research.memory.vault import archive, target
 from lts_research.lts.verification import replay
@@ -21,11 +19,11 @@ def shortlist(path, run, query="", limit=30, expected=None):
         data = demo()
         graph, pin = Graph(data), fingerprint(data)
     check(expected is None or pin == expected, "Snapshot changed. Refresh the selection.")
-    ranked = rank(graph, run)
+    eligible = [row for row in graph.all() if row["eligible"]]
     check(isinstance(query, str) and len(query)<=256, "Shorten the query.")
     query = query.strip().casefold()
     rows = []
-    for item in ranked["candidates"]:
+    for item in eligible:
         key = item["id"]
         row = graph.rows[key]
         if query and not any(query in row[k].casefold() for k in ("id", "statement", "declaration")):
@@ -35,7 +33,7 @@ def shortlist(path, run, query="", limit=30, expected=None):
         if len(rows) == limit:
             break
     return graph, dict(pin=pin, revision=graph.revision, total=len(graph.rows), sample=not path,
-                       eligible=len(ranked["candidates"]), rows=rows, missing=ranked["missing"])
+                       eligible=len(eligible), rows=rows, missing=[])
 
 
 def inspect_target(graph, key):
@@ -52,13 +50,8 @@ def research(path, run, data):
         return summary
     check(isinstance(data.get("pin"), str), "Refresh the snapshot selection.")
     graph, info = shortlist(path, run, expected=data["pin"])
-    check(not info["missing"], "Resolve the missing strategy inputs.")
-    key = data["target"]
-    target_info = inspect_target(graph, key)
-    if data["action"] == "target":
-        return target_info
-    check(data["action"] == "simulate", "Unknown operation.")
-    return simulate(graph, run, key, data["tokens"], data["seconds"])
+    check(data["action"] == "target", "Unknown operation.")
+    return inspect_target(graph, data["target"])
 
 
 def recent(db, limit, offset=0):

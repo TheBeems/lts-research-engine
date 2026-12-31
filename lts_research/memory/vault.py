@@ -29,7 +29,7 @@ def strings(data, keys, extra=()):
 def validate(item):
     fields(item, ("v", "target", "actor", "facts", "artifact", "usage"), ("observation",))
     if "observation" in item:
-        from lts_research.evaluation.learning import validate_decision
+        from lts_research.evaluation.decisions import validate_decision
         obs = item["observation"]
         fields(obs, ("v", "decision", "cohort", "profile", "revision", "choice"))
         check(obs["v"] == 1, "Unsupported observation.")

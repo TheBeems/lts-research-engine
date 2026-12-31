@@ -90,9 +90,7 @@ def commands(groups):
             cmd.add_argument("--operation", choices=("research", "inspection"), default="research")
             cmd.add_argument("--require-ready", action="store_true", help="exit 2 unless the selected operation is verified")
         if name == "start":
-            host = cmd.add_mutually_exclusive_group()
-            host.add_argument("--auto", action="store_true", help="check the engine-owned controller before dispatch")
-            host.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
+            cmd.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
 
 
 def subject_for(subject, target):
@@ -143,7 +141,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
         periodic = approval(root, run, receipt(root))[1]
         if not (periodic and (auto or readiness_options is not None)):
             add("budget", "blocked", "Only confirmed periodic checks allow an unset token ceiling.",
-                "Use start --auto." if periodic else
+                "Use the current host." if periodic else
                 "Choose periodic checks after the trial or configure --tokens N for hard controls.")
     catalogue = None
     sqlite_allowed = any("sqlite" in [route.get("primary"), *route.get("fallbacks", [])]
@@ -161,7 +159,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
             catalogue_state = "unavailable"
             add("catalogue", "warning", "Unusable local listing.", "Rebuild into a new file before use.")
     if subject == "math":
-        from lts_research.research.planning import CONTEXT_INPUTS, missing_inputs
+        from lts_research.lts.targets import CONTEXT_INPUTS, missing_inputs
         from lts_research.lts.targets import Graph
         missing = [] if target else run["missingInputs"]
         source = project.local(root, "workspace/current.json")
@@ -271,7 +269,7 @@ def emit(result):
         print(json.dumps(result, ensure_ascii=True, sort_keys=True), flush=True)
 
 
-def execute(args):
+def execute(args, *, connect=None):
     check(args.config_dir is None, "Use a private project instead of global settings.")
     group = args.group
     changes = {k: getattr(args,k) for k in ("tokens","reserve","seconds") if getattr(args,k,None) is not None}
@@ -339,7 +337,7 @@ def execute(args):
         return 0
     if group == "start":
         from lts_research.lts.statements import requested
-        check(not requested(args.target) or args.auto, "Use start --auto for statement assignments.")
+        check(not requested(args.target) or connect is not None, "Use the current host for statement assignments.")
         from lts_research.research.campaign import require_owner
         previous = setup.last(root)
         if not (args.managed and previous and not previous["closed"]):
@@ -355,40 +353,36 @@ def execute(args):
                 print(render(data))
             else:
                 emit(data)
-            default_blocked = data["legacyBlocked"] if args.operation == "research" else data["status"] == "blocked"
+            default_blocked = data["projectBlocked"] if args.operation == "research" else data["status"] == "blocked"
             return 2 if default_blocked or (args.require_ready and data["status"] != "ready") else 0
-        if args.auto:
+        if connect is not None:
             from .mcp_config import MARKER
             config = project.local(root, ".codex/config.toml")
             check(not config.exists() or MARKER not in config.read_text("utf8"),
                   "Use the lts-research skill in this Codex chat. The desk assigns work.")
-        data = describe(root, db, subject, args.target, auto=args.auto)
+        data = describe(root, db, subject, args.target, auto=connect is not None)
         apply_limits(data, changes, continuous=args.continuous)
         if args.continuous:
             from uuid import uuid4
             from lts_research.research import campaign
-            check(args.auto and not args.target and not data["target"] and subject == "math"
+            check(connect is not None and not args.target and not data["target"] and subject == "math"
                   and data["status"] != "blocked", "Continuous mode requires unassigned automatic mathematics.")
             check(not data["privateAutoPR"] or args.archive_authorized, "Authorize private archive PRs first.")
             policy = data["policy"]
-            result = campaign.run(root, None, emit, request=uuid4().hex, rounds=None,
+            result = campaign.run(root, connect, emit, request=uuid4().hex, rounds=None,
                                   seconds=policy["seconds"], tokens=policy["tokens"], reserve=policy["reserve"],
                                   archive_authorized=args.archive_authorized)
             emit(result)
             return 0 if result["status"] == "closed" else 2
+        if connect is not None:
+            from lts_research.research.rounds import start
+            return start(root, db, data, args.archive_authorized, emit, connect)
         if args.text:
-            check(not getattr(args, "managed", False), "Managed requests use JSONL.")
-            if group == "start" and args.auto:
-                from lts_research.research.controller import render
-                from lts_research.research.runtime import start
-                return start(root, db, data, args.archive_authorized, render)
+            check(not args.managed, "Managed requests use JSONL.")
             print(f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']} [{data['status']}]")
             print(json.dumps(data["policy"]))
             for item in data["checks"]:
                 print(item["status"], item["code"], item["reason"], item["action"])
-        elif group == "start" and args.auto:
-            from lts_research.research.runtime import start
-            return start(root, db, data, args.archive_authorized, emit)
         else:
             emit(data)
         if subject != "math":
@@ -398,5 +392,5 @@ def execute(args):
             return 2
         if any(c["status"] == "blocked" and c["code"] != "resume" for c in data["checks"]):
             return 2
-        from lts_research.research.managed import serve
+        from lts_research.research.host_stream import serve
         return serve(root, db, data, sys.stdin.buffer, emit)

@@ -96,7 +96,7 @@ class Observer:
             grants = access["roles"].get(WORKERS[role], {}).get("skills", [])
             self.skills[role] = grants[0] if grants else None
         self.versions = {role: fingerprint(markdown(METHODS[name])) for role, name in self.skills.items() if name}
-        from lts_research.research.exploration import QUESTIONS, TASK
+        from lts_research.research.discovery import QUESTIONS, TASK
         self.tasks = {role: fingerprint(QUESTIONS[role]) for role in selection["roles"]}
         self.tasks["lead"] = fingerprint(TASK)
         # Only compare similar tasks and budgets, with the same effective team and skill versions.

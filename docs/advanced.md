@@ -65,8 +65,6 @@ See the [Sprint 02 scorecard](sprint-02.md) for the selection demo. To try the [
 python -m lts_research snapshot import examples/targets.json --output pinned.json --profile deep-research
 python -m lts_research target explain pinned.json catalogue/alpha/r/x --profile deep-research
 python -m lts_research target open pinned.json catalogue/alpha/r/x --raw --profile deep-research
-python -m lts_research target rank pinned.json --profile deep-research --strategy quick-wins
-python -m lts_research target plan pinned.json catalogue/alpha/r/x --profile deep-research --team balanced --mode focused --tokens 6000 --seconds 900
 ```
 
 The [Sprint 03 scorecard](sprint-03.md) covers exact-path checks, timing and payload costs. The plan previews work and reserves review capacity. It never dispatches an agent.

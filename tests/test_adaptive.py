@@ -8,7 +8,7 @@ from unittest.mock import patch
 from tools.studies.adaptive import advise, record, recover, retry_route, trial
 from lts_research.config import ConfigError
 from tools.studies.field_study import POLICIES
-from lts_research.evaluation.probe_host import ProbeHost
+from tools.studies.probe_host import ProbeHost
 from lts_research.memory.vault import archive
 from tests.test_meter import totals, event
 

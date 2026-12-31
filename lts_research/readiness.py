@@ -163,7 +163,7 @@ def roster(run, observations, observed, active, tokens, *, periodic=False):
 def extend(data, root, run, profile, team, active, archive, catalogue, observations, *,
            effective, assignment, probe, archive_authorized, operation):
     checks = data["checks"]
-    legacy_blocked = data["status"] == "blocked"
+    project_blocked = data["status"] == "blocked"
 
     def add(code, status, reason, action):
         checks.append(dict(code=code, status=status, reason=reason, action=action))
@@ -236,12 +236,12 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     if periodic:
         requirement = next(c for c in checks if c["code"] == "host")
         requirement.update(reason="Periodic Codex checks approved. A turn can cross the reserve.",
-                           action="Use start --auto with the saved delivery mode.")
+                           action="Continue in the current conversation with the saved delivery mode.")
     policy_file = project.local(root, setup.POLICY).exists()
     next_action = actions[0]["action"] if operation == "research" else next(
         (item["action"] for item in actions if item["status"] == "blocked" and
          item["code"] in ("setup", "mcp", "history", "sources")), None)
-    data.update(status=status, operation=operation, legacyBlocked=legacy_blocked, nextAction=next_action,
+    data.update(status=status, operation=operation, projectBlocked=project_blocked, nextAction=next_action,
                 settings=dict(savedPolicy=data["policy"] if policy_file else None, defaults=setup.DEFAULT,
                               effectivePolicy=effective, assignment=assignment,
                               policySource=setup.POLICY if policy_file else "legacy defaults",

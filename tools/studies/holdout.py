@@ -3,7 +3,7 @@ from math import gcd, isqrt
 
 from lts_research.config import fingerprint, parse
 from lts_research.ledger import canonical
-from lts_research.evaluation.target_fixture import document, record
+from lts_research.evaluation.sample import document, record
 from lts_research.lts.targets import row_pin
 
 FAMILIES = ("multiple", "square", "residue", "divisor", "coprime")

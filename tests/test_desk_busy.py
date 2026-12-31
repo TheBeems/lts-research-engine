@@ -185,7 +185,7 @@ class Busy(TestCase):
                 with self.assertRaises(ConfigError):handoff(self.root,spec,e,get,clock=lambda:self.now,**kw)
             busy=self.verify()
             topology=dict(holderId=17,scope=dict(checkedMain=BASE),expiresAt=self.now+300,topologyVerified=True)
-            with patch("lts_research.research.managed.choose",return_value=({"target":TARGET},{})), \
+            with patch("lts_research.research.assignment.choose",return_value=({"target":TARGET},{})), \
                  patch("lts_research.lts.desk_busy.verify",return_value=busy), \
                  patch("lts_research.lts.api_delivery_gate.live_gate",return_value=topology) as api_gate, \
                  patch("lts_research.lts.api_delivery_gate.refresh_collisions") as duplicates, \

@@ -28,7 +28,7 @@ actions. Do not take a lease or publish as a test.
 
 ## Action rollout
 
-Use `chat mcp-replay` on synthetic JSON only. For example,
+Use `tools.studies.mcp_actions.replay(data)` on synthetic JSON only. For example,
 `{"target":"demo","events":[{"target":"demo","event":"workspace"},{"target":"demo","event":"claim"},{"target":"demo","event":"timeout"}]}`
 must report reconciliation. Replay checks transition order only. It cannot verify a
 real approval, signature, heartbeat deadline or remote receipt. The targeted lost

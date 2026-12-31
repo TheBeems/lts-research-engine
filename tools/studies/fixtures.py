@@ -2,7 +2,7 @@
 from lts_research.ledger import canonical, digest
 
 SEED = 173
-from lts_research.evaluation.target_fixture import REVISION, record, document
+from lts_research.evaluation.sample import REVISION, record, document
 NAMES = ("lead", "scout", "reducer", "formalizer", "reviewer")
 QUERIES = ("prime", "prime sum", "unique-0197", "odd", "graph", "bounded", "α", "π",
            "∀", "≤", "→", "x²", "sparse", "graph odd", "absent", "")

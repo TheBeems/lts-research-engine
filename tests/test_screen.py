@@ -20,7 +20,7 @@ class Screening(unittest.TestCase):
         f.setUp()
         self.addCleanup(f.doCleanups)
         from lts_research.config import fingerprint
-        from lts_research.evaluation.target_fixture import document, record as fixture
+        from lts_research.evaluation.sample import document, record as fixture
         doc = document([fixture("catalogue/alpha", revision="a"*40)]) | dict(revision="a"*40)
         f.snapshot.write_bytes(canonical(dict(snapshot=doc, sha256=fingerprint(doc))))
         self.graph, self.pin = read_snapshot(f.snapshot)

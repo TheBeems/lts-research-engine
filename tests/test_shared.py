@@ -106,7 +106,7 @@ class Shared(unittest.TestCase):
 
     def test_only_exact_merged_parent_can_surface_open_leaves(self):
         from lts_research.research.continuations import followups
-        from lts_research.evaluation.target_fixture import document, record
+        from lts_research.evaluation.sample import document, record
         from lts_research.lts.targets import Graph
         path = "reductions/alpha.R1.lean"
         self.src.add("main", "evidence/reductions/alpha.R1/archive.json",

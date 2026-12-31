@@ -7,7 +7,7 @@ from lts_research.config import check, fields, parse
 from lts_research.research import agent_models
 from lts_research.skills import methods, strategy_policy as policy
 from lts_research import project
-from lts_research.evaluation import strategy_log as log, strategy_trials
+from lts_research.evaluation import strategy_log as log
 from lts_research.store import Store
 
 
@@ -59,6 +59,7 @@ def execute(args):
         return policy.configure(root, {k: v for k, v in vars(args).items() if k in policy.DEFAULT and v is not None})
     settings = policy.settings(root)
     if args.action == "evaluate":
+        from lts_research.evaluation import strategy_trials
         return strategy_trials.evaluate(log.reports(root, run["permissions"]), args.limit)
     try:
         roles = [r for r in agent_models.roster(root, team, unavailable=[]) if r in methods.ROLES]
@@ -119,6 +120,7 @@ def execute(args):
                 args.gap = [previous["gap"]]
                 args.domain = args.domain or previous["domain"]
         if args.gap and access["learning"] == "evolve":
+            from lts_research.evaluation import strategy_trials
             evidence = strategy_trials.evidence(rows, args.gap[0], args.domain)
     sources = {}
     query = getattr(args, "source_query", None)

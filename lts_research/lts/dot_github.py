@@ -160,7 +160,7 @@ def client(root, permissions, directory, *, use_git_cache=False, use_compare_cac
     github.get, github._metadata, github.scoped_details, github.tree = get, meta, rest_rows, tree
     if use_compare_cache:
         from lts_research.lts.connector_source import CompareSource
-        from lts_research.lts.source_reconstruction import git_hash
+        from lts_research.lts.git_tree import git_hash
         from lts_research import project
         from lts_research.lts.public_anchors import PublicAnchors
         from lts_research.lts.public_blobs import PublicBlobs

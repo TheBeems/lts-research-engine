@@ -140,7 +140,7 @@ def packet_check(root, packet, confirmed, clock=time):
     to establish the mathematical candidate's source and eligibility.
     """
     from lts_research.lts import api_delivery_gate as api, screen, preflight, desk_busy
-    from lts_research.research import managed
+    from lts_research.research import assignment
     from lts_research.lts.problem_inventory import history_matches
     from lts_research.lts.target_cli import read_snapshot
     run = permissions(root)
@@ -172,7 +172,7 @@ def packet_check(root, packet, confirmed, clock=time):
     check(b"SITE RECEIPTS" in reviewed_join and b"Only the public key is sent" in reviewed_join
           and b"A shadow receipt alone is not live delivery" in reviewed_join,
           "Review the actual current official site protocol before routing.")
-    decision,_=managed.choose(root,run,target,screen_packet)
+    decision,_=assignment.choose(root,run,target,screen_packet)
     check(decision and not history_matches(screen_packet["inventories"][target]),
           "Current exact target or historical contribution blocks delivery.")
     if packet["path"].startswith("reductions/"):
@@ -206,7 +206,7 @@ def packet_check(root, packet, confirmed, clock=time):
           and all(claim["problem"].get(k) is not None for k in ("statement","lean","module")),
           "Current real named lease and exact registered statement not established.")
     if packet["path"].startswith("proofs/"):
-        from lts_research.research.automatic import exact_file
+        from lts_research.lts.delivery_session import exact_file
         exact_file(raw,claim)
     else:
         from lts_research.lts.api_delivery_gate import imports

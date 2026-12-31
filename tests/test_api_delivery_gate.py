@@ -454,7 +454,7 @@ class LiveGate(TestCase):
                       screen=dict(main=BASE,inventories={TARGET:dict(path=PATH,pulls=[])},desk={}),
                       deskClear=True,workflowSafe=True,protocolCurrent=True,authorized=True,stop=False)
         with patch.object(api,"Capture",side_effect=build),patch("lts_research.onboarding.policy",return_value={"publicSubmission":True}), \
-             patch("lts_research.research.managed.choose",return_value=({"target":TARGET},{})):
+             patch("lts_research.research.assignment.choose",return_value=({"target":TARGET},{})):
             result=handoff(self.root,spec(),evidence,lambda *_:self.fail("Unexpected legacy read"),
                            clock=lambda:now,api_topology=True)
         self.assertTrue(result["apiTopology"]["topologyVerified"])

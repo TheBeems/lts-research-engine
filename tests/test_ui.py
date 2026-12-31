@@ -102,17 +102,16 @@ class LocalEditor(unittest.TestCase):
             open_archive.assert_not_called()
             open_snapshot.assert_not_called()
 
-    def test_exact_pins_required_to_simulate(self):
+    def test_exact_pins_required_to_inspect(self):
         data = dict(digest=self.call("boot")["selected"]["digest"])
         cat = self.call("research",dict(data,action="search"))
-        request = dict(data, action="simulate", tokens=6000, seconds=900,
+        request = dict(data, action="target",
                        target=cat["rows"][0]["id"])
         for bad in (None, "0"*64):
             self.call("research",dict(request,pin=bad),status=400)
         result = self.call("research",dict(request,pin=cat["pin"]))
-        self.assertTrue(result["simulated"])
-        self.assertIsNone(result["official"])
-        self.assertEqual(result["independentReview"],"pending")
+        self.assertEqual(result["id"], request["target"])
+        self.call("research", dict(request, pin=cat["pin"], action="simulate"), status=400)
 
     def test_usage_excludes_cache_and_missing_counters(self):
         class Records:

@@ -13,7 +13,7 @@ from pathlib import Path
 import sqlite3
 import zlib
 from lts_research.config import ConfigError, check
-from lts_research.lts.source_reconstruction import (VerifiedTree, Refusal, VALID, MAX_ENTRIES, components,
+from lts_research.lts.git_tree import (VerifiedTree, Refusal, VALID, MAX_ENTRIES, components,
     git_hash, oid, locate, tree_root)
 
 APPLICATION=0x4c545350

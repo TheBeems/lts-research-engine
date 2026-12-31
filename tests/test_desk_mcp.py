@@ -38,7 +38,7 @@ class DeskMCP(TestCase):
 
     def test_lost_receipt_cannot_authorize_replay(self):
         """LTS risk: a lost response can lead to duplicate claims, public submissions or releases."""
-        from lts_research.evaluation.mcp_actions import replay
+        from tools.studies.mcp_actions import replay
         from lts_research.config import ConfigError
 
         def trace(steps):

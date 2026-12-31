@@ -8,7 +8,7 @@ from lts_research.native import install
 from lts_research.project import initialize, settings
 from lts_research.research.sessions import transition
 from lts_research.store import Store
-from lts_research.evaluation.target_fixture import demo
+from lts_research.evaluation.sample import demo
 
 
 class Native(unittest.TestCase):

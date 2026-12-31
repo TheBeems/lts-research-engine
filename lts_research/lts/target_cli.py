@@ -3,7 +3,6 @@ import sys
 
 from lts_research.config import check, fields, fingerprint, parse
 from lts_research.ledger import canonical
-from lts_research.research.planning import plan, rank
 from lts_research.store import Store, config_home
 from lts_research.lts.targets import Graph
 
@@ -38,7 +37,7 @@ def execute(args):
     require_snapshot(access)
     if args.group == "snapshot":
         if args.action == "sample":
-            from lts_research.evaluation.target_fixture import demo
+            from lts_research.evaluation.sample import demo
             data = demo()
         else:
             data = parse(args.file.read_bytes())
@@ -60,15 +59,3 @@ def execute(args):
         return row
     if args.action == "explain":
         return dict(graph.explain(args.id), snapshot=pin)
-    if args.action == "plan":
-        return dict(plan(graph, run, args.id, args.tokens, args.seconds, args.blocker, args.opening),
-                    snapshot=pin)
-    context = {}
-    if args.context and args.assigned is None:
-        context = parse(args.context.read_bytes())
-        fields(context, ("snapshot",), ("owner", "priority"))
-        check(context.pop("snapshot") == pin, "Wrong ranking context.")
-    result = rank(graph, run, args.assigned, **context)
-    result["total"] = len(result["candidates"])
-    result["candidates"] = result["candidates"][:args.limit]
-    return dict(result, snapshot=pin, revision=graph.revision, completePages=graph.complete)

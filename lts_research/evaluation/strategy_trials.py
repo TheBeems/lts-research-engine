@@ -1,66 +1,9 @@
 """Selection-policy trials are isolated from prompt and optional-method experiments."""
 from collections import Counter, defaultdict
 
-from lts_research.evaluation import desk_observer, evolution, observer_store
+from lts_research.evaluation import evolution
 from lts_research.skills import desk_skills, methods, strategy_policy
 from lts_research.config import check, fingerprint
-
-
-def scope(root, plan, lead=None):
-    ctx = plan["context"]
-    desk = desk_observer.context(root, ctx["route"], ctx["kind"], None, lead=lead)
-    return fingerprint(["selection-v1", desk, methods.registry(), plan["policy"], plan["model"], plan["trigger"],
-                        plan["capacity"], plan["roles"],
-                        {k: v for k, v in ctx.items() if k not in ("target", "revision")}])
-
-
-def schedule(db, root, plan, test, frozen):
-    from lts_research.evaluation.strategy_log import current
-    check((test, plan["mode"]) in (("AB", "lead"), ("BC", "adaptive"))
-          and plan["context"]["mix"] == "fixed", "Use AB in lead mode or BC in adaptive mode with fixed intake.")
-    check(test != "BC" or strategy_policy.eligible(plan), "Strategist unavailable for this phase.")
-    check(not observer_store.seen(db, plan["root"]), "Repeated problem.")
-    check(not any(v["status"] in ("proposed", "testing", "active")
-                  for v in observer_store.load(db, "versions")), "Give instruction trials priority.")
-    samples = {r["session"]: r for r in observer_store.load(db, "samples")}
-    baseline, used = [], 0
-    for previous in frozen:
-        if previous["scope"] != plan["scope"]:
-            continue
-        row = samples.get(previous["session"])
-        if not row:
-            if previous.get("test"):
-                _, key, number = previous["session"].split("/")
-                data = current(root, key)
-                check(data["closed"] or len(data["items"]) >= int(number), "Finish the pending comparison.")
-            continue
-        if not row["usable"] or not row.get("methodScopeMatched"):
-            continue
-        if previous.get("test") == test:
-            used += 1
-        elif not row["version"] and "advice" not in previous:
-            baseline.append(row)
-    check(len({r["problem"] for r in baseline}) >= 5 and len({r["round"] for r in baseline}) >= 2,
-          "Collect five comparable baseline roots across two rounds first.")
-    check(used < (60 if plan.get("extended") else len(desk_skills.ARMS)),
-          "Comparison complete. Review the evidence.")
-    check(not plan.get("extended") or used >= 8, "Complete the pilot before extending the trial.")
-    plan.update(test=test, arm=test[int(desk_skills.ARMS[used % len(desk_skills.ARMS)] == "candidate")])
-
-
-def bind(plan, row, roles):
-    if not plan.get("test"):
-        return
-    arm = plan["arm"]
-    advisor = roles.get("strategist", {}).get("runtime", {}).get("actual")
-    matched = (row["methodScopeMatched"] and not row["version"]
-               and ("lts-skill-selection" in row["skillUses"]["lead"]) == (arm != "A")
-               and (advisor is not None) == (arm == "C") == ("advice" in plan)
-               and advisor == plan.get("advisor", {}).get("runtime"))
-    check(not row["version"], "Conflicting trials.")
-    version = fingerprint(["method-selection", plan["scope"], plan["test"]])
-    row.update(version=version, scope=version, arm=arm, selectionTest=plan["test"],
-               usable=bool(row["usable"] and matched))
 
 
 def summary(rows):

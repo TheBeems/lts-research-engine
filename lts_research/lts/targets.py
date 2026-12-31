@@ -163,3 +163,21 @@ class Graph:
         path = [*info["ancestors"], key]
         return [(parent, [c for c in self.rows[parent]["children"] if c != child])
                 for parent, child in zip(path, path[1:])]
+
+
+CONTEXT_INPUTS = ("owner evidence", "round report")
+
+
+def missing_inputs(graph, run, owner=None, priority=None):
+    from lts_research.config import selections
+    missing = list(run["missingInputs"])
+    if owner is not None:
+        selections(owner, graph.rows, "owner path")
+        if "owner evidence" in missing:
+            missing.remove("owner evidence")
+    if priority is not None:
+        selections(priority, SIGNALS, "portfolio preference")
+        check(priority, "Empty round priorities.")
+        if "round report" in missing:
+            missing.remove("round report")
+    return missing

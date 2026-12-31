@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research.lts import collector
+from lts_research.lts import prepare_cli as collector
 from lts_research import project
 from lts_research.research import work_queue as q
 from lts_research.cli import parser

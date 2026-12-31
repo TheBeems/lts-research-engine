@@ -394,7 +394,7 @@ class Chat(TestCase):
         self.assertNotIn(key, diary.read_text("utf8"))
 
     def test_incident_does_not_consume_an_assignment_or_change_route_advice(self):
-        from lts_research.lts import desk_checks
+        from lts_research.lts import desk as desk_checks
         key = "20000101-abc"
         self.call("incident", route="formalize", request_id="a"*32)
         data = desk_checks.history(self.root, ACCESS, key)
@@ -649,7 +649,7 @@ class Chat(TestCase):
         self.assertTrue(onboarding.upgrade(root, other, {}, True)["applied"])
         with patch("subprocess.Popen", side_effect=AssertionError):
             status = chat.execute(Namespace(project=other, action="status"))
-            self.assertEqual(main(["--project", str(other), "start", "--auto"]), 1)
+            self.assertEqual(main(["--project", str(other), "start"], connect=self.fail), 1)
         skill = (other/".agents/skills/lts-research/SKILL.md").read_text("utf8")
         for command in status["desk"].values():
             self.assertIn("| " + " ".join(command) + " |", skill)

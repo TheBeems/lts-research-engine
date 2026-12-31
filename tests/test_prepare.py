@@ -12,7 +12,7 @@ from lts_research.research.prepare import prepare
 from lts_research.project import initialize, settings
 from lts_research.store import Store
 from lts_research.lts.target_cli import read_snapshot
-from lts_research.evaluation.target_fixture import demo
+from lts_research.evaluation.sample import demo
 from lts_research.memory.vault import archive, target
 from tools.studies.vault_bench import fixture
 

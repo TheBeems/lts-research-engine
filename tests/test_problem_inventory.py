@@ -64,7 +64,7 @@ class Scoped(unittest.TestCase):
     def test_project_screen_overlaps_transport_and_shares_refusal(self):
         import re
         from threading import Barrier
-        from lts_research.lts import desk_checks
+        from lts_research.lts import overlap as desk_checks
         from lts_research.lts.github_backoff import RateLimited
         root = self.path.parent
         (root/"workspace").mkdir()
@@ -93,7 +93,7 @@ class Scoped(unittest.TestCase):
 
     def test_parallel_statement_screen_preserves_scope_and_rechecks_known_batch(self):
         from threading import Barrier
-        from lts_research.lts import desk_checks
+        from lts_research.lts import overlap as desk_checks
         self.remote.ids = []
         self.remote.paths = [dict(filename="statements/example.lean", status="renamed", previous_filename="statements/old.lean")]
         barrier = Barrier(2, timeout=5)

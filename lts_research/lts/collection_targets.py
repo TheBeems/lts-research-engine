@@ -123,12 +123,12 @@ def key_for(root, node, known):
     return f"{prefix}/{root}{tail}"
 
 
-def rank_pool(run, atlas, known, blobs, extras):
+def candidate_pool(run, atlas, known, blobs, extras):
     strategy = run["searchStrategy"]
     check(not run["missingInputs"], "The saved strategy requires additional verified ranking evidence.")
     check(strategy in ("one-proof-away", "quick-wins"),
           "Automatic discovery coverage is unavailable for this strategy. Assign an exact target.")
-    candidates = {}
+    candidates = []
     seen = set()
     for item in atlas:
         root, node = exact(item["problemId"]), exact(item["node"])
@@ -137,17 +137,12 @@ def rank_pool(run, atlas, known, blobs, extras):
         check(node not in seen, "Duplicate atlas target.")
         seen.add(node)
         if item["proof"] is None and f"proofs/{node}.lean" not in blobs and f"proofs/{root}.lean" not in blobs:
-            candidates[node] = (0 if strategy == "one-proof-away" else 1, len(text(item["nodeStatement"])), root, node)
+            candidates.append((root, node))
     if strategy == "quick-wins":
-        # Short declarations can have large reduction trees. Prefer roots
-        # without that extra verification work within the catalogue tier.
-        reduced = {m[1] for path in blobs if (m := re.fullmatch(r"reductions/(.+)\.R[1-9][0-9]*\.lean", path))}
-        for row in known.rows:
-            node = row["id"]
-            if row["status"] in ("known", "warmup") and f"proofs/{node}.lean" not in blobs:
-                candidates[node] = (0, (node in reduced, len(row["text"])), node, node)
-    ordered = sorted(candidates.values(), key=lambda row: (row[0], row[1], row[3]))
-    return [(root, node) for _, _, root, node in ordered]
+        roots = [(row["id"], row["id"]) for row in known.rows
+                 if row["status"] in ("known", "warmup") and f"proofs/{row['id']}.lean" not in blobs]
+        return roots + candidates
+    return candidates
 
 
 def pinned_url(revision, path):

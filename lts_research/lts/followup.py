@@ -95,7 +95,7 @@ def saved(root):
 @as_purpose("background")
 def refresh(root, permissions, *, get=evidence.github, clock=time, active=lambda: True):
     """One bounded pass. Never hold the delivery journal while reading upstream."""
-    from lts_research.research.automatic import status
+    from lts_research.lts.delivery_session import status
     evidence.authorize_read(permissions)
     path = project.local(root, "vault/delivery.sqlite")
     if not path.exists():

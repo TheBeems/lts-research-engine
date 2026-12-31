@@ -83,7 +83,7 @@ class Experiments(unittest.TestCase):
         store.rollback(self.root, proposal["version"])
         self.assertIsNone(self.prepare().arm)
 
-    def test_prospective_comparison_promotion_and_automatic_rollback(self):
+    def test_prospective_comparison_never_promotes_automatically(self):
         for _ in range(5):
             self.close(self.prepare())
         for expected in ["control", "candidate", "candidate", "control"]*2:
@@ -92,16 +92,12 @@ class Experiments(unittest.TestCase):
             changed = expected == "candidate"
             self.assertEqual(bool(watch.adjustment("lead")[1]), changed)
             report = self.close(watch, "reviewed", gross=80 if changed else 100)
-        self.assertEqual(report["status"], "active")
-        for _ in range(4):
-            watch = self.prepare()
-            self.assertEqual(watch.arm, "active")
-            report = self.close(watch)
-        self.assertEqual(report["status"], "rolled-back")
+        self.assertEqual(report["status"], "review")
         self.assertIsNone(self.prepare().arm)
         version, = store.status(self.root, "evolve")["versions"]
         self.assertEqual(version["control"]["attempts"], 4)
-        self.assertEqual(version["history"], ["proposed", "testing", "active", "rolled-back"])
+        self.assertEqual(version["history"], ["proposed", "testing", "review"])
+        self.assertEqual(store.rollback(self.root, version["version"])["status"], "rolled-back")
 
     def test_exclusions_and_rejection(self):
         self.assertFalse(self.close(self.prepare(), gross=None)["usable"])
@@ -159,7 +155,7 @@ class Integration(unittest.TestCase):
         self.cli("confirm", "--delivery", "research-only", "--periodic")
         with patch.object(store, "database", side_effect=AssertionError):
             self.assertFalse(self.cli("observer", "status")[0]["enabled"])
-            result = self.cli("start", "--auto")[-1]
+            result = self.cli("start")[-1]
         self.assertNotIn("observer", result)
         self.assertIsNone(result["lesson"])
         self.assertTrue(list((self.root/"reports").glob("*-exploration.json")))
@@ -173,14 +169,14 @@ class Integration(unittest.TestCase):
         spec = evolution.instruction("repeated-gap", "proof")
         version = dict(version="v", signal="repeated-gap", proposal=spec)
         with patch.object(store, "schedule", return_value=(version, "candidate")):
-            result = self.cli("start", "--auto")[-1]
+            result = self.cli("start")[-1]
         self.assertEqual(result["observer"]["arm"], "candidate")
         self.assertIn(spec["text"], self.calls[0].prompts[1])
         self.assertNotIn(spec["text"], self.calls[0].prompts[0])
         self.assertNotIn(spec["text"], self.calls[1].prompts[0])
         self.assertTrue((self.root/result["observer"]["journal"]).exists())
         from types import SimpleNamespace
-        from lts_research.evaluation import learning_cli
+        from lts_research.evaluation import progress as learning_cli
         from lts_research import project
         args = SimpleNamespace(action="progress", project=self.root, config_dir=project.settings(self.root))
         self.assertEqual(learning_cli.execute(args)["mode"], "evolve")

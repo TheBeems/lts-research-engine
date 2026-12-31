@@ -8,10 +8,10 @@ from tools.studies.benchmark import peak_rss
 from lts_research.lts.catalogue import Catalogue
 from lts_research.ledger import canonical, require
 from lts_research.lts.reads import Reads
-from lts_research.research.scheduler import simulate
+from tools.studies.scheduler import simulate
 from lts_research.lts.search import Search
 from lts_research.store import Store
-from lts_research.evaluation.target_fixture import demo
+from lts_research.evaluation.sample import demo
 from lts_research.lts.targets import Graph
 
 

@@ -6,9 +6,9 @@ import tempfile
 import unittest
 
 from lts_research.config import ConfigError, MODES, STRATEGIES
-from lts_research.research.planning import plan, rank, schedule
+from tools.studies.planning import plan, rank, schedule
 from lts_research.store import Store
-from lts_research.evaluation.target_fixture import demo, document, record
+from lts_research.evaluation.sample import demo, document, record
 from lts_research.lts.targets import Graph, row_pin
 
 ROOT = "catalogue/alpha"

@@ -5,7 +5,7 @@ from unittest import TestCase
 
 from lts_research import project
 from lts_research.ledger import canonical
-from lts_research.evaluation.subject_evolve import evaluate, shadow
+from lts_research.skills.subject_cycle import evaluate, shadow
 from lts_research.skills.subjects import execute
 from lts_research.memory.subject_vault import FLAGS
 

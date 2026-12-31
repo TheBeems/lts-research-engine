@@ -47,6 +47,8 @@ def validate_assignment(item):
         return
     obs = item["observation"]
     validate(obs)
+    if "firstTestSeconds" in obs:
+        check(item["stage"] != "skip" and obs["firstTestSeconds"] <= item["seconds"], "Invalid first test time.")
     if obs.get("proofProgress") is not None:
         report = item.get("report")
         work = report.get("work") if isinstance(report, dict) else None
@@ -82,8 +84,13 @@ TIMINGS = ("screenSeconds", "incidentSeconds")
 
 
 def validate(obs):
-    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256", "overlap", "skillTest", "proofProgress", *TIMINGS))
-    for key in TIMINGS:
+    fields(obs, ("roles",), ("cause", "signal", "contribution", "trial", "mcp", "reviewedSha256", "overlap", "skillTest", "proofProgress", "firstTestSeconds", "reuse", *TIMINGS))
+    if obs.get("reuse") is not None:
+        evidence = obs["reuse"]
+        fields(evidence, ("source", "effect"))
+        check(isinstance(evidence["source"], str) and re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", evidence["source"])
+              and evidence["effect"] in ("avoided-repeat", "changed-test", "reused-step"), "Unpinned reuse.")
+    for key in (*TIMINGS, "firstTestSeconds"):
         if key in obs:
             check(type(obs[key]) is int and obs[key] >= 0, "Invalid intake duration.")
     fields(obs["roles"], (), EFFECTS)
@@ -102,7 +109,7 @@ def validate(obs):
         check(re.fullmatch("[0-9a-f]{64}", obs["trial"]["version"]) and
               obs["trial"]["arm"] in ("control", "candidate", "active"), "Invalid trial.")
     for role, turn in obs["roles"].items():
-        fields(turn, ("effect",), ("seconds", "tokens", "skill", "value", "runtime", "skills", "routeExit"))
+        fields(turn, ("effect",), ("seconds", "tokens", "netTokens", "skill", "value", "runtime", "skills", "routeExit"))
         if "routeExit" in turn:
             event = turn["routeExit"]
             fields(event, ("kind",), ("seconds",))
@@ -120,6 +127,9 @@ def validate(obs):
         for key in ("seconds", "tokens"):
             value = turn.get(key)
             check(value is None or type(value) is int and value >= 0, "Invalid role measurement.")
+        if "netTokens" in turn:
+            check(type(turn["netTokens"]) is int and turn.get("tokens") is not None
+                  and 0 <= turn["netTokens"] <= turn["tokens"], "Invalid uncached usage.")
         desk_skills.uses(turn)
     if "skillTest" in obs:
         desk_skills.validate_test(obs)
@@ -300,6 +310,35 @@ def exact_skip(row):
             and obs.get("overlap", {}).get("kind") == "exact")
 
 
+def research_metrics(pairs):
+    """Never infer net usage from gross usage, or acceptance from a merge."""
+    from statistics import median
+    timed, accepted, reuse = [], set(), Counter()
+    measured = net = attempts = 0
+    for row, verdict in pairs:
+        obs = row.get("observation", {})
+        roles = obs.get("roles", {})
+        if row["stage"] != "skip":
+            attempts += 1
+            if "firstTestSeconds" in obs:
+                timed.append(obs["firstTestSeconds"])
+            if "reuse" in obs:
+                reuse[(obs["reuse"] or {}).get("effect", "unchanged")] += 1
+        if row["stage"] == "submitted" and verdict.get("verdict") == "accepted" and row.get("receipt"):
+            accepted.add(row["receipt"])
+        if ("lead" in roles and all(t.get("netTokens") is not None for t in roles.values())
+                and sum(t["tokens"] for t in roles.values()) == row["tokens"]):
+            measured += 1
+            net += sum(t["netTokens"] for t in roles.values())
+    observed = sum(reuse.values())
+    return dict(medianFirstTestSeconds=median(timed) if timed else None, missingFirstTest=attempts-len(timed),
+                changedByVault=(observed-reuse["unchanged"])/observed if observed else None,
+                reuseEvidence=dict(reuse), unknownReuse=attempts-observed,
+                acceptedReceipts=len(accepted), netTokens=net if measured else None,
+                missingTeamUsage=len(pairs)-measured,
+                acceptedPerMillion=len(accepted)*1_000_000/net if net and measured == len(pairs) else None)
+
+
 def stats(pairs, waits=()):
     rows = [r for r, _ in pairs]
     reasons = defaultdict(set)
@@ -323,7 +362,7 @@ def stats(pairs, waits=()):
     usage, lost = totals(rows), totals(skipped)
     points = [v["points"] for v in submitted if v.get("points") is not None]
     checked = lean["passed"] + lean["failed"]
-    return dict(checkedPerHour=3600*checked/seconds if seconds and checked else None,
+    return dict(research=research_metrics(pairs), checkedPerHour=3600*checked/seconds if seconds and checked else None,
                 requests=len(rows)+len(waits), empty=len(waits), waitSeconds=sum(w["seconds"] for w in waits),
                 attempts=len(rows)-len(skipped), skippedSeconds=lost["seconds"] or 0,
                 skippedMeasuredTokens=lost["tokens"], skippedUnknownUsage=lost["tokensUnknown"],

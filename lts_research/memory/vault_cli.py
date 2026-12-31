@@ -56,7 +56,7 @@ def execute(args):
             item = dict(v=1, target=current, actor=person, artifact=digest(data),
                         facts=entry["facts"], usage=entry["usage"])
             if args.decision:
-                from lts_research.evaluation.learning import capture, enabled
+                from lts_research.evaluation.decisions import capture, enabled
                 from lts_research.config import check
                 check(enabled(run), "Learning disabled.")
                 item["observation"] = capture(run, item, parse(args.decision.read_bytes()))

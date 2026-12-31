@@ -7,7 +7,7 @@ from lts_research.config import check, parse
 from lts_research.lts.discovery import Discovery
 from lts_research.project import local
 from lts_research.lts.reads import Reads
-from lts_research.research.research import experiment, select
+from lts_research.skills.experiments import experiment, select
 from lts_research.lts.search import Search, authorize
 from lts_research.lts.target_cli import read_snapshot, require_snapshot
 from lts_research.lts.targets import text

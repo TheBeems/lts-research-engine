@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from lts_research.config import ConfigError, fingerprint
-from lts_research.evaluation.learning import capture, context, export, project, repeat_key, settle
+from tools.studies.learning import capture, context, export, project, repeat_key, settle
 from tools.studies.learning_bench import decision, fixture, history
 from lts_research.store import Store
 from lts_research.memory.vault import actor, archive, transfer

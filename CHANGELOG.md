@@ -9,7 +9,9 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 - Resolve budget, desk mix and methods through project settings. Show open local
   sessions separately from live ownership. Upgrade a closed project side by side.
 - Separate research, skills, memory, LTS and evaluation. Offline studies live in
-  `tools/studies` in the checkout. The installed engine retains a local rehearsal.
+  `tools/studies` in the checkout. Archived receipt inspection is read-only.
+- Keep eligible catalogue entries in source order. Treat comparison results as
+  advice and count verified acceptances separately from merges.
 - Surface up to three distinct private findings. Keep dated history pages and
   pending Dot checkpoints discoverable without treating them as verified proof.
 

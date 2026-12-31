@@ -6,7 +6,7 @@ from lts_research.memory.archive_remote import HISTORY, oid
 from lts_research.config import check, fields, parse
 from tools.studies.field_study import GRADES, POLICIES, SOLVED
 from lts_research.ledger import canonical, count, digest
-from lts_research.evaluation.review_cost import RATE_CARD, estimate
+from tools.studies.review_cost import RATE_CARD, estimate
 from lts_research.memory.shared import problem
 
 VERSION = "10E.5h.8"

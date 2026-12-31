@@ -106,7 +106,7 @@ def source_material(public, github, name, problem):
 
 
 def collect(public, github, ranked, revision, blobs, started, *, check_root=None, limit=None):
-    from lts_research.lts.collector import CAP
+    from lts_research.lts.evidence import CAP
     ranked = [name for name in ranked if f"statements/{name}.lean" not in blobs and f"proofs/{name}.lean" not in blobs]
     rejected = []
     if not ranked:

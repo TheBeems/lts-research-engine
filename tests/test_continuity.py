@@ -10,7 +10,8 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from lts_research.research import automatic, campaign
+from lts_research.lts import delivery_session as automatic
+from lts_research.research import campaign
 from lts_research.lts import followup, site_evidence, network
 from lts_research import guided, onboarding
 from lts_research.config import ConfigError, TEMPLATES, parse, resolve_profile
@@ -18,7 +19,7 @@ from lts_research.lts.github_evidence import GitHub
 from lts_research.ledger import canonical, digest
 from lts_research.lts.verification import UPSTREAM, interpret
 from tools.studies.verification_bench import SCOPE
-from tests.test_automatic import GUIDE
+from tests.test_delivery_session import GUIDE
 
 
 class Continuity(unittest.TestCase):
@@ -89,7 +90,7 @@ class Verification(unittest.TestCase):
         self.blob = "c"*40
         self.item = dict(session="s", pr=SCOPE.pr, head=SCOPE.head, path=SCOPE.path, blob=self.blob,
                          submitted=True, wiki="closed", desk="released", stage="monitor")
-        sender = automatic.Automatic(self.root, {})
+        sender = automatic.DeliverySession(self.root, {})
         sender.sid = "s"
         sender.save(**self.item)
         self.pr = dict(number=SCOPE.pr, base=dict(sha="b"*40, repo=dict(full_name=UPSTREAM), ref="main"),

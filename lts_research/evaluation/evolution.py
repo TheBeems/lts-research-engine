@@ -127,21 +127,12 @@ def metrics(rows):
 
 
 def decision(version, rows):
-    """Use unseen roots, balanced arms, then a rolling post-promotion check."""
+    """Use unseen roots and balanced arms. Leave adoption to the researcher."""
     trial = [r for r in rows if r["version"] == version["version"] and r["usable"]]
     baseline = [r for r in trial if r["arm"] == "control"]
     candidate = [r for r in trial if r["arm"] == "candidate"]
-    deployed = [r for r in trial if r["arm"] == "active"]
     before, after = metrics(baseline), metrics(candidate)
-    version.update(control=before, candidate=after, recent=metrics(deployed[-4:]))
-    if version["status"] == "active":
-        recent = version["recent"]
-        if len(deployed) >= 4 and (recent["reviewed"] < before["reviewed"]
-                or recent["reviewed"] == 0 or recent["perHour"] < .8*after["perHour"]
-                or (recent["perMillion"] is not None and after["perMillion"] is not None
-                    and recent["perMillion"] < .8*after["perMillion"])):
-            return "rolled-back"
-        return "active"
+    version.update(control=before, candidate=after)
     if len(baseline) == len(candidate) == 4:
         measured = before["perMillion"] is not None and after["perMillion"] is not None
         gains = (after["reviewed"] > before["reviewed"] or
@@ -150,6 +141,6 @@ def decision(version, rows):
         if (gains and after["reviewed"] >= max(2, before["reviewed"])
                 and after["perHour"] >= before["perHour"]
                 and (not measured or after["perMillion"] >= before["perMillion"])):
-            return "active"
+            return "review"
         return "rejected"
     return "testing"

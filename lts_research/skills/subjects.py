@@ -140,7 +140,7 @@ def execute(args):
         data = parse(args.input.read_text(encoding="utf-8-sig"))
         check(isinstance(data, dict), "Expected an object.")
     if args.action == "shadow":
-        from lts_research.evaluation.subject_evolve import shadow
+        from lts_research.skills.subject_cycle import shadow
         return shadow(data["primary"], data["alternative"])
     if args.action in ("record", "screen", "report", "search", "evaluate", "cycle") or (args.action == "plan" and args.project):
         from lts_research.memory.subject_vault import execute as vault_action

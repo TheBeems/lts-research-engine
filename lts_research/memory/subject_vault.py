@@ -140,7 +140,7 @@ def execute(args, data):
     if args.action == "report":
         return dict(subjects=report(rows), historical=list(legacy(root)))
     if args.action == "evaluate" or (args.action == "plan" and "experiment" in data):
-        from lts_research.evaluation.subject_evolve import evaluate
+        from lts_research.skills.subject_cycle import evaluate
         check(access["learning"] == "evolve", "Evolve required.")
         advice = evaluate(rows, data["experiment"])
         if args.action == "evaluate":

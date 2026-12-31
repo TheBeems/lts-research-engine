@@ -3,7 +3,8 @@ import copy, pathlib, sqlite3, unittest, zlib, hashlib
 from unittest.mock import patch
 from lts_research.config import ConfigError
 from lts_research.lts.public_anchors import PublicAnchors, bounded_unpack, digest
-from lts_research.lts.source_reconstruction import reconstruct, reconstruct_next, git_hash
+from test_source_reconstruction import reconstruct
+from lts_research.lts.git_tree import reconstruct_next, git_hash
 from lts_research.lts.connector_source import CompareSource
 from lts_research.lts.public_compare_plan import PublicPlan
 import test_source_reconstruction as fixtures
@@ -70,7 +71,7 @@ class Anchors(unittest.TestCase):
         self.assertEqual(src.regular(self.two.revision),self.two.regular_blobs()); self.assertEqual(len(gh.calls),2)
         self.assertEqual(self.store.slots()['main'],self.two.revision)
     def test_repeated_source_lookups_reuse_verified_storage_and_map(self):
-        from lts_research.lts.source_reconstruction import VerifiedTree
+        from lts_research.lts.git_tree import VerifiedTree
         self.store.save('main',self.one)
         gh=Fake(FakeCache(self.f.repo,None),{}); src=CompareSource(gh,anchor_store=self.store); src.allow_main(self.one.revision)
         original=VerifiedTree.regular_blobs

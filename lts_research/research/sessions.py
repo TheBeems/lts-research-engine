@@ -518,7 +518,7 @@ def _transition(db, root, action, req, clock, *, campaign_request=None, periodic
                 elif action == "revise":
                     dispatch = reuse.revise(state, req, now, root)
                 elif action == "explore":
-                    from lts_research.research.exploration import plan
+                    from lts_research.research.discovery import plan
                     from lts_research.research.work_queue import public_id
                     from lts_research.lts.statements import node, requested
                     fields(req, ("session", "choice", "balance"))

@@ -38,11 +38,11 @@ def uses(turn):
         return {}
     result = {}
     for item in items:
-        fields(item, ("name", "value"))
+        fields(item, ("name",), ("value",))
         name = item["name"]
-        check(name in NAMES and name not in result and item["value"] in VALUES,
+        check(name in NAMES and name not in result and item.get("value", "unknown") in VALUES,
               "Use distinct known skills and observed values.")
-        result[name] = item["value"]
+        result[name] = item.get("value", "unknown")
     return result
 
 

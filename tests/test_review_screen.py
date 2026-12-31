@@ -49,7 +49,7 @@ class Screen(unittest.TestCase):
             plan(17, "unknown")
         self.assertEqual(plan(17)["order"], list("DECAB"))
         self.assertEqual(plan(17)["casesDigest"], "176dbe45980e54fd1dd2c960e5f65366ff0972da426b4201c8ade6f259e7f5d3")
-        with patch("lts_research.evaluation.probe_host.connect") as conn, redirect_stdout(io.StringIO()):
+        with patch("tools.studies.probe_host.connect") as conn, redirect_stdout(io.StringIO()):
             self.assertEqual(main([]), 0)
             conn.assert_not_called()
 

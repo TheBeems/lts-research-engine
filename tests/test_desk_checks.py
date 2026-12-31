@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from lts_research.research import chat
-from lts_research.lts import desk_checks as desk
+from lts_research.lts import desk, overlap
 from lts_research.evaluation import desk_observer as observer
 from lts_research.cli import parser
 from lts_research.config import ConfigError
@@ -35,6 +35,19 @@ class DeskChecks(TestCase):
             rows.append(skip if route == "formalize" else dict(TRY, route=route))
         self.assertEqual(Counter(r["route"] for r in rows[-100:]), dict(step=45, open=45, formalize=10))
 
+    def test_metrics_exclude_unknown_cost_and_duplicate_acceptance(self):
+        """LTS risk: counting a merge or partial team costs inflates acceptance rates."""
+        item = dict(TRY, stage="submitted", receipt="same", tokens=100,
+                    observation=dict(firstTestSeconds=3, roles=dict(lead=dict(tokens=100, netTokens=80)),
+                                     reuse=dict(source="a"*40, effect="changed-test")))
+        pairs = [(item, dict(verdict="accepted"))]*2
+        result = observer.research_metrics(pairs)
+        self.assertEqual((result["acceptedReceipts"], result["acceptedPerMillion"]), (1, 6250))
+        self.assertEqual(result["changedByVault"], 1)
+        result = observer.research_metrics(pairs+[(dict(item, receipt="other", observation={}), dict(verdict="merged"))])
+        self.assertIsNone(result["acceptedPerMillion"])
+        self.assertEqual((result["acceptedReceipts"], result["missingTeamUsage"], result["unknownReuse"]), (1, 1, 1))
+
     def test_intake_seconds_are_parts_of_elapsed_time(self):
         obs = dict(roles={}, screenSeconds=3, incidentSeconds=7, cause="duplicate",
                    overlap=dict(kind="exact", path="proofs/"+SKIP["target"]+".lean", pr=2, head="a"*40))
@@ -53,25 +66,25 @@ class DeskChecks(TestCase):
         target = "Example.R2.H1"
         client = Mock()
         def answer(rev, head, present=False):
-            query = desk.screen({}, "step", target, rev)["query"]
+            query = overlap.screen({}, "step", target, rev)["query"]
             keys = re.findall(r"(p[0-9a-f]+):object", query)
             repo = dict.fromkeys(keys)
-            repo.update(nameWithOwner=desk.UPSTREAM, ref=dict(target=dict(oid=head)))
+            repo.update(nameWithOwner=overlap.UPSTREAM, ref=dict(target=dict(oid=head)))
             if present:
                 repo[keys[-1]] = dict(__typename="Blob", oid="e"*40)
             return dict(data=dict(repository=repo))
         a, b, c, d = (x*40 for x in "abcd")
         for hit in (False, True):
             client.metadata.side_effect = [answer(a, b), answer(b, b, hit)]
-            result = desk.live_screen({}, "step", target, a, client)
+            result = overlap.live_screen({}, "step", target, a, client)
             self.assertEqual(result["status"], "duplicate" if hit else "clear")
             self.assertEqual((result["reads"], result["revision"]), (2, b))
             self.assertIn(b+":proofs/Example.lean", client.metadata.call_args.args[-1])
         client.metadata.side_effect = [answer(a, b), answer(b, c), answer(c, d)]
-        pending = desk.live_screen({}, "step", target, a, client)
+        pending = overlap.live_screen({}, "step", target, a, client)
         self.assertEqual((pending["status"], pending["refresh"]["revision"]), ("unknown", d))
         client.metadata.side_effect = [dict(answer(a, b), errors=[{}])]
-        self.assertEqual(desk.live_screen({}, "step", target, a, client)["status"], "unknown")
+        self.assertEqual(overlap.live_screen({}, "step", target, a, client)["status"], "unknown")
 
     def test_new_work_fields_still_reject_sensitive_content(self):
         for label in ("RSA ", ""):
@@ -83,12 +96,12 @@ class DeskChecks(TestCase):
         rev = "a"*40
         for route, target in (("open", "T"), ("step", "T"), ("formalize", "T"), ("open", "T.R1.H2")):
             def read(raw=None):
-                return desk.screen({}, route, target, rev, raw)
+                return overlap.screen({}, route, target, rev, raw)
             self.assertNotIn("proofFocus", read())
             self.assertNotIn("proofFocus", read(b"{}"))
             keys = re.findall(r"(p[0-9a-f]+):object", read()["query"])
             repo = dict.fromkeys(keys)
-            repo.update(nameWithOwner=desk.UPSTREAM, ref=dict(target=dict(oid=rev)))
+            repo.update(nameWithOwner=overlap.UPSTREAM, ref=dict(target=dict(oid=rev)))
             reply = dict(data=dict(repository=repo))
             result = read(canonical(reply))
             self.assertEqual(result["status"], "clear")
@@ -101,14 +114,14 @@ class DeskChecks(TestCase):
         rev = "a"*40
 
         def screen(reply=None, node=target):
-            return desk.screen({}, "step", node, rev, reply)
+            return overlap.screen({}, "step", node, rev, reply)
 
         plan = screen()
         keys = re.findall(r"(p[0-9a-f]+):object", plan["query"])
         self.assertEqual(len(set(keys)), 18)
         self.assertEqual(plan["paths"][-1], "proofs/Example.lean")
         repo = dict.fromkeys(keys)
-        repo.update(nameWithOwner=desk.UPSTREAM, ref=dict(target=dict(oid=rev)))
+        repo.update(nameWithOwner=overlap.UPSTREAM, ref=dict(target=dict(oid=rev)))
         response = dict(data=dict(repository=repo))
         self.assertEqual(screen(canonical(response))["status"], "clear")
         repo[keys[2]] = dict(__typename="Blob", oid="c"*40)
@@ -128,8 +141,8 @@ class DeskChecks(TestCase):
 
     def test_prior_hints_do_not_clear_another_route(self):
         data = dict(items=[TRY, dict(SKIP, target="b", observation=dict(cause="duplicate"))])
-        self.assertEqual(desk.screen(data, "step", "b", "d"*40)["prior"], [1, 2])
-        statement = desk.screen(data, "formalize", "b", "d"*40)
+        self.assertEqual(overlap.screen(data, "step", "b", "d"*40)["prior"], [1, 2])
+        statement = overlap.screen(data, "formalize", "b", "d"*40)
         self.assertEqual(statement["paths"], ["statements/b.lean"])
         self.assertFalse(statement["prior"])
 

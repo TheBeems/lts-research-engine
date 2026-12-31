@@ -32,3 +32,18 @@ def progress(root):
                 official=None, points=None, mode="observe", changedSettings=False,
                 nextAction="Use verified outcome receipts to compare scientific yield." if known else
                            "Reconcile missing usage before comparing efficiency.")
+
+
+def commands(groups):
+    groups.add_parser("learning").add_subparsers(dest="action", required=True).add_parser("progress")
+
+
+def execute(args):
+    from lts_research.config import check
+    from lts_research.evaluation.decisions import enabled
+    from lts_research.store import Store
+    check(args.project, "Use a private project.")
+    with Store(project.settings(args.project), readonly=True) as db:
+        run = db.bind({})
+    check(enabled(run), "Learning disabled.")
+    return progress(args.project) | dict(mode=run["permissions"]["learning"])
