@@ -76,8 +76,6 @@ def reset_once(snapshot, marker: Path, ids, latest_response, wait_seconds, save_
         _, delay = policy(len(ids), only_1102)
         if remaining(delay, latest_response, now):
             raise ValueError("Desk backoff still active. Counter unchanged.")
-        if not only_1102 and stamp.timestamp() <= latest_response:
-            raise ValueError("Activity is stale. No reset. Check for a newer snapshot.")
     # Record intent first so a crash cannot clear a later incident on resume.
     marker.parent.mkdir(mode=0o700, exist_ok=True)
     with marker.open("x") as file:

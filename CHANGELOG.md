@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Allow a new round to reset the incident count when complete Activity data lags behind an incident. Keep lease checks and retry delays.
+
 - Validate observed MCP visibility independently of registration, flag duplicate tools and document staged activation and rollback.
 
 - Expose one active allocation route and rehearse named MCP actions offline. Interruptions require reconciliation before any repeated action.
