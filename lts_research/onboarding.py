@@ -45,17 +45,35 @@ def last(root):
 
 def handoff(root):
     """Local reservations only. Host activity and official ownership require live evidence."""
+    from time import monotonic, time
     from lts_research.research import dot_mode
     pending = []
+    now, tick = time(), monotonic()
+    stop = project.local(root, ".lts/STOP").exists()
     for host, state in (("dot-private", dot_mode.last(root)), ("managed", last(root))):
         if not state or state["closed"]:
             continue
+        if host == "dot-private":
+            expired = dot_mode.expired(state, now, tick)
+        else:
+            expired = not state["start"] <= now < state["deadline"]
+        stop = stop or expired
         workers = state.get("workers", state.get("tasks", {}))
         unresolved = [key for key, task in workers.items() if
                       (task.get("status") in ("reserved", "running") if "status" in task else task["outcome"] is None)]
         pending.append(dict(host=host, session=state.get("session", state.get("id")),
                             target=state.get("target"), deadline=state["deadline"], unresolved=unresolved))
-    return dict(openSessions=pending, ownership="unknown", stop=project.local(root, ".lts/STOP").exists())
+    if stop:
+        action = "stop-and-reconcile"
+    elif len(pending) > 1:
+        action = "reconcile-sessions"
+    elif pending and pending[0]["unresolved"]:
+        action = "reconcile-workers"
+    elif pending:
+        action = "verify-existing-assignment"
+    else:
+        action = "check-host-state"
+    return dict(openSessions=pending, ownership="unknown", stop=stop, nextAction=action)
 
 
 def require_closed(root):

@@ -135,7 +135,7 @@ def render(data):
              f"Reserve {p['reserve']}% / {p['seconds']} seconds / "
              + (f"{p['tokens']} tokens" if p["tokens"] is not None else "no aggregate token cap"),
              f"Desk {data['desk']['weights']} / method selection {data['methods']['mode']}",
-             f"Open local sessions {len(data['handoff']['openSessions'])} / STOP {data['handoff']['stop']}",
+             f"Open local sessions {len(data['handoff']['openSessions'])} / {data['handoff']['nextAction']}",
              f"Learning {data['learning']} / Vault {data['vault']['choice']}",
              ("Periodic checks before and after each turn. The reserve may be crossed during a turn."
               if data["periodic"] else "Hard host controls require a token cap. Periodic Codex checks make it optional."),

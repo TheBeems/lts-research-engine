@@ -14,6 +14,15 @@ Named team and profile records stay in the project database. Credentials and
 delivery approvals remain separate. The examples below omit the prefix
 `lts-research --project .`.
 
+### Resume in either host
+
+Use the handoff included in project settings. Stop and reconcile after a stop
+request or an expired clock. Resolve conflicting local sessions before picking
+one. For an unresolved reservation, locate the existing worker and verify
+its state before considering another assignment. Keep the original deadline.
+Without pending workers verify the original assignment and latest receipt.
+An empty local ledger gives no information about external workers or leases.
+
 ## Codex
 
 | Decision | Starting point | Example request or command |

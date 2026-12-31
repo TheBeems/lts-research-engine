@@ -36,6 +36,30 @@ class DotMode(unittest.TestCase):
             self.assertEqual(main(["--project", str(self.root), "dot", *args]), expected, err.getvalue())
         return parse(out.getvalue()) if expected == 0 else err.getvalue()
 
+    def test_shared_handoff_never_restarts_work(self):
+        """LTS risk: host transfer creates duplicate workers or resets a deadline."""
+        from time import monotonic
+        now, tick = time(), monotonic()
+        base = dict(target="sample", closed=False, deadline=now+120)
+        dot = dict(base, session="s", started=now, tick=tick, tickDeadline=tick+120, workers={})
+        managed = dict(base, id="s", start=now, tasks={})
+        for local, trial in ((managed, None), (None, dot)):
+            with patch.object(onboarding, "last", return_value=local), patch.object(dot_mode, "last", return_value=trial):
+                def decision():
+                    row = onboarding.handoff(self.root)
+                    self.assertEqual(row["ownership"], "unknown")
+                    return row["nextAction"]
+                self.assertEqual(decision(), "verify-existing-assignment")
+                managed["tasks"]["t"] = dict(status="reserved")
+                dot["workers"]["t"] = dict(outcome=None)
+                self.assertEqual(decision(), "reconcile-workers")
+                (local or trial)["deadline"] = now
+                self.assertEqual(decision(), "stop-and-reconcile")
+                managed["tasks"].clear()
+                dot["workers"].clear()
+        (self.root/".lts/STOP").touch()
+        self.assertEqual(onboarding.handoff(self.root)["nextAction"], "stop-and-reconcile")
+
     def test_lifecycle_and_no_measurement_invented(self):
         plan = self.cli("plan", *self.start_args)
         self.assertEqual(plan["target"], "catalogue/alpha")
