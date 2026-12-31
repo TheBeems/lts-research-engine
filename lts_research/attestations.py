@@ -29,7 +29,8 @@ def issue(root, access, team, args):
     scope = binding(sid, plan["context"])
     saved = parse(file.read_bytes()) if file.exists() else dict(scope=scope, workers={})
     check(saved["scope"] == scope, "Different lead or assignment.")
-    result = agent_models.command(root, team, args.check)
+    stamps = {}
+    result = agent_models.command(root, team, args.check, stamps=stamps)
     for role, thread, since in args.check:
         check(role in plan["roles"] and int(since) >= plan["created"], "Stale or unrelated worker.")
         workers = saved["workers"]
@@ -37,9 +38,7 @@ def issue(root, access, team, args):
         check(int(since) >= previous.get("since", 0), "Older handoff.")
         runtime = result["models"][role]
         if runtime["status"] == "matched":
-            actual, stamp = agent_models.observed(role, thread, int(since), stamped=True)
-            check(actual == runtime["actual"], "Changed worker turn.")
-            workers[role] = dict(id=thread, since=int(since), stamp=stamp, runtime=runtime)
+            workers[role] = dict(id=thread, since=int(since), stamp=stamps[role], runtime=runtime)
     journey.write(root, str(file.relative_to(root).as_posix()), saved)
     return result
 

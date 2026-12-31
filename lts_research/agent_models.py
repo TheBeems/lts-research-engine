@@ -243,7 +243,7 @@ def validate(runtime, *, lead=False):
     check(legacy or runtime["status"] == status(expected, actual, lead=lead), "Inconsistent runtime.")
 
 
-def verify(selected, role, reference=None):
+def verify(selected, role, reference=None, *, stamps=None):
     expected = selected.get(role, UNKNOWN)
     try:
         check(role in selected, "Unconfigured role.")
@@ -252,14 +252,16 @@ def verify(selected, role, reference=None):
         else:
             fields(reference, ("id", "since"))
             check(reference["since"] > 0, "Missing handoff.")
-            actual = observed(role, reference["id"], reference["since"])
+            actual, stamp = observed(role, reference["id"], reference["since"], stamped=True)
+            if stamps is not None:
+                stamps[role] = stamp
         validate_pair(actual)
     except UNAVAILABLE:
         actual = UNKNOWN
     return dict(expected=expected, actual=actual, status=status(expected, actual, lead=role == "lead"))
 
 
-def command(root, team, checks):
+def command(root, team, checks, *, stamps=None):
     unavailable = []
     selected = roster(root, team, unavailable=unavailable)
     if checks:
@@ -267,7 +269,7 @@ def command(root, team, checks):
         for role, thread, since in checks:
             check((role in selected or role in unavailable) and role != "lead" and role not in results,
                   "Select one thread per worker.")
-            results[role] = verify(selected, role, dict(id=thread, since=int(since)))
+            results[role] = verify(selected, role, dict(id=thread, since=int(since)), stamps=stamps)
         return report(results)
     agents = dispatch(selected)
     if "strategist" in agents and "strategist" not in team["specialists"]:
