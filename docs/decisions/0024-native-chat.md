@@ -74,9 +74,9 @@ receipts, markers and the current streak.
 ### Delayed Activity at a round boundary
 
 A locked guard may pass `only_1102=True` to `reset_once` after verifying
-every persisted response as plain 1102. Once the last delay has elapsed, a
-complete Activity snapshot may predate the latest such error. The timestamp
-still has to be valid. All other streaks require a newer snapshot. A failed
+every persisted response as plain 1102. Once any required delay has elapsed,
+a complete Activity snapshot may predate or coincide with the latest incident
+for any streak. The timestamp still has to be valid. A failed
 check, possible lease, pending receipt or STOP still blocks continuation.
 Stale history cannot establish allowance or settle a receipt. A reset affects
 only the delay counter and consumes the round's single marker. Preserve the

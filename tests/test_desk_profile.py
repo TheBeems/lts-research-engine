@@ -49,12 +49,14 @@ class ActivityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     reset_once(result | change, marker, ["first"], latest, wait, save)
                 self.assertFalse(marker.exists())
-            reset_once(result, marker, ["first"], 1, 0, save)
+            incident = datetime.fromisoformat(result["asOf"]).timestamp() + 3600
+            reset_once(result, marker, ["first"], incident, 0, save)
             reset_once(result, marker, ["second"], 1, 0, save)
             save.assert_called_once_with([])
             self.assertEqual(json.loads(marker.read_text())["previous"], ["first"])
 
-    def test_only_1102_can_reset_after_delay_despite_stale_activity(self, curl):
+    def test_1102_delay_still_applies_with_stale_activity(self, curl):
+        """LTS risk: delayed Activity must never shorten the 1102 retry delay."""
         curl.side_effect = [page(1), page(2)]
         snapshot = dict(profile("Example"), localLeases=0)
         stamp = datetime.fromisoformat(snapshot["asOf"]).timestamp()
@@ -62,8 +64,6 @@ class ActivityTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             marker = Path(folder) / "new-round"
             ids = ["first", "second"]
-            with self.assertRaises(ValueError):
-                reset_once(snapshot, marker, ids, stamp, 0, save)
             for change, count, wait in [
                 ({"complete": False}, 2, 0), ({"visibleLease": True}, 2, 0),
                 ({"localLeases": 1}, 2, 0), ({"visibleLease": None}, 2, 0),
