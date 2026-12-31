@@ -4,6 +4,16 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Load only the requested command family and package skill texts under `skill_data`.
+- Use one method registry for grants, optional trials and first tests. Existing profile IDs still work.
+- Record verified private squash identity before indexing. A pending sync reports `merged` with
+  `verified=false`. Resume the same operation to complete sync without resubmitting.
+- Repair stale search references during index upgrades. Use one snapshot for both briefing views
+  and skip private lookups for proven duplicates.
+- Accept complete grouped Activity without historical time while retaining lease and delay checks.
+- Capture worker identity and turn together. Bind each archived note to the final checkpoint once.
+  Report duplicate screening time within the elapsed time of the same measured assignments.
+
 - Allow a new round to reset the incident count when complete Activity data lags behind an incident. Keep lease checks and retry delays.
 
 - Validate observed MCP visibility independently of registration, flag duplicate tools and document staged activation and rollback.
