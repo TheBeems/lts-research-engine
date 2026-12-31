@@ -27,6 +27,28 @@ class ActivityTests(unittest.TestCase):
         self.assertEqual(result["takenWithoutReturn"], 1)
         self.assertEqual(curl.call_count, 2)
 
+    def test_grouped_history_without_timestamp(self, curl):
+        """LTS risk: missing history time must not hide a lease or admit a malformed date."""
+        def grouped(n, extra=""):
+            reply = page(n, extra)
+            reply.stdout = reply.stdout.replace(b"record as it was at 2020-01-01 10:00 UTC", b"")
+            return reply
+
+        curl.side_effect = [grouped(1), grouped(2, "Active leases: 1")]
+        result = dict(profile("Example"), localLeases=0)
+        self.assertIsNone(result["asOf"])
+        self.assertTrue(result["visibleLease"])
+        with TemporaryDirectory() as folder:
+            marker = Path(folder) / "round"
+            with self.assertRaises(ValueError):
+                reset_once(result, marker, [], 0, 0, Mock())
+            curl.side_effect = [grouped(1), grouped(2)]
+            reset_once(dict(profile("Example"), localLeases=0), marker, [], 0, 0, Mock())
+            self.assertTrue(marker.exists())
+        curl.side_effect = [grouped(1, "record as it was at invalid UTC")]
+        with self.assertRaises(ValueError):
+            profile("Example")
+
     def test_unknown(self, curl):
         for replies in ([page(1), page(1)], [page(1), OSError()], [Mock(stdout=b"error\n200")]):
             curl.side_effect = replies

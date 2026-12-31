@@ -65,9 +65,12 @@ def reset_once(snapshot, marker: Path, ids, latest_response, wait_seconds, save_
     if marker.exists():
         return
     now = time.time()
-    stamp = datetime.fromisoformat(snapshot["asOf"])
-    if stamp.tzinfo is None or stamp.timestamp() > now:
-        raise ValueError("Invalid profile time. Counter unchanged.")
+    if snapshot["asOf"] is not None:
+        stamp = datetime.fromisoformat(snapshot["asOf"])
+        if stamp.tzinfo is None or stamp.timestamp() > now:
+            raise ValueError("Invalid profile time. Counter unchanged.")
+    elif snapshot.get("groupedActivity") is not True:
+        raise ValueError("Missing profile time. Counter unchanged.")
     if ids:
         if not isfinite(latest_response) or not 0 < latest_response <= now:
             raise ValueError("Invalid incident time. Counter unchanged.")

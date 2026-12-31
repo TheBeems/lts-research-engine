@@ -38,9 +38,11 @@ def activity_page(handle, number):
             raise ValueError
         body = " ".join(unescape(re.sub(r"<[^>]+>", " ", page)).split())
         stamp = re.search(r"record as it was at (\d{4}-\d\d-\d\d \d\d:\d\d) UTC", body)
-        if not stamp or "Recent activity" not in body or not re.search(rf"github\.com/{handle}(?![\w-])", page, re.I):
+        if not stamp and "record as it was at" in body.lower():
             raise ValueError
-        at = datetime.fromisoformat(stamp[1]).replace(tzinfo=timezone.utc)
+        if "Recent activity" not in body or not re.search(rf"github\.com/{handle}(?![\w-])", page, re.I):
+            raise ValueError
+        at = datetime.fromisoformat(stamp[1]).replace(tzinfo=timezone.utc) if stamp else None
         pager = re.search(r"(\d+)–(\d+) of (\d+) · Page (\d+) of (\d+)", body)
         groups = re.findall(r'<details class="history-group">(.*?)</details>', page, re.S)
         if not pager or int(pager[4]) != number or not 1 <= number <= int(pager[5]) <= 50:
@@ -78,5 +80,5 @@ def profile(handle, *, full=True):
         if len(records) != total:
             raise ValueError("Incomplete activity. Counter unchanged.")
     # Taken is history, not a live lease indicator. Report it independently.
-    return dict(asOf=at.isoformat(), visibleLease=visible, problemsChecked=len(records), complete=full,
+    return dict(asOf=at.isoformat() if at else None, groupedActivity=True, visibleLease=visible, problemsChecked=len(records), complete=full,
                 takenWithoutReturn=sum(e == "Taken" for e in records.values()))

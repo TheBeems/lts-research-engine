@@ -305,7 +305,8 @@ def stats(pairs, waits=()):
     duplicates = [r for r in skipped if cause(r) == "duplicate"]
     overlaps = Counter(r["observation"]["overlap"]["kind"] for r in rows if "overlap" in r.get("observation", {}))
     avoided = [r for r in duplicates if exact_skip(r)]
-    screens = [r["observation"]["screenSeconds"] for r in avoided if "screenSeconds" in r["observation"]]
+    timed = [r for r in avoided if "screenSeconds" in r["observation"]]
+    screens = [r["observation"]["screenSeconds"] for r in timed]
     incidents = [r["observation"]["incidentSeconds"] for r in rows if "incidentSeconds" in r.get("observation", {})]
     merged = sum(v.get("merge", v.get("verdict")) == "merged" for r, v in pairs if r["stage"] == "submitted")
     cases = [r.get("report", r)["counterexample"] for r in rows if "counterexample" in r.get("report", r)]
@@ -324,6 +325,8 @@ def stats(pairs, waits=()):
                 correctedReviews=sum("reviewedSha256" in r.get("observation", {}) for r in rows),
                 duplicates=len(duplicates), duplicateSeconds=sum(r["seconds"] for r in duplicates),
                 exactSkipRate=len(avoided)/len(rows) if rows else None,
+                exactSkipElapsedSeconds=sum(r["seconds"] for r in timed) if timed else None,
+                exactSkipScreenSeconds=sum(screens) if timed else None,
                 timedExactSkips=len(screens), meanScreenSeconds=sum(screens)/len(screens) if screens else None,
                 timedIncidents=len(incidents), incidentSeconds=sum(incidents) if incidents else None,
                 mergedPerHour=3600*merged/seconds if seconds and submitted else None,

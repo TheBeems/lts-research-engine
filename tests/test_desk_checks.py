@@ -37,6 +37,8 @@ class DeskChecks(TestCase):
         chat.validate(item)
         stats = observer.stats([(item, {})])
         self.assertEqual((stats["seconds"], stats["meanScreenSeconds"], stats["incidentSeconds"]), (10,3,7))
+        self.assertEqual((stats["exactSkipElapsedSeconds"], stats["exactSkipScreenSeconds"]), (10, 3))
+        self.assertIsNone(observer.stats([(SKIP, {})])["exactSkipScreenSeconds"])
         self.assertIsNone(observer.stats([(SKIP, {})])["incidentSeconds"])
         for value in (True, -1, 8):
             with self.assertRaises(ConfigError):
