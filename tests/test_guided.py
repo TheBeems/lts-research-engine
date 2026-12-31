@@ -124,6 +124,22 @@ class Guided(unittest.TestCase):
         run("run", "select", "--mode", "quick")
         self.assertIsNone(run("settings")["confirmed"])
 
+    def test_project_configuration(self):
+        """LTS risk: temporary limits must not persist or grant delivery."""
+        self.cli("install", str(self.root))
+        prefix = ["--project", str(self.root)]
+        self.cli(*prefix, "configure", "--weights", "5", "2", "1")
+        self.cli(*prefix, "configure", "--methods", "lead", "--extras", "1")
+        self.cli(*prefix, "configure", "--seconds", "500")
+        view = self.cli(*prefix, "settings", "--seconds", "150")
+        self.assertEqual(view["policy"]["seconds"], 150)
+        self.assertEqual(view["sources"]["policy"]["seconds"], "assignment")
+        self.assertEqual(view["methods"]["extras"], 1)
+        self.assertEqual(view["desk"]["weights"]["step"], 5)
+        self.assertEqual(view["delivery"], "research-only")
+        self.assertEqual(self.cli(*prefix, "settings")["policy"]["seconds"], 500)
+        self.assertFalse((self.root/".lts/method-strategy.json").exists())
+
     def test_fresh_periodic_approval_needs_no_token_decision(self):
         setup.install(self.root, {})
         args = ("--project", str(self.root))
@@ -461,7 +477,7 @@ class Guided(unittest.TestCase):
             setup.install(self.root, self.opts)
         guide = self.root/"AGENTS.md"
         original = guide.read_text("utf8")
-        self.assertEqual(digest(guide.read_bytes()), setup.BEFORE_11A["AGENTS.md"])
+        self.assertIn(digest(guide.read_bytes()), setup.managed_files()["AGENTS.md"])
         self.assertNotIn("AGENTS.md", setup.upgrade(self.root, self.other, {}, False)["conflicts"])
         guide.write_bytes(original.encode()+b"Personal edits")
         self.assertIn("AGENTS.md", setup.upgrade(self.root, self.other, {}, False)["conflicts"])

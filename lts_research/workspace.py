@@ -1,13 +1,14 @@
 """The local editor shares the CLI validators, permission resolver and revision store."""
+from .config import HOST_LIMIT
 from .config import (ConfigError, EMPTY, MODELS, MODES, PROVIDERS, ROLES, SKILLS,
                      STRATEGIES, TEMPLATES, WORKERS, check, choice, fields,
                      resolve_profile, validated)
-from .store import DEFAULTS, team_access
+from .config import DEFAULTS, team_access
 from .workspace_data import history, overview, research
 
 
 class Workspace:
-    def __init__(self, *, snapshot=None, vault=None, evidence=None, limit=5, unavailable=()):
+    def __init__(self, *, snapshot=None, vault=None, evidence=None, limit=HOST_LIMIT, unavailable=()):
         self.snapshot, self.vault, self.evidence = snapshot, vault, evidence
         self.limits = dict(limit=limit, models=unavailable)
 

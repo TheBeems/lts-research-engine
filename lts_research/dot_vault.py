@@ -189,7 +189,7 @@ def round_record(raw, cfg, key, commit=None, at=None):
         check(stamp.tzinfo is not None, "Checkpoint date must be timezone-aware.")
         at = stamp.astimezone(timezone.utc).isoformat()
     notes = item["notes"]
-    key_id = digest((ORIGIN + ":" + key).encode())[:24]
+    key_id = checkpoint_id(key)
     return dict(id=key_id, target=item["target"], revision=item["upstream"], origin=ORIGIN,
                 mode="research-only", profile="Dot", method="Dot checkpoint",
                 started=None, ended=at, tokens=None, verification="unconfirmed",
@@ -253,6 +253,33 @@ def projection_paths(tree, path, packet):
     return paths
 
 
+def checkpoint_id(key):
+    return digest((ORIGIN + ":" + key).encode())[:24]
+
+
+def index_pending(db, source, tree, trusted, active):
+    """Keep only validated summaries of unprojected packets. Never persist proof bytes here."""
+    db.execute("CREATE TABLE IF NOT EXISTS pending_dot(path TEXT PRIMARY KEY, sha TEXT, card BLOB)")
+    prior = dict(db.execute("SELECT path,sha FROM pending_dot"))
+    for path, sha in tree.items():
+        if not path.startswith(PREFIX):
+            continue
+        key = path[len(PREFIX):].removesuffix(".json")
+        if not HEX64.fullmatch(key) or path != PREFIX + key + ".json":
+            continue
+        if "rounds/" + checkpoint_id(key) + "/record.json" in active:
+            continue
+        if prior.pop(path, None) == sha:
+            continue
+        raw = source.blob(sha, limit=PACKET_LIMIT)
+        check(blob_id(raw) == sha, "Changed Dot packet.")
+        row = round_record(raw, trusted, key)
+        card = dict(kind="pending-checkpoint", branch=BRANCH, source=path, target=row["target"],
+                    stage="unverified", finding=row["outcome"], gap=row["failure"], next=row["next"])
+        db.execute("INSERT OR REPLACE INTO pending_dot VALUES(?,?,?)", (path, sha, canonical(card)))
+    db.executemany("DELETE FROM pending_dot WHERE path=?", [(p,) for p in prior])
+
+
 def sync_rounds(db, source, tree, cfg):
     """Validate each projected record and all its links against the pinned tree.
 
@@ -295,6 +322,7 @@ def sync_rounds(db, source, tree, cfg):
         notes[path] = expected["files"][note].encode("utf-8")
         db.execute("INSERT OR REPLACE INTO dot_rounds VALUES(?,?)", (path, fp))
     db.executemany("DELETE FROM dot_rounds WHERE path=?", [(p,) for p in prior.keys()-active])
+    index_pending(db, source, tree, trusted, active)
     return notes
 
 def restore(root, key, target, upstream, file):

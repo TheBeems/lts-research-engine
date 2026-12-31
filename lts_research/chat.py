@@ -420,7 +420,9 @@ def execute(args):
         return overlap(args.path, parse(raw))
     root = project.project_root(args.project or Path.cwd())
     with Store(project.settings(root), readonly=True) as db:
-        run = db.bind({})
+        from .config import project_settings
+        settings = project_settings(root, db) if args.action == "status" else None
+        run = settings["run"] if settings else db.bind({})
         team = db.get("team", run["teamId"])["settings"]
     access = run["permissions"]
     if args.action in ("mcp-reads", "mcp-check"):
@@ -434,7 +436,9 @@ def execute(args):
         if adaptive:
             check(access["storage"] == "vault" and access["learning"] == "evolve",
                   "Adaptive advice requires Evolve and the Vault.")
-        return desk_checks.recommend(desk_checks.history(root, access, args.round), args.allow, adaptive=adaptive)
+        from .config import project_values
+        return desk_checks.recommend(desk_checks.history(root, access, args.round), args.allow,
+                                     adaptive=adaptive, weights=project_values(root)["routes"])
     if args.action == "screen":
         data = desk_checks.history(root, access, args.round, optional=True)
         combined = getattr(args, "with_prs", False)
@@ -453,8 +457,16 @@ def execute(args):
                                        b"" if raw and len(raw) > 65536 else raw)
         if result["status"] == "duplicate":
             return result
-        from .context import briefing
-        return {**briefing(root, access, args.target), **result}
+        from .context import briefing, compact
+        view = briefing(root, access, args.target)
+        context = view.get("context", {})
+        status = context.get("state") or (view.get("dossier") or {}).get("status") or (
+            "unavailable" if view.get("warning") else "disabled")
+        result["brief"] = dict(state=status, refs=context.get("refs"), verified=False,
+                               findings=compact(view))
+        if view.get("warning"):
+            result.setdefault("warning", view["warning"])
+        return result
     if args.action == "models":
         if getattr(args, "attest", False):
             return attestations.issue(root, access, team, args)
@@ -475,7 +487,7 @@ def execute(args):
                     assignment="official-next-first", mcpRole="advisory", officialMcp=official(root, access),
                     actionPolicy=action_policy(),
                     deliveryChecks="per-candidate" if state["projectApproved"] else "private-only",
-                    policy=onboarding.policy(root), team=team, access=access["providers"],
+                    policy=settings["policy"], methods=settings["methods"], team=team, access=access["providers"],
                     limit=run["team"]["effectiveLimit"], storage=access["storage"], network=access["network"],
                     statementApproval=preferences.statement_approval(root, run, journey.receipt(root)),
                     desk={k: ["tools/oma.sh", "next", *v] for k, v in DESK.items()})

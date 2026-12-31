@@ -63,7 +63,9 @@ def events(db):
     for sha, raw in db.execute("SELECT sha,data FROM supplements WHERE path LIKE 'updates/%'"):
         check(blob_id(raw) == sha, "Corrupt outcome.")
         event = dossier.validate_event(parse(raw))
-        if event["pr"] not in latest or latest[event["pr"]]["at"] < event["at"]:
+        prior = latest.get(event["pr"])
+        check(not prior or prior["at"] != event["at"] or prior == event, "Conflicting dated evidence.")
+        if prior is None or prior["at"] < event["at"]:
             latest[event["pr"]] = event
     return latest
 

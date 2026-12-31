@@ -2,24 +2,9 @@
 from . import campaign, journey, onboarding, project
 from .config import check, fields, parse
 
-PATH = ".lts/method-strategy.json"
-GUIDE = ".agents/skills/lts-skill-selection/references/strategist.md"
-MODES = ("off", "lead", "shadow", "adaptive")
-DEFAULT = dict(mode="off", effort="standard", extras=2, exploration=15, retries=2)
-EFFORT = {"light": "medium", "standard": "high", "deep": "max"}
-
-
-def validate(policy):
-    fields(policy, DEFAULT)
-    check(policy["mode"] in MODES and policy["effort"] in tuple(EFFORT), "Unknown strategy settings.")
-    for key, cap in (("extras", 2), ("exploration", 100), ("retries", 2)):
-        check(type(policy[key]) is int and 0 <= policy[key] <= cap, "Invalid strategy limit.")
-    return policy
-
-
-def settings(root):
-    path = project.local(root, PATH)
-    return validate(parse(path.read_bytes())) if path.exists() else DEFAULT.copy()
+from .config import (save_policy, policy as project_policy, METHOD_GUIDE as GUIDE, METHOD_MODES as MODES,
+                     METHOD_DEFAULT as DEFAULT, METHOD_EFFORT as EFFORT,
+                     validate_method as validate, method_settings as settings)
 
 
 @campaign.exclusive
@@ -27,7 +12,7 @@ def configure(root, changes):
     campaign.require_owner(root)
     onboarding.require_closed(root)
     policy = validate(settings(root) | changes)
-    journey.write(root, PATH, policy)
+    save_policy(root, project_policy(root), methods=policy)
     return dict(settings=policy, started=False)
 
 

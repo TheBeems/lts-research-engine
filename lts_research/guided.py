@@ -12,6 +12,7 @@ from .reuse import STARTUP, startup_observations
 from .store import Store
 
 from .subjects import SUBJECTS, contract
+from .config import effective_policy, HOST_LIMIT
 
 
 def commands(groups):
@@ -20,7 +21,11 @@ def commands(groups):
     monitor = groups.add_parser("observer", help="inspect local findings or change the active profile")
     monitor.add_argument("action", choices=("status", "advice", "strategy", "skill-gaps", "rollback", *LEARNING), nargs="?", default="status")
     monitor.add_argument("--version", help="proposal ID to retire")
-    groups.add_parser("settings", help="show current choices and examples").add_argument("--text", action="store_true")
+    view = groups.add_parser("settings", help="show effective configuration and preview tighter limits")
+    view.add_argument("--text", action="store_true")
+    view.add_argument("--seconds", type=int)
+    view.add_argument("--tokens", type=int)
+    view.add_argument("--reserve", type=float)
     confirmation = groups.add_parser("confirm", help="record explicit post-trial preferences")
     confirmation.add_argument("--delivery", choices=MODES_SUBMISSION, required=True)
     confirmation.add_argument("--periodic", action="store_true",
@@ -49,6 +54,16 @@ def commands(groups):
         budget = cmd.add_mutually_exclusive_group()
         budget.add_argument("--tokens", type=int, help="optional aggregate token ceiling for periodic Codex")
         if name == "configure":
+            from .config import METHOD_MODES, METHOD_EFFORT, MODES, STRATEGIES
+            cmd.add_argument("--profile", dest="profileId")
+            cmd.add_argument("--team", dest="teamId")
+            cmd.add_argument("--mode", dest="researchMode", choices=MODES)
+            cmd.add_argument("--strategy", dest="searchStrategy", choices=STRATEGIES)
+            cmd.add_argument("--methods", dest="methodMode", choices=METHOD_MODES)
+            cmd.add_argument("--weights", nargs=3, type=int, metavar=("STEP", "OPEN", "FORMALIZE"))
+            cmd.add_argument("--effort", choices=METHOD_EFFORT)
+            for key in ("extras", "exploration", "retries"):
+                cmd.add_argument("--"+key, type=int)
             budget.add_argument("--no-token-limit", action="store_true", help="clear the saved aggregate ceiling")
         cmd.add_argument("--reserve", type=float)
         cmd.add_argument("--seconds", type=int)
@@ -219,7 +234,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
                             for role, worker in run["team"]["workers"].items() if role != "lead"
                             and (readiness_options is not None or role == "proof_reviewer")}
     hold = max([STARTUP, *observed.get("proof_reviewer", [])])
-    share = 1 if auto else 5
+    share = 1 if auto else HOST_LIMIT
     fits = bool(reviewer and reviewer["moduleRole"] and
                 (prefs["tokens"] is None or prefs["tokens"]//share >= hold+500))
     result = dict(subject=subject, target=target, project=str(root), profile=profile["name"], team=team["name"],
@@ -238,22 +253,10 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
     return result
 
 
-def effective_policy(saved, changes, *, continuous=False):
-    requested = changes.get("seconds", saved["seconds"])
-    if continuous:
-        check(type(requested) is int and 0 < requested <= 2**31-1, "Invalid campaign duration.")
-        changes = changes | dict(seconds=min(requested, saved["seconds"]))
-    limits = setup.validate(saved | changes)
-    return saved | dict(tokens=setup.token_limit(saved["tokens"], limits["tokens"]),
-                        seconds=(requested if continuous and saved["seconds"] == setup.DEFAULT["seconds"]
-                                 else min(saved["seconds"], limits["seconds"])),
-                        reserve=max(saved["reserve"], limits["reserve"]))
-
-
 def apply_limits(data, changes, *, continuous=False):
     p = data["policy"] = effective_policy(data["policy"], changes, continuous=continuous)
     if p["tokens"] is not None:
-        share = 1 if data["delegation"].get("sharedBudget") else 5
+        share = 1 if data["delegation"].get("sharedBudget") else HOST_LIMIT
         data["delegation"]["review500Fits"] &= p["tokens"]//share >= data["delegation"]["startupFloor"]+500
     return p
 
@@ -295,7 +298,7 @@ def execute(args):
             if group == "confirm":
                 emit(preferences.confirm(root, db, args.delivery, periodic=args.periodic))
             else:
-                view = preferences.overview(root, db)
+                view = preferences.overview(root, db, changes)
                 if args.text:
                     print(preferences.render(view))
                 else:
@@ -326,13 +329,33 @@ def execute(args):
     if group == "configure":
         setup.require_closed(root)
         check(project.local(root, setup.POLICY).exists(), "Configure a guided project. Preview upgrade first.")
-        if changes:
-            from .preferences import CONFIRMATION
-            updated = setup.validate(setup.policy(root) | changes)
-            if updated != setup.policy(root):
-                project.local(root, CONFIRMATION).unlink(missing_ok=True)
-                setup.save(root, updated)
-        emit(setup.policy(root))
+        from . import config, preferences, strategy_policy
+        selection = {k: v for k, v in vars(args).items() if k in config.DEFAULTS and v is not None}
+        methods = {k: v for k, v in vars(args).items() if k in config.METHOD_DEFAULT and v is not None}
+        if args.methodMode is not None:
+            methods["mode"] = args.methodMode
+        weights = getattr(args, "weights", None)
+        check(sum(map(bool, (selection, methods, changes, weights))) <= 1,
+              "Save one group at a time: selection, methods, routes or project limits.")
+        if methods:
+            emit(strategy_policy.configure(root, methods))
+        elif weights:
+            routes = dict(zip(config.DESK_WEIGHTS, weights))
+            config.save_policy(root, config.policy(root), routes=routes)
+            emit(dict(weights=routes))
+        elif selection:
+            with Store(folder) as db:
+                preview = db.bind(selection)
+                db.bind(selection, action="select", expected=preview["digest"])
+                project.local(root, preferences.CONFIRMATION).unlink(missing_ok=True)
+                emit(preferences.overview(root, db))
+        else:
+            saved = config.policy(root)
+            updated = config.validate_policy(saved | changes)
+            if updated != saved:
+                project.local(root, preferences.CONFIRMATION).unlink(missing_ok=True)
+                config.save_policy(root, updated)
+            emit(updated)
         return 0
     if group == "start":
         from .statements import requested

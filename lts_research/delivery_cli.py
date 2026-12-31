@@ -1,6 +1,5 @@
 """Private recovery journal for individual original math PRs. Never writes to GitHub."""
 from contextlib import closing
-from hashlib import sha1
 from pathlib import Path
 import re
 import sqlite3
@@ -89,15 +88,33 @@ def validate(spec):
           "Invalid delivery identity.")
 
 
-def blob(root, spec):
+def candidate_bytes(root, spec):
     validate(spec)
     path = local(root, spec["file"])
     check(path.name == spec["path"].split("/")[-1] and path.is_file() and path.stat().st_size <= 524288,
           "Missing or mismatched local file.")
     raw = path.read_bytes()
     check(require_path(raw, spec["path"], spec["owner"]) == spec["sha256"], "Draft changed.")
-    # Git blob identity for comparison with the PR files endpoint.
-    return sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw, usedforsecurity=False).hexdigest()
+    return raw
+
+
+def blob(root, spec):
+    from .archive_remote import blob_id
+    return blob_id(candidate_bytes(root, spec))
+
+
+def require_public(root):
+    """Common project veto. A positive result alone cannot authorize a write."""
+    from .config import policy
+    check(policy(root)["publicSubmission"] and not local(root, ".lts/STOP").exists(),
+          "Public submission disabled or STOP requested.")
+    return True
+
+
+def reviewed_bytes(path, raw, evidence, revision):
+    from .archive_cli import review
+    review(evidence, path, raw)
+    check(evidence["revision"] == revision, "Review revision changed.")
 
 
 def candidate(root, path, file, review):
@@ -206,17 +223,18 @@ def journal(root, action, arg=None, *, get=None, clock=time):
 
 def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topology=False, api_dependencies=(), desk_busy=False, route_dispatch=False):
     """Recheck the proposed file and remote branch. The lead controls public writes."""
-    from .onboarding import policy
     from .shared import config
     from .screen import sha
-    check(policy(root)["publicSubmission"], "Public submission disabled for this project.")
+    require_public(root)
     check(not api_dependencies or api_topology, "API dependencies require the explicit API topology route.")
     check(not api_topology or verify_main is None, "Select the explicit individual API handoff, not a native transport override.")
     check(not desk_busy or api_topology and verify_main is None,
           "The documented busy exception is only for an explicit individual manual API handoff.")
     check(not (route_dispatch and desk_busy),
           "The routed GitHub/site operation requires a real lease, not busy attribution.")
-    expected = blob(root, spec)
+    from .archive_remote import blob_id
+    raw = candidate_bytes(root, spec)
+    expected = blob_id(raw)
     if not route_dispatch:
         from .delivery_route import reserved
         check(not reserved(root,spec["path"]), "Reconcile the exact existing routed delivery before another PR.")
@@ -251,14 +269,13 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
           (not evidence["target"].startswith("statements/") and
            re.fullmatch("reductions/"+re.escape(base)+r"\.R[1-9][0-9]*\.lean", path)), "Wrong target path.")
     revision = sha(evidence["revision"])
-    from .archive_cli import review
-    review(evidence["review"], path, local(root,spec["file"]).read_bytes())
-    check(evidence["review"]["revision"] == revision, "Review revision changed.")
+    reviewed_bytes(path, raw, evidence["review"], revision)
     if verify_main:
         # Trusted periodic caller already checked the exact local review and session.
         revision = sha(evidence["screen"]["main"])
         verify_main(revision)
-    if config(root):
+    archive = config(root)
+    if archive:
         gate = evidence.get("archive", {})
         check(gate.get("archiveVerified") is True and gate.get("path") == path
               and gate.get("sha256") == spec["sha256"] and sha(gate.get("merge")),
@@ -269,10 +286,10 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
     check(evidence["screen"]["main"] == revision, "Refresh delivery evidence.")
     decision, _ = choose(root, run, evidence["target"], evidence["screen"])
     check(decision, "Target screening blocked delivery.")
-    if config(root):
+    if archive:
         from . import shared, vault_seal
-        source = shared.remote(config(root), run["permissions"])
-        vault_seal.verify(source, path, local(root, spec["file"]).read_bytes(), evidence["review"]["revision"])
+        source = shared.remote(archive, run["permissions"])
+        vault_seal.verify(source, path, raw, evidence["review"]["revision"])
     if desk_busy:
         from .desk_busy import verify as verify_busy
         packet = evidence["deskBusy"]
@@ -331,7 +348,7 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
         current_scope(busy["target"],desk_get)
         check(clock() < topology["expiresAt"], "API topology proof expired; repeat the exact gate.")
     check((api_topology or (current == revision if selected else verify_main or current == revision))
-          and policy(root)["publicSubmission"] and blob(root, spec) == expected
+          and require_public(root) and config(root) == archive and blob(root, spec) == expected
           and attribution_fresh(),
           "Delivery state changed. Repeat preflight.")
     if topology is not None:

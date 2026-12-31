@@ -40,7 +40,7 @@ def _read_access(root):
 
 
 def _approved(root):
-    check(onboarding.policy(root)["publicSubmission"], "Enable public submission for this project.")
+    delivery_cli.require_public(root)
     return _read_access(root)
 
 
@@ -138,7 +138,6 @@ def packet_check(root, packet, confirmed, clock=time):
     to establish the mathematical candidate's source and eligibility.
     """
     from . import api_delivery_gate as api, managed, screen, preflight, desk_busy
-    from .archive_cli import review
     from .problem_inventory import history_matches
     from .target_cli import read_snapshot
     run = permissions(root)
@@ -159,10 +158,9 @@ def packet_check(root, packet, confirmed, clock=time):
     check(Path(packet["file"]).name==Path(packet["path"]).name
           and preflight.require_path(raw,packet["path"],packet["owner"])==packet["sha256"],
           "Wrong exact original candidate file.")
-    review(packet["review"],packet["path"],raw)
     screen_packet=packet["screen"]
+    delivery_cli.reviewed_bytes(packet["path"], raw, packet["review"], screen_packet["main"])
     check(not screen_packet.get("researchOnly") and not screen_packet.get("deskOnly")
-          and packet["review"]["revision"]==screen_packet["main"]
           and 0<=clock()-screen_packet["observedAt"]<=300,
           "Require an independently reviewed, complete current public source screen, not desk-only research.")
     desk_busy.checked_lean(root,packet["lean"],packet["sha256"],raw,packet["path"])

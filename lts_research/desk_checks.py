@@ -7,9 +7,8 @@ from .config import check, parse
 from .ledger import canonical, digest
 from .verification import UPSTREAM
 
-DEFAULT_WEIGHTS = dict(step=3, open=3, formalize=4)
+from .config import DESK_WEIGHTS as DEFAULT_WEIGHTS
 # Only explicit mixes can include next or warmup routes. They share one weight.
-WEIGHTS = dict(DEFAULT_WEIGHTS, other=1)
 STEP = re.compile(r"\.R[1-9][0-9]*\.H[1-9][0-9]*$")
 
 
@@ -46,10 +45,11 @@ def adaptive_goals(items, empty):
     return goals, dict(weights=mix, sample=len(sample), exactSkips=sum(sample))
 
 
-def recommend(data, allowed, *, adaptive=False):
+def recommend(data, allowed, *, adaptive=False, weights=DEFAULT_WEIGHTS):
     """Largest weighted deficit over authorized groups. Empty requests count too."""
+    weights = dict(weights, other=1)
     def group(route):
-        return route if route in WEIGHTS else "other"
+        return route if route in weights else "other"
 
     check(bool(allowed), "Specify permitted routes.")
     groups = {group(r) for r in allowed}
@@ -58,7 +58,7 @@ def recommend(data, allowed, *, adaptive=False):
     loads = Counter()
     for route, count in counts.items():
         loads[group(route)] += count
-    weight = sum(WEIGHTS[g] for g in groups)
+    weight = sum(weights[g] for g in groups)
     turns = sum(counts.values()) + 1
     options = list(dict.fromkeys(allowed))
     repeated = len(items) >= 2 and all(duplicate(i) for i in items[-2:])
@@ -67,6 +67,7 @@ def recommend(data, allowed, *, adaptive=False):
 
     detail = {}
     if adaptive:
+        check(weights == dict(DEFAULT_WEIGHTS, other=1), "Adaptive advice requires default weights.")
         check(set(allowed) == set(DEFAULT_WEIGHTS), "Adaptive advice requires the default three routes.")
         goals, detail = adaptive_goals(items, data.get("empty", []))
 
@@ -74,7 +75,7 @@ def recommend(data, allowed, *, adaptive=False):
         if adaptive:
             return goals[route] - 100*counts[route], -counts[route]
         g = group(route)
-        return turns * WEIGHTS[g] - loads[g] * weight, -counts[route]
+        return turns * weights[g] - loads[g] * weight, -counts[route]
 
     return dict(route=max(options, key=priority), requests=turns-1, diverted=len(options) < len(set(allowed)), **detail)
 

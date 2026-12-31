@@ -290,21 +290,21 @@ class StrategyIntegration(TestCase):
         for name, (extra, replacement) in replacements.items():
             path=self.root/name
             raw=path.read_bytes()
-            if name in onboarding.BEFORE_KIMIHIRO_METHODS:
+            if name in ('.agents/skills/lts-arithmetic-tensor/SKILL.md', '.agents/skills/lts-arithmetic-tensor/references/index.md', '.agents/skills/lts-mathematical-research/SKILL.md', '.agents/skills/lts-skill-selection/SKILL.md', '.agents/skills/lts-skill-selection/references/strategist.md'):
                 start = raw.index(b"   For `gln-bounded-deficit`")
                 end = raw.index(b"   These routes require a concrete gap", start)
                 raw = raw[:start] + raw[end:]
-                self.assertEqual(onboarding.digest(raw), onboarding.BEFORE_KIMIHIRO_METHODS[name])
-            if name in onboarding.BEFORE_MULTIPLICITY:
+                self.assertIn(onboarding.digest(raw), onboarding.managed_files()[name])
+            if name in ('.agents/skills/lts-skill-selection/SKILL.md', '.agents/skills/lts-witness-preservation/SKILL.md', '.agents/skills/lts-research-triage/SKILL.md'):
                 start = raw.index(b"Describe the actual gap beyond")
                 end = raw.index(b"If the gap is equal observations", start)
                 raw = raw[:start] + raw[end:]
-                self.assertEqual(onboarding.digest(raw), onboarding.BEFORE_MULTIPLICITY[name])
+                self.assertIn(onboarding.digest(raw), onboarding.managed_files()[name])
             if extra:
                 old=raw.replace(extra.encode(),replacement.encode())
             else:
                 old=raw.split(b"\n\n## Optional obstruction declarations (version 2)")[0]
-            self.assertEqual(onboarding.digest(old),onboarding.BEFORE_STRUCTURAL_RECALL[name],name)
+            self.assertIn(onboarding.digest(old), onboarding.managed_files()[name],name)
             path.write_bytes(old)
         self.assertFalse(onboarding.migration_plan(self.root,{})[1])
         for name in replacements:

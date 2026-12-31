@@ -6,6 +6,16 @@ import unicodedata
 
 from .ledger import canonical, digest
 
+HOST_LIMIT = 5
+DESK_WEIGHTS = dict(step=3, open=3, formalize=4)
+INCIDENT_LIMIT = 3
+RETRY_DELAYS = (30, 60, 120, 240, 300)
+POLICY = ".lts/policy.json"
+PROJECT_DEFAULTS = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
+DEFAULTS = dict(schemaVersion=2, profileId="quick-research", teamId="balanced",
+                researchMode="focused", searchStrategy="one-proof-away")
+
+
 PROVIDERS = {
     "snapshot": ("problem.search", "atlas.list"),
     "sqlite": ("problem.search",),
@@ -204,7 +214,7 @@ def descriptor(provider, operation):
                            "required": ["query"], "additionalProperties": False}}
 
 
-def resolve_team(team, unavailable=(), limit=5):
+def resolve_team(team, unavailable=(), limit=HOST_LIMIT):
     check(type(limit) is int and limit > 0, "Host limit must be positive.")
     cap = min(team["maxActiveAgents"], limit)
     workers = {}
@@ -234,3 +244,136 @@ def requirements(strategy, plan):
         "balanced": ["problem.search", "atlas.list", "owner evidence", "round report"],
     }.get(strategy, ["problem.search"])
     return [item for item in required if item not in available]
+
+
+def run_choices(data):
+    fields(data, ("schemaVersion", "profileId", "researchMode", "searchStrategy"), ("teamId",))
+    version = data["schemaVersion"]
+    check(type(version) is int and version in (1, 2), "Unknown run schema.")
+    if version == 1:
+        check("teamId" not in data, "A v1 run cannot select a team.")
+        data = dict(data, schemaVersion=2, teamId="solo")
+    check(all(isinstance(data.get(key), str) and data[key] for key in ("profileId", "teamId")),
+          "Select a profile and team.")
+    choice(data["researchMode"], MODES, "research mode")
+    choice(data["searchStrategy"], STRATEGIES, "search strategy")
+    return data
+
+
+def team_access(team, access, *, models=(), limit=HOST_LIMIT):
+    roster = resolve_team(team, unavailable=models, limit=limit)
+    for name, worker in roster["workers"].items():
+        role = "lead" if name == "lead" else WORKERS[name]
+        worker["moduleRole"] = role if role in access["roles"] else None
+    return roster
+
+
+def validate_policy(p):
+    fields(p, PROJECT_DEFAULTS)
+    check(type(p["version"]) is int and p["version"] == 1 and type(p["publicSubmission"]) is bool,
+          "Unknown project policy.")
+    check(type(p["reserve"]) in (int, float) and 0 <= p["reserve"] < 100
+          and type(p["seconds"]) is int and 0 < p["seconds"] <= 3600, "Invalid project limits.")
+    n = p["tokens"]
+    check(n is None or (type(n) is int and 10 <= n < 2**53), "Invalid token budget.")
+    return p
+
+
+def token_limit(*caps):
+    """Keep the strictest supplied ceiling. None means no aggregate cap."""
+    return min((cap for cap in caps if cap is not None), default=None)
+
+
+def validate_routes(routes):
+    fields(routes, DESK_WEIGHTS)
+    check(all(type(v) is int and 0 < v <= 100 for v in routes.values()), "Invalid route weights.")
+    return routes
+
+
+def project_values(root):
+    """One project document. Host limits and permissions can only narrow its scope."""
+    from .project import local
+    path = local(root, POLICY)
+    values = parse(path.read_bytes()) if path.exists() else PROJECT_DEFAULTS.copy()
+    check(isinstance(values, dict), "Expected project settings.")
+    methods = validate_method(values.pop("methods", METHOD_DEFAULT.copy()))
+    routes = values.pop("routes", DESK_WEIGHTS.copy())
+    return dict(policy=validate_policy(values), methods=methods, routes=validate_routes(routes))
+
+
+def policy(root):
+    return project_values(root)["policy"]
+
+
+def save_policy(root, prefs, *, methods=None, routes=None):
+    from .project import local
+    import tempfile
+    path = local(root, POLICY)
+    current = project_values(root)
+    data = dict(validate_policy(prefs), methods=validate_method(current["methods"] if methods is None else methods),
+                routes=current["routes"] if routes is None else routes)
+    validate_routes(data["routes"])
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+        out.write(canonical(data))
+    Path(out.name).replace(path)
+
+
+def effective_policy(saved, changes, *, continuous=False):
+    requested = changes.get("seconds", saved["seconds"])
+    if continuous:
+        check(type(requested) is int and 0 < requested <= 2**31-1, "Invalid campaign duration.")
+        changes = changes | dict(seconds=min(requested, saved["seconds"]))
+    limits = validate_policy(saved | changes)
+    return saved | dict(tokens=token_limit(saved["tokens"], limits["tokens"]),
+                        seconds=(requested if continuous and saved["seconds"] == PROJECT_DEFAULTS["seconds"]
+                                 else min(saved["seconds"], limits["seconds"])),
+                        reserve=max(saved["reserve"], limits["reserve"]))
+
+
+METHOD_GUIDE = ".agents/skills/lts-skill-selection/references/strategist.md"
+METHOD_MODES = ("off", "lead", "shadow", "adaptive")
+METHOD_DEFAULT = dict(mode="off", effort="standard", extras=2, exploration=15, retries=2)
+METHOD_EFFORT = {"light": "medium", "standard": "high", "deep": "max"}
+
+
+def validate_method(policy):
+    fields(policy, METHOD_DEFAULT)
+    check(policy["mode"] in METHOD_MODES and policy["effort"] in tuple(METHOD_EFFORT), "Unknown strategy settings.")
+    for key, cap in (("extras", 2), ("exploration", 100), ("retries", 2)):
+        check(type(policy[key]) is int and 0 <= policy[key] <= cap, "Invalid strategy limit.")
+    return policy
+
+
+def method_settings(root):
+    return project_values(root)["methods"]
+
+
+def resolve_run(selected, profile, team, *, unavailable=(), models=(), limit=HOST_LIMIT):
+    """Single resolution of selection, capabilities and effective team for all hosts."""
+    access = resolve_profile(profile["settings"], unavailable=unavailable)
+    roster = team_access(team["settings"], access, models=models, limit=limit)
+    result = dict(selected, profileRevision=profile["revision"], teamRevision=team["revision"],
+                  profileDigest=profile["digest"], teamDigest=team["digest"],
+                  moduleDigest=fingerprint(access), team=roster, permissions=access,
+                  missingInputs=requirements(selected["searchStrategy"], access),
+                  adapter="offline-preview-v1", execution=False)
+    result["digest"] = fingerprint(result)
+    return result
+
+
+def project_settings(root, db, overrides=None):
+    """Explain a run without persisting temporary choices or granting permission."""
+    from .project import local
+    run = db.bound({}) if db.db.in_transaction else db.bind({})
+    current = project_values(root)
+    saved = current["policy"]
+    values = effective_policy(saved, overrides or {})
+    source = "project" if local(root, POLICY).is_file() else "default"
+    return dict(run=run, policy=values, methods=current["methods"],
+                desk=dict(weights=current["routes"], incidentLimit=INCIDENT_LIMIT,
+                          retrySeconds=list(RETRY_DELAYS)),
+                sources=dict(policy={k: "assignment" if values[k] != saved[k] else source for k in saved},
+                             methods=source,
+                             selection="project" if db.db.execute("SELECT 1 FROM selection WHERE id=1").fetchone()
+                             else "default", desk=source),
+                savedPolicy=saved)

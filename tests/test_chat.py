@@ -576,7 +576,7 @@ class Chat(TestCase):
         progress = ".agents/skills/lts-proof-progress/SKILL.md"
         synthetic = b"previous guide\n"
         synthetic_hash = onboarding.digest(synthetic)
-        self.enterContext(patch.dict(onboarding.BEFORE_TEMPLATE_COVERAGE, {progress: synthetic_hash}))
+        self.enterContext(patch.dict(onboarding.managed_files(), {progress: [synthetic_hash]}))
         fixtures[progress] = synthetic, synthetic_hash
         source, dest = self.root/"before", self.root/"after"
         onboarding.install(source, {})

@@ -128,6 +128,9 @@ def build(db):
             pending.discard(identity)
             knowledge.write(db, card, backfill.inputs(card, hashes))
 
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_dot'").fetchone():
+        for raw, in db.execute("SELECT card FROM pending_dot"):
+            add(parse(raw))
     from .research_notes import index_keys
     index_keys(db, notes)
     linked = set()

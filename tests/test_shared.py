@@ -255,6 +255,7 @@ class Shared(unittest.TestCase):
         for index in ("contributions/README.md", "solutions/README.md"):
             self.src.add("main", index, b"# Test\n")
         archive_cli.contribution(self.src, args)
+        self.assertNotIn("solutions/README.md", self.src.files)
         args.action = "gate"
         with self.assertRaises(ConfigError):
             archive_cli.contribution(self.src, args)

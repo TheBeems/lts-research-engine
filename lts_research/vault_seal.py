@@ -61,12 +61,7 @@ def seal(root, access, path, body, metadata):
             live = github(earlier["pr"])
             check(live["github"] == "open" and live["path"] == path and live["head"] == earlier["head"]
                   and live["blob"] == tree[code], "Reconcile the earlier PR before a correction.")
-    files = {code: body, record: canonical(meta)+b"\n"}
-    for index in ("contributions/README.md", "solutions/README.md"):
-        raw = source.blob(tree[index])
-        link = f"](../{code})"
-        if link.encode() not in raw:
-            files[index] = raw + f"\n- [{path}{link} · [Private review](../{record}) · Verification pending.\n".encode()
+    files = archive_cli.contribution_files(source, tree, path, body, meta)
     check(shared.config(root) == cfg, "Archive binding changed.")
     result = publish(source, MAIN, base, files, "docs(vault): archive " + path)
     return dict(verify(source, path, body, meta["revision"]), pr=result["pr"], merge=result["merge"])

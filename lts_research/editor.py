@@ -3,6 +3,7 @@ from argparse import ArgumentTypeError
 import json
 from pathlib import Path
 
+from .config import HOST_LIMIT
 from .config import (EMPTY, MODELS, MODES, PROVIDERS, STRATEGIES, TEMPLATES,
                      check, parse, resolve_profile, resolve_team, schemas)
 from .store import Store, config_home
@@ -17,7 +18,7 @@ def positive(text):
 def preview_options(parser):
     parser.add_argument("--unavailable-provider", choices=PROVIDERS, action="append", default=[])
     parser.add_argument("--unavailable-model", choices=MODELS, action="append", default=[])
-    parser.add_argument("--limit", type=positive, default=5, help="host capacity including the lead")
+    parser.add_argument("--limit", type=positive, default=HOST_LIMIT, help="host capacity including the lead")
 
 
 def commands(groups):

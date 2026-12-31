@@ -425,9 +425,9 @@ def render_problem(doc, repo):
     return ("\n".join(lines)+"\n").encode()
 
 
-def summary(doc, raw):
+def summary(doc, files):
     cards = doc["entries"]
-    return dict(root=doc["root"], slug=doc["slug"], sha256=digest(raw),
+    return dict(root=doc["root"], slug=doc["slug"], sha256=digest(files[root_path(doc["root"])]),
                 latest=next((c["at"] for c in cards if c["at"]), None),
                 entries=len(cards), notes=sum(c["kind"]=="note" for c in cards),
                 notesLatest=next((c["at"] for c in cards if c["kind"]=="note" and c["at"]),None),
@@ -474,6 +474,45 @@ def encode(doc):
     return canonical(doc)+b"\n"
 
 
+PART_BYTES = 1024 * 1024
+
+
+def split_document(doc):
+    """Seal full chronological pages. Newer entries only change the small tail."""
+    path = root_path(doc["root"])
+    if len(encode(doc)) <= PART_BYTES:
+        return {path: encode(doc)}
+    files, pages, batch = {}, [], []
+    size = 0
+    for card in reversed(doc["entries"]):
+        n = len(encode(card))
+        if batch and size + n > PART_BYTES:
+            raw = encode(dict(doc, entries=batch))
+            key = digest(raw)
+            files[path.replace("index.json", "parts/"+key+".json")] = raw
+            pages.append(key)
+            batch, size = [], 0
+        batch.append(card)
+        size += n
+    files[path] = encode(dict(doc, entries=batch[::-1], parts=pages))
+    return files
+
+
+def read_document(tree, read, raw):
+    doc = parse(raw)
+    pages = doc.pop("parts", [])
+    check(isinstance(pages, list) and len(set(pages)) == len(pages), "Invalid history pages.")
+    for key in reversed(pages):
+        check(re.fullmatch("[a-f0-9]{64}", key), "Invalid history reference.")
+        path = root_path(doc["root"]).replace("index.json", "parts/"+key+".json")
+        data = read_exact(tree, read, HISTORY, path)
+        part = parse(data)
+        check(digest(data) == key and {**part, "entries": []} == {**doc, "entries": []},
+              "Mismatched history page.")
+        doc["entries"].extend(reversed(part["entries"]))
+    return doc
+
+
 def generated(path, raw):
     if path.endswith(".md"):
         return raw.startswith(MARK.encode())
@@ -482,12 +521,11 @@ def generated(path, raw):
         "problems" in doc if path == GLOBAL else "entries" in doc)
 
 
-def output(history, read, repo, global_data, docs):
+def output(history, read, repo, global_data, docs, files):
     """Only replace our own generated files; retain previous detailed pages."""
-    candidates = {}
+    candidates = files.copy()
     for doc in docs:
         path = root_path(doc["root"])
-        candidates[path] = encode(doc)
         candidates[path.replace("index.json","README.md")] = render_problem(doc, repo)
     candidates[GLOBAL] = encode(global_data)
     for p in ("PROBLEMS.md", "NOTES.md"):
@@ -522,9 +560,10 @@ def backfill(history_tree, main_tree, read, repo):
     name(repo)
     grouped, unmapped = source_cards(history_tree, main_tree or {}, read)
     docs = [document(root, cards) for root,cards in sorted(grouped.items())]
+    files = {p: data for doc in docs for p, data in split_document(doc).items()}
     global_data = global_doc(history_tree, inventory_hash(MAIN, main_tree) if main_tree is not None else None,
-                             [summary(doc, encode(doc)) for doc in docs], unmapped)
-    return dict(files=output(history_tree,read,repo,global_data,docs), unmapped=unmapped,
+                             [summary(doc, files) for doc in docs], unmapped)
+    return dict(files=output(history_tree,read,repo,global_data,docs,files), unmapped=unmapped,
                 problems=len(docs), inventory=global_data["historyInventory"])
 
 
@@ -555,13 +594,13 @@ def incremental(tree, read, repo, additions):
               and root not in summaries and re.fullmatch("[0-9a-f]{64}",item["sha256"]),
               "Invalid prior problem directory.")
         summaries[root] = item
-    docs = []
+    docs, files = [], {}
     for root, cards in groups.items():
         if root in summaries:
             path = root_path(root)
             raw = read_exact(tree,read,HISTORY,path)
             check(digest(raw) == summaries[root]["sha256"], "Stale problem index.")
-            prior = parse(raw)
+            prior = read_document(tree, read, raw)
             check(prior.get("origin")==ORIGIN and prior.get("version")==VERSION
                   and prior["root"] == root and prior["slug"] == slug(root), "Problem identity changed.")
             for c in prior["entries"]:
@@ -580,11 +619,12 @@ def incremental(tree, read, repo, additions):
             cards += prior["entries"]
         doc = document(root,cards)
         docs.append(doc)
-        summaries[root] = summary(doc, encode(doc))
+        files.update(split_document(doc))
+        summaries[root] = summary(doc, files)
     resolved = {c["source"]["path"] for cards in groups.values() for c in cards}
     global_data = global_doc(combined, old["mainInventory"], list(summaries.values()),
                              list(set(old["unmapped"])-resolved)+unmapped)
-    return dict(files=output(combined,merged_read,repo,global_data,docs), status="ready", inventory=global_data["historyInventory"])
+    return dict(files=output(combined,merged_read,repo,global_data,docs,files), status="ready", inventory=global_data["historyInventory"])
 
 
 def cached_overview(db, target):
@@ -665,7 +705,7 @@ def packet_plan(root, filename, confirmed):
     check(not main or packet.get("mainHead"), "Pin the contribution archive head.")
     check(history.keys().isdisjoint(prior.keys()), "Duplicate pinned object.")
     check(not prior.keys() & new.keys(), "Derived paths cannot be added as original evidence.")
-    prior_pattern = re.compile(r"(?:problems/(?:[a-z0-9_.-]+/)?(?:index\.json|README\.md)|(?:PROBLEMS|NOTES)(?:-(?:legacy|detail|\d{4}))?\.md|README\.md)")
+    prior_pattern = re.compile(r"(?:problems/(?:[a-z0-9_.-]+/)?(?:index\.json|README\.md|parts/[a-f0-9]{64}\.json)|(?:PROBLEMS|NOTES)(?:-(?:legacy|detail|\d{4}))?\.md|README\.md)")
     def content(entry):
         fields(entry, ("sha256",), ("text","file"))
         check(re.fullmatch("[0-9a-f]{64}",entry["sha256"]) and (("text" in entry) != ("file" in entry)),

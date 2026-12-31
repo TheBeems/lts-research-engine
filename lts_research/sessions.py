@@ -119,6 +119,12 @@ def work_deadline(state):
     return state["deadline"] - reserve
 
 
+def worker_slot(role, eligible, slots, workers):
+    """A host may narrow the roster. The lead always occupies a separate slot."""
+    check(role != "lead" and role in eligible, "Worker unavailable or missing role grant.")
+    check(len(workers) < slots and all(w["role"] != role for w in workers), "No free slot.")
+
+
 def reserve(state, run, req, now, ledger, root):
     exploring = state["target"] is None and state.get("exploration")
     check(state["target"] is not None or (exploring and req.get("role") in exploring["roles"]),
@@ -126,13 +132,12 @@ def reserve(state, run, req, now, ledger, root):
     fields(req, ("session", "role", "question", "tokens", "seconds", "balance", "snapshot"),
            ("after", "blocker", "exceptional", "candidate", "reviewLayout"))
     role = text(req["role"])
-    check(role != "lead" and role in state["eligible"], "Worker unavailable or missing role grant.")
-    worker = run["team"]["workers"][role]
+    worker = run["team"]["workers"].get(role, {})
     tasks = state["tasks"]
     question = text(req["question"])
     check(len(question) <= 1500, "Use a bounded question.")
     if role == "strategist":
-        check((req.get("exceptional") is True and worker["allowOpeningPlan"] and state["mode"] == "persistent")
+        check((req.get("exceptional") is True and worker.get("allowOpeningPlan") and state["mode"] == "persistent")
               or (req.get("blocker") and text(req["blocker"])), "Strategist needs a blocker.")
     after = req.get("after", [])
     check(isinstance(after, list) and all(isinstance(t, str) and t in tasks and tasks[t]["status"] == "ok" for t in after),
@@ -141,7 +146,7 @@ def reserve(state, run, req, now, ledger, root):
                   (t["status"] != "running" and t.get("cost") is None) for t in tasks.values()),
           "Reconcile previous dispatch or usage first.")
     active = [t for t in tasks.values() if t["status"] == "running"]
-    check(len(active)+1 < state["limit"] and all(t["role"] != role for t in active), "No free slot.")
+    worker_slot(role, state["eligible"], state["limit"]-1, active)
     check(all(now < t["deadline"] for t in active), "Cancel expired work first.")
     qid = digest(" ".join(question.casefold().split()).encode())
     check(not any(t["question"] == qid and t["status"] in ("ok", "running") for t in tasks.values()),

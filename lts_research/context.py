@@ -71,6 +71,26 @@ def describe(root, db, target, *, page=0, detail=False):
                 more=len(exact)>(page+1)*3 or len(relatives)>1 or len(links)>2)
 
 
+def compact(view):
+    """Prefer exact evidence, then family context and finally structural hints."""
+    context, dossier = view.get("context", {}), view.get("dossier") or {}
+    seen, chosen = set(), []
+    groups = [("exact", context.get("exact", [])), ("family", context.get("family", [])),
+              ("index", dossier.get("matches", [])), ("analogy", context.get("possibleConnections", []))]
+    for scope, rows in groups:
+        for row in rows:
+            key = (row.get("source") or row.get("id"), row.get("target"))
+            if not key[0] or key in seen:
+                continue
+            seen.add(key)
+            chosen.append(dict(scope=scope, evidence={k:row[k] for k in
+                ("source","target","id","date","finding","gap","failure","next","stage","term","kind","match")
+                if k in row}))
+            if len(chosen) == 3:
+                return chosen
+    return chosen
+
+
 def briefing(root, access, target):
     """Read both views from the same committed snapshot."""
     from . import dossier

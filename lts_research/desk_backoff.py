@@ -6,8 +6,7 @@ import os
 from pathlib import Path
 import time
 
-INCIDENT_LIMIT = 3
-DELAYS = (30, 60, 120, 240, 300)
+from .config import INCIDENT_LIMIT, RETRY_DELAYS as DELAYS
 
 
 def policy(consecutive, only_1102):

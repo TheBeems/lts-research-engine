@@ -252,6 +252,28 @@ class DotVaultTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             dot_vault.project_round(self.root, key, inbox)
 
+    def test_pending_becomes_one_projected_checkpoint(self):
+        """LTS risk: a late projection must not double-count or lose a checkpoint."""
+        from lts_research import dossier
+        key, inbox, raw = self.projected_fixture()
+        cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
+        (self.root/".lts/shared.json").write_bytes(canonical(cfg))
+        src = Source()
+        packet = dot_vault.PREFIX+key+".json"
+        src.add("research-vault", packet, raw)
+        self.assertEqual(shared.sync(self.root, cfg, src)["dot"], dict(projected=0, pending=1))
+        target = parse(raw)["target"]
+        lookup = lambda: dossier.find(self.root, {"storage":"vault"}, target)["matches"]
+        self.assertEqual(lookup()[0]["source"], packet)
+        p = dot_vault.project_round(self.root, key, inbox)
+        tree = src.trees[src.heads["research-vault"]].copy()
+        src.heads["research-vault"] = "c"*40
+        src.trees["c"*40] = tree
+        for path, text in p["files"].items():
+            src.add("research-vault", path, text.encode())
+        self.assertEqual(shared.sync(self.root, cfg, src)["dot"], dict(projected=1, pending=0))
+        self.assertNotIn(packet, [c["source"] for c in lookup()])
+
     def test_native_archive_sync_recall_and_corruption(self):
         key, inbox, raw = self.projected_fixture()
         cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)

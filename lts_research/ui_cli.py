@@ -5,6 +5,7 @@ from pathlib import Path
 import secrets
 import sqlite3
 
+from .config import HOST_LIMIT
 from .config import MODELS, ConfigError, check, fields, parse
 from .editor import positive
 from .ledger import canonical
@@ -92,7 +93,7 @@ def commands(groups):
     cmd.add_argument("--snapshot", type=Path, help="pinned local JSON, default synthetic demo")
     cmd.add_argument("--vault", type=Path, help="read-only history directory")
     cmd.add_argument("--evidence", type=Path, help="offline verification replay document")
-    cmd.add_argument("--limit", type=positive, default=5, help="simulated host capacity")
+    cmd.add_argument("--limit", type=positive, default=HOST_LIMIT, help="simulated host capacity")
     cmd.add_argument("--unavailable-model", choices=MODELS, action="append", default=[])
 
 

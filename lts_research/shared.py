@@ -134,7 +134,7 @@ def sync(root, cfg, source):
         old = dict(db.execute("SELECT branch,sha FROM refs"))
         indexed = (db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_schema'").fetchone()
                    and db.execute("SELECT 1 FROM dossier_schema WHERE version=5").fetchone())
-        dot_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='dot_rounds'").fetchone()
+        dot_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_dot'").fetchone()
         manifest = db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone()
         history_tree = None
         for branch, head in heads.items():
@@ -184,7 +184,9 @@ def sync(root, cfg, source):
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='generations'").fetchone():
             stale = sum(e["state"] == "stale" for e in reviews.latest(root, db))
         count = db.execute("SELECT count(*) FROM records").fetchone()[0]
-    return dict(heads=heads, fetched=changed, removed=removed, records=count, annotationsFetched=pulled, staleReviews=stale)
+        coverage = dict(projected=db.execute("SELECT count(*) FROM dot_rounds").fetchone()[0],
+                        pending=db.execute("SELECT count(*) FROM pending_dot").fetchone()[0])
+    return dict(heads=heads, dot=coverage, fetched=changed, removed=removed, records=count, annotationsFetched=pulled, staleReviews=stale)
 
 
 def history(root, cfg, target):

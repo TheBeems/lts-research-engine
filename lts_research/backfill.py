@@ -19,6 +19,8 @@ def inventory(db):
             if table == "research":
                 path = path.replace("record.json", "research.json")
             hashes[path] = sha
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_dot'").fetchone():
+        hashes.update(db.execute("SELECT path,sha FROM pending_dot"))
     return hashes
 
 

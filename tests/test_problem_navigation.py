@@ -129,6 +129,25 @@ class Navigation(TestCase):
         self.apply(later|increment["files"])
         self.assertEqual(self.plan()["files"],{})
 
+    def test_history_pages_preserve_identity(self):
+        """LTS risk: splitting a growing dossier must not drop or duplicate old evidence."""
+        from unittest.mock import patch
+        with patch.object(nav, "PART_BYTES", 550):
+            for i in range(1, 5):
+                self.apply(shared.round_files(self.row(str(i)*24, TARGET)))
+            self.apply(self.plan()["files"])
+            path = nav.root_path(nav.root_of(TARGET))
+            raw = self.objects[HISTORY][path]
+            self.assertIn(b'"parts"', raw)
+            doc = nav.read_document(self.tree(HISTORY), self.read, raw)
+            self.assertEqual(len(doc["entries"]), 4)
+            addition = shared.round_files(self.row("5"*24, TARGET))
+            delta = nav.incremental(self.tree(HISTORY), self.read, REPO, addition)
+            self.apply(addition | delta["files"])
+            self.assertFalse(self.plan()["files"])
+            self.assertEqual(len(nav.read_document(self.tree(HISTORY), self.read,
+                                                   self.objects[HISTORY][path])["entries"]), 5)
+
     def test_incremental_only_affected_root_and_stale_recovery(self):
         for key,target in (("1"*24,TARGET),("2"*24,"oeis-A123456.R1")):
             self.apply(shared.round_files(self.row(key,target)))

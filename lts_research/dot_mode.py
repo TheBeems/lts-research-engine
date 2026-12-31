@@ -121,10 +121,12 @@ def execute(args, *, clock=time, ticks=monotonic):
     with Store(project.settings(root)) as settings, settings.db:
         # Standard session admission also takes this lock. They cannot both open.
         settings.db.execute("BEGIN IMMEDIATE")
-        run = settings.bound({})
+        from .config import project_settings
+        preview = project_settings(root, settings) if args.action in ("plan", "open") else None
+        run = preview["run"] if preview else settings.bound({})
         now, tick = clock(), ticks()
         if args.action in ("plan", "open"):
-            prefs = onboarding.policy(root)
+            prefs = preview["policy"]
             check(not prefs["publicSubmission"] and prefs["tokens"] is None and not shared.config(root)
                   and run["permissions"]["storage"] == "vault" and not run["permissions"]["localLean"]["effective"],
                   "Use a private, local-vault project with no saved token cap or local Lean.")
@@ -164,9 +166,8 @@ def execute(args, *, clock=time, ticks=monotonic):
                 check(run["digest"] == state["configuration"] and fingerprint(onboarding.policy(root)) == state["policy"]
                       and not shared.config(root)
                       and not view(root, state, now, tick)["stopRequired"], "Stop; deadline or approval changed.")
-            if args.action == "reserve":
-                check(args.role in state["roles"] and len(workers) < state["slots"]
-                      and all(w["role"] != args.role for w in workers.values()), "No eligible unused worker slot.")
+                from .sessions import worker_slot
+                worker_slot(args.role, state["roles"], state["slots"], workers.values())
                 reservation = uuid4().hex
                 workers[reservation] = dict(role=args.role, worker=None, outcome=None)
                 reply["reservation"] = reservation

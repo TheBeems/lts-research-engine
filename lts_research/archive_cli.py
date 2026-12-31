@@ -173,6 +173,18 @@ def flush_locked(root, cfg, source, key, *, merge=False, refresh=False):
         return receipt
 
 
+def contribution_files(source, tree, path, body, metadata):
+    """Only contributions list reviewed files. The register owns public status."""
+    code = "contributions/" + path
+    record = "evidence/" + path[:-5] + "/archive.json"
+    files = {code: body, record: canonical(metadata) + b"\n"}
+    index = "contributions/README.md"
+    raw = source.blob(tree[index]) if index in tree else b"# Reviewed contributions\n"
+    if f"](../{code})".encode() not in raw:
+        files[index] = raw + f"\n- [{path}](../{code}) · [Review](../{record})\n".encode()
+    return files
+
+
 def review(data, path, body):
     fields(data, ("path", "sha256", "revision", "author", "reviewer", "review", "scope", "verification"))
     check(data["path"] == path and data["sha256"] == digest(body) and data["review"] == "approved",
@@ -202,12 +214,7 @@ def contribution(source, args):
                   and parse(source.blob(tree[record])).get("status") == "reviewed",
                   "Already archived or historical. Reconcile before revising.")
         meta["status"] = "reviewed"
-        files = {code: body, record: canonical(meta) + b"\n"}
-        for index in ("contributions/README.md", "solutions/README.md"):
-            original = source.blob(tree[index])
-            row = f"\n- [{path}](../{code}) · [Private review](../{record}) · Public status unconfirmed.\n"
-            if row.encode() not in original:
-                files[index] = original + row.encode()
+        files = contribution_files(source, tree, path, body, meta)
         return source.proposal(MAIN, head, "review/" + digest(path.encode() + body)[:24],
                                "docs(vault): archive " + path, files)
     check(args.pr > 0 and tree.get(code) == blob_id(body) and record in tree, "Exact archive required.")

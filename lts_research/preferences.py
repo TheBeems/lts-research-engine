@@ -72,18 +72,19 @@ def confirm(root, db, mode, *, periodic=False):
     return dict(confirmed=mode, periodic=periodic, started=False, nextAction="Start LTS research")
 
 
-def overview(root, db):
-    run = db.bind({})
+def overview(root, db, overrides=None):
+    from .config import project_settings
+    settings = project_settings(root, db, overrides)
+    run = settings.pop("run")
     trial = journey.receipt(root)
     confirmation, periodic = approval(root, run, trial)
-    policy = onboarding.policy(root)
     return dict(profile=db.get("profile", run["profileId"])["settings"]["name"],
                 team=db.get("team", run["teamId"])["settings"]["name"],
                 mode=run["researchMode"], strategy=run["searchStrategy"],
                 subject=(trial or {}).get("subject", "math"), target=journey.pending(root, trial),
                 concurrency=run["team"]["effectiveLimit"], workers=run["team"]["workers"],
                 learning=run["permissions"]["learning"], independentReview="required for submission",
-                policy=policy, periodic=periodic, confirmed=confirmation, delivery=confirmation or "research-only",
+                **settings, periodic=periodic, confirmed=confirmation, delivery=confirmation or "research-only",
                 statementApproval=statement_approval(root, run, trial),
                 vault=journey.vault(root), paidCredits=False, localLean=run["permissions"]["localLean"]["enabled"],
                 choices=dict(profiles=db.listing("profile"), teams=db.listing("team"),
@@ -109,6 +110,10 @@ def render(data):
              "Unassigned periodic rounds compare proof work and first statements within the approved scope.",
              f"Automatic statement delivery approved: {data['statementApproval']}",
              f"Effective delivery {data['delivery']} / confirmation {data['confirmed'] or 'pending'}"]
+    lines.append(f"Methods {data['methods']['mode']} / effort {data['methods']['effort']} / "
+                 f"source {data['sources']['methods']}")
+    lines.append("Desk weights " + ", ".join(f"{k}={v}" for k,v in data["desk"]["weights"].items()))
+    lines.append("Limit sources " + ", ".join(f"{k}={v}" for k,v in data["sources"]["policy"].items()))
     for key in ("subjects", "profiles", "teams", "modes", "strategies"):
         lines.append(key + "  " + ", ".join(item["name"] if isinstance(item, dict) else item for item in c[key]))
     return "\n".join([*lines, "Tell the agent what to change. Examples", *data["examples"]])
