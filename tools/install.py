@@ -23,7 +23,7 @@ def verify(wheel, expected=None):
             raise SystemExit("Invalid wheel.")
         for source in (ROOT/".agents/skills").glob("*/SKILL.md"):
             name = source.parent.name
-            if z.read(f"lts_research/skills/{name}/SKILL.md") != source.read_bytes():
+            if z.read(f"lts_research/skill_data/{name}/SKILL.md") != source.read_bytes():
                 raise SystemExit("Skill differs from the trusted checkout.")
     print("Verified wheel SHA-256",actual)
 

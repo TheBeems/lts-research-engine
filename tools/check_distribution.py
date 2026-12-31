@@ -44,7 +44,7 @@ def inspect(wheel, tracked):
                 else:
                     assert item in {"METADATA", "WHEEL", "RECORD", "entry_points.txt", "top_level.txt"}, name
             else:
-                origin = name.replace("lts_research/skills/", ".agents/skills/")
+                origin = name.replace("lts_research/skill_data/", ".agents/skills/")
                 assert origin in tracked and name.startswith("lts_research/"), name
                 if origin.startswith(".agents/skills/"):
                     assert z.read(name) == (ROOT/origin).read_bytes()

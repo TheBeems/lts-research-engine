@@ -20,7 +20,7 @@ def preview_options(parser):
     parser.add_argument("--limit", type=positive, default=5, help="host capacity including the lead")
 
 
-def commands(root, groups):
+def commands(groups):
     for kind in ("profile", "team"):
         group = groups.add_parser(kind, help="manage a saved " + kind)
         tasks = group.add_subparsers(dest="action", required=True)

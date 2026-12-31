@@ -17,14 +17,14 @@ lts-research-mcp = "lts_research.cli:mcp"
 
 [tool.setuptools]
 include-package-data = false
-packages = ["lts_research", "lts_research.templates", "lts_research.skills", "lts_research.patterns"]
+packages = ["lts_research", "lts_research.templates", "lts_research.skill_data", "lts_research.patterns"]
 
 [tool.setuptools.package-dir]
-"lts_research.skills" = ".agents/skills"
+"lts_research.skill_data" = ".agents/skills"
 "lts_research.patterns" = "docs/certificates"
 
 [tool.setuptools.package-data]
 "lts_research.patterns" = ["WitnessPreservation.lean", "FiniteCoverage.lean", "FarkasSoundness.lean", "MinimumRealizer.lean"]
 lts_research = ["reference.json", "web/*.html", "web/*.css", "web/*.js"]
-"lts_research.templates" = ["profiles.json", "skills.json", "methods.json", "wst_collatz_sources.json", "cfsg_sources.json", "knowledge/*.json", "teams/*.json", "codex/*.toml", "codex/AGENTS.md", "research/AGENTS.md", "codex/agents/*.toml"]
-"lts_research.skills" = ["*/SKILL.md", "*/agents/*.yaml", "*/references/*.md"]
+"lts_research.templates" = ["profiles.json", "methods.json", "wst_collatz_sources.json", "cfsg_sources.json", "knowledge/*.json", "teams/*.json", "codex/*.toml", "codex/AGENTS.md", "research/AGENTS.md", "codex/agents/*.toml"]
+"lts_research.skill_data" = ["*/SKILL.md", "*/agents/*.yaml", "*/references/*.md"]

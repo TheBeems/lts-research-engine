@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 
 from . import agent_models, evolution, observer_store, skill_files
-from .config import check, fields, fingerprint
+from .config import METHOD_RULES, check, fields, fingerprint
 
 VALUES = ("helped", "neutral", "blocked", "prevented-error", "unknown")
 MCP = {
@@ -14,14 +14,7 @@ MCP = {
 }
 NAMES = (*skill_files.NAMES, *MCP)
 # Never vary a required safety check, review, delivery process or service permission.
-OPTIONAL = ("lts-arithmetic-tensor", "lts-certificate-design", "lts-earlier-together-inside",
-            "lts-mathematical-research", "lts-pattern-to-proof", "lts-lemma-transfer",
-            "lts-proof-architecture", "lts-countercheck", "lts-research-triage", "lts-dead-end-handoff",
-            "lts-witness-preservation", "lts-differential-reconstruction",
-            "lts-symmetry-analysis", "lts-structural-obstruction", "lts-normal-series",
-            "lts-sylow-hall-analysis", "lts-coset-witness-lifting",
-            "lts-graded-operator-method", "lts-symbolic-rank-certificates",
-            "lts-invariant-synthesis", "lts-transfer-operator")
+OPTIONAL = tuple(name for name, rule in METHOD_RULES.items() if rule.get("optionalTrial") is True)
 ARMS = ("control", "candidate", "candidate", "control") * 2
 
 

@@ -54,8 +54,10 @@ def parse(text):
         raise ConfigError("Invalid JSON or duplicate key.") from error
 
 
-SKILL_INDEX = parse((Path(__file__).with_name("templates") / "skills.json").read_bytes())
-SKILLS = set(SKILL_INDEX["methods"])
+METHOD_RULES = parse((Path(__file__).with_name("templates") / "methods.json").read_bytes())
+PROFILE_METHODS = {rule["profile"]: name for name, rule in METHOD_RULES.items() if "profile" in rule}
+check(len(PROFILE_METHODS) == sum("profile" in r for r in METHOD_RULES.values()), "Duplicate skill grant.")
+SKILLS = set(PROFILE_METHODS)
 LEARNING = ("off", "observe", "evolve")
 
 

@@ -90,7 +90,7 @@ lts-research --project . run preview
 lts-research --project . ready --text
 ```
 
-- Check for writable history, zero setup conflicts and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Compare installed skill directories and SKILL.md files with the union of method values and support entries in the [skill manifest](lts_research/templates/skills.json). Check the actual account's model and effort support. Report unavailable models without silently changing the team.
+- Check for writable history, zero setup conflicts and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Compare installed skill directories and SKILL.md files with the union of method values and support entries in the [skill manifest](lts_research/templates/methods.json). Check the actual account's model and effort support. Report unavailable models without silently changing the team.
 - Check the official server and authorized supplements separately. Restart the trusted host after migration.
 - For live research operations that require GitHub authentication, check `gh auth status --hostname github.com`. When needed, offer [browser sign-in](https://cli.github.com/manual/gh_auth_login) with `gh auth login --hostname github.com --web`. Keep this separate from source installation and Codex sign-in.
 - Leave the optional aggregate token ceiling unset unless requested. Report a blocked readiness result with its exact cause. `awaiting-host` means the local checks passed and live host checks are still required. Never invent host data or launch a paid or live trial.

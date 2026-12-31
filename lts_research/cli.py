@@ -8,128 +8,131 @@ import sys
 from tempfile import TemporaryDirectory
 
 from .ledger import canonical, digest, require
-from .suite import check_report, generate, verify
-from . import editor
 from .config import ConfigError, parse
 
 
-def parser():
-    root = argparse.ArgumentParser(prog="lts-research", description=__doc__)
-    root.add_argument("--version", action="version", version="%(prog)s 0.1.0b1")
+COMMANDS = {
+    "project": "init doctor",
+    "guided": "observer settings confirm trial campaign-status campaign-recover next local-only install upgrade configure ready start",
+    "subjects": "subjects",
+    "chat": "chat",
+    "strategy": "strategy",
+    "proof_map": "proof-map proof-study",
+    "dot_mode": "dot",
+    "dot_observer": "dot-observer",
+    "work_queue": "queue",
+    "source_cache": "source-cache",
+    "math_sources": "math-sources",
+    "lean_patterns": "lean-patterns",
+    "collector": "prepare",
+    "native": "setup session",
+    "screen": "screen",
+    "editor": "profile team run",
+    "ui_cli": "ui",
+    "search_cli": "catalogue",
+    "discovery_cli": "wiki codex",
+    "vault_cli": "vault",
+    "archive_cli": "archive",
+    "research_cli": "research",
+    "local_lean": "lean",
+    "verification_cli": "verification",
+    "delivery_cli": "delivery",
+    "network": "network",
+    "learning_cli": "learning",
+}
+
+
+def options(*, probe=False):
+    root = argparse.ArgumentParser(prog="lts-research", description=__doc__, add_help=not probe)
+    if not probe:
+        root.add_argument("--version", action="version", version="%(prog)s 0.1.0b1")
     root.add_argument("--network-round", help="opaque actual local round ID for optional transport metrics")
+    access = root.add_mutually_exclusive_group()
+    access.add_argument("--config-dir", type=Path)
+    access.add_argument("--project", type=Path, help="use only this research workspace")
+    return root
+
+
+def selected_group(argv):
+    # Leave every argument after the command untouched, including nested --help.
+    probe = options(probe=True)
+    probe.add_argument("rest", nargs=argparse.REMAINDER)
+    args, extra = probe.parse_known_args(argv)
+    return args.rest[0] if args.rest and not extra else None
+
+
+def parser(group=None):
+    from importlib import import_module
+
+    root = options()
     groups = root.add_subparsers(dest="group", required=True)
-    from . import project
-    project.commands(root, groups)
-    from . import guided
-    guided.commands(groups)
-    from . import subjects
-    subjects.commands(groups)
-    from . import chat
-    chat.commands(groups)
-    from . import strategy
-    strategy.commands(groups)
-    from . import proof_map
-    proof_map.commands(groups)
-    from . import dot_mode
-    dot_mode.commands(groups)
-    from . import dot_observer
-    dot_observer.commands(groups)
-    from . import work_queue
-    work_queue.commands(groups)
-    from . import source_cache
-    source_cache.commands(groups)
-    from . import math_sources
-    math_sources.commands(groups)
-    from . import lean_patterns
-    lean_patterns.commands(groups)
-    from . import collector
-    collector.commands(groups)
-    from . import native
-    native.commands(groups)
-    history = groups.add_parser("telemetry", help="replay private perRole reports offline")
-    history.add_argument("reports", type=Path, nargs="+")
-    history.add_argument("--details", action="store_true")
-    history.add_argument("--standard-correct", type=int, metavar="N",
-                         help="confirmed correct results across Standard-speed reports")
-    history.add_argument("--weekly-drop", type=int, help="observed weekly percentage points spent")
-    history.add_argument("--awarded-points", type=float, help="verified unique LTS points")
-    from . import screen
-    screen.commands(groups)
-    editor.commands(root, groups)
-    from . import ui_cli
-    ui_cli.commands(groups)
-    from . import search_cli
-    search_cli.commands(groups)
-    from . import discovery_cli
-    discovery_cli.commands(groups)
-    from . import vault_cli
-    vault_cli.commands(groups)
-    from . import archive_cli
-    archive_cli.commands(groups)
-    from . import research_cli
-    research_cli.commands(groups)
-    from . import local_lean
-    local_lean.commands(groups)
-    from . import verification_cli
-    verification_cli.commands(groups)
-    from . import delivery_cli
-    delivery_cli.commands(groups)
-    from . import network
-    network.commands(groups)
-    from . import learning_cli
-    learning_cli.commands(groups)
-    snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
-    sample = snapshots.add_parser("sample", help="write the synthetic demo to a new file")
-    sample.add_argument("--profile", dest="profileId")
-    sample.add_argument("--output", type=Path, required=True)
-    incoming = snapshots.add_parser("import", help="validate and pin a local JSON snapshot")
-    incoming.add_argument("file", type=Path)
-    incoming.add_argument("--output", type=Path, required=True)
-    incoming.add_argument("--profile", dest="profileId")
-    targets = groups.add_parser("target").add_subparsers(dest="action", required=True)
-    for action in ("explain", "open", "rank", "plan"):
-        cmd = targets.add_parser(action)
-        cmd.add_argument("file", type=Path)
-        cmd.add_argument("--pin", help="expected snapshot SHA-256")
-        cmd.add_argument("--profile", dest="profileId")
-        if action != "rank":
-            cmd.add_argument("id")
-        if action == "open":
-            cmd.add_argument("--raw", action="store_true", help="emit only exact UTF-8 declaration bytes")
-        if action in ("rank", "plan"):
-            cmd.add_argument("--team", dest="teamId")
-            cmd.add_argument("--mode", dest="researchMode")
-            cmd.add_argument("--strategy", dest="searchStrategy")
-        if action == "rank":
-            cmd.add_argument("--assigned")
-            cmd.add_argument("--context", type=Path)
-            cmd.add_argument("--limit", type=editor.positive, default=5)
-        if action == "plan":
-            cmd.add_argument("--tokens", type=editor.positive, required=True)
-            cmd.add_argument("--seconds", type=editor.positive, required=True)
-            cmd.add_argument("--blocker")
-            cmd.add_argument("--opening", action="store_true")
-    from .trials import SUITES
-    bench = groups.add_parser("bench")
-    tasks = bench.add_subparsers(dest="action", required=True)
-    for name in ("fixtures", "verify", "compare", "report"):
-        command = tasks.add_parser(name)
-        command.add_argument("--suite", choices=["S01"] if name == "fixtures" else ["S01", "S02", "S03", *SUITES],
-                             default="S01")
-        command.add_argument("--offline", action="store_true", help="always offline")
-        if name == "report":
-            command.add_argument("--input", type=Path, required=True)
-        else:
-            command.add_argument("--directory", type=Path, required=name == "fixtures")
-        if name == "compare":
-            command.add_argument("--baseline", choices=["reference"], default="reference")
-            command.add_argument("--candidate", choices=["current"], default="current")
-            command.add_argument("--revision", help="optional code revision, full Git SHA")
-            command.add_argument("--output", type=Path)
+    for module, names in COMMANDS.items():
+        if group is None or group in names.split():
+            import_module("." + module, __package__).commands(groups)
+    if group in (None, "telemetry"):
+        history = groups.add_parser("telemetry", help="replay private perRole reports offline")
+        history.add_argument("reports", type=Path, nargs="+")
+        history.add_argument("--details", action="store_true")
+        history.add_argument("--standard-correct", type=int, metavar="N",
+                             help="confirmed correct results across Standard-speed reports")
+        history.add_argument("--weekly-drop", type=int, help="observed weekly percentage points spent")
+        history.add_argument("--awarded-points", type=float, help="verified unique LTS points")
+    if group in (None, "snapshot", "target"):
+        from . import editor
+        snapshots = groups.add_parser("snapshot").add_subparsers(dest="action", required=True)
+        sample = snapshots.add_parser("sample", help="write the synthetic demo to a new file")
+        sample.add_argument("--profile", dest="profileId")
+        sample.add_argument("--output", type=Path, required=True)
+        incoming = snapshots.add_parser("import", help="validate and pin a local JSON snapshot")
+        incoming.add_argument("file", type=Path)
+        incoming.add_argument("--output", type=Path, required=True)
+        incoming.add_argument("--profile", dest="profileId")
+        targets = groups.add_parser("target").add_subparsers(dest="action", required=True)
+        for action in ("explain", "open", "rank", "plan"):
+            cmd = targets.add_parser(action)
+            cmd.add_argument("file", type=Path)
+            cmd.add_argument("--pin", help="expected snapshot SHA-256")
+            cmd.add_argument("--profile", dest="profileId")
+            if action != "rank":
+                cmd.add_argument("id")
+            if action == "open":
+                cmd.add_argument("--raw", action="store_true", help="emit only exact UTF-8 declaration bytes")
+            if action in ("rank", "plan"):
+                cmd.add_argument("--team", dest="teamId")
+                cmd.add_argument("--mode", dest="researchMode")
+                cmd.add_argument("--strategy", dest="searchStrategy")
+            if action == "rank":
+                cmd.add_argument("--assigned")
+                cmd.add_argument("--context", type=Path)
+                cmd.add_argument("--limit", type=editor.positive, default=5)
+            if action == "plan":
+                cmd.add_argument("--tokens", type=editor.positive, required=True)
+                cmd.add_argument("--seconds", type=editor.positive, required=True)
+                cmd.add_argument("--blocker")
+                cmd.add_argument("--opening", action="store_true")
+    if group in (None, "bench"):
+        from .trials import SUITES
+        bench = groups.add_parser("bench")
+        tasks = bench.add_subparsers(dest="action", required=True)
+        for name in ("fixtures", "verify", "compare", "report"):
+            command = tasks.add_parser(name)
+            command.add_argument("--suite", choices=["S01"] if name == "fixtures" else ["S01", "S02", "S03", *SUITES],
+                                 default="S01")
+            command.add_argument("--offline", action="store_true", help="always offline")
+            if name == "report":
+                command.add_argument("--input", type=Path, required=True)
+            else:
+                command.add_argument("--directory", type=Path, required=name == "fixtures")
+            if name == "compare":
+                command.add_argument("--baseline", choices=["reference"], default="reference")
+                command.add_argument("--candidate", choices=["current"], default="current")
+                command.add_argument("--revision", help="optional code revision, full Git SHA")
+                command.add_argument("--output", type=Path)
     return root
 
 
 def run(args):
+    from .suite import check_report, generate, verify
     if args.action == "compare":
         require(args.revision is None or re.fullmatch("[a-f0-9]{40}", args.revision),
                 "expected full revision")
@@ -190,7 +193,7 @@ def main(argv=None):
         for stream in (sys.stdout, sys.stderr):
             if hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8", errors="backslashreplace")
-    args = parser().parse_args(argv)
+    args = parser(selected_group(argv)).parse_args(argv)
     try:
         from . import network
         if args.group == "network":
@@ -323,7 +326,11 @@ def dispatch(args):
             if result is None:
                 return 0
         else:
-            result = run(args) if args.group == "bench" else editor.execute(args)
+            if args.group == "bench":
+                result = run(args)
+            else:
+                from .editor import execute
+                result = execute(args)
         print(json.dumps(result, sort_keys=True, separators=(",", ":") if args.group == "target" else None))
         return 2 if result.get("result", result).get("passed") is False else 0
     except ConfigError as exc:

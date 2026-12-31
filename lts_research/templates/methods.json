@@ -1,5 +1,6 @@
 {
   "lts-invariant-synthesis": {
+    "firstTest": "Evaluate the proposed change on a boundary transition before solving for weights.",
     "category": "proof",
     "when": ["invariant-synthesis", "rational-potential", "exact-transition-invariant"],
     "avoid": ["syntax", "unrealized-transition", "incomplete-transition-domain"],
@@ -8,9 +9,11 @@
     "complements": ["lts-witness-preservation", "lts-certificate-design"],
     "outcomes": ["invariant", "bound"],
     "stop": ["unrealized-transition", "incomplete-transition-domain", "failed-exact-replay", "unproved-return"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-transfer-operator": {
+    "firstTest": "Check one full transition row including boundary mass before claiming contraction.",
     "category": "structure",
     "when": ["transfer-operator", "spectral-contraction", "weighted-branch-mass"],
     "avoid": ["syntax", "unrealized-transition", "invalid-operator", "negative-weights"],
@@ -19,9 +22,11 @@
     "complements": ["lts-invariant-synthesis", "lts-witness-preservation", "lts-countercheck"],
     "outcomes": ["bound", "identity"],
     "stop": ["invalid-operator", "unchecked-rows", "unproved-return"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-arithmetic-tensor": {
+    "firstTest": "Expand one shared index and compare its allowed values in each factor.",
     "category": "structure",
     "when": ["tensor", "tensor-rank", "shared-index-bound", "arithmetic-tensor", "spectral-price", "exact-gluing", "shared-boundary", "seam-correction", "residual-complexity", "joint-rank", "exact-intersection", "defect-budget", "spectral-filtration", "weighted-planar-cut", "gaussian-patch-response", "gaussian-tight-set", "gaussian-minimal-observer"],
     "avoid": ["syntax", "no-tensor-model", "incompatible-field"],
@@ -30,9 +35,12 @@
     "complements": ["lts-symmetry-analysis"],
     "outcomes": ["bound"],
     "stop": ["incompatible-field"],
-    "cost": "high"
+    "cost": "high",
+    "profile": "template/arithmetic-tensor-geometry",
+    "optionalTrial": true
   },
   "lts-certificate-design": {
+    "firstTest": "Replay the smallest nontrivial certificate independently, including an endpoint.",
     "category": "proof",
     "when": ["finite-search", "interval-certificate", "inequality-certificate", "analytic-tail", "remainder-bound", "dyadic-enclosure", "weighted-matching", "orbital-flow", "certificate-design", "compact-certificate", "packed-recurrence"],
     "avoid": ["unbounded"],
@@ -41,9 +49,12 @@
     "complements": ["lts-lean-formalization"],
     "outcomes": ["certificate"],
     "stop": ["incomplete-domain", "unproved-remainder"],
-    "cost": "high"
+    "cost": "high",
+    "profile": "template/finite-certificates",
+    "optionalTrial": true
   },
   "lts-coset-witness-lifting": {
+    "firstTest": "Lift one orbit and verify the required multiplicity in the original space.",
     "category": "reconstruction",
     "when": ["coset-witness-lift", "deck-lift", "pin-preserving-lift", "double-coset", "common-transversal", "complete-mapping", "weighted-matching", "orbital-flow"],
     "avoid": ["syntax", "arithmetic-only"],
@@ -52,9 +63,11 @@
     "complements": ["lts-witness-preservation", "lts-certificate-design", "lts-normal-series"],
     "outcomes": ["preservation", "witness", "reduction"],
     "stop": ["missing-inverse-lift", "incompatible-pins"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-countercheck": {
+    "firstTest": "Try the smallest admissible boundary case against the exact claim.",
     "category": "refutation",
     "when": ["questionable-claim", "certificate-review"],
     "avoid": ["syntax"],
@@ -63,9 +76,11 @@
     "complements": ["lts-structural-obstruction"],
     "outcomes": ["discrepancy"],
     "stop": ["budget"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-dead-end-handoff": {
+    "firstTest": "Isolate the first failed implication and check whether the next route still needs it.",
     "category": "proof",
     "when": ["failed-route", "repeat"],
     "avoid": ["syntax"],
@@ -74,7 +89,8 @@
     "complements": ["lts-proof-progress"],
     "outcomes": ["handoff"],
     "stop": ["no-new-input"],
-    "cost": "low"
+    "cost": "low",
+    "optionalTrial": true
   },
   "lts-delegation": {
     "category": "workflow",
@@ -88,6 +104,7 @@
     "cost": "low"
   },
   "lts-differential-reconstruction": {
+    "firstTest": "Check the proposed recurrence at the first index where every term is defined.",
     "category": "reconstruction",
     "when": ["recurrence", "phase", "derivative", "finite-jet-reconstruction", "discrete-recurrence", "structure-constants"],
     "avoid": ["syntax"],
@@ -96,9 +113,11 @@
     "complements": ["lts-witness-preservation"],
     "outcomes": ["identity"],
     "stop": ["unavailable-data", "unproved-identity"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-earlier-together-inside": {
+    "firstTest": "Find the first lossy estimate and compare it with the joint expression on one case.",
     "category": "proof",
     "when": ["lossy-bound", "correlation"],
     "avoid": ["syntax"],
@@ -107,9 +126,12 @@
     "complements": ["lts-proof-architecture"],
     "outcomes": ["bound"],
     "stop": ["no-gain"],
-    "cost": "medium"
+    "cost": "medium",
+    "profile": "template/earlier-together-inside",
+    "optionalTrial": true
   },
   "lts-graded-operator-method": {
+    "firstTest": "Check the operator identity at the lowest and highest nonempty grades.",
     "category": "structure",
     "when": ["graded-operator", "raising-lowering", "commutator-energy"],
     "avoid": ["syntax", "invalid-action", "unproved-adjoint"],
@@ -118,7 +140,8 @@
     "complements": ["lts-witness-preservation", "lts-symbolic-rank-certificates", "lts-countercheck"],
     "outcomes": ["identity", "bound", "structural-lemma"],
     "stop": ["invalid-action", "unproved-adjoint", "uncontrolled-boundary"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-install": {
     "category": "operation",
@@ -132,6 +155,7 @@
     "cost": "low"
   },
   "lts-lean-draft": {
+    "firstTest": "State the smallest missing helper and check its type at the intended call site.",
     "category": "formalization",
     "when": ["draft", "typing"],
     "avoid": ["exploratory"],
@@ -140,9 +164,11 @@
     "complements": ["lts-lean-formalization"],
     "outcomes": ["candidate"],
     "stop": ["missing-proof"],
-    "cost": "low"
+    "cost": "low",
+    "profile": "lean4/draft"
   },
   "lts-lean-formalization": {
+    "firstTest": "Compare the exact declaration and assumptions with the source before proving a helper.",
     "category": "formalization",
     "when": ["syntax", "typing", "checked-assembler"],
     "avoid": ["exploratory"],
@@ -151,7 +177,8 @@
     "complements": ["lts-lean-draft"],
     "outcomes": ["declaration"],
     "stop": ["missing-lemma"],
-    "cost": "low"
+    "cost": "low",
+    "profile": "template/lean-formalization"
   },
   "lts-lean-review": {
     "category": "review",
@@ -162,9 +189,11 @@
     "complements": ["lts-countercheck"],
     "outcomes": ["review"],
     "stop": ["changed-digest"],
-    "cost": "medium"
+    "cost": "medium",
+    "profile": "lean4/review"
   },
   "lts-lemma-transfer": {
+    "firstTest": "Instantiate the source lemma and identify the first unmet hypothesis.",
     "category": "proof",
     "when": ["existing-lemma", "transfer"],
     "avoid": ["syntax"],
@@ -173,9 +202,11 @@
     "complements": ["lts-proof-architecture"],
     "outcomes": ["lemma"],
     "stop": ["domain-mismatch"],
-    "cost": "low"
+    "cost": "low",
+    "optionalTrial": true
   },
   "lts-mathematical-research": {
+    "firstTest": "Work backwards from the conclusion to the first implication without evidence.",
     "category": "proof",
     "when": ["missing-lemma", "estimate", "gln-bounded-deficit", "gln-stabilization", "gln-weighted-pivot", "gln-constructive-improvement", "gln-choice-compression"],
     "avoid": ["syntax"],
@@ -184,9 +215,12 @@
     "complements": ["lts-proof-architecture"],
     "outcomes": ["lemma"],
     "stop": ["circularity"],
-    "cost": "medium"
+    "cost": "medium",
+    "profile": "template/mathematical-research",
+    "optionalTrial": true
   },
   "lts-normal-series": {
+    "firstTest": "Check normality of the first proposed subgroup and identify the induced action.",
     "category": "structure",
     "when": ["normal-series", "normal-components", "chief-factor", "outer-automorphism", "primitive-action", "component-action", "simple-group-classification", "group-rank"],
     "avoid": ["syntax", "arithmetic-only"],
@@ -195,9 +229,11 @@
     "complements": ["lts-sylow-hall-analysis", "lts-coset-witness-lifting", "lts-witness-preservation"],
     "outcomes": ["reduction", "structural-lemma"],
     "stop": ["no-proper-reduction", "unproved-return"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-pattern-to-proof": {
+    "firstTest": "Predict the first unused case and test it before generalizing.",
     "category": "proof",
     "when": ["pattern", "samples"],
     "avoid": ["syntax"],
@@ -206,9 +242,11 @@
     "complements": ["lts-countercheck"],
     "outcomes": ["lemma"],
     "stop": ["counterexample"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-proof-architecture": {
+    "firstTest": "Check that the child statements together imply their parent, including side conditions.",
     "category": "proof",
     "when": ["missing-branch", "dependency"],
     "avoid": ["syntax"],
@@ -217,9 +255,12 @@
     "complements": ["lts-lemma-transfer"],
     "outcomes": ["coverage"],
     "stop": ["uncovered-case"],
-    "cost": "medium"
+    "cost": "medium",
+    "profile": "template/proof-architecture",
+    "optionalTrial": true
   },
   "lts-proof-progress": {
+    "firstTest": "Reopen the first pending dependency and check it against its current declaration.",
     "category": "proof",
     "when": ["stall", "scope"],
     "avoid": ["syntax"],
@@ -228,7 +269,8 @@
     "complements": ["lts-dead-end-handoff"],
     "outcomes": ["next-test"],
     "stop": ["stale-target"],
-    "cost": "low"
+    "cost": "low",
+    "profile": "template/research-progress"
   },
   "lts-research": {
     "category": "workflow",
@@ -242,6 +284,7 @@
     "cost": "medium"
   },
   "lts-research-triage": {
+    "firstTest": "Compare the proposed contribution with the closest existing result on the same target.",
     "category": "proof",
     "when": ["novelty", "transfer"],
     "avoid": ["syntax"],
@@ -250,7 +293,9 @@
     "complements": ["lts-lemma-transfer"],
     "outcomes": ["contribution"],
     "stop": ["source-missing"],
-    "cost": "medium"
+    "cost": "medium",
+    "profile": "template/research-triage",
+    "optionalTrial": true
   },
   "lts-skill-selection": {
     "category": "selection",
@@ -264,6 +309,7 @@
     "cost": "low"
   },
   "lts-structural-obstruction": {
+    "firstTest": "Derive a necessary condition and test a candidate against it.",
     "category": "refutation",
     "when": ["impossibility", "necessary-condition", "odd-group-order", "perfect-group", "simple-group-classification", "sylow-structure", "order-obstruction", "group-rank", "normalized-failure", "exact-obstruction-certificate"],
     "avoid": ["syntax"],
@@ -272,7 +318,8 @@
     "complements": ["lts-countercheck", "lts-pattern-to-proof"],
     "outcomes": ["exclusion"],
     "stop": ["no-contradiction"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-submit": {
     "category": "operation",
@@ -286,6 +333,7 @@
     "cost": "low"
   },
   "lts-symbolic-rank-certificates": {
+    "firstTest": "Evaluate a candidate minor at one admissible specialization over the stated field.",
     "category": "proof",
     "when": ["symbolic-rank", "nonzero-minor", "generic-avoidance", "simultaneous-nonvanishing", "rank-minor", "minimal-polynomial-degree"],
     "avoid": ["syntax", "unrealized-parameterization", "incompatible-field"],
@@ -294,9 +342,11 @@
     "complements": ["lts-witness-preservation", "lts-coset-witness-lifting", "lts-graded-operator-method"],
     "outcomes": ["certificate", "bound", "structural-lemma"],
     "stop": ["identically-zero-minor", "unrealized-parameterization", "no-admissible-point"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-sylow-hall-analysis": {
+    "firstTest": "Check the proposed subgroup index against the order and divisibility constraints.",
     "category": "refutation",
     "when": ["hall-inheritance", "sylow-normalizer", "sylow-structure", "sylow-kernel", "odd-group-order", "order-obstruction", "perfect-group", "simple-group-classification"],
     "avoid": ["syntax", "arithmetic-only"],
@@ -305,9 +355,11 @@
     "complements": ["lts-normal-series", "lts-structural-obstruction", "lts-countercheck"],
     "outcomes": ["exclusion", "structural-lemma"],
     "stop": ["missing-group-order", "unproved-hall-premise"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-symmetry-analysis": {
+    "firstTest": "Apply one generator and check that it preserves every constraint and the objective.",
     "category": "structure",
     "when": ["symmetry", "invariant", "dynamics", "symbolic-decomposition", "rational-symmetry-breaker", "degenerate-stratum", "exact-dimension-reduction", "finite-group-action", "primitive-action", "normal-components", "outer-automorphism", "chief-factor", "sylow-kernel", "orbit-label", "two-arc-transitive", "multiply-transitive", "rank-drop"],
     "avoid": ["syntax"],
@@ -316,9 +368,11 @@
     "complements": ["lts-witness-preservation", "lts-differential-reconstruction", "lts-structural-obstruction", "lts-arithmetic-tensor"],
     "outcomes": ["reduction", "invariant"],
     "stop": ["invalid-action", "unproved-rank-drop"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-witness-preservation": {
+    "firstTest": "Try two inputs with the same projection and different valid continuations.",
     "category": "reconstruction",
     "when": ["lost-information", "witness-multiplicity", "shared-witness", "quotient", "cutoff", "transition-stability", "projection-loss", "witness-contract", "collatz-minimum-realizer", "collatz-ratio-margin", "collatz-residue", "collatz-crossing", "collatz-lift", "collatz-terminal", "common-transversal", "double-coset", "complete-mapping", "perfect-code", "quotient-lift", "collatz-periodic", "collatz-infinite", "return-section", "boundary-transport", "residual-return", "joint-observation", "distinguishing-witness", "temporal-observability", "witness-descent"],
     "avoid": ["syntax"],
@@ -327,7 +381,8 @@
     "complements": ["lts-countercheck", "lts-symmetry-analysis", "lts-certificate-design", "lts-graded-operator-method", "lts-symbolic-rank-certificates"],
     "outcomes": ["preservation"],
     "stop": ["lost-witness"],
-    "cost": "medium"
+    "cost": "medium",
+    "optionalTrial": true
   },
   "lts-physics": {
     "category": "workflow",

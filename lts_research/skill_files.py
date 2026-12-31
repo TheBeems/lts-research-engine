@@ -3,10 +3,10 @@ from collections.abc import Mapping
 from functools import lru_cache
 
 from .codex_preview import SKILLS
-from .config import SKILL_INDEX, check
+from .config import METHOD_RULES, PROFILE_METHODS, check
 
-METHODS = SKILL_INDEX["methods"]
-NAMES = (*METHODS.values(), *SKILL_INDEX["support"])
+METHODS = PROFILE_METHODS
+NAMES = tuple(METHOD_RULES)
 check(len(set(NAMES)) == len(NAMES) and all(name.startswith("lts-") and name.isascii()
       and name.replace("-", "").isalnum() for name in NAMES), "Inconsistent skill index.")
 

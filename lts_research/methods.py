@@ -1,10 +1,9 @@
 """Offline method hints. Static suitability is independent of usage and permissions."""
 from functools import lru_cache
-from pathlib import Path
 import re
 
 from . import desk_skills, skill_files
-from .config import WORKERS, check, fields, parse
+from .config import METHOD_RULES, WORKERS, check, fields
 
 ROLES = ("lead", *WORKERS)
 FIXED = ("operation", "workflow", "review", "selection")
@@ -31,7 +30,9 @@ def contributions(outputs):
 def validate(data):
     fields(data, skill_files.NAMES)
     for name, rule in data.items():
-        fields(rule, (*TAGS, "category", "cost"))
+        fields(rule, (*TAGS, "category", "cost"), ("firstTest",))
+        if rule["category"] not in FIXED:
+            check(isinstance(rule.get("firstTest"), str) and rule["firstTest"].strip(), "Missing method test.")
         check(rule["category"] in CATEGORIES and rule["cost"] in ("low", "medium", "high"),
               "Unknown method category or cost class.")
         for key in TAGS:
@@ -49,7 +50,8 @@ def validate(data):
 
 @lru_cache(maxsize=1)
 def registry():
-    return validate(parse((Path(__file__).with_name("templates") / "methods.json").read_bytes()))
+    return validate({name: {k: v for k, v in rule.items() if k not in ("profile", "optionalTrial")}
+                     for name, rule in METHOD_RULES.items()})
 
 
 def catalogue(role=None, details=False):
@@ -84,7 +86,8 @@ def select(tags, roles, *, failed=(), evidence=None):
             name = min(pool, key=priority)
             rule = data[name]
             covered = pool.pop(name)
-            picks.append(dict(name=name, fit=sorted(covered), predict=rule["outcomes"], stop=rule["stop"],
+            picks.append(dict(name=name, fit=sorted(covered), firstTest=rule["firstTest"],
+                              predict=rule["outcomes"], stop=rule["stop"],
                               contributionOptions=contributions(rule["outcomes"]),
                               evidence=(evidence or {}).get(role, {}).get(name, dict(level="EXPLORATORY"))))
             # Order alone supports two distinct checks. Show the other eligible

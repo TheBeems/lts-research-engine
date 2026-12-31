@@ -6,9 +6,16 @@ workflow. See [the decision](decisions/0032-method-strategist.md) and the
 Use the verified project interpreter from INSTALLATION.md. Commands below
 follow the standard lts-research project CLI convention.
 
+## Reading a suggestion
+
+Each suggestion includes the matched signals, a small `firstTest` and stop conditions.
+Use the test only if its assumptions hold. A failed test can rule out a route without
+disproving the target. Unknown signals may yield an empty list. Profile grants and
+trial eligibility come from the same register and grant no new authority.
+
 ## Installation and controls
 
-New installs include the [native skill catalogue](../lts_research/templates/skills.json)
+New installs include the [native skill catalogue](../lts_research/templates/methods.json)
 and the offline method registry.
 Use the normal side-by-side upgrade for an existing project. Resolve local
 edits explicitly. No global configuration, credentials or agent files change.

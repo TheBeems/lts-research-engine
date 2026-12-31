@@ -24,6 +24,8 @@ class Registry(TestCase):
         def choices(*tags, failed=()):
             return [r["name"] for r in methods.select(list(tags), ["reducer"], failed=failed)["reducer"]]
         self.assertEqual(choices("quotient"), ["lts-witness-preservation"])
+        proposal, = methods.select(["quotient"], ["reducer"])["reducer"]
+        self.assertEqual(proposal["firstTest"], methods.registry()[proposal["name"]]["firstTest"])
         self.assertFalse(choices("unknown"))
         self.assertFalse(choices("symmetry", "syntax"))
         self.assertFalse(choices("symmetry", failed=["lts-symmetry-analysis"]))
