@@ -127,7 +127,9 @@ class RoundMerge(unittest.TestCase):
     def test_no_false_success_or_duplicate_when_sync_fails(self):
         with patch.object(shared, "sync", side_effect=ConfigError("offline")), self.assertRaises(ConfigError):
             self.flush()
-        self.assertEqual(archive_cli.pending(self.root, AUTO)[0]["receipt"]["status"], "proposed")
+        receipt = archive_cli.pending(self.root, AUTO)[0]["receipt"]
+        self.assertEqual(receipt["status"], "merged")
+        self.assertFalse(receipt["verified"])
         self.assertTrue(self.flush()["verified"])
         self.assertEqual((self.src.proposals, self.src.puts), (1, 1))
 

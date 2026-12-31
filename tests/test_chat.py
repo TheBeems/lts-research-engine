@@ -43,7 +43,8 @@ class Chat(TestCase):
 
         def during_sync(root, cfg, source):
             entry, = chat.archive_cli.pending(root, cfg)
-            self.assertEqual(entry["receipt"]["status"], "proposed")
+            self.assertEqual(entry["receipt"]["status"], "merged")
+            self.assertFalse(entry["receipt"]["verified"])
             with self.assertRaisesRegex(ConfigError, "Archive busy"):
                 chat.archive_cli.pending(root, cfg, src, entry["key"], merge=True)
             cmd = Namespace(action="record", round="20000101-next", number=1)

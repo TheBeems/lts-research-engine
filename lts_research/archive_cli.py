@@ -156,6 +156,8 @@ def flush_locked(root, cfg, source, key, *, merge=False, refresh=False):
         if merge:
             check(cfg.get("autoMerge") is True and shared.config(root) == cfg,
                   "Enable automatic private merges before using --merge.")
+        if receipt and receipt["status"] == "merged" and not merge:
+            return receipt
         if not merge or not receipt:
             if receipt and receipt.get("verified"):
                 return receipt
@@ -166,7 +168,7 @@ def flush_locked(root, cfg, source, key, *, merge=False, refresh=False):
             if refresh and receipt["status"] == "proposed":
                 from .archive_merge import refresh_index
                 receipt = refresh_index(db, root, cfg, source, checkpoint, receipt, save)
-            receipt = finish(root, cfg, source, checkpoint, receipt)
+            receipt = finish(root, cfg, source, checkpoint, receipt, save)
             save(receipt)
         return receipt
 

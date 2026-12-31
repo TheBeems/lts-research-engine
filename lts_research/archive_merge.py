@@ -118,7 +118,7 @@ def _sync(root, cfg, source, row, *, indexed=False):
     return reviews.flush(root, cfg, source, head)
 
 
-def finish(root, cfg, source, row, receipt):
+def finish(root, cfg, source, row, receipt, save):
     """A persisted PR receipt also lets us recover a lost merge or sync response."""
     key = row["id"]
     check(cfg.get("autoMerge") is True and cfg["autoPR"] is True and source.repo == cfg["repo"]
@@ -133,7 +133,9 @@ def finish(root, cfg, source, row, receipt):
     check(actual_tree == expected, "Archive PR contains unexpected changes.")
     source.verify(cfg["id"])
     pr = _pull(source, number, key, head, previous=receipt.get("previous"))
-    merge = None
+    merge = receipt.get("merge")
+    if merge is not None:
+        check(pr["merged"] is True, "Previously confirmed merge changed. Reconcile the receipt.")
     if pr["merged"] is False:
         check(pr["state"] == "open" and pr["draft"] is False and pr.get("mergeable") is not False
               and pr["base"]["sha"] == parent and source.head(HISTORY) == parent,
@@ -152,5 +154,8 @@ def finish(root, cfg, source, row, receipt):
     actual = oid(pr["merge_commit_sha"])
     check((merge is None or actual == merge) and _commit(source, actual) == (parent, tree),
           "Unexpected archive squash commit.")
+    # Persist the exact squash independently of local indexing and review sync.
+    if "merge" not in receipt:
+        save(dict(receipt, status="merged", parent=parent, merge=actual, verified=False))
     synced = _sync(root, cfg, source, row, indexed="README.md" in expected)
     return dict(receipt, status="archived", parent=parent, merge=actual, synced=synced, verified=True)
