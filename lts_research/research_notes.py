@@ -67,7 +67,7 @@ def build(row, work, summary, stage, topic, *, counterexample=None, witness=None
     if counterexample is not None:
         note["counterexample"] = counterexample
     if witness is not None:
-        note["witnessContract"] = witness_contract.validate(witness)
+        note["witnessContract"] = witness  # Validated with the complete note below.
     validate(note, row["target"], note["record"])
     return note
 

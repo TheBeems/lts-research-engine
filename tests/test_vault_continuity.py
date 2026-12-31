@@ -63,6 +63,9 @@ class Continuity(TestCase):
         self.assertEqual(context.brief(self.root, {"storage": "none"}, "x"), {})
         backfill.run(self.root, self.cfg, True)
         result = context.brief(self.root, P, "oeis-a123456")
+        view = context.briefing(self.root, P, "oeis-a123456")
+        self.assertEqual(view["context"], result)
+        self.assertEqual(view["dossier"], dossier.find(self.root, P, "oeis-a123456"))
         self.assertTrue(result["exact"])
         self.assertFalse(result["verified"])
 
@@ -72,7 +75,10 @@ class Continuity(TestCase):
         backfill.run(self.root, self.cfg, True)
         with closing(shared.cache(self.root, self.cfg, True)) as db, db:
             before = list(db.execute("SELECT rowid,card FROM dossiers ORDER BY rowid"))
+            db.execute("UPDATE dossier_schema SET version=4")
+            db.execute("INSERT INTO search_order(rid) VALUES(-1)")
             dossier.build(db)
+            self.assertIsNone(db.execute("SELECT 1 FROM search_order WHERE rid=-1").fetchone())
             self.assertEqual(before, list(db.execute("SELECT rowid,card FROM dossiers ORDER BY rowid")))
         self.assertEqual(backfill.run(self.root, self.cfg, True)["changed"], 0)
 

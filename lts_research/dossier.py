@@ -78,7 +78,10 @@ def build(db):
         hashes = backfill.inventory(db)
         pending = {i for i, in db.execute("SELECT id FROM facts")}
     db.execute("CREATE TABLE IF NOT EXISTS dossier_schema(version INTEGER PRIMARY KEY)")
-    db.execute("INSERT OR REPLACE INTO dossier_schema VALUES(4)")
+    if not db.execute("SELECT 1 FROM dossier_schema WHERE version=5").fetchone():
+        db.execute("DELETE FROM search_order WHERE rid NOT IN (SELECT rowid FROM dossiers)")
+        db.execute("DELETE FROM dossier_schema")
+        db.execute("INSERT INTO dossier_schema VALUES(5)")
     records, notes, events, sources, parents, files = {}, {}, {}, {}, {}, {}
     for path, sha, data in db.execute("SELECT path,sha,data FROM records"):
         check(blob_id(data) == sha, "Corrupt Vault record.")
@@ -111,6 +114,7 @@ def build(db):
         previous = existing.pop(identity, None)
         if not previous or previous[1:] != row:
             if previous:
+                db.execute("DELETE FROM search_order WHERE rid=?", (previous[0],))
                 db.execute("DELETE FROM dossiers WHERE rowid=?", (previous[0],))
             rid = db.execute("INSERT INTO dossiers VALUES(?,?,?)", row).lastrowid
         else:
@@ -209,48 +213,52 @@ def find(root, access, query, *, expand=False):
     cfg = shared.config(root)
     if not cfg:
         return {}
+    try:
+        with closing(shared.cache(root, cfg)) as db:
+            db.execute("BEGIN")
+            return lookup(db, query, expand=expand)
+    except sqlite3.Error:
+        return dict(status="unavailable", warning="Synchronize the private archive.", matches=[])
+
+
+def lookup(db, query, *, expand=False):
     check(0 < len(query) <= 512 and query.isprintable(), "Expected a short local query.")
     match = PR.fullmatch(query.strip()) or re.search(r"/pull/(\d+)\b", query)
     term = match[1] if match else normal(query)
     if not term:
         return dict(matches=[], more=False)
-    try:
-        with closing(shared.cache(root, cfg)) as db:
-            db.execute("BEGIN")
-            refs = dict(db.execute("SELECT branch,sha FROM refs"))
-            phrase = '"'+term+'"'
-            if term in ("prime power", "prime powers"):
-                phrase = '"prime power" OR "prime powers"'
-            if not expand and not term.isdigit() and db.execute(
-                    "SELECT 1 FROM sqlite_master WHERE name='search_order'").fetchone():
-                hits = db.execute("SELECT card FROM search_order JOIN dossiers ON dossiers.rowid=rid "
-                                  "WHERE target=? ORDER BY attempt DESC,date DESC,rid LIMIT 3", (query,)).fetchall()
-                if len(hits) == 3:
-                    total = db.execute("SELECT count(*) FROM dossiers WHERE dossiers MATCH ?", (phrase,)).fetchone()[0]
-                    matches = [json.loads(row[0]) for row in hits]
-                    for item in matches:
-                        item["match"] = "identifier" if term in item.pop("keys") else "text"
-                    return dict(status="cached", freshness="unknown", refs=refs, verified=False,
-                                total=total, matches=matches, more=total>3)
-            found = []
-            for (raw,) in db.execute("SELECT card FROM dossiers WHERE dossiers MATCH ? ORDER BY rank", (phrase,)):
-                card = json.loads(raw)
-                keys = card.pop("keys")
-                if term.isdigit() and str(card.get("pr")) != term:
-                    continue
-                exact = term in keys
-                card["match"] = "identifier" if exact else "text"
-                found.append(card)
-            found.sort(key=lambda c: (c["target"] == query, normal(c["target"]) == term, c["match"] == "identifier",
-                                      c["kind"] == "attempt", c.get("date") or ""), reverse=True)
-            if found and found[0]["match"] == "text":
-                seen, first, rest = set(), [], []
-                for c in found:
-                    family = shared.identity(c["target"])[0]
-                    (rest if family in seen else first).append(c)
-                    seen.add(family)
-                found = first + rest
-            return dict(status="cached", freshness="unknown", refs=refs, verified=False, total=len(found),
-                        matches=found if expand else found[:3], more=not expand and len(found) > 3)
-    except sqlite3.Error:
-        return dict(status="unavailable", warning="Synchronize the private archive.", matches=[])
+    refs = dict(db.execute("SELECT branch,sha FROM refs"))
+    phrase = '"'+term+'"'
+    if term in ("prime power", "prime powers"):
+        phrase = '"prime power" OR "prime powers"'
+    if not expand and not term.isdigit() and db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='search_order'").fetchone():
+        hits = db.execute("SELECT card FROM search_order JOIN dossiers ON dossiers.rowid=rid "
+                          "WHERE target=? ORDER BY attempt DESC,date DESC,rid LIMIT 3", (query,)).fetchall()
+        if len(hits) == 3:
+            total = db.execute("SELECT count(*) FROM dossiers WHERE dossiers MATCH ?", (phrase,)).fetchone()[0]
+            matches = [json.loads(row[0]) for row in hits]
+            for item in matches:
+                item["match"] = "identifier" if term in item.pop("keys") else "text"
+            return dict(status="cached", freshness="unknown", refs=refs, verified=False,
+                        total=total, matches=matches, more=total>3)
+    found = []
+    for (raw,) in db.execute("SELECT card FROM dossiers WHERE dossiers MATCH ? ORDER BY rank", (phrase,)):
+        card = json.loads(raw)
+        keys = card.pop("keys")
+        if term.isdigit() and str(card.get("pr")) != term:
+            continue
+        exact = term in keys
+        card["match"] = "identifier" if exact else "text"
+        found.append(card)
+    found.sort(key=lambda c: (c["target"] == query, normal(c["target"]) == term, c["match"] == "identifier",
+                              c["kind"] == "attempt", c.get("date") or ""), reverse=True)
+    if found and found[0]["match"] == "text":
+        seen, first, rest = set(), [], []
+        for c in found:
+            family = shared.identity(c["target"])[0]
+            (rest if family in seen else first).append(c)
+            seen.add(family)
+        found = first + rest
+    return dict(status="cached", freshness="unknown", refs=refs, verified=False, total=len(found),
+                matches=found if expand else found[:3], more=not expand and len(found) > 3)

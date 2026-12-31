@@ -133,7 +133,7 @@ def sync(root, cfg, source):
             db.execute("INSERT INTO canonical_target_v1 VALUES(1)")
         old = dict(db.execute("SELECT branch,sha FROM refs"))
         indexed = (db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_schema'").fetchone()
-                   and db.execute("SELECT 1 FROM dossier_schema WHERE version=4").fetchone())
+                   and db.execute("SELECT 1 FROM dossier_schema WHERE version=5").fetchone())
         dot_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='dot_rounds'").fetchone()
         manifest = db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone()
         history_tree = None

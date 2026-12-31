@@ -109,7 +109,7 @@ def public_binding(key, number, item):
     return fingerprint([key, number, *(item[k] for k in ("route", "kind", "target", "revision", "receipt"))])
 
 
-def validate(item, *, public_target=None):
+def validate(item, *, public_target=None, bundling=False):
     fields(item, COLUMNS, ("report", "revision", "receipt", "observation"))
     for key in ("route", "kind", "target", "source", "topic", "stage", "reason"):
         value = item[key]
@@ -141,10 +141,10 @@ def validate(item, *, public_target=None):
         check(item["report"]["counterexample"] is not None and item["route"] != "formalize",
               "Expected a reviewed counterexample.")
     if "witnessContract" in item["report"]:
-        from .witness_contract import validate as validate_witness
-        validate_witness(item["report"]["witnessContract"])
-    # Validate the sanitized attachment even for local-only rounds.
-    attachment({}, item)
+        check(item["report"]["witnessContract"] is not None, "Missing witness contract.")
+    # Bundles validate against the actual immutable checkpoint below.
+    if not bundling:
+        attachment({}, item)
     if "observation" in item:
         desk_observer.check_review(item)
 
@@ -166,7 +166,7 @@ def bundle(key, data, details):
         if public:
             check(public == public_binding(key, index, item), "Changed public assignment.")
         validate({k: v for k, v in item.items() if k not in ("end", "observed")},
-                 public_target=item["target"] if public else None)
+                 public_target=item["target"] if public else None, bundling=True)
         entry = {k: item[k] for k in COLUMNS}
         if "receipt" in item:
             entry["receipt"] = item["receipt"]
@@ -186,8 +186,9 @@ def bundle(key, data, details):
         hints = dict(method=summary["approach"], outcome=summary["finding"], failure=summary["gap"],
                      next=summary["next"], lemmas=[summary["lemmas"]])
         row = shared.checkpoint(state, hints, item["tokens"])
+        note = attachment(row, item)
         if details:
-            row["research"] = attachment(row, item)
+            row["research"] = note
         entry["record"] = row["id"]
         rows.append(row)
     total = sum(i["tokens"] for i in items) if all(i["tokens"] is not None for i in items) else None
@@ -435,7 +436,6 @@ def execute(args):
                   "Adaptive advice requires Evolve and the Vault.")
         return desk_checks.recommend(desk_checks.history(root, access, args.round), args.allow, adaptive=adaptive)
     if args.action == "screen":
-        from .dossier import find
         data = desk_checks.history(root, access, args.round, optional=True)
         combined = getattr(args, "with_prs", False)
         check(not getattr(args, "pr", []) or combined, "Use --pr with --with-prs.")
@@ -451,12 +451,10 @@ def execute(args):
             raw = sys.stdin.buffer.read(65537) if args.verify else None
             result = desk_checks.screen(data, args.route, args.target, args.revision,
                                        b"" if raw and len(raw) > 65536 else raw)
-        try:
-            from .context import brief
-            return dict(result, dossier=find(root, access, args.target),
-                        context=brief(root, access, args.target))
-        except shared.SAFE:
-            return dict(result, dossier=None, warning="Private history unavailable. Check official receipts.")
+        if result["status"] == "duplicate":
+            return result
+        from .context import briefing
+        return {**briefing(root, access, args.target), **result}
     if args.action == "models":
         if getattr(args, "attest", False):
             return attestations.issue(root, access, team, args)
@@ -497,9 +495,8 @@ def execute(args):
         except shared.SAFE:
             return dict(warning="Observer unavailable. Keep the original task.")
     if args.action == "recall":
-        from .dossier import find
-        from .context import brief
-        return dict(dossier=find(root, access, args.target), context=brief(root, access, args.target),
+        from .context import briefing
+        return dict(briefing(root, access, args.target),
                     notes=research_notes.recall(root, access, args.target, full=args.full))
     args.native = True
     return update(root, args, access, team)
