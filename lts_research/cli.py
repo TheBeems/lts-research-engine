@@ -1,5 +1,6 @@
 """Project helpers for the current research agent."""
 import argparse
+from importlib import import_module
 import json
 from pathlib import Path
 import sqlite3
@@ -40,6 +41,9 @@ COMMANDS = {
 }
 
 
+GROUPS = {group: module for module, names in COMMANDS.items() for group in names.split()}
+
+
 def options(*, probe=False):
     root = argparse.ArgumentParser(prog="lts-research", description=__doc__, add_help=not probe)
     if not probe:
@@ -60,13 +64,11 @@ def selected_group(argv):
 
 
 def parser(group=None):
-    from importlib import import_module
-
     root = options()
     groups = root.add_subparsers(dest="group", required=True)
-    for module, names in COMMANDS.items():
-        if group is None or group in names.split():
-            import_module("." + module, __package__).commands(groups)
+    modules = COMMANDS if group is None else [GROUPS[group]] if group in GROUPS else []
+    for module in modules:
+        import_module("." + module, __package__).commands(groups)
     if group in (None, "telemetry"):
         history = groups.add_parser("telemetry", help="replay private perRole reports offline")
         history.add_argument("reports", type=Path, nargs="+")
@@ -151,53 +153,20 @@ def main(argv=None):
 def dispatch(args):
     try:
         from . import project
-        if args.group in ("install", "upgrade", "configure", "ready", "start", "next", "local-only", "trial", "settings", "confirm", "observer", "campaign-status", "campaign-recover"):
-            from .guided import execute
-            return execute(args)
-        if args.group in ("proof-map", "proof-study"):
-            from lts_research.research.proof_map import execute
-            print(json.dumps(execute(args), ensure_ascii=False))
+        module = GROUPS.get(args.group)
+        handler = import_module("." + module, __package__) if module else None
+        if module == "guided":
+            return handler.execute(args)
+        if args.group in ("proof-map", "proof-study", "strategy", "subjects", "chat", "dot", "dot-observer"):
+            dot = args.group in ("dot", "dot-observer")
+            print(json.dumps(handler.execute(args), ensure_ascii=dot, sort_keys=dot))
             return 0
-        if args.group == "strategy":
-            from lts_research.skills.strategy import execute
-            print(json.dumps(execute(args), ensure_ascii=False))
-            return 0
-        if args.group == "subjects":
-            from lts_research.skills.subjects import execute
-            print(json.dumps(execute(args), ensure_ascii=False))
-            return 0
-        if args.group == "chat":
-            from lts_research.research.chat import execute
-            print(json.dumps(execute(args), ensure_ascii=False))
-            return 0
-        if args.group == "dot":
-            from lts_research.research.dot_mode import execute
-            print(json.dumps(execute(args), sort_keys=True))
-            return 0
-        if args.group == "dot-observer":
-            from lts_research.memory.dot_observer import execute
-            print(json.dumps(execute(args), sort_keys=True))
-            return 0
-        if args.group == "lean-patterns":
-            from lts_research.skills.lean_patterns import read
-            sys.stdout.buffer.write(canonical(read(args.name)) + b"\n")
-            return 0
-        if args.group == "math-sources":
-            from lts_research.skills.math_sources import execute
-            sys.stdout.buffer.write(canonical(execute(args)) + b"\n")
-            return 0
-        if args.group in ("queue", "source-cache"):
-            if args.group == "source-cache":
-                from lts_research.lts.source_cache import execute
-            else:
-                from lts_research.research.work_queue import execute
-            sys.stdout.buffer.write(canonical(execute(args)) + b"\n")
-            return 0
-        if args.group == "prepare":
-            from lts_research.lts.collector import execute
-            result = execute(args)
+        if args.group in ("lean-patterns", "math-sources", "queue", "source-cache", "prepare"):
+            result = handler.read(args.name) if args.group == "lean-patterns" else handler.execute(args)
             sys.stdout.buffer.write(canonical(result) + b"\n")
-            return 0 if result["status"] in ("prepared", "inspected") else 2
+            if args.group == "prepare" and result["status"] not in ("prepared", "inspected"):
+                return 2
+            return 0
         if args.group == "init":
             require(args.project is None and args.config_dir is None, "Use a new directory.")
             print(json.dumps(project.initialize(args.directory, args.pilot)))
@@ -209,13 +178,11 @@ def dispatch(args):
             args.config_dir = project.settings(args.project)
             args.project = args.project.resolve()
         if args.group == "lean":
-            from lts_research.lts.local_lean import execute
-            output = execute(args)
+            output = handler.execute(args)
             print(json.dumps(output, ensure_ascii=False))
             return 2 if output.get("passed") is False else 0
         if args.group == "screen":
-            from lts_research.lts.screen import execute
-            output = execute(args)
+            output = handler.execute(args)
             print(json.dumps(output))
             return 0 if output["eligible"] else 2
         if args.group == "telemetry":
@@ -234,19 +201,15 @@ def dispatch(args):
             print(json.dumps(result))
             return 0
         if args.group in ("setup", "session"):
-            from .native import execute
-            output = execute(args)
+            output = handler.execute(args)
             if output is not None:
                 print(json.dumps(output))
             return 0
         if args.group == "ui":
-            from .ui_cli import execute
-            execute(args)
+            handler.execute(args)
             return 0
-        if args.group in ("vault", "archive", "research", "verification", "delivery", "learning", "catalogue", "wiki", "codex"):
-            from importlib import import_module
-            module = next(key for key, groups in COMMANDS.items() if args.group in groups.split())
-            output = import_module("." + module, __package__).execute(args)
+        if module and module.endswith("_cli"):
+            output = handler.execute(args)
             if output is not None:
                 sys.stdout.buffer.write(canonical(output) + b"\n")
                 if (args.group, getattr(args, "action", None)) in {("verification", "check"), ("research", "preflight")} and not output["passed"]:
@@ -258,8 +221,7 @@ def dispatch(args):
             if result is None:
                 return 0
         else:
-            from .editor import execute
-            result = execute(args)
+            result = handler.execute(args)
         print(json.dumps(result, sort_keys=True, separators=(",", ":") if args.group == "target" else None))
         return 2 if result.get("result", result).get("passed") is False else 0
     except ConfigError as exc:

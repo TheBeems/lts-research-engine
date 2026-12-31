@@ -214,6 +214,28 @@ vault/chat. If interrupted, verify the actual desk lease and receipts before con
 at the next number. Repeat the same close to recover a private proposal. See
 [migration and rollback](docs/decisions/0024-native-chat.md).
 
+### Move a private project to the new layout
+
+Ask the active coordinator to preview the move and show the differences.
+Use the new environment's verified interpreter. Keep the source closed and
+all writers stopped, including external Dot workers. Record the installed
+revision, pending receipts and both Vault revisions if connected.
+
+1. Preview with `--project OLD upgrade NEW` using a fresh private destination.
+   Compare the profile, team, limits, method choices, route weights, permissions,
+   interpreter and managed files. Resolve personal edits separately.
+2. When the move is authorized, repeat with `--apply`. Only the new copy
+   receives updated templates and the combined policy. An old standalone
+   method file is removed there after conversion. Conflicting settings stop
+   the move. No Vault branch is rewritten by this operation.
+3. Open NEW in the chosen host. Compare settings, open work, receipts and
+   exact source revisions before starting research. Verify host connections
+   separately. Keep the original environment available.
+4. Before any new work, return to OLD by closing NEW and reopening OLD.
+   After new writes, stop both writers and reconcile newer records and
+   official receipts first. Keep both copies until every difference is understood.
+   Never replay a claim or submission to reconstruct missing history.
+
 ## Optional local Lean
 
 The regular installation and every new/imported profile leave local Lean off. The
