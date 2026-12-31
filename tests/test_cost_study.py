@@ -8,10 +8,10 @@ import unittest
 from unittest.mock import patch
 
 from lts_research.config import ConfigError
-from lts_research.cost_study import main, plan, run, summarize
-from lts_research.review_cost import efficiency, estimate
-from lts_research.review_screen import ASTRA, SOL
-from lts_research.review_workload import certificates, schedule, workload
+from tools.studies.cost_study import main, plan, run, summarize
+from lts_research.evaluation.review_cost import efficiency, estimate
+from tools.studies.review_screen import ASTRA, SOL
+from tools.studies.review_workload import certificates, schedule, workload
 from tests.test_effort_probe import Fake
 
 
@@ -137,7 +137,7 @@ class CostStudy(unittest.TestCase):
             self.assertEqual(host.calls, 1)
 
     def test_guardrails(self):
-        with patch("lts_research.probe_host.connect") as conn, patch("builtins.print"):
+        with patch("lts_research.evaluation.probe_host.connect") as conn, patch("builtins.print"):
             self.assertEqual(main([]), 0)
             conn.assert_not_called()
         for args in ((5,300000,0), (1,300001,0), (1,15000,101)):

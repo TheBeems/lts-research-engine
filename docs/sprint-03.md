@@ -2,11 +2,11 @@
 
 **Decision on 17 December 2026.** Ship the local resolver and planning preview. [Baseline 5d85d8c](https://github.com/TheBeems/lts-research-engine/commit/5d85d8c6814a319ea7bcdaadda66d39ccbc40e49) had no offline path resolver. [Candidate d124ff5](https://github.com/TheBeems/lts-research-engine/commit/d124ff5c717cc57b7d20019e7ff634b63efc83db) establishes the first target timing reference. The implementing agent checked the literal answer key and test results. GitHub checks and review are recorded on the PR. No live LTS evidence or independent mathematical verification was obtained.
 
-[CLI demo and format](targets.md) · [Raw measurements](sprint-03-results.json) · [Regression tests](../tests/test_targets.py) · [Fixture generator](../lts_research/target_fixture.py)
+[CLI demo and format](targets.md) · [Raw measurements](sprint-03-results.json) · [Regression tests](../tests/test_targets.py) · [Fixture generator](../lts_research/evaluation/target_fixture.py)
 
 ## Correctness
 
-The prediction was that indexing complete paths would retain catalogue roots without files and distinguish identical declarations without inventing closures. The cheapest falsifier was the five-row example. Any wrong path, blocker, dependency, permission or closure stops acceptance. The [frozen S01 generator](../lts_research/fixtures.py) supplies expected IDs, ancestors, siblings and statuses for the full check. Seed 173 and all input and answer digests are recorded in the report. Coverage matched path by path.
+The prediction was that indexing complete paths would retain catalogue roots without files and distinguish identical declarations without inventing closures. The cheapest falsifier was the five-row example. Any wrong path, blocker, dependency, permission or closure stops acceptance. The [frozen S01 generator](../tools/studies/fixtures.py) supplies expected IDs, ancestors, siblings and statuses for the full check. Seed 173 and all input and answer digests are recorded in the report. Coverage matched path by path.
 
 | Recorded state | Expected | Actual | Eligible |
 |---|---:|---:|---:|
@@ -47,7 +47,7 @@ The [unchanged baseline](sprint-03-baseline.json) and [candidate replay](sprint-
 
 ## Token efficiency
 
-The [audit](../lts_research/target_bench.py) tokenized independent canonical payloads offline with tiktoken 0.14.0 and `o200k_base`. It charged a full four-row root graph for each separate request, including the snapshot reference. Each compact answer keeps its path, revision, blockers, sibling count and evidence references. The second comparison charges all 5,000 eligible declaration reads to the compact route. The baseline already includes those statements. The handoff comparison uses one simulated reducer question per root with or without the parent transcript.
+The [audit](../tools/studies/target_bench.py) tokenized independent canonical payloads offline with tiktoken 0.14.0 and `o200k_base`. It charged a full four-row root graph for each separate request, including the snapshot reference. Each compact answer keeps its path, revision, blockers, sibling count and evidence references. The second comparison charges all 5,000 eligible declaration reads to the compact route. The baseline already includes those statements. The handoff comparison uses one simulated reducer question per root with or without the parent transcript.
 
 | Same requests | Full input tokens | Compact input tokens | Reduction |
 |---|---:|---:|---:|
@@ -62,16 +62,16 @@ The routing gate was 60%. Deterministic work produced zero specialist prompts. N
 ```sh
 python -B -m unittest discover -s tests
 node --test
-python -B -m lts_research bench verify --suite S03 --offline
-python -B -m lts_research bench compare --suite S03 --offline --output new-results.json
-python -B -m lts_research bench report --suite S03 --input docs/sprint-03-results.json
+python -B -m tools.studies.offline_bench bench verify --suite S03 --offline
+python -B -m tools.studies.offline_bench bench compare --suite S03 --offline --output new-results.json
+python -B -m tools.studies.offline_bench bench report --suite S03 --input docs/sprint-03-results.json
 ```
 
 Choose an unused output path. Add `--revision` with the full Git SHA for recorded trials. To independently recount the frozen payloads, use an environment with the tokenizer and encoding already cached.
 
 ```python
 import tiktoken
-from lts_research.target_bench import AUDIT, audit, population
+from tools.studies.target_bench import AUDIT, audit, population
 assert audit(population(), tiktoken.get_encoding("o200k_base").encode) == AUDIT
 ```
 

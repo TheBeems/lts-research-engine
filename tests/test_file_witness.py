@@ -3,7 +3,9 @@ from tempfile import TemporaryDirectory
 from pathlib import Path
 from unittest import TestCase
 
-from lts_research import file_witness, procedures, project, subjects
+from lts_research.lts import file_witness
+from lts_research.skills import procedures, subjects
+from lts_research import project
 from lts_research.cli import parser
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical, digest

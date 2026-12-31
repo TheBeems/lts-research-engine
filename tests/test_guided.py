@@ -11,14 +11,15 @@ import tomllib
 import unittest
 from unittest.mock import patch
 
-from lts_research import guided, managed, native, onboarding as setup, project, sessions
+from lts_research import guided, native, onboarding as setup, project
+from lts_research.research import managed, sessions
 from lts_research.cli import main
 from lts_research.config import MODELS, ConfigError, fingerprint
-from lts_research.delivery_cli import blob, handoff
+from lts_research.lts.delivery_cli import blob, handoff
 from lts_research.ledger import canonical, digest
 from lts_research.store import Store
-from lts_research.target_fixture import document, record
-from lts_research.verification import UPSTREAM
+from lts_research.evaluation.target_fixture import document, record
+from lts_research.lts.verification import UPSTREAM
 from tests.test_meter import event, totals
 
 SHA = "a"*40
@@ -89,8 +90,8 @@ class Guided(unittest.TestCase):
                 out.buffer = BytesIO()
                 self.assertEqual(main(["--project", str(self.root), "archive", *options]), 0)
 
-        with patch("lts_research.archive_cli.Remote", return_value=remote), \
-             patch("lts_research.shared.Remote", return_value=remote):
+        with patch("lts_research.memory.archive_cli.Remote", return_value=remote), \
+             patch("lts_research.memory.shared.Remote", return_value=remote):
             archive("connect", remote.repo, "--auto-pr")
             self.assertFalse(self.cli(*args, "next")["vault"]["autoMerge"])
             archive("auto-merge", "on")
@@ -128,9 +129,9 @@ class Guided(unittest.TestCase):
         """LTS risk: temporary limits must not persist or grant delivery."""
         self.cli("install", str(self.root))
         prefix = ["--project", str(self.root)]
-        self.cli(*prefix, "configure", "--weights", "5", "2", "1")
-        self.cli(*prefix, "configure", "--methods", "lead", "--extras", "1")
-        self.cli(*prefix, "configure", "--seconds", "500")
+        self.cli(*prefix, "configure", "--weights", "5", "2", "1", "--methods", "lead",
+                 "--extras", "1", "--seconds", "500")
+        self.cli(*prefix, "configure", "--seconds", "300", "--extras", "9", expected=1)
         view = self.cli(*prefix, "settings", "--seconds", "150")
         self.assertEqual(view["policy"]["seconds"], 150)
         self.assertEqual(view["sources"]["policy"]["seconds"], "assignment")
@@ -156,7 +157,7 @@ class Guided(unittest.TestCase):
     def test_failed_trial_retries(self):
         setup.install(self.root, {})
         args = ("--project", self.root)
-        with patch("lts_research.trial.simulate", side_effect=ConfigError("failed")):
+        with patch("lts_research.evaluation.trial.simulate", side_effect=ConfigError("failed")):
             self.cli(*args, "trial", expected=1)
         self.assertEqual(self.cli(*args, "next")["action"], "trial")
 
@@ -332,7 +333,7 @@ class Guided(unittest.TestCase):
         self.assertEqual(data["workers"]["reducer"]["startup"]["effectiveTokens"], 15000)
 
     def test_managed_skill_and_native_roster_installation(self):
-        from lts_research.skill_files import NAMES, SKILLS
+        from lts_research.skills.skill_files import NAMES, SKILLS
         setup.install(self.root, self.opts)
         names = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
         self.assertEqual(set(NAMES), names)
@@ -385,7 +386,7 @@ class Guided(unittest.TestCase):
                 self.assertTrue(status()["reads"])
                 self.assertFalse(status()["actions"])
                 self.assertIsNone(status()["reachable"])
-                from lts_research.mcp_reads import inspect_host, plan
+                from lts_research.lts.mcp_reads import inspect_host, plan
                 inventory = {"left-to-solve": dict(visible=["lts_status"], succeeded=True),
                              "lts-mcp": dict(visible=["lts_status", "lts_tools", "lts_load_pack"])}
                 report = inspect_host(self.root, {"network": True}, True, inventory)["servers"]
@@ -417,7 +418,7 @@ class Guided(unittest.TestCase):
         self.assertEqual(servers["lts-mcp"], dict(command=sys.executable,
                                                  args=["-I","-B","-m","lts_research.desk_mcp","--packs","core"]))
         self.assertEqual(servers["wiki-mcp"]["url"], "https://wiki.lefttosolve.com/mcp")
-        from lts_research.discovery import TOOLS
+        from lts_research.lts.discovery import TOOLS
         self.assertEqual(set(servers["wiki-mcp"]["enabled_tools"]), {"index_info", *TOOLS.values()})
         self.assertFalse(setup.install(self.root, self.opts)["created"])
         self.assertTrue(setup.upgrade(self.root, self.other, {}, True)["applied"])
@@ -458,6 +459,25 @@ class Guided(unittest.TestCase):
             self.assertEqual(route["subject"],name)
             self.assertIn("duplicates",[r["code"] for r in route["checks"]])
         self.assertIsNone(setup.last(self.other))
+
+    def test_settings_migration_replay_and_rollback(self):
+        """LTS risk: changing a saved method or original project during upgrade."""
+        from lts_research.config import METHOD_DEFAULT, project_values
+        project.initialize(self.root, pilot=True)
+        old = self.root/".lts/method-strategy.json"
+        methods = dict(METHOD_DEFAULT, mode="lead", extras=1)
+        old.write_bytes(canonical(methods))
+        plan = setup.upgrade(self.root, self.other, {}, False)
+        self.assertEqual(plan["preview"]["after"]["methods"], methods)
+        self.assertFalse(self.other.exists())
+        for dest in (self.other, self.other.with_name("retry")):
+            result = setup.upgrade(self.root, dest, {}, True)
+            self.assertTrue(result["applied"])
+            self.assertEqual(project_values(dest)["methods"], methods)
+            self.assertFalse((dest/old.relative_to(self.root)).exists())
+            self.assertEqual(Path(result["rollback"]), self.root)
+            self.assertEqual(old.read_bytes(), canonical(methods))
+            self.assertFalse(project.doctor(self.root)["publication"])
 
     def test_legacy_upgrade_keeps_denial_and_reports_explicit_changes(self):
         project.initialize(self.root, pilot=True)
@@ -521,7 +541,7 @@ class Guided(unittest.TestCase):
         with Store(project.settings(self.root)) as db:
             meta = guided.describe(self.root,db,"math",data)
             stream = BytesIO(b"".join(canonical(m)+b"\n" for m in messages))
-            with patch("lts_research.sessions.uuid4") as uuid:
+            with patch("lts_research.research.sessions.uuid4") as uuid:
                 uuid.return_value.hex = "sid"
                 self.assertEqual(managed.serve(self.root,db,meta,stream,out.append),expected)
         return out
@@ -600,7 +620,9 @@ class Guided(unittest.TestCase):
             return dict(ref="refs/heads/work/test",object=dict(sha=spec["head"]))
         result = handoff(self.root,spec,e,get)
         self.assertFalse(result["submitted"] or result["batch"])
-        from lts_research import submission, trial, preferences
+        from lts_research.lts import submission
+        from lts_research.evaluation import trial
+        from lts_research import preferences
         from types import SimpleNamespace
         trial.run(self.root, None)
         with Store(project.settings(self.root)) as db:
@@ -664,7 +686,7 @@ class Guided(unittest.TestCase):
         inventory = data["inventories"][target] | dict(path=path)
         duplicate = dict(number=3,base="main",baseSha=SHA,filesBase=SHA,head="c"*40,filesHead="c"*40,
                          state="open",changed=1,files=[dict(filename=path,status="added")])
-        from lts_research.problem_inventory import coverage
+        from lts_research.lts.problem_inventory import coverage
         scoped = inventory | dict(coverage=coverage(path))
         for bad in (None, scoped | dict(mainPresent=True), scoped | dict(total=1,pulls=[duplicate]),
                     scoped | dict(coverage=coverage("reductions/beta.R1.lean"))):
@@ -686,7 +708,7 @@ class Guided(unittest.TestCase):
             return dict(ref="refs/heads/work/test",object=dict(sha=spec["head"]))
         # Recovering a reviewed artifact need not start a fresh metered
         # engine session just to identify the file for a manual submission.
-        from lts_research.delivery_cli import candidate
+        from lts_research.lts.delivery_cli import candidate
         ticket = candidate(self.root,path,spec["file"],review)
         self.assertEqual((ticket["path"],ticket["sha256"]), (path,spec["sha256"]))
         self.assertFalse(ticket["publicAuthorized"] or ticket["submitted"])
@@ -700,7 +722,7 @@ class Guided(unittest.TestCase):
             handoff(self.root,spec,e | dict(reductionInventory=scoped | dict(pulls=[historical])),self.fail)
 
     def test_agent_intake_preserves_real_coverage_and_pins(self):
-        from lts_research.intake import stage
+        from lts_research.lts.intake import stage
         setup.install(self.root,self.opts)
         p = packet()
         records = {}
@@ -730,69 +752,10 @@ class Guided(unittest.TestCase):
                     dict(action="close",session="sid",balance=65,finalTurn="first",drained=True)])
         self.assertEqual(out[4]["research"]["target"],"catalogue/beta")
 
-    def test_isolated_lead_with_real_meter_and_simulated_transport(self):
-        from contextlib import contextmanager
-        from lts_research.lead import conduct
-        from lts_research.targets import row_pin
-        setup.install(self.root,self.opts)
-        p = packet()
-        for row in p["snapshot"]["pages"][0]["rows"]:
-            row["evidence"] = "primary/example"
-            row["pin"] = row_pin(row)
-        for inventory in p["inventories"].values():
-            inventory["snapshot"] = fingerprint(p["snapshot"])
-        (self.root/"workspace/current.json").write_bytes(canonical(p))
-
-        prompts = []
-
-        class Fake:
-            count = 0
-            reset = int(time()) + 3600
-
-            def limits(self):
-                return dict(rateLimits=dict(credits=dict(hasCredits=False),
-                            secondary=dict(usedPercent=25,windowDurationMins=10080,resetsAt=self.reset)))
-
-            def start(self,*args):
-                return "lead"
-
-            def turn(self,thread,model,effort,prompt,limit):
-                prompts.append(json.loads(prompt))
-                self.count += 1
-                name = str(self.count)
-                for message in turn(name, self.count*120):
-                    self.on_event(message)
-                return dict(id=name, model=model, effort=effort, answer="Synthetic test.")
-
-            def interrupt(self):
-                pass
-
-        @contextmanager
-        def fake(*args):
-            yield Fake()
-
-        with Store(project.settings(self.root)) as db:
-            for strategy in ("own-tree-close", "balanced"):
-                db.bind(dict(searchStrategy=strategy), action="select")
-                status = guided.describe(self.root,db,"math",None)
-                self.assertEqual(status["status"],"awaiting-host")
-                with self.assertRaisesRegex(ConfigError, "missing ranking evidence"):
-                    conduct(self.root,db,status,False,self.fail,self.fail)
-            p["context"] = dict(owner=["catalogue/beta"],priority=["last"])
-            (self.root/"workspace/current.json").write_bytes(canonical(p))
-            for strategy in ("own-tree-close", "balanced"):
-                db.bind(dict(searchStrategy=strategy), action="select")
-                status = guided.describe(self.root,db,"math",None)
-                self.assertFalse(any(c["code"] == "inputs" for c in status["checks"]))
-                self.assertEqual(status["status"],"awaiting-host")
-            for name,total in [(None,260),("beta",140)]:
-                status = guided.describe(self.root,db,"math",name)
-                out = []
-                self.assertEqual(conduct(self.root,db,status,False,out.append,fake),0)
-                guide = self.root / ".agents/skills/lts-mathematical-research/SKILL.md"
-                self.assertEqual(prompts[-1]["guide"], guide.read_text("utf8"))
-                self.assertNotIn("prior", prompts[-1])
-                self.assertEqual(out[-1]["tokens"],total)
-                self.assertEqual(out[-1]["target"],"catalogue/beta")
-                self.assertTrue(out[-1]["closed"])
-                self.assertTrue((self.root/"reports"/(out[-1]["session"]+".json")).is_file())
+    def test_native_start_never_opens_a_second_lead(self):
+        """LTS risk: opening prepared work must not start an unrequested host."""
+        setup.install(self.root, self.opts)
+        with patch("subprocess.Popen", side_effect=AssertionError):
+            with patch("sys.stdout", new_callable=StringIO):
+                self.assertEqual(main(["--project", str(self.root), "start"]), 2)
+            self.assertIsNone(setup.last(self.root))

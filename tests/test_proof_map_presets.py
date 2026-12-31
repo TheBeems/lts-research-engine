@@ -7,8 +7,8 @@ from lts_research.cli import main
 from lts_research.config import ConfigError, fingerprint, parse
 from lts_research.ledger import canonical
 from lts_research.project import initialize
-from lts_research.proof_contrasts import prepare
-from lts_research.proof_study import root_id
+from lts_research.evaluation.proof_contrasts import prepare
+from lts_research.evaluation.proof_study import root_id
 from tests.test_proof_map import MapCase, ROOT
 from tests.test_proof_map_study import PROTOCOL, CONTROLS, observation, intake
 

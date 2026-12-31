@@ -5,13 +5,15 @@ import shutil
 import sqlite3
 import sys
 
-from . import native, onboarding as setup, project, sessions, shared
+from lts_research import native, onboarding as setup, project
+from lts_research.research import sessions
+from lts_research.memory import shared
 from .config import ConfigError, check
 from .ledger import canonical
-from .reuse import STARTUP, startup_observations
+from lts_research.research.reuse import STARTUP, startup_observations
 from .store import Store
 
-from .subjects import SUBJECTS, contract
+from lts_research.skills.subjects import SUBJECTS, contract
 from .config import effective_policy, HOST_LIMIT
 
 
@@ -91,7 +93,6 @@ def commands(groups):
             host = cmd.add_mutually_exclusive_group()
             host.add_argument("--auto", action="store_true", help="check the engine-owned controller before dispatch")
             host.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
-            host.add_argument("--codex", action="store_true", help="use the isolated Codex lead (default for prepared projects)")
 
 
 def subject_for(subject, target):
@@ -160,12 +161,12 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
             catalogue_state = "unavailable"
             add("catalogue", "warning", "Unusable local listing.", "Rebuild into a new file before use.")
     if subject == "math":
-        from .planning import CONTEXT_INPUTS, missing_inputs
-        from .targets import Graph
+        from lts_research.research.planning import CONTEXT_INPUTS, missing_inputs
+        from lts_research.lts.targets import Graph
         missing = [] if target else run["missingInputs"]
         source = project.local(root, "workspace/current.json")
         if not source.is_file():
-            add("evidence", "required", "No current evidence staged for the isolated lead.",
+            add("evidence", "required", "No current evidence staged for the lead.",
                 "The agent collects the pinned sources, desk and PR inventory with intake.stage or uses the managed feed.")
         else:
             from .config import parse
@@ -174,7 +175,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
                 packet = parse(source.read_bytes())
                 current = 0 <= time()-packet["observedAt"] <= 300
                 if current and readiness_options is not None:
-                    from .screen import sha
+                    from lts_research.lts.screen import sha
                     graph = Graph(packet["snapshot"])
                     current = bool(graph.complete and graph.rows and not any(graph.problems.values())
                                    and sha(packet["main"]) == graph.revision)
@@ -189,7 +190,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
             # A managed controller supplies contextual evidence at selection, after discovery.
             status = "blocked" if set(missing).difference(CONTEXT_INPUTS) else "required"
             add("inputs", status, ", ".join(missing), "Supply strategy inputs in the staged or managed packet.")
-        from .target_cli import require_snapshot
+        from lts_research.lts.target_cli import require_snapshot
         try:
             require_snapshot(access, "scout")
             check("researcher" in access["roles"], "Missing researcher.")
@@ -202,7 +203,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
         add("target" if target else "discovery", "required", "Current evidence required.",
             "Resolve the exact assignment and screen it." if target else "Rank the full pool and screen up to five paths.")
     else:
-        from .procedures import PROCEDURES
+        from lts_research.skills.procedures import PROCEDURES
         spec = PROCEDURES[subject]
         add("contract", "required", "Use the subject verifier.", contract(subject))
         add("subject-procedure", "required", spec.skill, "Review " + ", ".join(spec.checks)
@@ -289,7 +290,7 @@ def execute(args):
     root = project.project_root(args.project or Path.cwd())
     check(project.local(root,".lts/project.json").is_file(), "Open the private project or use install DIRECTORY.")
     if group == "observer":
-        from .observer import command
+        from lts_research.evaluation.observer import command
         emit(command(root, args.action, args.version))
         return 0
     if group in ("settings", "confirm"):
@@ -305,15 +306,15 @@ def execute(args):
                     emit(view)
         return 0
     if group == "campaign-recover":
-        from .campaign import recover_discovery
+        from lts_research.research.campaign import recover_discovery
         emit(recover_discovery(root, args.request, args.session, apply=args.apply))
         return 0
     if group == "campaign-status":
-        from .campaign import status
+        from lts_research.research.campaign import status
         emit(status(root))
         return 0
     if group == "trial":
-        from .trial import run
+        from lts_research.evaluation.trial import run
         check(args.target is None or args.target.strip(), "Supply an exact target.")
         emit(run(root, args.target))
         return 0
@@ -327,40 +328,19 @@ def execute(args):
         return 2 if result["conflicts"] else 0
     folder = project.settings(root)
     if group == "configure":
-        setup.require_closed(root)
         check(project.local(root, setup.POLICY).exists(), "Configure a guided project. Preview upgrade first.")
-        from . import config, preferences, strategy_policy
+        from lts_research import config, preferences
         selection = {k: v for k, v in vars(args).items() if k in config.DEFAULTS and v is not None}
         methods = {k: v for k, v in vars(args).items() if k in config.METHOD_DEFAULT and v is not None}
         if args.methodMode is not None:
             methods["mode"] = args.methodMode
-        weights = getattr(args, "weights", None)
-        check(sum(map(bool, (selection, methods, changes, weights))) <= 1,
-              "Save one group at a time: selection, methods, routes or project limits.")
-        if methods:
-            emit(strategy_policy.configure(root, methods))
-        elif weights:
-            routes = dict(zip(config.DESK_WEIGHTS, weights))
-            config.save_policy(root, config.policy(root), routes=routes)
-            emit(dict(weights=routes))
-        elif selection:
-            with Store(folder) as db:
-                preview = db.bind(selection)
-                db.bind(selection, action="select", expected=preview["digest"])
-                project.local(root, preferences.CONFIRMATION).unlink(missing_ok=True)
-                emit(preferences.overview(root, db))
-        else:
-            saved = config.policy(root)
-            updated = config.validate_policy(saved | changes)
-            if updated != saved:
-                project.local(root, preferences.CONFIRMATION).unlink(missing_ok=True)
-                config.save_policy(root, updated)
-            emit(updated)
+        weights = dict(zip(config.DESK_WEIGHTS, args.weights)) if args.weights else None
+        emit(preferences.configure(root, limits=changes, selection=selection, methods=methods, weights=weights))
         return 0
     if group == "start":
-        from .statements import requested
+        from lts_research.lts.statements import requested
         check(not requested(args.target) or args.auto, "Use start --auto for statement assignments.")
-        from .campaign import require_owner
+        from lts_research.research.campaign import require_owner
         previous = setup.last(root)
         if not (args.managed and previous and not previous["closed"]):
             require_owner(root)
@@ -386,7 +366,7 @@ def execute(args):
         apply_limits(data, changes, continuous=args.continuous)
         if args.continuous:
             from uuid import uuid4
-            from . import campaign
+            from lts_research.research import campaign
             check(args.auto and not args.target and not data["target"] and subject == "math"
                   and data["status"] != "blocked", "Continuous mode requires unassigned automatic mathematics.")
             check(not data["privateAutoPR"] or args.archive_authorized, "Authorize private archive PRs first.")
@@ -399,26 +379,24 @@ def execute(args):
         if args.text:
             check(not getattr(args, "managed", False), "Managed requests use JSONL.")
             if group == "start" and args.auto:
-                from .controller import render, start
+                from lts_research.research.controller import render
+                from lts_research.research.runtime import start
                 return start(root, db, data, args.archive_authorized, render)
             print(f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']} [{data['status']}]")
             print(json.dumps(data["policy"]))
             for item in data["checks"]:
                 print(item["status"], item["code"], item["reason"], item["action"])
         elif group == "start" and args.auto:
-            from .controller import start
+            from lts_research.research.runtime import start
             return start(root, db, data, args.archive_authorized, emit)
         else:
             emit(data)
         if subject != "math":
             return 2
         if not args.managed:
-            if data["status"] == "blocked" or any(
-                    c["code"] == "evidence" and c["status"] != "ok" for c in data["checks"]):
-                return 2
-            from .lead import conduct
-            return conduct(root, db, data, args.archive_authorized, emit)
+            # Native hosts already own the conversation. Never spawn a second lead.
+            return 2
         if any(c["status"] == "blocked" and c["code"] != "resume" for c in data["checks"]):
             return 2
-        from .managed import serve
+        from lts_research.research.managed import serve
         return serve(root, db, data, sys.stdin.buffer, emit)

@@ -138,9 +138,8 @@ def check(stage, launchers):
     for profile in ("quick-research", "deep-research", "formalization"):
         status = json.loads(call(*cli, "profile", "explain", profile))
         assert not status["localLean"]["enabled"]
-    trial = json.loads(call(*cli, "bench", "verify", "--suite", "S10", "--offline", timeout=180))
-    assert trial["simulated"] and trial["liveUsage"] is None and trial["officialOutcomes"] is None
-    report["offlineTrial"] = trial["auditedPayload"]
+    # The installation contains the first-run rehearsal, not the development benchmark suites.
+    assert b"bench" not in call(*cli, "--help")
     messages = [dict(method="initialize"), dict(method="tools/list"),
                 dict(method="tools/call", params=dict(name="problem_search", arguments=dict(query="demo")))]
     data = b"".join(json.dumps(dict(m, jsonrpc="2.0", id=i)).encode()+b"\n" for i,m in enumerate(messages))

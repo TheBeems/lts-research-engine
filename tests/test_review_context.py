@@ -2,10 +2,10 @@ import json
 import unittest
 
 from lts_research.config import ConfigError
-from lts_research.effort_probe import run
+from tools.studies.effort_probe import run
 from lts_research.ledger import canonical, digest
-from lts_research.review_context import packet
-from lts_research.review_experiment import schedule, request
+from lts_research.research.review_context import packet
+from tools.studies.review_experiment import schedule, request
 from tests import test_native
 from tests.test_effort_probe import Fake
 

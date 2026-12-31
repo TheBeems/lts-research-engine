@@ -3,7 +3,7 @@ import tempfile
 import unittest
 
 from lts_research.ledger import canonical
-from lts_research.telemetry import replay, session
+from lts_research.research.telemetry import replay, session
 from tests import test_native
 from tests.test_meter import event, totals
 

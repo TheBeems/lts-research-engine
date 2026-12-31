@@ -5,10 +5,10 @@ import unittest
 from unittest.mock import patch
 
 from lts_research.config import ConfigError
-from lts_research.dot_github import API, approved, client, Mailbox
-from lts_research.github_backoff import RateLimited
-from lts_research.problem_inventory import scoped_pairs
-from lts_research.verification import UPSTREAM
+from lts_research.lts.dot_github import API, approved, client, Mailbox
+from lts_research.lts.github_backoff import RateLimited
+from lts_research.lts.problem_inventory import scoped_pairs
+from lts_research.lts.verification import UPSTREAM
 from test_public_github import permissions
 
 
@@ -152,13 +152,13 @@ class DotGithubTests(unittest.TestCase):
             request = next(root.glob("*.request"))
             request.with_suffix(".reply").write_text(
                 json.dumps(dict(id=request.stem, status="rate-limited", retryUntil=700)))
-        with patch("lts_research.dot_github.sleep", side_effect=respond):
+        with patch("lts_research.lts.dot_github.sleep", side_effect=respond):
             with self.assertRaises(RateLimited) as exc:
                 Mailbox(root).read(API+f"repos/{UPSTREAM}/pulls/1")
             self.assertEqual(exc.exception.until, 700)
 
     def test_explicit_extra_does_not_guess_a_catalogue_root(self):
-        from lts_research.collection_targets import exact_extra_catalogue, locate
+        from lts_research.lts.collection_targets import exact_extra_catalogue, locate
         root = "example-math"
         target = f"extra/{root}/R1/H2"
         known, extras, commit = exact_extra_catalogue(target, "a"*40, {f"statements/{root}.lean": "b"*40})

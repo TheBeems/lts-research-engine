@@ -7,10 +7,11 @@ from unittest import TestCase
 from unittest.mock import patch
 import sqlite3
 
-from lts_research import dot_vault, research_notes, shared, structural_recall as sr, witness_contract
+from lts_research.memory import dot_vault, shared
+from lts_research.research import research_notes, structural_recall as sr, witness_contract
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical
-from lts_research.strategy_evidence import packet
+from lts_research.skills.strategy_evidence import packet
 from tests.test_shared import Source, CFG, P, ROW
 from tests.test_witness_contract import EXAMPLE, EXTENDED
 
@@ -255,11 +256,11 @@ class StrategyIntegration(TestCase):
                  gap="residue",phase="opening",budget=300,mix="fixed")
         payload=dict(context=ctx,initial=dict(methods={"lead":["lts-witness-preservation"]},prediction="lemma"))
         # Starts with a native shadow plan never fetch the new private hints.
-        with patch("lts_research.strategy_log.start",return_value={"applied":False}),patch.object(
+        with patch("lts_research.evaluation.strategy_log.start",return_value={"applied":False}),patch.object(
                 sr,"preview",side_effect=AssertionError("must retain frozen evidence")):
             self.assertNotIn("privateStructure",self.cli("strategy","start","20261230-demo","1",payload=payload))
         self.cli("strategy","configure","lead")
-        with patch("lts_research.strategy_log.start",side_effect=lambda *a,**k:{"applied":False}):
+        with patch("lts_research.evaluation.strategy_log.start",side_effect=lambda *a,**k:{"applied":False}):
             self.assertTrue(self.cli("strategy","start","20261230-demo","1",payload=payload)
                             ["privateStructure"]["candidates"])
             with patch.object(sr,"preview",side_effect=sqlite3.OperationalError("unavailable")):

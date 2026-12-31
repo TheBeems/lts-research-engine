@@ -4,13 +4,13 @@ import sqlite3
 
 from .config import ConfigError, check, fingerprint, parse
 from .ledger import Usage
-from .planning import rank
-from .scheduler import simulate
-from .target_cli import read_snapshot, require_snapshot
-from .target_fixture import demo
-from .targets import Graph
-from .vault import archive, target
-from .verification import replay
+from lts_research.research.planning import rank
+from lts_research.research.scheduler import simulate
+from lts_research.lts.target_cli import read_snapshot, require_snapshot
+from lts_research.evaluation.target_fixture import demo
+from lts_research.lts.targets import Graph
+from lts_research.memory.vault import archive, target
+from lts_research.lts.verification import replay
 
 
 def shortlist(path, run, query="", limit=30, expected=None):

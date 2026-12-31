@@ -4,8 +4,8 @@ from contextlib import redirect_stdout
 from unittest.mock import patch
 
 from lts_research.config import ConfigError
-from lts_research.effort_probe import allowance, main, run, schedule
-from lts_research.probe_host import ProbeHost
+from tools.studies.effort_probe import allowance, main, run, schedule
+from lts_research.evaluation.probe_host import ProbeHost
 from tests.test_meter import totals
 
 
@@ -64,7 +64,7 @@ class Experiment(unittest.TestCase):
         self.assertNotIn("Marker ", str(r))
 
     def test_offline_default(self):
-        with patch("lts_research.probe_host.connect") as conn, redirect_stdout(io.StringIO()):
+        with patch("lts_research.evaluation.probe_host.connect") as conn, redirect_stdout(io.StringIO()):
             self.assertEqual(main([]), 0)
             conn.assert_not_called()
 

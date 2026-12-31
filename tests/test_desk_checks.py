@@ -4,7 +4,9 @@ import re
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from lts_research import chat, desk_checks as desk, desk_observer as observer
+from lts_research.research import chat
+from lts_research.lts import desk_checks as desk
+from lts_research.evaluation import desk_observer as observer
 from lts_research.cli import parser
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical, digest
@@ -21,6 +23,9 @@ class DeskChecks(TestCase):
         for n, expected in ((4, 40), (5, 20), (8, 20), (9, 10)):
             self.assertEqual(advice([skip]*n+[legacy]*(10-n))["weights"]["formalize"], expected)
         self.assertEqual(advice([skip]*4)["weights"]["formalize"], 40)
+        early, _ = desk.adaptive_goals([skip]*5, [dict(route="open", afterItems=0)])
+        late, _ = desk.adaptive_goals([skip]*5, [dict(route="open", afterItems=5)])
+        self.assertEqual(early["formalize"] - late["formalize"], 30)
         self.assertEqual(advice([skip]*10+[legacy]*10)["weights"]["formalize"], 40)
         with self.assertRaises(ConfigError):
             desk.recommend({}, ["open"], adaptive=True)

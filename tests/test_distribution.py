@@ -5,8 +5,8 @@ import unittest
 from unittest.mock import patch
 
 from lts_research.cli import main, mcp
-from lts_research.soak import exercise
-from lts_research.target_cli import read_snapshot
+from tools.studies.soak import exercise
+from lts_research.lts.target_cli import read_snapshot
 
 
 class Distribution(unittest.TestCase):

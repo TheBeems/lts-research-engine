@@ -7,7 +7,8 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import methods, onboarding, strategy, strategy_evidence, strategy_policy, structural_sources
+from lts_research.skills import methods, strategy, strategy_evidence, strategy_policy, structural_sources
+from lts_research import onboarding
 from lts_research.cli import main, parser
 from lts_research.config import ConfigError, fingerprint, parse
 from lts_research.ledger import canonical
@@ -52,7 +53,7 @@ class StructuralSources(TestCase):
         self.assertEqual(packet["cards"], [dict(exact, id=gluing["id"])])
         self.assertLessEqual(len(canonical(packet)), strategy_evidence.LIMIT)
         self.assertEqual(packet.pop("sha256"), fingerprint(packet))
-        with patch("lts_research.structural_sources.catalogue", side_effect=OSError("unavailable")):
+        with patch("lts_research.skills.structural_sources.catalogue", side_effect=OSError("unavailable")):
             self.assertEqual(structural_sources.optional(["exact-gluing"])["structuralDiscovery"]["status"],
                              "unavailable")
             with self.assertRaises(OSError):
@@ -119,8 +120,8 @@ class StructuralSources(TestCase):
                 ("adaptive", ["--test", "BC"], False),
             ):
                 strategy_policy.configure(root, dict(mode=mode))
-                with patch("lts_research.strategy.log.start", return_value=dict(applied=False)) as start, \
-                     patch("lts_research.strategy.sys.stdin", SimpleNamespace(buffer=BytesIO(data))):
+                with patch("lts_research.skills.strategy.log.start", return_value=dict(applied=False)) as start, \
+                     patch("lts_research.skills.strategy.sys.stdin", SimpleNamespace(buffer=BytesIO(data))):
                     result = strategy.execute(parser().parse_args(base + flags))
                     start.assert_called_once()
                     self.assertEqual(start.call_args.args[3], ctx)

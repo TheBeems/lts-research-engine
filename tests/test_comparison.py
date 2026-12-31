@@ -6,12 +6,12 @@ import tempfile
 import time
 import unittest
 
-from lts_research.comparison import compare, register
+from lts_research.evaluation.comparison import compare, register
 from lts_research.config import ConfigError, fingerprint
 from lts_research.ledger import canonical
-from lts_research.outcomes import outcomes
+from lts_research.lts.outcomes import outcomes
 from lts_research.store import Store
-from lts_research.verification import Scope
+from lts_research.lts.verification import Scope
 
 
 def design(strategy=False):

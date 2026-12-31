@@ -4,11 +4,13 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research import collector, managed, project
+from lts_research.lts import collector
+from lts_research.research import managed
+from lts_research import project
 from lts_research.cli import parser
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical
-from lts_research.public_evidence import DESK, WIKI, PublicEvidence, WikiDossierIncomplete, WikiOffline
+from lts_research.lts.public_evidence import DESK, WIKI, PublicEvidence, WikiDossierIncomplete, WikiOffline
 from lts_research.store import Store
 
 MAIN = "a" * 40
@@ -145,7 +147,7 @@ class Collection(unittest.TestCase):
             managed.choose(self.root, self.run_data, None, packet)
 
     def test_closed_pr_handoff_includes_source_author_and_review(self):
-        from lts_research.verification import UPSTREAM
+        from lts_research.lts.verification import UPSTREAM
         github = GitHub()
         path = "proofs/example.R1.H1.lean"
         github.pulls = lambda rev, **kwargs: [dict(number=12, base="main", state="closed", head=FC, filesHead=FC,
@@ -328,8 +330,8 @@ class Collection(unittest.TestCase):
         self.assertFalse(self.dest.exists())
 
     def test_short_window_does_not_spend_time_paging_incomplete_pool(self):
-        from lts_research.statement_sources import candidates
-        with patch("lts_research.public_evidence.monotonic", return_value=100):
+        from lts_research.lts.statement_sources import candidates
+        with patch("lts_research.lts.public_evidence.monotonic", return_value=100):
             source = PublicEvidence(dict(network=True), lambda *_: canonical(dict(total=8000)), interval=3)
             source.limit(30)
             with self.assertRaisesRegex(ConfigError, "Insufficient discovery time"):
@@ -588,14 +590,14 @@ class ExactDeskLeaf(unittest.TestCase):
         return public
 
     def checked_explicit(self, public=None, github=None, **options):
-        from lts_research import automatic
+        from lts_research.research import automatic
         from tests.test_automatic import GUIDE
         with patch.object(automatic, "GUIDES", dict(protocol=automatic.guide_digest("protocol", GUIDE), wiki=automatic.guide_digest("wiki","wiki"))):
             return self.collect(public or self.explicit_desk(), github or self.pinned(),
                                 target=self.key, desk_only=True, **options)
 
     def test_explicit_desk_only_reads_advisory_without_pinning_wiki_and_binds_exact_packet(self):
-        from lts_research import dot_mode
+        from lts_research.research import dot_mode
         from time import time
         public = self.explicit_desk()
         result = self.checked_explicit(public, stage=False)
@@ -831,10 +833,10 @@ class ExactDeskLeaf(unittest.TestCase):
             with self.subTest(target=target,options=options),self.assertRaises(ConfigError):
                 self.collect(p,g,target=target,desk_only=True,**options)
             p.guides.assert_not_called();g.revision.assert_not_called();self.assertFalse(self.dest.exists())
-        from lts_research import collector
+        from lts_research.lts import collector
         opts=parser().parse_args(["--project",str(self.root),"prepare","--target","extra/sample","--desk-only",
                                   "--github-connector","workspace/github-connector-abcdefgh"])
-        with patch("lts_research.dot_github.client",side_effect=AssertionError("Unexpected mailbox creation")),self.assertRaises(ConfigError):
+        with patch("lts_research.lts.dot_github.client",side_effect=AssertionError("Unexpected mailbox creation")),self.assertRaises(ConfigError):
             collector.execute(opts)
 
     def test_explicit_desk_only_local_stop_prevents_provider_reads(self):
@@ -861,7 +863,7 @@ class ExactDeskLeaf(unittest.TestCase):
 
     def moving_scope(self, changes=None, *, reported=None, pulls=None, source=None):
         from types import MethodType
-        from lts_research.public_github import PublicGitHub
+        from lts_research.lts.public_github import PublicGitHub
         g=self.pinned(source=source);before=g.tree(MAIN)
         changes={"proofs/unrelated.lean":"d"*40} if changes is None else changes
         after=before | changes
@@ -877,7 +879,8 @@ class ExactDeskLeaf(unittest.TestCase):
         return g,goal
 
     def test_desk_scope_keeps_exact_p_and_records_final_observed_q(self):
-        from lts_research import dot_mode,desk_only_mode
+        from lts_research.research import dot_mode
+        from lts_research.lts import desk_only_mode
         from time import time
         g,goal=self.moving_scope();public=self.explicit_desk()
         result=self.checked_explicit(public,g,stage=False)
@@ -903,7 +906,7 @@ class ExactDeskLeaf(unittest.TestCase):
         self.assertEqual(decision["scopeReceipt"],receipt);self.assertEqual(decision["revision"],MAIN)
 
     def test_legacy_unchanged_pin_packet_without_observed_main_is_private(self):
-        from lts_research import dot_mode
+        from lts_research.research import dot_mode
         from time import time
         packet=self.checked_explicit(stage=False)["packet"]
         packet.pop("observedMain")
@@ -971,7 +974,7 @@ class ExactDeskLeaf(unittest.TestCase):
 
     def test_desk_scope_recheck_rejects_bool_integer_coercion(self):
         import copy
-        from lts_research import desk_scope
+        from lts_research.lts import desk_scope
         # Isolate exact equality boundary; the provider's own schema checks
         # and end-to-end changed status/PR/board tests already exist.
         captured=self.checked_explicit(stage=False)
@@ -1006,7 +1009,7 @@ class ExactDeskLeaf(unittest.TestCase):
 
     def test_desk_scope_uses_original_deadline_and_sticky_refusal(self):
         from time import time
-        with patch("lts_research.desk_scope.time",return_value=time()+400),self.assertRaisesRegex(ConfigError,"scoped research receipt"):
+        with patch("lts_research.lts.desk_scope.time",return_value=time()+400),self.assertRaisesRegex(ConfigError,"scoped research receipt"):
             self.checked_explicit(github=self.moving_scope()[0])
         g,_=self.moving_scope();g.exact_comparison.side_effect=ConfigError("Connector denied")
         with self.assertRaisesRegex(ConfigError,"Connector denied"):self.checked_explicit(github=g)
@@ -1025,7 +1028,7 @@ class ExactDeskLeaf(unittest.TestCase):
 
     def test_desk_scope_receipt_cannot_be_dropped_or_relabelled(self):
         import copy
-        from lts_research import desk_only_mode
+        from lts_research.lts import desk_only_mode
         result=self.checked_explicit(github=self.moving_scope()[0],stage=False)
         for mutate in (lambda p:p.pop("scopeReceipt"),lambda p:p.pop("observedMain"),
                        lambda p:p["desk"][self.key].update(notes=[{"note":"new"}]),
@@ -1293,7 +1296,7 @@ class ExactCatalogueLeaf(unittest.TestCase):
             self.assertIn("catalogue/example/R1/H2", result["obligations"])
             self.assertFalse(public.queries)
             self.assertEqual(managed.choose(self.root, self.run_data, self.key, result["packet"])[0]["target"], self.key)
-            from lts_research import dot_mode
+            from lts_research.research import dot_mode
             from time import time
             self.dest.write_bytes(canonical(result["packet"]))
             self.assertEqual(dot_mode.select(self.root, self.run_data, "workspace/current.json",
@@ -1301,7 +1304,7 @@ class ExactCatalogueLeaf(unittest.TestCase):
 
 
     def test_explicit_desk_only_catalogue_stays_private_when_wiki_unavailable(self):
-        from lts_research import automatic
+        from lts_research.research import automatic
         from tests.test_automatic import GUIDE
         public=self.desk()
         public.guides=unittest.mock.Mock(return_value={"protocol":GUIDE})
@@ -1317,7 +1320,7 @@ class ExactCatalogueLeaf(unittest.TestCase):
 
     def catalogue_moving(self,changes):
         from types import MethodType
-        from lts_research.public_github import PublicGitHub
+        from lts_research.lts.public_github import PublicGitHub
         g=self.pinned();before=g.tree(MAIN);after=before|changes;goal="c"*40
         g.revision=unittest.mock.Mock(side_effect=[MAIN,FC,goal])
         g.tree=lambda rev: before.copy() if rev==MAIN else after.copy()
@@ -1328,7 +1331,7 @@ class ExactCatalogueLeaf(unittest.TestCase):
         return g,goal
 
     def catalogue_drift(self,g):
-        from lts_research import automatic
+        from lts_research.research import automatic
         from tests.test_automatic import GUIDE
         public=self.desk();public.guides=unittest.mock.Mock(return_value={"protocol":GUIDE})
         with patch.object(automatic,"GUIDES",dict(protocol=automatic.guide_digest("protocol",GUIDE),wiki="unused")):
@@ -1457,7 +1460,7 @@ class ExactCatalogueLeaf(unittest.TestCase):
     def test_multi_module_import_is_bound_and_drift_blocks(self):
         github = self.pinned()
         tree, source = github.tree, github.source
-        from lts_research.collection_targets import registry_blob
+        from lts_research.lts.collection_targets import registry_blob
         parent = "reductions/example.R1.H1.R2.lean"
         dep, transitive = "reductions/other.R1.lean", "reductions/other.R2.lean"
         files = {parent: "import Mathlib OMAReductions.R_other_R1\n" + source(MAIN, parent),

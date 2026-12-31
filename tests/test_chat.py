@@ -6,7 +6,10 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import desk_observer, observer_store, chat, native, onboarding, project, research_notes, shared
+from lts_research.evaluation import desk_observer, observer_store
+from lts_research.research import chat, research_notes
+from lts_research import native, onboarding, project
+from lts_research.memory import shared
 from lts_research.config import ConfigError
 from lts_research.cli import main
 from lts_research.ledger import canonical
@@ -126,8 +129,8 @@ class Chat(TestCase):
         self.assertNotIn("witnessContract", compact)
 
     def test_batch_paths_and_observed_skips(self):
-        from lts_research.screen import overlap
-        from lts_research.verification import UPSTREAM
+        from lts_research.lts.screen import overlap
+        from lts_research.lts.verification import UPSTREAM
         path = "proofs/a.lean"
         files = [dict(filename=f"proofs/b{i}.lean", status="added") for i in range(201)]
         pr = dict(number=3, state="open", base="main", head="a"*40, filesHead="a"*40,
@@ -266,7 +269,8 @@ class Chat(TestCase):
                          {"missing source": 3})
 
     def test_only_1102_has_a_delay_cap_but_no_attempt_limit(self):
-        from lts_research import cli, desk_backoff
+        from lts_research import cli
+        from lts_research.lts import desk_backoff
         for n, seconds in enumerate([30, 60, 120, 240] + [300]*8, 1):
             result = self.call("incident", route="open", request_id=f"{n:032x}", consecutive=n, only_1102=True)
             self.assertFalse(result["closed"])
@@ -289,7 +293,7 @@ class Chat(TestCase):
         from contextlib import redirect_stdout
         from io import StringIO
         from time import time
-        from lts_research import desk_backoff
+        from lts_research.lts import desk_backoff
 
         # The actual local entry point must not touch an existing round or
         # silently turn this pause into a mixed incident or route observation.
@@ -320,7 +324,7 @@ class Chat(TestCase):
 
     def test_assignment_pause_observation_and_retry_boundaries(self):
         from email.utils import formatdate
-        from lts_research import desk_backoff
+        from lts_research.lts import desk_backoff
         body = canonical(dict(error="steps_paused"))
         def pause(**changes):
             return desk_backoff.assignment_pause(**(dict(status=503, content_type="application/json",
@@ -390,7 +394,7 @@ class Chat(TestCase):
         self.assertNotIn(key, diary.read_text("utf8"))
 
     def test_incident_does_not_consume_an_assignment_or_change_route_advice(self):
-        from lts_research import desk_checks
+        from lts_research.lts import desk_checks
         key = "20000101-abc"
         self.call("incident", route="formalize", request_id="a"*32)
         data = desk_checks.history(self.root, ACCESS, key)
@@ -496,7 +500,7 @@ class Chat(TestCase):
         access = dict(ACCESS, learning="evolve")
         skill = "lts-proof-progress"
         pair = dict(model="gpt-6.2-sol", reasoningEffort="high")
-        self.enterContext(patch("lts_research.agent_models.observed", return_value=pair))
+        self.enterContext(patch("lts_research.research.agent_models.observed", return_value=pair))
         runtime = dict(expected=pair, actual=pair, status="matched")
         roles = dict(lead=dict(effect="continue", skill=skill, value="neutral", runtime=runtime),
                      proof_reviewer=dict(effect="clean", runtime=runtime))

@@ -2,7 +2,7 @@
 from copy import deepcopy
 from datetime import datetime,timezone,timedelta
 import subprocess,unittest
-from lts_research.source_reconstruction import (Refusal,authenticated_commit,reconstruct_next,
+from lts_research.lts.source_reconstruction import (Refusal,authenticated_commit,reconstruct_next,
     git_hash,VerifiedTree,tree_root,UNSIGNED_MESSAGE_BYTES)
 
 ROOT='1'*40

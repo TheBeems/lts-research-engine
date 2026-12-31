@@ -9,6 +9,14 @@ check the argument independently. The lead records the result, remaining
 assumptions and next test. A failed approach can save the next team a repeat
 attempt. See a [sample report](docs/first-round.md).
 
+## Open your private project in Codex or Dot
+
+Ask in the current conversation, for example, “Show my settings and the last
+unfinished assignment. Start nothing.” For a round, try “Continue the open
+problem for up to 20 minutes. Use a specialist if useful. Keep results private.”
+The active conversation coordinates the work. Opening the folder starts nothing.
+See [project settings](CONFIGURATION.md) for permanent and temporary choices.
+
 ## Choose your host
 
 | | Codex | Dot |

@@ -2,7 +2,8 @@
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from . import onboarding, project, shared
+from lts_research import onboarding, project
+from lts_research.memory import shared
 from .config import check, parse
 from .ledger import canonical
 
@@ -50,7 +51,7 @@ def route(root, target=None, *, in_campaign=False):
     if state and not state["closed"]:
         return dict(action="resume-required", target=target, sessionTarget=state.get("target"))
     if not in_campaign:
-        from .campaign import status
+        from lts_research.research.campaign import status
         campaign = status(root)
         if campaign and campaign["status"] != "closed":
             return dict(action="resume-required", campaign=campaign["request"], target=target)

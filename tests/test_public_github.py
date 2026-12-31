@@ -4,9 +4,9 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from lts_research.config import ConfigError
-from lts_research.inventory_cache import changed_files
-from lts_research.public_github import CATALOGUE, PublicGitHub
-from lts_research.verification import UPSTREAM
+from lts_research.lts.inventory_cache import changed_files
+from lts_research.lts.public_github import CATALOGUE, PublicGitHub
+from lts_research.lts.verification import UPSTREAM
 
 MAIN, HEAD, CLOSED = "a"*40, "b"*40, "c"*40
 

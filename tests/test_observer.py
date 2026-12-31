@@ -5,7 +5,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research import evolution, observer, observer_store as store, config
+from lts_research.evaluation import evolution, observer, observer_store as store
+from lts_research import config
 from tests import test_exploration
 
 
@@ -179,6 +180,7 @@ class Integration(unittest.TestCase):
         self.assertNotIn(spec["text"], self.calls[1].prompts[0])
         self.assertTrue((self.root/result["observer"]["journal"]).exists())
         from types import SimpleNamespace
-        from lts_research import learning_cli, project
+        from lts_research.evaluation import learning_cli
+        from lts_research import project
         args = SimpleNamespace(action="progress", project=self.root, config_dir=project.settings(self.root))
         self.assertEqual(learning_cli.execute(args)["mode"], "evolve")

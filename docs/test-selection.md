@@ -24,7 +24,7 @@ the verified tree at merge. Do not run a second suite after merging.
 The lease check uses shell capture with a synthetic client on Linux. Other
 platforms simulate the shell response and exercise the same file-based guard.
 Live desk access through this helper remains Linux-only. The budget and usage
-identity regression runs for changes to `lts_research/meter.py` or by explicit selection.
+identity regression runs for changes to `lts_research/research/meter.py` or by explicit selection.
 
 ## How to choose a regression
 

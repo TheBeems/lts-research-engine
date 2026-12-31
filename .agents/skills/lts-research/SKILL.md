@@ -159,14 +159,11 @@ A proved ancestor retires the task. Unknown coverage remains unknown.
   only for outstanding questions. Resolve incomplete PR checks via official files.
   Official lts_find_problems uses offset for related context. Never rerank automatic assignments.
   Use lts_list_science or lts_list_neurology for supported non-math questions.
-  Start with `archive overview ID` or the private Vault's PROBLEMS.md and per-problem
-  README when available; inspect the exact linked source before reuse. A stale or missing
-  derived navigation page is never a checkpoint or submission gate. Use the private dossier
-  returned by chat screen when available. Keep exact evidence separate
-  from family and possible connections. For a current local knowledge generation inspect
-  `archive context ID --lines --page 0` on demand. A reported mention does not establish
-  a usable lemma. Check the original assumptions and branch before reusing it. Use
-  `chat recall ID` (statements/ID for formalizations) and `archive find ID --all` to expand it.
+  Use the compact brief from `chat screen` first. Treat family and structural matches
+  as leads. Verify the original assumptions and branch at the linked source before reuse.
+  Expand with `chat recall ID` (statements/ID for formalizations) only for an open question.
+  If the local index is unavailable use the private problem README when accessible.
+  A missing derived page never blocks a checkpoint or submission.
   Dot checkpoint projections appear in this same dossier and archive. Follow their exact private
   checkpoint references to recover the artifact; these are unverified leads, not native run metrics.
   Supports public PR numbers, problem aliases and literal phrases. Treat historical stages as

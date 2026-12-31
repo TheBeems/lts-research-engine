@@ -6,9 +6,10 @@ import sqlite3
 import sys
 import tempfile
 
-from . import native, project, shared
-from .catalogue import SQLite, build
-from .skill_files import installed as skills
+from lts_research import native, project
+from lts_research.memory import shared
+from lts_research.lts.catalogue import SQLite, build
+from lts_research.skills.skill_files import installed as skills
 from .config import check, fields, parse
 from .ledger import canonical, digest
 from .store import Store
@@ -42,11 +43,25 @@ def last(root):
         return parse(row[0]) if row else None
 
 
+def handoff(root):
+    """Local reservations only. Host activity and official ownership require live evidence."""
+    from lts_research.research import dot_mode
+    pending = []
+    for host, state in (("dot-private", dot_mode.last(root)), ("managed", last(root))):
+        if not state or state["closed"]:
+            continue
+        workers = state.get("workers", state.get("tasks", {}))
+        unresolved = [key for key, task in workers.items() if
+                      (task.get("status") in ("reserved", "running") if "status" in task else task["outcome"] is None)]
+        pending.append(dict(host=host, session=state.get("session", state.get("id")),
+                            target=state.get("target"), deadline=state["deadline"], unresolved=unresolved))
+    return dict(openSessions=pending, ownership="unknown", stop=project.local(root, ".lts/STOP").exists())
+
+
 def require_closed(root):
-    from .dot_mode import active as dot_active
-    check(not dot_active(root), "Close or reconcile the open Dot trial first.")
-    state = last(root)
-    check(not state or state["closed"], "Close or reconcile the existing session first.")
+    sessions = handoff(root)["openSessions"]
+    check(not sessions, "Close or reconcile the open Dot trial first." if sessions and sessions[0]["host"] == "dot-private"
+          else "Close or reconcile the existing session first.")
 
 
 def check_install(root):
@@ -98,13 +113,13 @@ def install(root, changes, pages=None, preview=False):
         save(stage, prefs)
         interpreter(stage)
         if pages:
-            from .public import listing
+            from lts_research.lts.public import listing
             dest = stage/"workspace/discovery.sqlite"
             build(dest, listing(pages))
             result["catalogue"] = smoke(dest)
         else:
             # Exercise the actual SQLite adapter without leaving demo inputs in the workspace.
-            from .catalogue import Catalogue
+            from lts_research.lts.catalogue import Catalogue
             path = Path(tmp)/"probe.sqlite"
             build(path, Catalogue("probe", [dict(id="a", decl="a", source="probe", status="test", text="a")]))
             check(smoke(path)["matches"] == 1, "SQLite lookup failed.")
@@ -122,7 +137,14 @@ def migration_plan(source, changes):
         run = db.bind({})
         team = db.get("team", run["teamId"])
         profile = db.get("profile", run["profileId"])
-    current = policy(source)
+    from .config import project_values, validate_method
+    values = project_values(source)
+    current = values["policy"]
+    old_methods = project.local(source, ".lts/method-strategy.json")
+    if old_methods.is_file():
+        saved = project.local(source, POLICY)
+        check(not saved.exists() or "methods" not in parse(saved.read_bytes()), "Conflicting method settings.")
+        values["methods"] = validate_method(parse(old_methods.read_bytes()))
     proposed = validate(current | changes)
     hint = project.local(source, ".lts/interpreter.txt")
     old = hint.read_text("utf8").strip() if hint.is_file() else None
@@ -157,6 +179,7 @@ def migration_plan(source, changes):
         if path.relative_to(source).as_posix() not in files:
             conflicts.append(path.relative_to(source).as_posix())
     saved = dict(profile=profile, team=team, permissions=run["permissions"],
+                 methods=values["methods"], routes=values["routes"],
                  mode=run["researchMode"], strategy=run["searchStrategy"],
                  archive=shared.config(source), mcpRegistered=connected)
     preview = dict(before=dict(saved, policy=current, interpreter=old),
@@ -202,11 +225,8 @@ def upgrade(source, destination, changes, apply):
         (stage/".lts/project.json").write_bytes(canonical(marker))
         # Convert the previous standalone strategy file only on the new copy.
         old_methods = project.local(stage, ".lts/method-strategy.json")
-        methods = parse(old_methods.read_bytes()) if old_methods.is_file() else None
-        if methods is not None and project.local(stage, POLICY).exists():
-            check("methods" not in parse(project.local(stage, POLICY).read_bytes()), "Conflicting method settings.")
-        save(stage, prefs, methods=methods)
-        if methods is not None:
+        save(stage, prefs, methods=preview["after"]["methods"], routes=preview["after"]["routes"])
+        if old_methods.is_file():
             old_methods.unlink()
         interpreter(stage)
         require_closed(stage)

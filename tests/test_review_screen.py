@@ -4,7 +4,7 @@ from contextlib import redirect_stdout
 from unittest.mock import patch
 
 from lts_research.config import ConfigError
-from lts_research.review_screen import ARMS, cases, grade, main, parse_lines, plan, prompts, run
+from tools.studies.review_screen import ARMS, cases, grade, main, parse_lines, plan, prompts, run
 from tests.test_effort_probe import Fake
 
 
@@ -49,7 +49,7 @@ class Screen(unittest.TestCase):
             plan(17, "unknown")
         self.assertEqual(plan(17)["order"], list("DECAB"))
         self.assertEqual(plan(17)["casesDigest"], "176dbe45980e54fd1dd2c960e5f65366ff0972da426b4201c8ade6f259e7f5d3")
-        with patch("lts_research.probe_host.connect") as conn, redirect_stdout(io.StringIO()):
+        with patch("lts_research.evaluation.probe_host.connect") as conn, redirect_stdout(io.StringIO()):
             self.assertEqual(main([]), 0)
             conn.assert_not_called()
 

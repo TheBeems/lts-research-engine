@@ -3,7 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from lts_research import onboarding, strategy, wst_sources
+from lts_research import onboarding
+from lts_research.skills import strategy, wst_sources
 from lts_research.cli import parser
 
 

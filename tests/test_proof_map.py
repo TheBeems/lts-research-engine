@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from lts_research import proof_map as maps
+from lts_research.research import proof_map as maps
 from lts_research.config import ConfigError
 
 ROOT = dict(target="example", revision="a"*40, statement="All cells have a label")
@@ -136,7 +136,7 @@ class Links(MapCase):
 
 class Costs(MapCase):
     def test_cache_and_unpriced_turn(self):
-        from lts_research import review_cost
+        from lts_research.evaluation import review_cost
         from unittest.mock import patch
         self.save("create", ROOT)
         turn = dict(turn="b"*64, id="root", binding=self.get("graph")["bindings"]["root"],

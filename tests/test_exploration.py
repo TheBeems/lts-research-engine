@@ -4,7 +4,10 @@ from time import time
 import unittest
 from unittest.mock import patch
 
-from lts_research import campaign, collector, exploration, guided, observer, onboarding, runtime, trial
+from lts_research.research import campaign, exploration, runtime
+from lts_research.lts import collector
+from lts_research import guided, onboarding
+from lts_research.evaluation import observer, trial
 from lts_research.config import ConfigError, parse
 from tests import test_periodic
 
@@ -141,7 +144,7 @@ class Directed(unittest.TestCase):
         self.assertEqual(stats["template/research-progress"]["reviewed"], 2)
 
     def test_unverified_record_preserves_problem_without_credentials(self):
-        from lts_research import shared
+        from lts_research.memory import shared
         notes = exploration.summary(dict(skill=None, finding="INCOMPLETE bearer secret"), "incomplete")
         row = shared.checkpoint(dict(id="a"*32, target=None, exploration=dict(key="alpha"),
                                      revision=None, start=1, end=2, strategy="quick-wins", mode="focused"),
@@ -150,7 +153,7 @@ class Directed(unittest.TestCase):
         self.assertEqual((row["target"], row["verification"]), ("alpha", "unconfirmed"))
 
     def test_allow_only_exact_public_question_reads(self):
-        from lts_research.public_evidence import public_request
+        from lts_research.lts.public_evidence import public_request
         for site in ("math", "mathoverflow"):
             path = "/2.3/questions/12/comments?site="+site+"&filter=withbody&pagesize=100"
             self.assertEqual(public_request("api.stackexchange.com", path).full_url,

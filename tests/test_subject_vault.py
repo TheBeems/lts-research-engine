@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from lts_research.subject_vault import FLAGS, SOURCES, legacy, read, record, report, screen
+from lts_research.memory.subject_vault import FLAGS, SOURCES, legacy, read, record, report, screen
 
 
 def observation(**changes):

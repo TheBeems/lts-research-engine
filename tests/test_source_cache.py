@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import unittest
 
 from lts_research.config import ConfigError
-from lts_research.github_backoff import Cooldown, GitHubLoginRequired, RateLimited, gh
-from lts_research.public_github import PublicGitHub
-from lts_research.source_cache import SourceCache
+from lts_research.lts.github_backoff import Cooldown, GitHubLoginRequired, RateLimited, gh
+from lts_research.lts.public_github import PublicGitHub
+from lts_research.lts.source_cache import SourceCache
 
 from test_public_github import permissions
 

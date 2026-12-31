@@ -2,7 +2,8 @@
 from copy import deepcopy
 from unittest import TestCase
 
-from lts_research import methods, witness_contract
+from lts_research.skills import methods
+from lts_research.research import witness_contract
 from lts_research.config import ConfigError
 
 

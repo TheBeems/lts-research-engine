@@ -5,8 +5,9 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 import json
 
-from lts_research import backfill, context, dossier, shared
-from lts_research.archive_remote import blob_id
+from lts_research.memory import backfill, dossier, shared
+from lts_research.research import context
+from lts_research.memory.archive_remote import blob_id
 from lts_research.ledger import canonical
 
 

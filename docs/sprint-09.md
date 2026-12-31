@@ -27,7 +27,7 @@ The [receipt map](../examples/receipts.json) keys each timeline by attempt SHA-2
 
 ## Measurements
 
-Hypothesis was that observation could preserve the original choice with less than 5% paired median overhead. Reject any changed assignment, grant or verification standard. The [Python trial](../lts_research/learning_bench.py) replays 10,000 pending decisions into a cohort index in 353 ms p95 with lookup below 0.001 ms. A separate [Node 24 policy measurement](sprint-09-policy.json) using `node tools/measure-shadow.mjs` scored 10,000 settled synthetic decisions in 32.31 ms p95. Retrieving the existing result and serializing its status and reference took 0.0012 ms p95. Neither figure includes startup.
+Hypothesis was that observation could preserve the original choice with less than 5% paired median overhead. Reject any changed assignment, grant or verification standard. The [Python trial](../tools/studies/learning_bench.py) replays 10,000 pending decisions into a cohort index in 353 ms p95 with lookup below 0.001 ms. A separate [Node 24 policy measurement](sprint-09-policy.json) using `node tools/measure-shadow.mjs` scored 10,000 settled synthetic decisions in 32.31 ms p95. Retrieving the existing result and serializing its status and reference took 0.0012 ms p95. Neither figure includes startup.
 
 Each paired trace used a verified 1 MiB resume, simulated scheduler and new 1 MiB checkpoint, alternating arm order over 20 pairs. The overhead statistic is the median of within-pair changes. Independent tail latencies varied.
 
@@ -51,7 +51,7 @@ After tightening partial token accounting, the four default team traces measured
 Windows 11 ARM64, Snapdragon X X1E80100, 16 GiB. See the [benchmark protocol](benchmark-protocol.md) for the sample rules and cached o200k_base audit. The JSON includes medians, p95, maxima and process peak memory. Use an unused output path.
 
 ```sh
-python -B -m lts_research bench verify --suite S09 --offline
-python -B -m lts_research bench compare --suite S09 --offline --revision cc4c86c9c2c00ae605fab50177796e3a2e7fe994 --output result.json
-python -B -m lts_research bench report --suite S09 --input result.json
+python -B -m tools.studies.offline_bench bench verify --suite S09 --offline
+python -B -m tools.studies.offline_bench bench compare --suite S09 --offline --revision cc4c86c9c2c00ae605fab50177796e3a2e7fe994 --output result.json
+python -B -m tools.studies.offline_bench bench report --suite S09 --input result.json
 ```

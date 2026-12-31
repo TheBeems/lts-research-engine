@@ -5,8 +5,10 @@ from time import time
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from lts_research import (automatic, config, discovery, evolution, exploration, observer_store,
-                          public_evidence, sessions)
+from lts_research.research import automatic, exploration, sessions
+from lts_research import config
+from lts_research.lts import discovery, public_evidence
+from lts_research.evaluation import evolution, observer_store
 from lts_research.ledger import canonical
 from tests import test_exploration
 
@@ -28,7 +30,7 @@ class Triage(TestCase):
             answer.update(route="Reduce to parity", test="Check both residues", uncertainTypes=True)
         self.lead = Mock(side_effect=[("first", canonical(answer)), ("second", "DRAFT result")])
         self.delegate = Mock(return_value=dict(result="BLOCKED wrong domain" if blocked else "ok"))
-        with patch("lts_research.exploration.shared.brief", return_value=None):
+        with patch("lts_research.research.exploration.shared.brief", return_value=None):
             return exploration.investigate(self.root, self.run, self.hints, self.lead, self.delegate,
                                            Mock(), time()+seconds, "test")
 

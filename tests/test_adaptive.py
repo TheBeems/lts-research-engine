@@ -5,11 +5,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research.adaptive import advise, record, recover, retry_route, trial
+from tools.studies.adaptive import advise, record, recover, retry_route, trial
 from lts_research.config import ConfigError
-from lts_research.field_study import POLICIES
-from lts_research.probe_host import ProbeHost
-from lts_research.vault import archive
+from tools.studies.field_study import POLICIES
+from lts_research.evaluation.probe_host import ProbeHost
+from lts_research.memory.vault import archive
 from tests.test_meter import totals, event
 
 
@@ -115,7 +115,7 @@ class AdaptiveTests(unittest.TestCase):
     def test_deadline_before_dispatch(self):
         host = ProbeHost(type("FakeProcess", (), dict(stdin=io.BytesIO()))(), ".")
         log = []
-        with patch("lts_research.adaptive.monotonic", return_value=-1000), self.assertRaises(ConfigError):
+        with patch("tools.studies.adaptive.monotonic", return_value=-1000), self.assertRaises(ConfigError):
             trial(host, "B", "data", log.append, lambda: None, lambda _: None, seconds=1)
         self.assertEqual(host.proc.stdin.getvalue(), b"")
         self.assertEqual(log, [dict(event="incomplete", confirmed=0)])

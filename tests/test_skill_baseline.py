@@ -2,7 +2,7 @@
 import json
 from unittest import TestCase
 
-from lts_research import methods, skill_files
+from lts_research.skills import methods, skill_files
 from tools import skill_baseline as baseline
 from tools.check_witness import CASES, score
 

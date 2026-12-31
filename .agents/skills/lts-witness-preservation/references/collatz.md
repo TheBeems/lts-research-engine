@@ -3,7 +3,7 @@
 Use this as a witness-preservation audit for **one finite accelerated forward
 word**. It is not a new research gate, a live LTS resolver, or a proof of the
 Collatz conjecture. The pure standard-library module
-`lts_research.collatz_realizer` performs exact integer/rational calculations;
+`lts_research.lts.collatz_realizer` performs exact integer/rational calculations;
 it never reads private records, submits, or changes research policy.
 
 ## Exact word and minimum realizer

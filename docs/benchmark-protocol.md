@@ -120,7 +120,7 @@ costs alongside reviewed outcomes. An exit never promotes a method.
 <a name="offline-runner"></a>
 ### Offline runner
 
-[S10D](sprint-10d.md) compares complete offline workflows and reports each team separately. Use the same three commands with `--suite S10`. The one-hour [stability run](../lts_research/soak.py) is separate.
+[S10D](sprint-10d.md) compares complete offline workflows and reports each team separately. Use the same three commands with `--suite S10`. The one-hour [stability run](../tools/studies/soak.py) is separate.
 
 [S09](sprint-09.md) covers learning in observation mode. Use the offline verify, compare and report commands with `--suite S09`.
 
@@ -138,16 +138,16 @@ Use Python 3.11 or newer. These commands work from the checkout. An optional ins
 
 ```sh
 python -B tools/test_tiers.py core
-python -B -m lts_research bench verify --suite S01 --offline
-python -B -m lts_research bench fixtures --directory .cache/s01
-python -B -m lts_research bench verify --directory .cache/s01
-python -B -m lts_research bench compare --suite S01 --baseline reference --candidate current --offline --output .cache/result.json
-python -B -m lts_research bench report --input .cache/result.json
+python -B -m tools.studies.offline_bench bench verify --suite S01 --offline
+python -B -m tools.studies.offline_bench bench fixtures --directory .cache/s01
+python -B -m tools.studies.offline_bench bench verify --directory .cache/s01
+python -B -m tools.studies.offline_bench bench compare --suite S01 --baseline reference --candidate current --offline --output .cache/result.json
+python -B -m tools.studies.offline_bench bench report --input .cache/result.json
 ```
 
 All commands run offline. S01 accepts a fixture directory. S02 uses a temporary settings database for `bench verify --suite S02` and `bench compare --suite S02`. Check its saved measurements with `bench report --suite S02 --input FILE`. CI checks the exact descriptor hashes against audited token counts. A changed payload requires a new tokenizer audit. Choose unused destinations for fixtures and results. To identify a measurement, pass the full Git SHA to `compare --revision`. Exit codes are 0 for success, 1 for invalid evidence or file errors and 2 for a missed performance gate or invalid command syntax. CI gates on deterministic correctness. Run the timing comparison on a stable reference host before closing a sprint.
 
-The [generator](../lts_research/fixtures.py) produces UTF-8 files with seed 173. The [frozen reference](../lts_research/reference.json) pins each SHA-256, full-scan answer digest, session totals and negative controls. Check the answer key independently before accepting a new fixture version. Never refresh expected values automatically during verification. The reference uses fixed method order, complete rows in file order, literal substring matching and uncompressed handoffs. Later workload extensions in section 1 belong to their respective sprints.
+The [generator](../tools/studies/fixtures.py) produces UTF-8 files with seed 173. The [frozen reference](../tools/studies/reference.json) pins each SHA-256, full-scan answer digest, session totals and negative controls. Check the answer key independently before accepting a new fixture version. Never refresh expected values automatically during verification. The reference uses fixed method order, complete rows in file order, literal substring matching and uncompressed handoffs. Later workload extensions in section 1 belong to their respective sprints.
 
 **Record contract v1.** Each JSONL event carries `v`, session, agent, request ID, kind and data. A request reserves uncached input plus output tokens for one attempt. Reuse its ID for delivery retries and allocate a new ID for a separately charged call. Keep the same task ID for another attempt on that task. The context pins profile and team revisions, module digest, strategy, mode, local execution and limits. [Request, observation and usage records](../lts_research/ledger.py) define the remaining fields.
 

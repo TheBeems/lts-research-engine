@@ -4,6 +4,15 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Coordinate research in the active Codex or Dot conversation. The ordinary
+  start helper reports readiness without launching another lead.
+- Resolve budget, desk mix and methods through project settings. Show open local
+  sessions separately from live ownership. Upgrade a closed project side by side.
+- Separate research, skills, memory, LTS and evaluation. Offline studies live in
+  `tools/studies` in the checkout. The installed engine retains a local rehearsal.
+- Surface up to three distinct private findings. Keep dated history pages and
+  pending Dot checkpoints discoverable without treating them as verified proof.
+
 - Load only the requested command family and package skill texts under `skill_data`.
 - Use one method registry for grants, optional trials and first tests. Existing profile IDs still work.
 - Record verified private squash identity before indexing. A pending sync reports `merged` with

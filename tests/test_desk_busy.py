@@ -11,10 +11,11 @@ from unittest.mock import patch
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
-from lts_research import desk_busy, onboarding
+from lts_research.lts import desk_busy
+from lts_research import onboarding
 from lts_research.cli import main
 from lts_research.config import ConfigError, parse
-from lts_research.delivery_cli import handoff, journal
+from lts_research.lts.delivery_cli import handoff, journal
 from lts_research.ledger import canonical, digest
 
 TARGET="catalogue/sample/R1/H2"
@@ -81,9 +82,9 @@ class Busy(TestCase):
         self.prepare()
         (self.root/"reports/busy.json").write_bytes(canonical(self.packet))
         buffer=BytesIO()
-        with patch("lts_research.api_delivery_gate.Capture") as capture, \
-             patch("lts_research.github_evidence.authorize_read"), \
-             patch("lts_research.public_evidence.desk_get",side_effect=self.get), \
+        with patch("lts_research.lts.api_delivery_gate.Capture") as capture, \
+             patch("lts_research.lts.github_evidence.authorize_read"), \
+             patch("lts_research.lts.public_evidence.desk_get",side_effect=self.get), \
              redirect_stdout(TextIOWrapper(buffer,encoding="utf-8")) as out, redirect_stderr(StringIO()):
             capture.return_value.actor.return_value=17
             self.assertEqual(main(["--project",str(self.root),"delivery","desk-busy","reports/busy.json","--confirmed"]),0)
@@ -184,12 +185,12 @@ class Busy(TestCase):
                 with self.assertRaises(ConfigError):handoff(self.root,spec,e,get,clock=lambda:self.now,**kw)
             busy=self.verify()
             topology=dict(holderId=17,scope=dict(checkedMain=BASE),expiresAt=self.now+300,topologyVerified=True)
-            with patch("lts_research.managed.choose",return_value=({"target":TARGET},{})), \
-                 patch("lts_research.desk_busy.verify",return_value=busy), \
-                 patch("lts_research.api_delivery_gate.live_gate",return_value=topology) as api_gate, \
-                 patch("lts_research.api_delivery_gate.refresh_collisions") as duplicates, \
-                 patch("lts_research.delivery_cli.inspect",return_value=("repeat-preflight",None)), \
-                 patch("lts_research.public_evidence.desk_get",side_effect=self.get):
+            with patch("lts_research.research.managed.choose",return_value=({"target":TARGET},{})), \
+                 patch("lts_research.lts.desk_busy.verify",return_value=busy), \
+                 patch("lts_research.lts.api_delivery_gate.live_gate",return_value=topology) as api_gate, \
+                 patch("lts_research.lts.api_delivery_gate.refresh_collisions") as duplicates, \
+                 patch("lts_research.lts.delivery_cli.inspect",return_value=("repeat-preflight",None)), \
+                 patch("lts_research.lts.public_evidence.desk_get",side_effect=self.get):
                 clean=self.board.copy()
                 self.board=clean | dict(notes=[dict(id=4,note="STOP: do not submit")],last_note=4)
                 self.board_tail=clean | dict(last_note=4)

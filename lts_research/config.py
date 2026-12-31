@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import unicodedata
 
-from .ledger import canonical, digest
+from .ledger import canonical, digest, count
 
 HOST_LIMIT = 5
 DESK_WEIGHTS = dict(step=3, open=3, formalize=4)
@@ -377,3 +377,20 @@ def project_settings(root, db, overrides=None):
                              selection="project" if db.db.execute("SELECT 1 FROM selection WHERE id=1").fetchone()
                              else "default", desk=source),
                 savedPolicy=saved)
+
+
+def quota_snapshot(limits):
+    v = (limits.get("rateLimitsByLimitId") or {}).get("codex", limits.get("rateLimits"))
+    check(v and (v.get("credits") or {}).get("hasCredits") is False,
+          "Missing limits or paid credits available.")
+    windows = [v[k] for k in ("primary", "secondary") if v.get(k)]
+    check(all(count(w["usedPercent"]) <= 100 for w in windows), "Invalid usage percentage.")
+    weekly = [w for w in windows if w["windowDurationMins"] == 10080]
+    check(len(weekly) == 1 and count(weekly[0]["resetsAt"]) > 0, "Unknown weekly window.")
+    return 100 - weekly[0]["usedPercent"], weekly[0]["resetsAt"], any(w["usedPercent"] == 100 for w in windows)
+
+
+def allowance(limits):
+    remaining, reset, exhausted = quota_snapshot(limits)
+    check(not exhausted, "Exhausted quota.")
+    return remaining, reset

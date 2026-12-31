@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 import tomllib
 
-from . import mcp_catalog as catalog
+from lts_research.lts import mcp_catalog as catalog
 
 from .config import check
 

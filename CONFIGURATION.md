@@ -1,9 +1,18 @@
 # Configure a private research project
 
 Open the private folder. Ask the agent to **show the current settings, explain
-the consequences and preview changes before saving**. Use the environment's
-launcher. In the tables prepend `lts-research --project .` to each command.
-Run `doctor` for file integrity and `run preview` for effective settings.
+the consequences and preview changes before saving**. Use the same conversation for either host.
+“Keep 40% in reserve for this round” is temporary. “Save 40% as my weekly
+reserve” changes future rounds. Neither grants permission to publish.
+
+Agent reference — use the verified environment launcher with the private
+project. Read `settings` for the effective selection, limits, methods, desk
+weights and origins. Preview tighter limits with `settings --seconds 900`.
+Use `configure` to persist requested changes. The engine resolves all choices
+in [config.py](lts_research/config.py). Project policy lives in `.lts/policy.json`.
+Named team and profile records stay in the project database. Credentials and
+delivery approvals remain separate. The examples below omit the prefix
+`lts-research --project .`.
 
 ## Codex
 
@@ -89,7 +98,7 @@ Codex/standalone MCP, browser, direct shell/other CLI tools and external
 connectors are not instrumented or coordinated; their counts and quota remain
 unknown. For the existing approved Dot manual procedure, Python callers can
 wrap already-authorized engine transport calls with
-`lts_research.network.project_scope(project, "delivery", actual_round_id)`.
+`lts_research.lts.network.project_scope(project, "delivery", actual_round_id)`.
 This binds telemetry/admission only, never grants permission to claim or
 publish and never executes a request itself. Preserve all original current
 source, identity, duplicate, eligibility, STOP, lease, exact proof and

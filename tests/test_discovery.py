@@ -6,10 +6,10 @@ from unittest.mock import patch
 
 from lts_research.codex_preview import CONFIG, assess, changes, generate, stage, validate
 from lts_research.config import ConfigError, MODELS, TEMPLATES, WORKERS, parse
-from lts_research.discovery import Discovery, Evidence, PublicWiki, page_check
-from lts_research.discovery_bench import DETAIL, Fixture, HITS, burst
+from lts_research.lts.discovery import Discovery, Evidence, PublicWiki, page_check
+from tools.studies.discovery_bench import DETAIL, Fixture, HITS, burst
 from lts_research.ledger import canonical
-from lts_research.reads import Reads
+from lts_research.lts.reads import Reads
 from lts_research.store import Store
 
 
@@ -71,7 +71,7 @@ class DiscoveryTests(unittest.TestCase):
             cli.assert_not_called()
         from urllib.error import HTTPError, URLError
         for code in (302, 403, 429, 503):
-            with patch("lts_research.discovery.build_opener") as factory:
+            with patch("lts_research.lts.discovery.build_opener") as factory:
                 opener = factory.return_value
                 opener.open.side_effect = HTTPError("https://wiki.lefttosolve.com/api/info", code, "", {}, None)
                 with self.assertRaisesRegex(ConfigError, str(code)):
@@ -91,7 +91,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_cli_returns_success_after_a_wiki_result(self):
         from lts_research.cli import main
-        with patch("lts_research.discovery_cli.execute", return_value={"pages": []}), \
+        with patch("lts_research.lts.discovery_cli.execute", return_value={"pages": []}), \
              patch("lts_research.cli.sys.stdout") as stdout:
             self.assertEqual(main(["wiki", "lemma.search", "prime", "--role", "researcher"]), 0)
             stdout.buffer.write.assert_called_once_with(b'{"pages":[]}\n')
@@ -113,7 +113,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_restricted_preview(self):
         import subprocess
-        from lts_research.discovery import preview
+        from lts_research.lts.discovery import preview
         with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"table")) as call:
             self.assertEqual(parse(preview("python", "preview.frontier", "", 4, 0)), "table")
             self.assertEqual(call.call_args.args[0][-5:], ["frontier", "--offset", "0", "--limit", "4"])

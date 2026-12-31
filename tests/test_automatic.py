@@ -5,10 +5,12 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from lts_research import automatic, collector, individual, journey, preferences, runtime, network
+from lts_research.research import automatic, runtime
+from lts_research.lts import collector, individual, network
+from lts_research import journey, preferences
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import digest
-from lts_research.verification import UPSTREAM
+from lts_research.lts.verification import UPSTREAM
 from tests import test_periodic
 
 PATH = "proofs/alpha.lean"
@@ -41,7 +43,7 @@ class ExplicitDeskOnly(unittest.TestCase):
         row=dict(id=self.KEY,pin="pin",origin="original",revision=MAIN,definitions="source")
         state=dict(id="session",pin="pin",periodic=True,closed=False,target=self.KEY,model="test")
         from unittest.mock import Mock
-        with patch("lts_research.github_evidence.authorize_read"), \
+        with patch("lts_research.lts.github_evidence.authorize_read"), \
              patch.object(automatic.onboarding,"last",return_value=state), \
              patch.object(automatic,"GUIDES",{"protocol":automatic.guide_digest("protocol",GUIDE),"wiki":"unused"}), \
              patch.object(automatic,"status",return_value=[]), \
@@ -424,8 +426,8 @@ class Delivery(unittest.TestCase):
         self.assertFalse(self.wiki or self.desk or self.posts)
 
     def test_periodic_file_cannot_bypass_private_receipt(self):
-        from lts_research import shared
-        from lts_research.delivery_cli import handoff
+        from lts_research.memory import shared
+        from lts_research.lts.delivery_cli import handoff
         def connected(*args, **kwargs):
             with patch.object(shared, "config", return_value=dict(autoPR=True)), \
                     patch.object(shared, "remote", side_effect=AssertionError("Unexpected Vault read")):
@@ -475,8 +477,8 @@ class Delivery(unittest.TestCase):
 
     def test_only_wiki_reads_carry_attempt_id(self):
         access = dict(network=True)
-        with (patch("lts_research.public_evidence.build_opener") as factory,
-              patch("lts_research.public_evidence.desk_get", return_value=b"{}") as desk):
+        with (patch("lts_research.lts.public_evidence.build_opener") as factory,
+              patch("lts_research.lts.public_evidence.desk_get", return_value=b"{}") as desk):
             open_request = factory.return_value.open
             reply = open_request.return_value.__enter__.return_value
             reply.status = 200

@@ -9,7 +9,10 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import agent_models as models, chat, native, observer_store, onboarding, shared
+from lts_research.research import agent_models as models, chat
+from lts_research import native, onboarding
+from lts_research.evaluation import observer_store
+from lts_research.memory import shared
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical
 from tests.test_archive_merge import AUTO, Vault
@@ -60,7 +63,7 @@ class Models(TestCase):
             return chat.update(self.root, args, ACCESS, self.team)
 
     def freeze(self, item=TRY, *, number=1):
-        from lts_research import strategy_log
+        from lts_research.evaluation import strategy_log
         ctx = {k: item[k] for k in ("route", "kind", "target", "revision")}
         ctx.update(domain="algebra", gap="sign", phase="opening", mix="fixed", budget=900)
         sid = strategy_log.session("20000101-test", number)
@@ -72,7 +75,9 @@ class Models(TestCase):
         return sid
 
     def test_attested_submission_is_local_and_scoped(self):
-        from lts_research import strategy_policy, attestations, strategy_log
+        from lts_research.skills import strategy_policy
+        from lts_research.research import attestations
+        from lts_research.evaluation import strategy_log
         strategy_policy.configure(self.root, dict(mode="shadow"))
         self.freeze()
         args = Namespace(project=self.root, action="models", round="20000101-test", assignment=1,
@@ -95,7 +100,9 @@ class Models(TestCase):
         self.assertNotIn(CHILD.encode(), (self.root/"vault/chat/20000101-test.json").read_bytes())
 
     def test_fresh_turn_invalidates_check_and_public_id_is_typed(self):
-        from lts_research import strategy_policy, vault_seal, strategy_log
+        from lts_research.skills import strategy_policy
+        from lts_research.memory import vault_seal
+        from lts_research.evaluation import strategy_log
         strategy_policy.configure(self.root, dict(mode="shadow"))
         key = "20000101-test"
         target = "task-"+"a"*20
@@ -128,7 +135,8 @@ class Models(TestCase):
             chat.bundle(key, data, True)
 
     def test_shadow_accepts_verified_lead_override_without_relaxing_workers(self):
-        from lts_research import strategy_policy, strategy_log
+        from lts_research.skills import strategy_policy
+        from lts_research.evaluation import strategy_log
         strategy_policy.configure(self.root, dict(mode="shadow"))
         self.turn(models.session(PARENT), dict(self.selected["lead"], reasoningEffort="low"))
         self.freeze()
@@ -142,7 +150,8 @@ class Models(TestCase):
         self.assertFalse(row["routeComparable"])
 
     def test_replay_instances_one_use_and_partial_sample(self):
-        from lts_research import strategy_policy, strategy_log as log
+        from lts_research.skills import strategy_policy
+        from lts_research.evaluation import strategy_log as log
         strategy_policy.configure(self.root, dict(mode="shadow"))
         key = "20000101-test"
         ids = []
@@ -297,7 +306,7 @@ class Models(TestCase):
         (self.root/"vault/chat/20000101-test.json").write_bytes(b"{")
         args = Namespace(project=self.root, action="screen", round="20000101-test", route="step",
                          target="sample.R1.H2", revision="c"*40, verify=False)
-        with patch("lts_research.dossier.find", side_effect=OSError), patch(
+        with patch("lts_research.memory.dossier.find", side_effect=OSError), patch(
                 "subprocess.Popen", side_effect=AssertionError):
             reply = chat.execute(args)
         self.assertIsNone(reply["prior"])

@@ -5,10 +5,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research import problem_inventory, screen
+from lts_research.lts import problem_inventory, screen
 from lts_research.config import ConfigError
-from lts_research.public_github import PublicGitHub
-from lts_research.verification import UPSTREAM
+from lts_research.lts.public_github import PublicGitHub
+from lts_research.lts.verification import UPSTREAM
 from tests.test_public_github import permissions, MAIN, HEAD, CLOSED
 
 PATH = "proofs/example.R1.H2.lean"
@@ -64,8 +64,8 @@ class Scoped(unittest.TestCase):
     def test_project_screen_overlaps_transport_and_shares_refusal(self):
         import re
         from threading import Barrier
-        from lts_research import desk_checks
-        from lts_research.github_backoff import RateLimited
+        from lts_research.lts import desk_checks
+        from lts_research.lts.github_backoff import RateLimited
         root = self.path.parent
         (root/"workspace").mkdir()
         client = PublicGitHub.for_project(permissions(), root, parallel_reads=True)
@@ -93,7 +93,7 @@ class Scoped(unittest.TestCase):
 
     def test_parallel_statement_screen_preserves_scope_and_rechecks_known_batch(self):
         from threading import Barrier
-        from lts_research import desk_checks
+        from lts_research.lts import desk_checks
         self.remote.ids = []
         self.remote.paths = [dict(filename="statements/example.lean", status="renamed", previous_filename="statements/old.lean")]
         barrier = Barrier(2, timeout=5)
@@ -139,7 +139,7 @@ class Scoped(unittest.TestCase):
             return [dict(number=n, state="OPEN", baseRefName="main", baseRefOid=MAIN,
                          headRefOid=HEAD, changedFiles=1) for n in numbers]
         groups = []
-        with patch("lts_research.public_github.changed_files", detail):
+        with patch("lts_research.lts.public_github.changed_files", detail):
             self.assertEqual([r["number"] for r in api.scoped_details(list(range(1, 13)), api.metadata)],
                              list(range(1, 13)))
         self.assertEqual([len(g) for g, _ in groups], [5, 5, 2])

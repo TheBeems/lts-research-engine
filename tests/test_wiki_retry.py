@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 from socket import gaierror
 from urllib.error import HTTPError, URLError
 
-from lts_research import public_evidence as api
+from lts_research.lts import public_evidence as api
 from lts_research.config import ConfigError
 
 

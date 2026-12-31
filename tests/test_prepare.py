@@ -3,23 +3,23 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research.catalogue import build, from_snapshot
+from lts_research.lts.catalogue import build, from_snapshot
 from lts_research.cli import parser
 from lts_research.config import ConfigError, fingerprint
-from lts_research.discovery_bench import Fixture
+from tools.studies.discovery_bench import Fixture
 from lts_research.ledger import canonical
-from lts_research.prepare import prepare
+from lts_research.research.prepare import prepare
 from lts_research.project import initialize, settings
 from lts_research.store import Store
-from lts_research.target_cli import read_snapshot
-from lts_research.target_fixture import demo
-from lts_research.vault import archive, target
-from lts_research.vault_bench import fixture
+from lts_research.lts.target_cli import read_snapshot
+from lts_research.evaluation.target_fixture import demo
+from lts_research.memory.vault import archive, target
+from tools.studies.vault_bench import fixture
 
 
 class Preparation(unittest.TestCase):
     def setUp(self):
-        blocked = patch("lts_research.discovery.PublicWiki", side_effect=AssertionError("Unexpected network"))
+        blocked = patch("lts_research.lts.discovery.PublicWiki", side_effect=AssertionError("Unexpected network"))
         blocked.start()
         self.addCleanup(blocked.stop)
         tmp = TemporaryDirectory()
@@ -69,7 +69,7 @@ class Preparation(unittest.TestCase):
         self.args.source_role = "researcher"
         self.args.provider = "wiki-http"
         self.args.public_lemma = "Nat.Prime"
-        with patch("lts_research.prepare.read_snapshot", side_effect=AssertionError):
+        with patch("lts_research.research.prepare.read_snapshot", side_effect=AssertionError):
             with self.assertRaises(ConfigError):
                 prepare(self.args, self.quick)
             self.args.provider = self.args.public_lemma = None
@@ -82,7 +82,7 @@ class Preparation(unittest.TestCase):
                 prepare(self.args, self.run_data)
         self.args.role = "researcher"
         self.quick["permissions"]["storage"] = "none"
-        with patch("lts_research.prepare.archive", side_effect=AssertionError):
+        with patch("lts_research.research.prepare.archive", side_effect=AssertionError):
             self.assertEqual(prepare(self.args, self.quick)["history"]["status"], "disabled")
 
     def test_public_query_scoped(self):

@@ -6,7 +6,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 
-from lts_research import prospective_journal as j
+from tools.studies import prospective_journal as j
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical, digest
 from tests.test_prospective_attempt import ID, current, fresh_args, receipt, guide
@@ -41,7 +41,7 @@ class Journal(unittest.TestCase):
 
 
     def test_legacy_journal_replays_read_only_and_cannot_initialize(self):
-        from lts_research import prospective_attempt as p
+        from tools.studies import prospective_attempt as p
         legacy_args=fresh_args(guides=guide(protocolDigest=p.DESK_ONLY_PROTOCOL_NEXT))
         # Legacy state and event serialization matches the pre-update format.
         old=p._prepare_legacy_replay(**legacy_args)

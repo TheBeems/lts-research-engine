@@ -6,7 +6,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import math_sources as math, onboarding, strategy
+from lts_research.skills import math_sources as math, strategy
+from lts_research import onboarding
 from lts_research.config import ConfigError
 from lts_research.cli import parser
 
@@ -166,7 +167,7 @@ class MathSources(TestCase):
             self.assertIn(FIRST, math.search(self.root, "group")["candidates"][0]["url"])
 
     def test_refresh_respects_rate_limit_and_requires_retry_window(self):
-        from lts_research.github_backoff import RateLimited
+        from lts_research.lts.github_backoff import RateLimited
         from time import time
         source = PublicFixture()
         def limited(path):

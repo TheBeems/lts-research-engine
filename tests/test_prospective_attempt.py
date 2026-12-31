@@ -1,6 +1,7 @@
 """Synthetic offline evidence only. No remote receipt or real model assertion."""
 import unittest
-from lts_research import prospective_attempt as p, automatic
+from tools.studies import prospective_attempt as p
+from lts_research.research import automatic
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical,digest
 

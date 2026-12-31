@@ -185,7 +185,7 @@ class Settings(unittest.TestCase):
 
     def test_comparison_repeat_decisions_and_audited_schema_costs(self):
         from lts_research.config import fingerprint
-        from lts_research.config_bench import LIMITS_MS, SCHEMA_TOKENS, decision, payloads
+        from tools.studies.config_bench import LIMITS_MS, SCHEMA_TOKENS, decision, payloads
         # Keep the exact audited token contract without rerunning the 324-run benchmark.
         self.assertEqual({key: SCHEMA_TOKENS[fingerprint(value)] for key, value in payloads().items()},
                          {"all": 550, "scout": 188})

@@ -1,44 +1,42 @@
-"""Local research tools, evidence and simulations. No live model dispatch."""
+"""Project helpers for the current research agent."""
 import argparse
 import json
 from pathlib import Path
-import re
 import sqlite3
 import sys
-from tempfile import TemporaryDirectory
 
-from .ledger import canonical, digest, require
-from .config import ConfigError, parse
+from .ledger import canonical, require
+from .config import ConfigError
 
 
 COMMANDS = {
     "project": "init doctor",
     "guided": "observer settings confirm trial campaign-status campaign-recover next local-only install upgrade configure ready start",
-    "subjects": "subjects",
-    "chat": "chat",
-    "strategy": "strategy",
-    "proof_map": "proof-map proof-study",
-    "dot_mode": "dot",
-    "dot_observer": "dot-observer",
-    "work_queue": "queue",
-    "source_cache": "source-cache",
-    "math_sources": "math-sources",
-    "lean_patterns": "lean-patterns",
-    "collector": "prepare",
+    "skills.subjects": "subjects",
+    "research.chat": "chat",
+    "skills.strategy": "strategy",
+    "research.proof_map": "proof-map proof-study",
+    "research.dot_mode": "dot",
+    "memory.dot_observer": "dot-observer",
+    "research.work_queue": "queue",
+    "lts.source_cache": "source-cache",
+    "skills.math_sources": "math-sources",
+    "skills.lean_patterns": "lean-patterns",
+    "lts.collector": "prepare",
     "native": "setup session",
-    "screen": "screen",
+    "lts.screen": "screen",
     "editor": "profile team run",
     "ui_cli": "ui",
-    "search_cli": "catalogue",
-    "discovery_cli": "wiki codex",
-    "vault_cli": "vault",
-    "archive_cli": "archive",
-    "research_cli": "research",
-    "local_lean": "lean",
-    "verification_cli": "verification",
-    "delivery_cli": "delivery",
-    "network": "network",
-    "learning_cli": "learning",
+    "lts.search_cli": "catalogue",
+    "lts.discovery_cli": "wiki codex",
+    "memory.vault_cli": "vault",
+    "memory.archive_cli": "archive",
+    "research.research_cli": "research",
+    "lts.local_lean": "lean",
+    "lts.verification_cli": "verification",
+    "lts.delivery_cli": "delivery",
+    "lts.network": "network",
+    "evaluation.learning_cli": "learning",
 }
 
 
@@ -110,73 +108,7 @@ def parser(group=None):
                 cmd.add_argument("--seconds", type=editor.positive, required=True)
                 cmd.add_argument("--blocker")
                 cmd.add_argument("--opening", action="store_true")
-    if group in (None, "bench"):
-        from .trials import SUITES
-        bench = groups.add_parser("bench")
-        tasks = bench.add_subparsers(dest="action", required=True)
-        for name in ("fixtures", "verify", "compare", "report"):
-            command = tasks.add_parser(name)
-            command.add_argument("--suite", choices=["S01"] if name == "fixtures" else ["S01", "S02", "S03", *SUITES],
-                                 default="S01")
-            command.add_argument("--offline", action="store_true", help="always offline")
-            if name == "report":
-                command.add_argument("--input", type=Path, required=True)
-            else:
-                command.add_argument("--directory", type=Path, required=name == "fixtures")
-            if name == "compare":
-                command.add_argument("--baseline", choices=["reference"], default="reference")
-                command.add_argument("--candidate", choices=["current"], default="current")
-                command.add_argument("--revision", help="optional code revision, full Git SHA")
-                command.add_argument("--output", type=Path)
     return root
-
-
-def run(args):
-    from .suite import check_report, generate, verify
-    if args.action == "compare":
-        require(args.revision is None or re.fullmatch("[a-f0-9]{40}", args.revision),
-                "expected full revision")
-    from . import trials
-    if args.suite in trials.SUITES:
-        require(args.action == "report" or args.directory is None, "Use generated fixtures.")
-        return trials.run(args, write_report)
-    if args.suite == "S03":
-        from . import target_bench
-        if args.action == "report":
-            return target_bench.report(parse(args.input.read_bytes()))
-        require(args.directory is None, "S03 uses generated targets")
-        if args.action == "verify":
-            return target_bench.verify_targets()
-        return write_report(args, target_bench.compare(args.revision))
-    if args.suite == "S02":
-        from .config_bench import check_settings_report, compare_settings, verify_settings
-        if args.action == "report":
-            return check_settings_report(json.loads(args.input.read_bytes()))
-        require(args.directory is None, "S02 always uses temporary settings")
-        if args.action == "verify":
-            return verify_settings()
-        return write_report(args, compare_settings(args.revision))
-    if args.action == "fixtures":
-        return generate(args.directory)
-    if args.action == "report":
-        return check_report(json.loads(args.input.read_bytes()))
-    with TemporaryDirectory() as tmp:
-        directory = args.directory or Path(tmp)
-        if args.directory is None:
-            generate(directory)
-        if args.action == "verify":
-            answer = verify(directory)
-            return {"verified": True, "reference": digest(canonical(answer)),
-                    "session": answer["session"], "controls": answer["controls"]}
-        from .benchmark import compare
-        return write_report(args, compare(directory, args.revision))
-
-
-def write_report(args, report):
-    if args.output:
-        with args.output.open("xb") as stream:
-            stream.write(json.dumps(report, sort_keys=True, indent=2).encode() + b"\n")
-    return report
 
 
 def mcp(argv=None):
@@ -195,7 +127,7 @@ def main(argv=None):
                 stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = parser(selected_group(argv)).parse_args(argv)
     try:
-        from . import network
+        from lts_research.lts import network
         if args.group == "network":
             print(json.dumps(network.execute(args),ensure_ascii=False))
             return 0
@@ -223,46 +155,46 @@ def dispatch(args):
             from .guided import execute
             return execute(args)
         if args.group in ("proof-map", "proof-study"):
-            from .proof_map import execute
+            from lts_research.research.proof_map import execute
             print(json.dumps(execute(args), ensure_ascii=False))
             return 0
         if args.group == "strategy":
-            from .strategy import execute
+            from lts_research.skills.strategy import execute
             print(json.dumps(execute(args), ensure_ascii=False))
             return 0
         if args.group == "subjects":
-            from .subjects import execute
+            from lts_research.skills.subjects import execute
             print(json.dumps(execute(args), ensure_ascii=False))
             return 0
         if args.group == "chat":
-            from .chat import execute
+            from lts_research.research.chat import execute
             print(json.dumps(execute(args), ensure_ascii=False))
             return 0
         if args.group == "dot":
-            from .dot_mode import execute
+            from lts_research.research.dot_mode import execute
             print(json.dumps(execute(args), sort_keys=True))
             return 0
         if args.group == "dot-observer":
-            from .dot_observer import execute
+            from lts_research.memory.dot_observer import execute
             print(json.dumps(execute(args), sort_keys=True))
             return 0
         if args.group == "lean-patterns":
-            from .lean_patterns import read
+            from lts_research.skills.lean_patterns import read
             sys.stdout.buffer.write(canonical(read(args.name)) + b"\n")
             return 0
         if args.group == "math-sources":
-            from .math_sources import execute
+            from lts_research.skills.math_sources import execute
             sys.stdout.buffer.write(canonical(execute(args)) + b"\n")
             return 0
         if args.group in ("queue", "source-cache"):
             if args.group == "source-cache":
-                from .source_cache import execute
+                from lts_research.lts.source_cache import execute
             else:
-                from .work_queue import execute
+                from lts_research.research.work_queue import execute
             sys.stdout.buffer.write(canonical(execute(args)) + b"\n")
             return 0
         if args.group == "prepare":
-            from .collector import execute
+            from lts_research.lts.collector import execute
             result = execute(args)
             sys.stdout.buffer.write(canonical(result) + b"\n")
             return 0 if result["status"] in ("prepared", "inspected") else 2
@@ -277,23 +209,23 @@ def dispatch(args):
             args.config_dir = project.settings(args.project)
             args.project = args.project.resolve()
         if args.group == "lean":
-            from .local_lean import execute
+            from lts_research.lts.local_lean import execute
             output = execute(args)
             print(json.dumps(output, ensure_ascii=False))
             return 2 if output.get("passed") is False else 0
         if args.group == "screen":
-            from .screen import execute
+            from lts_research.lts.screen import execute
             output = execute(args)
             print(json.dumps(output))
             return 0 if output["eligible"] else 2
         if args.group == "telemetry":
-            from .telemetry import replay
+            from lts_research.research.telemetry import replay
             if args.standard_correct is None:
                 require(args.weekly_drop is None and args.awarded_points is None,
                         "Supply --standard-correct for efficiency metrics.")
                 result = replay(args.reports, args.details)
             else:
-                from .review_cost import efficiency
+                from lts_research.evaluation.review_cost import efficiency
                 result = replay(args.reports, True)
                 result["efficiency"] = efficiency(result["rows"], args.standard_correct,
                                                   args.weekly_drop, args.awarded_points)
@@ -313,24 +245,21 @@ def dispatch(args):
             return 0
         if args.group in ("vault", "archive", "research", "verification", "delivery", "learning", "catalogue", "wiki", "codex"):
             from importlib import import_module
-            module = {"catalogue": "search", "wiki": "discovery", "codex": "discovery"}.get(args.group, args.group)
-            output = import_module("." + module + "_cli", __package__).execute(args)
+            module = next(key for key, groups in COMMANDS.items() if args.group in groups.split())
+            output = import_module("." + module, __package__).execute(args)
             if output is not None:
                 sys.stdout.buffer.write(canonical(output) + b"\n")
                 if (args.group, getattr(args, "action", None)) in {("verification", "check"), ("research", "preflight")} and not output["passed"]:
                     return 2
             return 0
         if args.group in ("snapshot", "target"):
-            from .target_cli import execute
+            from lts_research.lts.target_cli import execute
             result = execute(args)
             if result is None:
                 return 0
         else:
-            if args.group == "bench":
-                result = run(args)
-            else:
-                from .editor import execute
-                result = execute(args)
+            from .editor import execute
+            result = execute(args)
         print(json.dumps(result, sort_keys=True, separators=(",", ":") if args.group == "target" else None))
         return 2 if result.get("result", result).get("passed") is False else 0
     except ConfigError as exc:

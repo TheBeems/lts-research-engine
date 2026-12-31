@@ -6,7 +6,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research import journey, onboarding, preferences, project, rehearsal, runtime, trial
+from lts_research import journey, onboarding, preferences, project
+from lts_research.evaluation import rehearsal, trial
+from lts_research.research import runtime
 from lts_research.cli import main
 from lts_research.config import MODELS, ConfigError, parse
 from lts_research.store import Store
@@ -41,7 +43,7 @@ class Periodic(unittest.TestCase):
         self.db = self.enterContext(Store(project.settings(self.root)))
         self.lead, self.reviewer = Observed("main"), Observed("reviewer")
         self.calls = []
-        self.enterContext(patch("lts_research.probe_host.connect", self.connect))
+        self.enterContext(patch("lts_research.evaluation.probe_host.connect", self.connect))
         self.collect = self.enterContext(patch.object(runtime, "prepare", self.prepare))
         self.enterContext(patch("subprocess.Popen", side_effect=AssertionError))
         self.cli("confirm", "--delivery", "research-only", "--periodic")
@@ -183,7 +185,7 @@ class Periodic(unittest.TestCase):
             runtime.dispatch(self.root, None, self.fail)
 
     def test_campaign_blocked_before_first_session_does_not_consume_tokens(self):
-        from lts_research import campaign
+        from lts_research.research import campaign
         self.uncapped()
         trial.run(self.root, None)
         preferences.confirm(self.root, self.db, "research-only", periodic=True)

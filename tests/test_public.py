@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from lts_research.config import ConfigError
-from lts_research.public import listing
+from lts_research.lts.public import listing
 
 
 class Public(unittest.TestCase):
@@ -48,8 +48,8 @@ class Public(unittest.TestCase):
 
     def test_scoped_cli(self):
         from lts_research.cli import parser
-        from lts_research.search_cli import execute
-        from lts_research.catalogue import SQLite
+        from lts_research.lts.search_cli import execute
+        from lts_research.lts.catalogue import SQLite
         dest = self.root / "public.sqlite"
         args = parser().parse_args(["--config-dir", str(self.root/"settings"), "catalogue", "index-public",
                                     str(self.root), "--output", str(dest), "--profile", "deep-research"])

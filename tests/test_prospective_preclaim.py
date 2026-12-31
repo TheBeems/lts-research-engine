@@ -6,7 +6,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 
-from lts_research import prospective_preclaim as j, prospective_attempt as machine, prospective_journal as attempt_journal
+from tools.studies import prospective_preclaim as j, prospective_attempt as machine, prospective_journal as attempt_journal
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical,digest
 from tests.test_prospective_attempt import ID, preclaim, wiki_claim, desk_lease, fresh_args, idproof

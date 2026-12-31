@@ -1,9 +1,9 @@
 from unittest import TestCase
 
-from lts_research.procedures import PROCEDURES
-from lts_research.subject_cycle import decide
-from lts_research.subject_planner import FACTORS, allocate
-from lts_research.subject_vault import SOURCES
+from lts_research.skills.procedures import PROCEDURES
+from lts_research.skills.subject_cycle import decide
+from lts_research.skills.subject_planner import FACTORS, allocate
+from lts_research.memory.subject_vault import SOURCES
 
 
 class Cycle(TestCase):

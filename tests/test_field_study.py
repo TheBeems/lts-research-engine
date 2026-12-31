@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from lts_research.field_study import POLICIES, assess, main, plan, schedule
+from tools.studies.field_study import POLICIES, assess, main, plan, schedule
 
 
 def sample(size=2):

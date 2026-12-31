@@ -25,12 +25,12 @@ CORE = (
     "test_verification.Replay.test_batch_and_separate_outcomes",
 )
 REGRESSIONS = {
-    "lts_research/chat.py": "test_chat.Chat.test_archive_allows_next_round_but_excludes_duplicate_flush",
-    "lts_research/archive_cli.py": "test_chat.Chat.test_busy_archive_leaves_closed_round_retryable",
-    "lts_research/archive_merge.py": "test_archive_merge.RoundMerge.test_no_false_success_or_duplicate_when_sync_fails",
-    "lts_research/shared.py": "test_shared.Shared.test_reader_sees_last_commit_during_large_refresh",
-    "lts_research/dot_vault.py": "test_dot_vault.DotVaultTests.test_native_archive_sync_recall_and_corruption",
-    "lts_research/meter.py": "test_meter.Meter.test_identity_monotonicity_and_budget",
+    "lts_research/research/chat.py": "test_chat.Chat.test_archive_allows_next_round_but_excludes_duplicate_flush",
+    "lts_research/memory/archive_cli.py": "test_chat.Chat.test_busy_archive_leaves_closed_round_retryable",
+    "lts_research/memory/archive_merge.py": "test_archive_merge.RoundMerge.test_no_false_success_or_duplicate_when_sync_fails",
+    "lts_research/memory/shared.py": "test_shared.Shared.test_reader_sees_last_commit_during_large_refresh",
+    "lts_research/memory/dot_vault.py": "test_dot_vault.DotVaultTests.test_native_archive_sync_recall_and_corruption",
+    "lts_research/research/meter.py": "test_meter.Meter.test_identity_monotonicity_and_budget",
     "tools/check-pr.sh": "test_ci.DeliveryChecks.test_pr_scope",
     "tools/check_distribution.py": "test_ci.DeliveryChecks.test_detector_source_and_private_values",
 }

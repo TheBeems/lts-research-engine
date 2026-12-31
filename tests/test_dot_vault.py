@@ -4,7 +4,9 @@ import unittest
 import subprocess
 import sys
 
-from lts_research import dot_vault, shared, dossier, research_notes, desk_history
+from lts_research.memory import dot_vault, shared, dossier
+from lts_research.research import research_notes
+from lts_research.evaluation import desk_history
 from collections import Counter
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical
@@ -50,7 +52,7 @@ class DotVaultTests(unittest.TestCase):
         root = "extra/arxiv-2509.13432"
         dotted, slash = root + ".R1.H2" * 17, root + "/R1/H2" * 17
         for target in (dotted, slash):
-            args = [sys.executable, "-B", "-m", "lts_research.dot_vault", "--project", str(self.root),
+            args = [sys.executable, "-B", "-m", "lts_research.memory.dot_vault", "--project", str(self.root),
                     "prepare", "--target", target, "--upstream", REV, "--engine", REV,
                     "--file", "proofs/x.lean", "--claim", NOTES["claim"], "--blocker", NOTES["blocker"],
                     "--next", NOTES["next"]]
@@ -91,7 +93,7 @@ class DotVaultTests(unittest.TestCase):
         (self.root / ".lts/project.json").write_bytes(b"{}")
         (self.root / "proofs/x.lean").write_text("example : True := trivial\n")
         (self.root / "experiments/contract.json").write_bytes(canonical(EXAMPLE))
-        args = [sys.executable, "-B", "-m", "lts_research.dot_vault", "--project", str(self.root),
+        args = [sys.executable, "-B", "-m", "lts_research.memory.dot_vault", "--project", str(self.root),
                 "prepare", "--target", "catalogue/example", "--upstream", REV, "--engine", REV,
                 "--file", "proofs/x.lean", "--claim", NOTES["claim"], "--blocker", NOTES["blocker"],
                 "--next", NOTES["next"]]
@@ -122,7 +124,7 @@ class DotVaultTests(unittest.TestCase):
         filename.write_bytes(canonical({"proof:\noutline": [{"text": "proof:\ncase A:\ttrue"}],
                                         "release": "v1", "tokens": 1}) + b"\n")
         (self.root / ".lts/project.json").write_bytes(b"{}")
-        args = [sys.executable, "-B", "-m", "lts_research.dot_vault", "--project", str(self.root),
+        args = [sys.executable, "-B", "-m", "lts_research.memory.dot_vault", "--project", str(self.root),
                 "prepare", "--target", "catalogue/example", "--upstream", REV, "--engine", REV,
                 "--file", "experiments/resume.json", "--claim", NOTES["claim"],
                 "--blocker", NOTES["blocker"], "--next", NOTES["next"]]
@@ -204,7 +206,7 @@ class DotVaultTests(unittest.TestCase):
     def test_projection_cli_idempotence_and_unknown_measurement(self):
         key, inbox, raw = self.projected_fixture()
         (self.root/".lts/project.json").write_bytes(b"{}")
-        args = [sys.executable, "-B", "-m", "lts_research.dot_vault", "--project", str(self.root),
+        args = [sys.executable, "-B", "-m", "lts_research.memory.dot_vault", "--project", str(self.root),
                 "project-round", "--key", key, "--file", inbox]
         p = parse(subprocess.check_output(args))
         self.assertEqual(p, dot_vault.project_round(self.root, key, inbox))
@@ -214,7 +216,7 @@ class DotVaultTests(unittest.TestCase):
         self.assertIn("[Dot ", p["indexLine"])
         old = "Title\n|---|---|---|---|---|---|---:|\n| native | untouched |\n"
         new = dot_vault.merge_index(old, [p])
-        from lts_research.round_index import VERSION, page
+        from lts_research.memory.round_index import VERSION, page
         request = dict(index=VERSION, pages={}, packets=[dict(key=key, file=inbox)])
         import os
         patch = parse(subprocess.check_output(args[:6]+["plan-index"], input=canonical(request),
@@ -252,9 +254,20 @@ class DotVaultTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             dot_vault.project_round(self.root, key, inbox)
 
+    def test_malformed_unlinked_packet_does_not_hide_valid_history(self):
+        """LTS risk: one unreadable unlinked checkpoint hides other evidence."""
+        key, _, raw = self.projected_fixture()
+        cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
+        (self.root/".lts/shared.json").write_bytes(canonical(cfg))
+        src = Source()
+        src.add("research-vault", dot_vault.PREFIX+key+".json", raw)
+        src.add("research-vault", dot_vault.PREFIX+"f"*64+".json", b"not-json")
+        for _ in range(2):
+            self.assertEqual(shared.sync(self.root, cfg, src)["dot"], dict(projected=0, pending=1, invalid=1))
+
     def test_pending_becomes_one_projected_checkpoint(self):
         """LTS risk: a late projection must not double-count or lose a checkpoint."""
-        from lts_research import dossier
+        from lts_research.memory import dossier
         key, inbox, raw = self.projected_fixture()
         cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
         (self.root/".lts/shared.json").write_bytes(canonical(cfg))

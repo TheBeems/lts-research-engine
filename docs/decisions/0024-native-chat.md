@@ -55,7 +55,7 @@ appear in the Observer diary. Incident-only rounds support `chat summary ROUND` 
 assignments or empty responses. Closing grants no authority to claim or retry.
 Keep any pending receipts under the project desk procedure across upgrades.
 
-Private guards can opt into `lts_research.desk_profile` when the owner accepts
+Private guards can opt into `lts_research.lts.desk_profile` when the owner accepts
 absence of visible activity indicators as operational evidence. Public Activity
 is a snapshot. A historical Taken without a return is reported separately.
 Only the official desk can settle an uncertain receipt.

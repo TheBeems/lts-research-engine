@@ -6,8 +6,10 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import problem_navigation as nav, shared, dot_vault, dot_observer, research_notes, onboarding, project
-from lts_research.archive_remote import HISTORY, MAIN, blob_id
+from lts_research.memory import problem_navigation as nav, shared, dot_vault, dot_observer
+from lts_research.research import research_notes
+from lts_research import onboarding, project
+from lts_research.memory.archive_remote import HISTORY, MAIN, blob_id
 from lts_research.cli import main
 from lts_research.ledger import canonical, digest
 from lts_research.config import ConfigError, parse
@@ -128,6 +130,17 @@ class Navigation(TestCase):
         self.assertEqual(event["targetScope"],"exact")
         self.apply(later|increment["files"])
         self.assertEqual(self.plan()["files"],{})
+
+    def test_pending_packet_coverage_uses_only_tree_metadata(self):
+        """LTS risk: raw checkpoints are missed or counted again after projection."""
+        key = "c"*64
+        path = dot_vault.PREFIX + key + ".json"
+        self.add(HISTORY, path, b"opaque")
+        plan = self.plan()
+        directory = parse(plan["files"][nav.GLOBAL])
+        self.assertEqual(directory["pendingDot"], [path])
+        self.add(HISTORY, "rounds/"+dot_vault.checkpoint_id(key)+"/record.json", b"{}")
+        self.assertEqual(nav.global_doc(self.tree(HISTORY), None, [], [])["pendingDot"], [])
 
     def test_history_pages_preserve_identity(self):
         """LTS risk: splitting a growing dossier must not drop or duplicate old evidence."""

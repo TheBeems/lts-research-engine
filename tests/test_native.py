@@ -6,9 +6,9 @@ from lts_research.config import ConfigError, MODELS, fingerprint
 from lts_research.ledger import canonical
 from lts_research.native import install
 from lts_research.project import initialize, settings
-from lts_research.sessions import transition
+from lts_research.research.sessions import transition
 from lts_research.store import Store
-from lts_research.target_fixture import demo
+from lts_research.evaluation.target_fixture import demo
 
 
 class Native(unittest.TestCase):
@@ -22,7 +22,7 @@ class Native(unittest.TestCase):
         self.team = self.db.get("team", "balanced")["settings"]
         self.snapshot = self.root/"workspace/pinned.json"
         self.snapshot.write_bytes(canonical(dict(snapshot=demo(), sha256=fingerprint(demo()))))
-        from lts_research.verification import UPSTREAM
+        from lts_research.lts.verification import UPSTREAM
         self.inventory = dict(repository=UPSTREAM, revision=demo()["revision"], snapshot=fingerprint(demo()),
                               target="catalogue/alpha", path="proofs/alpha.lean", mainPresent=False,
                               coverage=dict(open=True, closed=True, merged=True, batches=True), total=0, pulls=[])
@@ -41,11 +41,11 @@ class Native(unittest.TestCase):
 
     def test_private_archive_survives_offline_close(self):
         from unittest.mock import patch
-        from lts_research.archive_cli import pending
+        from lts_research.memory.archive_cli import pending
         cfg = dict(repo="example/lts-research-vault", id=7, autoPR=True)
         (self.root/".lts/shared.json").write_bytes(canonical(cfg))
         install(self.root, self.team)
-        with patch("lts_research.shared.Remote", side_effect=ConfigError("offline")):
+        with patch("lts_research.memory.shared.Remote", side_effect=ConfigError("offline")):
             started = self.call("start", **self.start)
             self.assertEqual(started["shared"]["status"], "unavailable")
             closed = self.call("close", session=started["session"], usage=self.usage, balance=55)
@@ -60,7 +60,7 @@ class Native(unittest.TestCase):
         (self.root/".lts/shared.json").write_bytes(canonical(AUTO))
         install(self.root, self.team)
         source = Vault()
-        with patch("lts_research.shared.Remote", return_value=source):
+        with patch("lts_research.memory.shared.Remote", return_value=source):
             started = self.call("start", **self.start)
             closed = self.call("close", session=started["session"], usage=self.usage, balance=55)
         self.assertEqual(closed, self.call("status"))
@@ -74,7 +74,7 @@ class Native(unittest.TestCase):
         install(self.root, self.team)
         source = Vault()
         source.conflict = True
-        with patch("lts_research.shared.Remote", return_value=source):
+        with patch("lts_research.memory.shared.Remote", return_value=source):
             started = self.call("start", **self.start)
             closed = self.call("close", session=started["session"], usage=self.usage, balance=55)
         self.assertTrue(closed["closed"])

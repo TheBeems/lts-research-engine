@@ -1,10 +1,43 @@
 """Show operator choices and bind consent to the reviewed local configuration."""
-from . import journey, onboarding, project, shared
-from .subjects import SUBJECTS
+from lts_research import journey, onboarding, project
+from lts_research.memory import shared
+from lts_research.research import campaign
+from lts_research.skills.subjects import SUBJECTS
 from .config import MODES, STRATEGIES, check, fingerprint, parse
 
 MODES_SUBMISSION = ("research-only", "autonomous")
 CONFIRMATION = ".lts/confirmation.json"
+
+
+@campaign.exclusive
+def configure(root, *, limits=None, methods=None, weights=None, selection=None):
+    """Save one policy document or select a versioned profile and team."""
+    from . import config
+    from .store import Store
+    campaign.require_owner(root)
+    onboarding.require_closed(root)
+    if selection:
+        check(not (limits or methods or weights), "Save the profile and team separately from policy changes.")
+        with Store(project.settings(root)) as db:
+            preview = db.bind(selection)
+            db.bind(selection, action="select", expected=preview["digest"])
+            project.local(root, CONFIRMATION).unlink(missing_ok=True)
+            return overview(root, db)
+    current = config.project_values(root)
+    policy = config.validate_policy(current["policy"] | (limits or {}))
+    strategy = config.validate_method(current["methods"] | (methods or {}))
+    routes = current["routes"] if weights is None else config.validate_routes(weights)
+    if current != dict(policy=policy, methods=strategy, routes=routes):
+        config.save_policy(root, policy, methods=strategy, routes=routes)
+        if current["policy"] != policy:
+            project.local(root, CONFIRMATION).unlink(missing_ok=True)
+    if methods and not (weights or limits):
+        return dict(settings=strategy, started=False)
+    if weights and not (methods or limits):
+        return dict(weights=routes)
+    if weights or methods:
+        return dict(policy=policy, methods=strategy, weights=routes, started=False)
+    return policy
 
 
 def binding(root, run, trial, policy):
@@ -84,7 +117,7 @@ def overview(root, db, overrides=None):
                 subject=(trial or {}).get("subject", "math"), target=journey.pending(root, trial),
                 concurrency=run["team"]["effectiveLimit"], workers=run["team"]["workers"],
                 learning=run["permissions"]["learning"], independentReview="required for submission",
-                **settings, periodic=periodic, confirmed=confirmation, delivery=confirmation or "research-only",
+                **settings, handoff=onboarding.handoff(root), periodic=periodic, confirmed=confirmation, delivery=confirmation or "research-only",
                 statementApproval=statement_approval(root, run, trial),
                 vault=journey.vault(root), paidCredits=False, localLean=run["permissions"]["localLean"]["enabled"],
                 choices=dict(profiles=db.listing("profile"), teams=db.listing("team"),
@@ -101,6 +134,8 @@ def render(data):
              f"{data['team']} / up to {data['concurrency']} active including the lead",
              f"Reserve {p['reserve']}% / {p['seconds']} seconds / "
              + (f"{p['tokens']} tokens" if p["tokens"] is not None else "no aggregate token cap"),
+             f"Desk {data['desk']['weights']} / method selection {data['methods']['mode']}",
+             f"Open local sessions {len(data['handoff']['openSessions'])} / STOP {data['handoff']['stop']}",
              f"Learning {data['learning']} / Vault {data['vault']['choice']}",
              ("Periodic checks before and after each turn. The reserve may be crossed during a turn."
               if data["periodic"] else "Hard host controls require a token cap. Periodic Codex checks make it optional."),

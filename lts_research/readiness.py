@@ -6,12 +6,12 @@ from time import time
 
 from . import host, native, onboarding as setup, project
 from .config import ConfigError, check, parse
-from .discovery import PublicWiki
-from .effort_probe import quota_snapshot
-from .reuse import STARTUP
-from .screen import sha
+from lts_research.lts.discovery import PublicWiki
+from .config import quota_snapshot
+from lts_research.research.reuse import STARTUP
+from lts_research.lts.screen import sha
 from .store import DEFAULTS
-from .verification import UPSTREAM
+from lts_research.lts.verification import UPSTREAM
 
 
 PROBE_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, HTTPException, OverflowError)
@@ -84,7 +84,7 @@ def observe(root, team, requested, network, blocked, active):
 
 
 def github_main():
-    from .network import attempt
+    from lts_research.lts.network import attempt
     with attempt("github","read",10) as measured, closing(HTTPSConnection("api.github.com", timeout=10)) as connection:
         connection.request("GET", f"/repos/{UPSTREAM}/git/ref/heads/main",
                            headers={"User-Agent": "lts-research-engine", "Accept": "application/vnd.github+json"})
@@ -174,7 +174,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
                               probe=probe and data["subject"] == "math" and not config_blocked and not active)
     from .journey import pending, receipt
     from .preferences import approval, mixed_discovery, statement_approval
-    from .statements import requested
+    from lts_research.lts.statements import requested
     trial = receipt(root)
     delivery_mode, periodic = approval(root, run, trial)
     delivery_mode = delivery_mode or "research-only"
@@ -242,7 +242,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
         (item["action"] for item in actions if item["status"] == "blocked" and
          item["code"] in ("setup", "mcp", "history", "sources")), None)
     data.update(status=status, operation=operation, legacyBlocked=legacy_blocked, nextAction=next_action,
-                settings=dict(savedPolicy=data["policy"] if policy_file else None, defaults=setup.DEFAULT if policy_file else setup.LEGACY,
+                settings=dict(savedPolicy=data["policy"] if policy_file else None, defaults=setup.DEFAULT,
                               effectivePolicy=effective, assignment=assignment,
                               policySource=setup.POLICY if policy_file else "legacy defaults",
                               selectionSource=".lts/settings/settings.sqlite3",

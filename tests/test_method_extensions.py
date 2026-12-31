@@ -8,7 +8,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import desk_skills, methods, onboarding, skill_files, strategy_policy
+from lts_research.skills import desk_skills, methods, skill_files, strategy_policy
+from lts_research import onboarding
 from lts_research.cli import main
 from lts_research.config import parse
 

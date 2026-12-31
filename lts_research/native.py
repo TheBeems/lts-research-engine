@@ -249,10 +249,10 @@ def execute(args):
                 from .host import signed_in
                 return signed_in(team)
             return install(args.project, team, preview=args.preview, check_host=args.probe)
-        from .sessions import transition
+        from lts_research.research.sessions import transition
         if args.action == "meter":
             import sys
-            from .meter import pipe
+            from lts_research.research.meter import pipe
             check(args.request is None and args.session, "Use session meter --session ID with stdin.")
             return pipe(db, args.project, args.session, sys.stdin.buffer)
         check(args.session is None, "--session is for the meter only.")

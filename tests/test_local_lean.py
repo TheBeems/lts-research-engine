@@ -7,11 +7,12 @@ from unittest import TestCase
 from unittest.mock import patch
 import os
 
-from lts_research import local_lean as lean, project
+from lts_research.lts import local_lean as lean
+from lts_research import project
 from lts_research.cli import main, parser
 from lts_research.config import ConfigError
 from lts_research.store import Store
-from lts_research.verification import Outcomes, Scope
+from lts_research.lts.verification import Outcomes, Scope
 
 
 class OptionalLean(TestCase):
@@ -41,7 +42,7 @@ class OptionalLean(TestCase):
             self.assertEqual(self.cli("lean", "compile", "experiments/x.lean", "--revision", "a"*40)[0], 1)
             self.assertEqual(self.cli("lean", "setup", "--lts", "L", "--fc", "F", "--toolchain", "T",
                                       "--revision", "a"*40, "--authorize")[0], 1)
-            with patch("lts_research.lean_install.call") as call:
+            with patch("lts_research.lts.lean_install.call") as call:
                 self.assertEqual(self.cli("lean", "install", "--lts", "L", "--directory", "D", "--revision",
                                           "a"*40, "--release-sha256", "b"*64, "--authorize")[0], 1)
                 call.assert_not_called()
@@ -104,7 +105,7 @@ class OptionalLean(TestCase):
         self.assertEqual(outcomes.explain()["verdict"], "unconfirmed")
 
     def test_installer_rejects_credentialed_proxy(self):
-        from lts_research.lean_install import network_env
+        from lts_research.lts.lean_install import network_env
         with patch("os.environ", dict(os.environ, HTTPS_PROXY="https://user:secret@example.invalid")):
             with self.assertRaisesRegex(ConfigError, "Credentialed"):
                 network_env()

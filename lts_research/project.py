@@ -7,9 +7,9 @@ import stat
 from .codex_preview import BASE
 from .config import check, parse
 from .ledger import canonical, digest
-from .skill_files import installed
+from lts_research.skills.skill_files import installed
 from .store import Store
-from .vault import archive
+from lts_research.memory.vault import archive
 
 FOLDERS = (".lts", ".lts/settings", ".agents/skills", "vault", "workspace",
            "experiments", "proofs", "reports")

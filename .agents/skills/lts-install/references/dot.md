@@ -9,8 +9,10 @@ register MCP services or trigger an official assignment as a workaround.
 
 From the private project use the verified environment launcher. Throughout
 this guide expand short commands like `dot status` to
-`lts-research --project . dot status`. For installation or inspection run
-`doctor`, `run preview` and `dot status` only. A null session is normal.
+`lts-research --project . dot status`. For settings or handoff use `settings`.
+Check `doctor` for installation integrity and `dot status` for a private trial.
+A null session is normal. Check actual Dot workers and the official desk
+before resuming. An empty local ledger alone does not establish ownership.
 Report integrity, strategy, active session, available connectors and whether
 workers can be interrupted. A Codex readiness warning does not test Dot.
 Stop here for setup. Never infer permission for research or publication.

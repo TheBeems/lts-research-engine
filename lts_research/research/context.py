@@ -1,0 +1,113 @@
+"""Compact private briefing. Preserve explicit uncertainty and direct sources."""
+from contextlib import closing
+import json
+from lts_research.memory import backfill, knowledge, shared, reviews
+from lts_research.research import lines
+
+
+def brief(root, access, target, *, page=0, detail=False):
+    if access.get("storage") not in ("vault", "vault-read"):
+        return {}
+    try:
+        cfg = shared.config(root)
+        if not cfg:
+            return {}
+        with closing(shared.cache(root, cfg)) as db:
+            db.execute("BEGIN")
+            return describe(root, db, target, page=page, detail=detail)
+    except shared.SAFE:
+        return dict(state="unavailable", action="Check the private index.")
+
+
+def describe(root, db, target, *, page=0, detail=False):
+    from lts_research.memory.problem_navigation import cached_overview
+    overview = cached_overview(db,target)
+    generation = db.execute("SELECT refs FROM generations WHERE version=?",
+                            (knowledge.VERSION,)).fetchone()
+    if generation != (backfill.snapshot(db),):
+        return dict(state="stale", action="archive backfill --apply", overview=overview)
+    groups = lines.group(db, target)
+    if detail:
+        return dict(state="cached", refs=json.loads(generation[0]), verified=False,
+                    lines=groups[page*10:page*10+10], more=len(groups)>(page+1)*10)
+    exact = [g for g in groups if shared.within(g["target"], target)]
+    relatives = [g for g in groups if not shared.within(g["target"], target)]
+    ids = {i for g in exact for i in g["ids"]}
+    decisions = reviews.latest(root, db)
+    links = [r for r in decisions if ids.intersection(r["pair"])
+             and r["state"] in ("confirmed", "proposed")]
+    links.sort(key=lambda r: r["state"] != "confirmed")
+    hints = []
+    family = shared.identity(target)[0]
+    db.create_function("exact_target", 1, lambda s: shared.within(s, target))
+    for row in db.execute(
+            "WITH anchors AS (SELECT a.kind,a.destination,min(a.id) AS id,a.location "
+            "FROM facts s JOIN relations a ON s.id=a.id WHERE s.root=? AND a.kind LIKE 'mentions_%' "
+            "AND exact_target(s.target) GROUP BY a.kind,a.destination,a.location LIMIT 32) "
+            "SELECT a.kind,a.destination,b.id,f.target,f.path,a.id,a.location,b.location FROM anchors a "
+            "JOIN relations b ON b.kind=a.kind AND b.destination=a.destination "
+            "JOIN facts f ON f.id=b.id WHERE f.root<>? "
+            "ORDER BY a.kind,a.destination,f.target,b.id LIMIT 100", (family, family)):
+        if row[5] not in ids:
+            continue
+        if any(h["target"] == row[3] for h in hints):
+            continue
+        if any(r["state"] in ("rejected", "withdrawn") and row[2] in r["pair"]
+               and ids.intersection(r["pair"]) for r in decisions):
+            continue
+        hints.append(dict(zip(("basis", "term", "id", "target", "source", "fromId", "fromField", "toField"), row)))
+        if len(hints) == 3:
+            break
+
+    def card(g):
+        c = g["sample"]
+        return dict(count=g["count"], **{k: c[k] for k in
+            ("id", "target", "source", "kind", "stage", "date", "finding", "gap", "next",
+             "method", "approach", "failure", "outcome", "reason", "sameBytes", "pr") if c.get(k) is not None})
+
+    return dict(state="cached", freshness="unknown", verified=False, overview=overview,
+                refs=json.loads(generation[0]), exact=[card(g) for g in exact[page*3:page*3+3]],
+                family=[card(g) for g in relatives[:1]], reviews=links[:2],
+                possibleConnections=hints, lines=len(groups),
+                more=len(exact)>(page+1)*3 or len(relatives)>1 or len(links)>2)
+
+
+def compact(view):
+    """Prefer exact evidence, then family context and finally structural hints."""
+    context, dossier = view.get("context", {}), view.get("dossier") or {}
+    seen, chosen = set(), []
+    groups = [("exact", context.get("exact", [])), ("family", context.get("family", [])),
+              ("index", dossier.get("matches", [])), ("analogy", context.get("possibleConnections", []))]
+    for scope, rows in groups:
+        for row in rows:
+            key = (row.get("source") or row.get("id"), row.get("target"))
+            if not key[0] or key in seen:
+                continue
+            seen.add(key)
+            chosen.append(dict(scope=scope, evidence={k:row[k] for k in
+                ("source","target","id","date","finding","gap","failure","next","stage","term","kind","match")
+                if k in row}))
+            if len(chosen) == 3:
+                return chosen
+    return chosen
+
+
+def briefing(root, access, target):
+    """Read both views from the same committed snapshot."""
+    from lts_research.memory import dossier
+    if access.get("storage") not in ("vault", "vault-read"):
+        return dict(dossier={}, context={})
+    try:
+        cfg = shared.config(root)
+        if not cfg:
+            return dict(dossier={}, context={})
+        with closing(shared.cache(root, cfg)) as db:
+            db.execute("BEGIN")
+            cards = dossier.lookup(db, target)
+            try:
+                context = describe(root, db, target)
+            except shared.SAFE:
+                context = dict(state="unavailable", action="Check the private index.")
+            return dict(dossier=cards, context=context)
+    except shared.SAFE:
+        return dict(dossier=None, warning="Private history unavailable. Check official receipts.")

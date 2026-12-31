@@ -1,6 +1,6 @@
 from lts_research.config import ConfigError, fingerprint
-from lts_research.proof_study import root_id
-from lts_research.proof_map import run
+from lts_research.evaluation.proof_study import root_id
+from lts_research.research.proof_map import run
 from tests.test_proof_map import MapCase, ROOT
 
 CONTROLS = dict(configuration="a"*64, intake="b"*64, lead="lead", reviewer="eve",

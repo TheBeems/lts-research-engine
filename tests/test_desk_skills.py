@@ -5,7 +5,10 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import chat, desk_observer as desk, desk_skills as methods, observer_store, onboarding
+from lts_research.research import chat
+from lts_research.evaluation import desk_observer as desk, observer_store
+from lts_research.skills import desk_skills as methods
+from lts_research import onboarding
 from lts_research.config import ConfigError
 from tests.test_chat import ACCESS, SKIP, TRY
 
@@ -130,7 +133,7 @@ class SkillEvidence(TestCase):
 
 class SkillTests(TestCase):
     def setUp(self):
-        self.enterContext(patch("lts_research.agent_models.observed", return_value=PAIR))
+        self.enterContext(patch("lts_research.research.agent_models.observed", return_value=PAIR))
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()/"project"
         onboarding.install(self.root, {})
 

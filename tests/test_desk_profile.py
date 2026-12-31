@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from lts_research.desk_profile import profile, reset_once
+from lts_research.lts.desk_profile import profile, reset_once
 
 
 def page(n, extra=""):
@@ -18,7 +18,7 @@ def page(n, extra=""):
     return Mock(stdout=body.encode())
 
 
-@patch("lts_research.desk_profile.subprocess.run")
+@patch("lts_research.lts.desk_profile.subprocess.run")
 class ActivityTests(unittest.TestCase):
     def test_active_on_second_page(self, curl):
         curl.side_effect = [page(1), page(2, "Active leases: 1")]
@@ -96,7 +96,7 @@ class ActivityTests(unittest.TestCase):
                     reset_once(snapshot | change, marker, [str(n) for n in range(count)], stamp, wait,
                                save, only_1102=True)
                 self.assertFalse(marker.exists())
-            with patch("lts_research.desk_backoff.time.time", return_value=stamp + 59):
+            with patch("lts_research.lts.desk_backoff.time.time", return_value=stamp + 59):
                 with self.assertRaises(ValueError):
                     reset_once(snapshot, marker, ids, stamp, 0, save, only_1102=True)
                 self.assertFalse(marker.exists())

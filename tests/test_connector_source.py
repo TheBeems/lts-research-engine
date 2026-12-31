@@ -1,12 +1,12 @@
 """Offline staged integration tests; synthetic fixtures only."""
 import copy, pathlib, unittest, sys, json
 from unittest.mock import patch, Mock
-from lts_research.connector_source import CompareSource
+from lts_research.lts.connector_source import CompareSource
 from lts_research.config import ConfigError
-from lts_research.github_backoff import RateLimited
-from lts_research.source_reconstruction import git_hash
-from lts_research.public_github import PublicGitHub
-from lts_research.dot_github import client
+from lts_research.lts.github_backoff import RateLimited
+from lts_research.lts.source_reconstruction import git_hash
+from lts_research.lts.public_github import PublicGitHub
+from lts_research.lts.dot_github import client
 import test_source_reconstruction as fixtures
 
 class FakeCache:
@@ -236,7 +236,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.f.object_names(),self.f.oldobjects)
 
     def test_cap_plan_path_order_and_patch_bodies_do_not_affect_plan(self):
-        from lts_research.connector_source import capped_path_metadata
+        from lts_research.lts.connector_source import capped_path_metadata
         rows=cap_files()
         rows[0]['patch']='first body'
         other=copy.deepcopy(rows)
@@ -331,14 +331,14 @@ class Integration(unittest.TestCase):
         class Bridge:
             def __init__(self,*args): self.calls=[]
             def read(self,url):
-                from lts_research.dot_github import approved
+                from lts_research.lts.dot_github import approved
                 if not approved(url): raise ConfigError("Unsupported Dot GitHub connector route.")
                 self.calls.append(url); return routes[url]
         bridge=Bridge()
         def fresh(*args):
             gh=PublicGitHub({},source_cache=self.cache); gh.authorize=lambda:None
             return gh
-        with patch('lts_research.dot_github.PublicGitHub.for_project',side_effect=fresh),patch('lts_research.dot_github.Mailbox',return_value=bridge):
+        with patch('lts_research.lts.dot_github.PublicGitHub.for_project',side_effect=fresh),patch('lts_research.lts.dot_github.Mailbox',return_value=bridge):
             actual=client(self.root,{},None,use_compare_cache=True)
             self.assertEqual(actual.revision(),self.new)
             self.assertEqual(actual.tree(self.new)['nested/new.lean'],self.f.c)
@@ -390,8 +390,8 @@ class Integration(unittest.TestCase):
             self.assertRaises(ConfigError,bad.require_untainted)
 
     def test_connector_blob_cache_corruption_and_guards(self):
-        from lts_research.github_backoff import Cooldown
-        from lts_research.scope import Refresh
+        from lts_research.lts.github_backoff import Cooldown
+        from lts_research.lts.scope import Refresh
         import sqlite3
         from contextlib import closing
         upstream='https://api.github.com/repos/lefttosolve2/open-math-agents/'
@@ -405,7 +405,7 @@ class Integration(unittest.TestCase):
         wait=self.root/"workspace/github-wait.sqlite"
         def fresh(*args):
             return PublicGitHub(permissions,source_cache=self.cache,cooldown=Cooldown(wait,clock=lambda:100))
-        with patch('lts_research.dot_github.PublicGitHub.for_project',side_effect=fresh),patch('lts_research.dot_github.Mailbox',return_value=Bridge()):
+        with patch('lts_research.lts.dot_github.PublicGitHub.for_project',side_effect=fresh),patch('lts_research.lts.dot_github.Mailbox',return_value=Bridge()):
             actual=client(self.root,permissions,None,use_compare_cache=True)
             actual.revision()
             self.assertEqual(actual.source(self.new,'nested/new.lean'),'added')
@@ -441,7 +441,7 @@ class Integration(unittest.TestCase):
         from concurrent.futures import ThreadPoolExecutor
         from contextlib import closing
         import sqlite3
-        from lts_research import public_blobs
+        from lts_research.lts import public_blobs
         cache=public_blobs.PublicBlobs(self.root/"workspace/connector-blobs-v1.sqlite")
         def put(body):
             oid=git_hash(b"blob",body)
@@ -479,7 +479,7 @@ class Integration(unittest.TestCase):
                 if url.endswith('git/refs/heads/main'): return json.dumps({'object':{'sha':self_new}})
                 raise RateLimited(999)
         self_new=self.new; gh=PublicGitHub({},source_cache=self.cache); gh.authorize=lambda:None
-        with patch('lts_research.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.dot_github.Mailbox',return_value=Bridge()):
+        with patch('lts_research.lts.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.lts.dot_github.Mailbox',return_value=Bridge()):
             actual=client(self.root,{},None,use_compare_cache=True); actual.revision(); self.assertRaises(RateLimited,actual.tree,self.new)
             self.assertRaises(ConfigError,actual.revision); self.assertEqual(len(calls),2)
 
@@ -496,7 +496,7 @@ class Integration(unittest.TestCase):
         class Bridge:
             def read(self,url): return routes[url]
         gh=PublicGitHub({},source_cache=self.cache); gh.authorize=lambda:None
-        with patch('lts_research.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.dot_github.Mailbox',return_value=Bridge()):
+        with patch('lts_research.lts.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.lts.dot_github.Mailbox',return_value=Bridge()):
             actual=client(self.root,{},None,use_compare_cache=True); actual.revision(); actual.tree(self.new)
             self.assertRaises(ConfigError,actual.problem_changes,self.old,self.new)
             # Exact changed paths outside registered problem files are a normal
@@ -510,7 +510,7 @@ class Integration(unittest.TestCase):
                 if url.endswith('git/refs/heads/main'): return json.dumps({'object':{'sha':self_new}})
                 raise ConfigError('Synthetic PR transport refused')
         gh=PublicGitHub({},source_cache=self.cache); gh.authorize=lambda:None
-        with patch('lts_research.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.dot_github.Mailbox',return_value=Bridge()):
+        with patch('lts_research.lts.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.lts.dot_github.Mailbox',return_value=Bridge()):
             actual=client(self.root,{},None,use_compare_cache=True); actual.revision(); self.assertRaises(ConfigError,actual.read,'pulls/1')
             self.assertRaises(ConfigError,actual.require_untainted); self.assertRaises(ConfigError,actual.revision); self.assertEqual(len(calls),2)
     def test_ref_integrity_is_sticky(self):
@@ -518,7 +518,7 @@ class Integration(unittest.TestCase):
         class Bridge:
             def read(self,url): calls.append(url); return json.dumps({'object':{'sha':'bad'}})
         gh=PublicGitHub({},source_cache=self.cache); gh.authorize=lambda:None
-        with patch('lts_research.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.dot_github.Mailbox',return_value=Bridge()):
+        with patch('lts_research.lts.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.lts.dot_github.Mailbox',return_value=Bridge()):
             actual=client(self.root,{},None,use_compare_cache=True); self.assertRaises(ConfigError,actual.revision); self.assertRaises(ConfigError,actual.revision); self.assertEqual(len(calls),1)
     def test_closed_pr_historical_read_preserves_existing_route(self):
         upstream='https://api.github.com/repos/lefttosolve2/open-math-agents/'
@@ -527,11 +527,11 @@ class Integration(unittest.TestCase):
         class Bridge:
             def read(self,url): calls.append(url); self_url=url; return 'old proposal' if self_url==raw else json.dumps({'object':{'sha':self_new}})
         self_new=self.new; gh=PublicGitHub({},source_cache=self.cache); gh.authorize=lambda:None
-        with patch('lts_research.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.dot_github.Mailbox',return_value=Bridge()):
+        with patch('lts_research.lts.dot_github.PublicGitHub.for_project',return_value=gh),patch('lts_research.lts.dot_github.Mailbox',return_value=Bridge()):
             actual=client(self.root,{},None,use_compare_cache=True)
             self.assertEqual(actual.historical_source(head,'proofs/old.lean'),'old proposal'); self.assertEqual(calls,[raw]); actual.require_untainted()
     def test_collector_optional_wiki_cannot_hide_terminal_taint(self):
-        from lts_research import collector
+        from lts_research.lts import collector
         gh=Fake(self.cache,{}); src=CompareSource(gh); github=Mock(); github.revision.return_value=self.new; github.tree.return_value={}
         def malformed(): raise ConfigError('Synthetic malformed comparison')
         github.problem_changes.side_effect=lambda *a:src.guard(malformed); github.require_untainted=src.require_untainted

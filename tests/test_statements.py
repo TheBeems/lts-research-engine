@@ -3,7 +3,10 @@ from hashlib import sha1
 import unittest
 from unittest.mock import patch, Mock
 
-from lts_research import automatic, collector, preferences, preflight, runtime, statements, statement_sources as sources, trial
+from lts_research.research import automatic, runtime
+from lts_research.lts import collector, preflight, statements, statement_sources as sources
+from lts_research import preferences
+from lts_research.evaluation import trial
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical, digest
 from tests import test_automatic as proof, test_evidence_collection as evidence

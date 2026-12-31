@@ -2,7 +2,7 @@ from unittest import TestCase
 
 from lts_research.config import ConfigError
 from lts_research.ledger import digest
-from lts_research.preflight import inspect, require_path
+from lts_research.lts.preflight import inspect, require_path
 from tests import test_native
 
 

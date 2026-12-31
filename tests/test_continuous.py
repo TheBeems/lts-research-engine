@@ -4,7 +4,9 @@ from time import time
 import unittest
 from unittest.mock import patch
 
-from lts_research import campaign, collector, controller, runtime, scope, trial
+from lts_research.research import campaign, controller, runtime
+from lts_research.lts import collector, scope
+from lts_research.evaluation import trial
 from lts_research.config import ConfigError
 from tests import test_periodic
 

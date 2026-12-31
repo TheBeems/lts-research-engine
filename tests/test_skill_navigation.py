@@ -4,7 +4,8 @@ import re
 from tempfile import TemporaryDirectory
 import unittest
 
-from lts_research import onboarding, skill_files
+from lts_research import onboarding
+from lts_research.skills import skill_files
 
 
 class SkillNavigation(unittest.TestCase):

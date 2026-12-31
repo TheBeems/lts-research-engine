@@ -10,12 +10,14 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from lts_research import automatic, campaign, followup, guided, onboarding, site_evidence, network
+from lts_research.research import automatic, campaign
+from lts_research.lts import followup, site_evidence, network
+from lts_research import guided, onboarding
 from lts_research.config import ConfigError, TEMPLATES, parse, resolve_profile
-from lts_research.github_evidence import GitHub
+from lts_research.lts.github_evidence import GitHub
 from lts_research.ledger import canonical, digest
-from lts_research.verification import UPSTREAM, interpret
-from lts_research.verification_bench import SCOPE
+from lts_research.lts.verification import UPSTREAM, interpret
+from tools.studies.verification_bench import SCOPE
 from tests.test_automatic import GUIDE
 
 
@@ -67,7 +69,7 @@ class Continuity(unittest.TestCase):
             campaign.recover_discovery(root, "wrong", "s", apply=True)
         self.assertFalse(campaign.recover_discovery(root, "r", "s")["applied"])
         self.assertEqual(onboarding.last(root), state)
-        with patch("lts_research.shared.remote", side_effect=AssertionError):
+        with patch("lts_research.memory.shared.remote", side_effect=AssertionError):
             campaign.recover_discovery(root, "r", "s", apply=True)
         self.assertIsNone(campaign.status(root)["remaining"])
         self.assertEqual(campaign.status(root)["interrupted"]["gross"], 7)

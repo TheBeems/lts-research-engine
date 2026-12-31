@@ -1,5 +1,5 @@
 import unittest
-from lts_research.subjects import BASE, NAMES, contract, discover, guide
+from lts_research.skills.subjects import BASE, NAMES, contract, discover, guide
 
 
 class Registry(unittest.TestCase):
@@ -28,9 +28,9 @@ class Registry(unittest.TestCase):
     def test_refresh_honors_project_policy(self):
         from unittest.mock import patch
         from lts_research.cli import parser
-        from lts_research.subjects import execute
+        from lts_research.skills.subjects import execute
         args = parser().parse_args(["--config-dir", "offline", "subjects", "registry", "--refresh"])
-        with patch("lts_research.store.Store") as store, patch("lts_research.subjects.fetch") as fetch:
+        with patch("lts_research.store.Store") as store, patch("lts_research.skills.subjects.fetch") as fetch:
             store.return_value.__enter__.return_value.bind.return_value = {"permissions": {"network": False}}
             with self.assertRaises(ValueError):
                 execute(args)

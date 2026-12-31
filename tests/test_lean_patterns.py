@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import lean_patterns
+from lts_research.skills import lean_patterns
 from lts_research.cli import parser
 
 

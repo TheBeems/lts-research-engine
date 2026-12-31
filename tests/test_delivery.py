@@ -4,9 +4,9 @@ import unittest
 from unittest.mock import patch
 
 from lts_research.config import ConfigError
-from lts_research.delivery_cli import journal, blob
+from lts_research.lts.delivery_cli import journal, blob
 from lts_research.ledger import digest
-from lts_research.verification import UPSTREAM
+from lts_research.lts.verification import UPSTREAM
 
 
 class Recovery(unittest.TestCase):
@@ -92,9 +92,9 @@ class Recovery(unittest.TestCase):
         for changed in (dict(origin="wiki-reuse"), dict(branch="main"), dict(owner="../x")):
             with self.assertRaises(ConfigError):
                 journal(self.root, "track", self.spec | changed)
-        from lts_research.delivery_cli import execute
+        from lts_research.lts.delivery_cli import execute
         from argparse import Namespace
-        with patch("lts_research.delivery_cli.github") as api, patch("lts_research.delivery_cli.Store") as db:
+        with patch("lts_research.lts.delivery_cli.github") as api, patch("lts_research.lts.delivery_cli.Store") as db:
             db.return_value.__enter__.return_value.bind.return_value = dict(
                 permissions=dict(storage="vault", network=False, roles={}, providers={}))
             with self.assertRaises(ConfigError):
@@ -102,7 +102,7 @@ class Recovery(unittest.TestCase):
             api.assert_not_called()
 
     def test_manual_desk_only_requires_matching_marker_and_public_permission(self):
-        from lts_research.delivery_cli import handoff
+        from lts_research.lts.delivery_cli import handoff
         key="extra/sample/R1/H2"
         packet=dict(deskOnly=key,inventories={key:{}},desk={key:{}})
         evidence=dict(revision="a"*40,observedAt=100,leaseUntil=200,target=key,

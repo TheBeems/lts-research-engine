@@ -1,6 +1,6 @@
 """Synthetic local Git objects only; no network or real signature claim."""
 import copy, pathlib, subprocess, tempfile, unittest
-from lts_research.source_reconstruction import API, Refusal, reconstruct, reconstruct_next, git_hash
+from lts_research.lts.source_reconstruction import API, Refusal, reconstruct, reconstruct_next, git_hash
 
 class Test(unittest.TestCase):
     def setUp(self):

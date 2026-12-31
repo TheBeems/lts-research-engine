@@ -17,7 +17,7 @@ DESK = (
 
 
 def allowed(params):
-    from .mcp_catalog import LOCAL, RESTRICTED, tools
+    from lts_research.lts.mcp_catalog import LOCAL, RESTRICTED, tools
     if not isinstance(params, dict):
         return False
     name = params.get("name")

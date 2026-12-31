@@ -44,7 +44,7 @@ The lead verifies necessary inputs, mathematical fit and stop criteria.
 | adaptive | Apply selection | Eligible opening or blocker and changed evidence |
 
 Use `strategy configure MODE` between rounds. The private settings file is
-.lts/method-strategy.json. An explicitly configured strategist keeps the
+.lts/policy.json (methods). An explicitly configured strategist keeps the
 selected model, effort and opening permission. Stock Research Five uses
 the project worker model and --effort light, standard or deep (medium,
 high or max when supported). Solo and unavailable roles fall back to lead.

@@ -10,12 +10,12 @@ from threading import Event
 import unittest
 from unittest.mock import patch
 
-from lts_research.catalogue import Catalogue, SQLite, build
+from lts_research.lts.catalogue import Catalogue, SQLite, build
 from lts_research.config import ConfigError, fingerprint, parse
 from lts_research.ledger import canonical
-from lts_research.reads import Reads
-from lts_research.search import Search
-from lts_research.search_cli import serve
+from lts_research.lts.reads import Reads
+from lts_research.lts.search import Search
+from lts_research.lts.search_cli import serve
 from lts_research.store import Store
 
 
@@ -134,7 +134,7 @@ class SearchTests(unittest.TestCase):
 
     def test_hawktalk_grant_points_to_native_search_without_subprocess(self):
         from lts_research.cli import parser
-        from lts_research.search_cli import execute
+        from lts_research.lts.search_cli import execute
         args = parser().parse_args(["--config-dir", str(self.home), "catalogue", "search", "unused", "test",
                                     "--profile", "deep-research", "--role", "scout", "--provider", "hawktalk"])
         with patch("subprocess.Popen", side_effect=AssertionError), patch("socket.socket", side_effect=AssertionError):
@@ -143,7 +143,7 @@ class SearchTests(unittest.TestCase):
 
     def test_disabled_provider_never_starts(self):
         from lts_research.cli import parser
-        from lts_research.search_cli import execute
+        from lts_research.lts.search_cli import execute
         args = parser().parse_args(["--config-dir", str(self.home), "catalogue", "serve", "unused",
                                     "--provider", "hawktalk"])
         with patch("subprocess.Popen") as child, patch("socket.socket") as network:
@@ -154,7 +154,7 @@ class SearchTests(unittest.TestCase):
 
     def test_incomplete_snapshot_cannot_be_searched_or_indexed(self):
         from lts_research.cli import parser
-        from lts_research.search_cli import execute
+        from lts_research.lts.search_cli import execute
         data = parse(Path("examples/targets.json").read_bytes())
         data["pageCount"] = 2
         path = self.home / "partial.json"

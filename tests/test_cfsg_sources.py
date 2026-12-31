@@ -8,7 +8,8 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import cfsg_sources, methods, onboarding, strategy, strategy_policy
+from lts_research.skills import cfsg_sources, methods, strategy, strategy_policy
+from lts_research import onboarding
 from lts_research.cli import main, parser
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical
@@ -75,7 +76,7 @@ class CfsgDiscovery(TestCase):
         bad["entries"][0]["sources"][0]["path"] = "CFSG/../secret.lean"
         with self.assertRaises(ConfigError):
             cfsg_sources.validate(bad)
-        with patch("lts_research.cfsg_sources.catalogue", side_effect=OSError("unavailable")):
+        with patch("lts_research.skills.cfsg_sources.catalogue", side_effect=OSError("unavailable")):
             self.assertEqual(cfsg_sources.optional(FABER, ["normal-components"])["cfsgDiscovery"]["status"],
                              "unavailable")
             self.assertEqual(cfsg_sources.optional(COLLATZ, ["normal-components"]), {})
@@ -104,7 +105,7 @@ class CfsgDiscovery(TestCase):
             self.assertNotIn("cfsgDiscovery", off)
 
     def test_specialist_routing_uses_exact_gap_and_installed_resources(self):
-        from lts_research import desk_skills, skill_files
+        from lts_research.skills import desk_skills, skill_files
         cases = [
             ("normal-series", "component-action", "lts-normal-series"),
             ("hall-inheritance", "sylow-normalizer", "lts-sylow-hall-analysis"),
@@ -147,8 +148,8 @@ class CfsgDiscovery(TestCase):
             base = ["--project", str(root), "strategy", "start", "20261228-demo", "1"]
             def run(mode, extra=()):
                 strategy_policy.configure(root, dict(mode=mode))
-                with patch("lts_research.strategy.log.start", return_value=dict(applied=False)) as start, \
-                     patch("lts_research.strategy.sys.stdin", SimpleNamespace(buffer=BytesIO(data))):
+                with patch("lts_research.skills.strategy.log.start", return_value=dict(applied=False)) as start, \
+                     patch("lts_research.skills.strategy.sys.stdin", SimpleNamespace(buffer=BytesIO(data))):
                     result = strategy.execute(parser().parse_args(base + list(extra)))
                     start.assert_called_once()
                     return result
