@@ -244,7 +244,9 @@ def reconcile(root, cfg, source, numbers, handle=None):
     if result.get("indexVerified") is False:
         return dict(events=len(files), update=result, navigation=dict(verified=False, nextAction="refresh-index-only"))
     try:
-        navigation = refresh(root, cfg, source)
+        families = {shared.problem(parse(line)["target"]) for path,raw in files.items()
+                    if path.endswith("/events.jsonl") for line in raw.splitlines()}
+        navigation = refresh(root, cfg, source, selected=families or None)
     except shared.SAFE:
         navigation = dict(verified=False, nextAction="refresh-index-only")
     return dict(events=len(files), update=result, navigation=navigation)

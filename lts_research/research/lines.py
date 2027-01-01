@@ -30,9 +30,15 @@ def group(db, target):
     for item in findings.reviewed(db, family):
         edits[item["card"]].append(item)
     groups = defaultdict(list)
+    receipts = set()
     for raw, in db.execute("SELECT payload FROM facts WHERE root=? ORDER BY id", (family,)):
         card = json.loads(raw)
+        if card["kind"] == "attempt" and card.get("latest"):
+            receipts.add((card["source"],card["latest"]["pr"],card["latest"]["sha256"]))
         card["method"] = technique(card)
+        if re.search(r"\b(submit\w*|submission|lease|send|publish|resubmit|monitor|PR)\b",
+                     card.get("next") or "",re.I):
+            card["historicalNext"] = card.pop("next")
         if card.get("findings"):
             first = card["findings"][0]
             card.update(finding=first["finding"], findingId=first["findingId"])
@@ -49,6 +55,8 @@ def group(db, target):
     for rows in groups.values():
         rows.sort(key=priority, reverse=True)
         s = rows[0]
+        if s["kind"] == "outcome" and (s["source"],s["pr"],s["latest"]["sha256"]) in receipts:
+            continue
         output.append(dict(target=s["target"], method=s["method"], gap=s.get("gap") or s.get("failure"),
                            count=len(rows), ids=[r["id"] for r in rows], sample=s,
                            sources=[r["source"] for r in rows]))

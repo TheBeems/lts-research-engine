@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Refresh affected problem views after recorded changes and keep historical delivery steps out of research briefs.
+
 - Preview selected problems and reconcile source coverage from a pinned local Git snapshot.
 
 - Render complete limitations, per-target summaries, reciprocal links and navigable evidence pages.

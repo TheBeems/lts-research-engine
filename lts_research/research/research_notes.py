@@ -22,7 +22,8 @@ SUMMARY = ("approach", "finding", "gap", "next", "lemmas")
 STAGES = ("incomplete", "unverified", "pending", "reviewed", "interrupted")
 INSTRUCTION = (" End with five short lines labeled Approach:, Finding:, Gap:, Next test:, Lemmas:. "
                "Name the technique (e.g. reduction, construction, counterexample, translation or estimate). "
-               "Give a surviving claim, the precise blocker, and a distinct falsifiable next check. "
+               "State what changed, the assumptions and range, any superseded claim, the precise blocker, "
+               "and a distinct falsifiable next check. "
                "Use exact lemma names or 'unknown'. Keep secrets, paths and identifying data out.")
 
 

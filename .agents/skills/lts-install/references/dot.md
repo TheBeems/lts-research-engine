@@ -1,5 +1,10 @@
 # Dot quickstart and recovery
 
+Read the exact problem page or `archive context TARGET` before reuse.
+In claim, blocker and next, describe what changed, the assumptions, range,
+surviving result and a distinct next test. Preserve the sealed packet.
+Historical actions provide context only. Verify the current receipt.
+
 Read this guide directly in Dot even if skill discovery is unavailable. Use a
 durable private filesystem, a local shell and an isolated Python environment.
 For a new installation follow INSTALL.md (Dot installation) in the trusted

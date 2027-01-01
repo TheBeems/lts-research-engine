@@ -114,3 +114,12 @@ and inventory. The default excludes shared indexes. Inspect the exact bytes
 before any separate private proposal. Recheck the base and allowed paths at
 publication. The preview rolls back temporary interpretations, has no remote
 writer and cannot start research.
+
+### Keeping a dossier current
+
+Describe the delta and its assumptions in the existing note. On sync the
+index updates affected families. Session changes and removals may need full
+reconciliation. Receipt refresh and an authorized private flush with
+`--merge --refresh-index` also update navigation for linked problems.
+A failed page refresh leaves the saved source receipt intact. Reconcile any
+pending proposal before using `archive catalog` to repair all pages.

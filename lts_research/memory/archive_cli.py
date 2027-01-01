@@ -163,6 +163,16 @@ def flush_locked(root, cfg, source, key, *, merge=False, refresh=False):
                 receipt = refresh_index(db, root, cfg, source, checkpoint, receipt, save)
             receipt = finish(root, cfg, source, checkpoint, receipt, save)
             save(receipt)
+            if receipt.get("verified") and cfg.get("researchNotes") and refresh:
+                # The authoritative receipt is durable before optional page work.
+                from . import vault_catalog
+                affected = {shared.problem(r["target"]) for r in
+                            [checkpoint,*checkpoint.get("attempts",[]),*checkpoint.get("selection",[])]
+                            if r.get("target")}
+                try:
+                    receipt = dict(receipt,navigation=vault_catalog.refresh(root,cfg,source,selected=affected))
+                except shared.SAFE:
+                    receipt = dict(receipt,navigation=dict(verified=False,nextAction="refresh-index-only"))
         return receipt
 
 
