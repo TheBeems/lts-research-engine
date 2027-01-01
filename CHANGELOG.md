@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Preview selected problems and reconcile source coverage from a pinned local Git snapshot.
+
 - Render complete limitations, per-target summaries, reciprocal links and navigable evidence pages.
 
 - Share scoped highlights across Codex, Dot, chat and regular research recall.
