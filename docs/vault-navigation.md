@@ -1,5 +1,13 @@
 # Private problem Vault
 
+### Historical evidence
+
+Use assessments.drafts with one technical family, a pinned tree and the
+returned resume cursor. Compare each literal finding with the original
+passage and inspect evidence.coverage for skipped attachments. After
+review, pass assessments.prepare output to preview.plan for that member.
+Never run archived code. Preserve an unknown method when evidence is absent.
+
 ### Scoped assessments
 
 Version 2 readings live under assessments/<digest>.json for one technical

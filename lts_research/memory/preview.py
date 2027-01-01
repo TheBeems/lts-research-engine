@@ -21,8 +21,17 @@ def plan(db, root, source, selected, annotations=None, *, indexes=False):
     scoped = {folders[key] for key in selected if key in folders}
     bases = {problems.umbrella(locations[key]) for key in selected}
     extra = problems.changes(tree,annotations or {})
-    check(all(findings.PATH.fullmatch(p) and p.split("/annotations/")[0] in scoped
-              for p in (annotations or {})), "Only scoped editorial files may be added.")
+    from . import assessments
+    for path, raw in (annotations or {}).items():
+        check(problems.base(path) in scoped, "Unselected editorial target.")
+        if assessments.PATH.fullmatch(path):
+            doc = assessments.read(path, raw)
+            check(folders.get(doc["family"]) == problems.base(path)
+                  and assessments.coverage(db, doc["family"]) == doc["coverage"]
+                  and all(assessments.verify(db, path, row, tree) for row in doc["claims"]),
+                  "Refresh the evidence before preview.")
+        else:
+            check(findings.PATH.fullmatch(path), "Only scoped editorial files may be added.")
     db.execute("SAVEPOINT preview")
     try:
         for path, raw in extra.items():
