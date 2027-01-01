@@ -3,6 +3,7 @@
 from collections import defaultdict
 from contextlib import closing
 from html import escape
+import re
 from posixpath import dirname, relpath
 from urllib.parse import quote
 from . import problems, shared, reviews
@@ -24,7 +25,8 @@ def outcome(e):
     evidence = e.get("observed", {})
     return " · ".join(f"{name} {label(value or 'unknown') if value != 0 else '0'}" for name, value in [
         ("GitHub", e["github"]), ("Lean", evidence.get("lean")),
-        ("LTS", e.get("tracker") or (evidence.get("verdict") if evidence.get("verdict") != "merged" else None)),
+        ("LTS", evidence.get("verdict") if evidence.get("verdict") != "merged" else None),
+        ("tracker", e.get("tracker")),
         ("credit", evidence.get("credit")), ("points", evidence.get("points"))])
 
 
@@ -50,19 +52,33 @@ def finding(page, group, folders):
               ("publicPR","Historical PR"), ("stage","Stage"), ("revision","Revision")]
     for k,name in fields:
         if row.get(k) and row[k] != "unknown" and (k!="method" or row["kind"]=="attempt"):
+            if k=="stage" and row.get("sameBytes") is False:
+                name = "Original candidate stage"
+            if k=="revision" and row.get("annotation"):
+                name = "Anchor revision"
             result.append("- "+name+" — "+label(row[k]))
     if row.get("latest"):
         event = row["latest"]
         binding = {True:"same bytes", False:"different candidate"}.get(row.get("sameBytes"),"identity unknown")
         result.append("- "+link(page,problems.timeline(event, folders),"#"+str(event["pr"]))+
                       " · "+binding+" · "+outcome(event)+" · "+label(event["sha256"]))
-    pointers = [link(page,row["source"],"Original · "+(row.get("date") or "date unknown"))]
-    for field, caption in (("artifact","Attachment"),("file","Exact file"),("annotation","Editorial note")):
+    sources = {row["source"]: "Original · "+(row.get("date") or "date unknown")}
+    for field, caption in (("artifact","Attachment"),("file","Receipt file" if row.get("latest") else "Exact file"),
+                           ("annotation","Editorial note")):
         if row.get(field):
-            pointers.append(link(page,row[field],caption))
+            sources[row[field]] = caption
+    for p in group["sources"][1:]:
+        sources.setdefault(p,"Also reported")
     for ref in row.get("references", []):
-        pointers.append(link(page,ref["path"],ref["passage"]))
-    pointers.extend(link(page,p,"Also reported") for p in group["sources"][1:])
+        path = ref["path"]
+        sources[path] = ref["passage"]+(" · "+(row.get("date") or "date unknown") if path==row["source"] else "")
+    pointers = []
+    for path,caption in sources.items():
+        pointer = link(page,path,caption)
+        match = re.search(r"\bL(\d+)(?:[–-](\d+))?", caption)
+        if match and path.endswith((".lean",".py",".jsonl",".json")):
+            pointer = pointer[:-1]+"#L"+match[1]+("-L"+match[2] if match[2] else "")+")"
+        pointers.append(pointer)
     result += ["- Sources — "+" · ".join(pointers)]
     return result
 
@@ -73,10 +89,15 @@ def overview(db, problem, page, folders, emit, related):
     data = summary(db,problem)
     targets = data["targets"]
     result = ["", "## Findings and limits", "",
-              f"{len(targets)} targets · {data['undated']} undated attempts · {data['stale']} stale annotations",
+              f"Targets · {len(targets)} | Undated attempts · {data['undated']} | Stale annotations · {data['stale']}",
               "", "These are historical reports. Check the exact assumptions before reuse."]
     for group in data["highlights"]:
         result.extend(finding(page, group, folders))
+    intake = [g["sample"] for entries in targets.values() for g in entries if g["sample"].get("intake")]
+    if intake:
+        result += ["", "## Archive intake", "", "These dates record storage only.", ""]
+        for row in sorted(intake, key=lambda c:(c["intake"], c["source"]),reverse=True):
+            result.append("- "+link(page,row["source"],row["target"]+" · "+row["intake"]))
     if related:
         result += ["", "## Reviewed connections", ""]
         for event in related:
@@ -96,7 +117,7 @@ def overview(db, problem, page, folders, emit, related):
         key = digest(target.encode())[:16]
         parts = [bucket[i:i+40] for i in range(0,len(bucket),40)]
         paths = [f"{dirname(page)}/lines/{key}-{n:04}.md" for n in range(1,len(parts)+1)]
-        result.append("- "+link(page,paths[0],target)+f" · {len(bucket)} findings · "+
+        result.append("- "+link(page,paths[0],target)+f" · Findings {len(bucket)} · "+
                       label(bucket[0]["sample"].get("method") or "unknown"))
         for n,(part,dest) in enumerate(zip(parts,paths)):
             nav = " · ".join([link(dest,page,problem)] + [link(dest,p,str(i+1)) for i,p in enumerate(paths)])
@@ -154,9 +175,15 @@ def render(root, db, tree, selected=None):
         page = base+"/README.md"
         rows = sorted(groups[problem],key=lambda c:(c.get("date") or "",c["source"]),reverse=True)
         attempts = [r for r in rows if r["kind"]=="attempt"]
-        date = next((r["date"][:10] for r in attempts if r.get("date")), "undated")
+        seen, dates = set(), []
+        for row in reversed(attempts):
+            key = tuple(row.get(k) for k in ("target","method","finding","outcome","gap","failure","revision"))
+            if key not in seen and row.get("date"):
+                dates.append(row["date"][:10])
+                seen.add(key)
+        date = max(dates, default="undated")
         subject = base.split("/")[1]
-        kind = f"{len(attempts)} attempts" if attempts else (
+        kind = f"Attempts {len(attempts)}" if attempts else (
             "historical contribution" if any(r["kind"]=="contribution" for r in rows) else "screening")
         entry = "- "+link(directory,page,problem)+" · "+label(meta.get("title"))+f" · {kind} · {date}"
         for name in {subject, *meta.get("alsoIn", [])}:
@@ -197,7 +224,7 @@ def render(root, db, tree, selected=None):
     return pages
 
 
-def refresh(root,cfg,source):
+def refresh(root,cfg,source,*,selected=None):
     check(cfg.get("autoMerge") and cfg.get("researchNotes") and shared.config(root)==cfg,
           "Private catalog update not authorized.")
     head = shared.sync(root,cfg,source)["heads"][MAIN]
@@ -205,7 +232,15 @@ def refresh(root,cfg,source):
     with closing(shared.cache(root,cfg)) as db:
         db.execute("BEGIN")
         check(dict(db.execute("SELECT * FROM refs"))=={MAIN:head},"Refresh archive first.")
-        changes = {p:b for p,b in render(root,db,tree).items() if tree.get(p)!=blob_id(b)}
+        if selected is not None:
+            affected = set(selected)
+            visible = {i for i, in db.execute("SELECT id FROM annotations")}
+            for event in reviews.latest(root,db,visible):
+                pair = {r for r, in db.execute("SELECT root FROM facts WHERE id IN (?,?)", event["pair"])}
+                if pair & selected:
+                    affected.update(pair)
+            selected = affected
+        changes = {p:b for p,b in render(root,db,tree,selected).items() if tree.get(p)!=blob_id(b)}
     if not changes:
         return dict(unchanged=True)
     return publish(source,MAIN,head,changes,"docs(vault): refresh problem navigation")

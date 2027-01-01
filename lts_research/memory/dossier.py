@@ -10,7 +10,7 @@ from lts_research.memory.archive_remote import MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 
-SCHEMA = 12
+SCHEMA = 13
 
 PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
@@ -62,7 +62,7 @@ def current(db):
                 and db.execute("SELECT 1 FROM dossier_schema WHERE version=?", (SCHEMA,)).fetchone())
 
 
-def build(db):
+def build(db, families=None):
     """Use only verified cached snapshots, including after an offline schema upgrade."""
     db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS dossiers USING fts5("
                "body, aliases, card UNINDEXED, tokenize='unicode61 remove_diacritics 2')")
@@ -81,11 +81,13 @@ def build(db):
                        (normal(meta["title"]), shared.problem(meta["id"]), meta["title"]))
     existing = {}
     for rid, body, names, raw in db.execute("SELECT rowid,body,aliases,card FROM dossiers"):
-        existing[knowledge.key(json.loads(raw))] = (rid, body, names, raw)
+        cached = json.loads(raw)
+        if families is None or shared.problem(cached["target"]) in families:
+            existing[knowledge.key(cached)] = (rid, body, names, raw)
     enriched = db.execute("SELECT 1 FROM sqlite_master WHERE name='generations'").fetchone()
     if enriched:
         hashes = backfill.inventory(db)
-        pending = {i for i, in db.execute("SELECT id FROM facts")}
+        pending = {i for i,r in db.execute("SELECT id,root FROM facts") if families is None or r in families}
     db.execute("CREATE TABLE IF NOT EXISTS dossier_schema(version INTEGER PRIMARY KEY)")
     if not current(db):
         db.execute("DELETE FROM search_order")
@@ -108,6 +110,8 @@ def build(db):
                 parents[item["record"]] = (path, number, item)
 
     def add(card, extra="", keys=()):
+        if families is not None and shared.problem(card["target"]) not in families:
+            return
         names = aliases(card["target"]) | set(keys)
         if card.get("pr"):
             names.add(str(card["pr"]))
@@ -134,6 +138,9 @@ def build(db):
     index_keys(db, notes)
     linked = set()
     for path, row in records.items():
+        if families is not None and not problems.SESSION.fullmatch(path) and shared.problem(
+                row.get("target") or row.get("path")) not in families:
+            continue
         if shared.ENTRY.fullmatch(path):
             add(dict(kind="contribution", target=row["path"], status=row["status"],
                      file=problems.contribution(row["path"],row["sha256"],problems.location(path))[0], sha256=row["sha256"], source=path,
@@ -261,18 +268,25 @@ def lookup(db, query, *, expand=False):
     titles = dict(db.execute("SELECT family,title FROM titles WHERE term=? ORDER BY family",
                              (term,))) if ready and not explicit else {}
     identity = identity_term(query)
-    if ready and not expand and not titles and not term.isdigit():
-        hits = db.execute("SELECT card FROM search_order JOIN dossiers ON dossiers.rowid=rid "
-                          "WHERE term=? ORDER BY target=? DESC,attempt DESC,date DESC,rid LIMIT 4",
-                          (identity, query)).fetchall()
-        if len(hits) >= 3:
-            total = db.execute("SELECT count(*) FROM search_order WHERE term=?", (identity,)).fetchone()[0]
-            matches = [json.loads(row[0]) for row in hits[:3]]
-            for item in matches:
-                item.pop("keys")
-                item["match"] = "identifier"
-            return dict(status="cached", freshness="unknown", refs=refs, verified=False,
-                        total=total, matches=matches, more=total>3, scope="exact")
+    if ready and not expand and not term.isdigit() and len(titles) <= 1:
+        family = next(iter(titles), shared.problem(query))
+        exact = not titles and db.execute("SELECT 1 FROM search_order WHERE term=? LIMIT 1",
+                                           (identity,)).fetchone()
+        if exact or titles or not shared.identity(query)[1]:
+            clause, param = ("term",identity) if exact else ("family",family)
+            hits = db.execute("SELECT card FROM search_order JOIN dossiers ON dossiers.rowid=rid "
+                              f"WHERE {clause}=? ORDER BY target=? DESC,attempt DESC,date DESC,rid LIMIT 3",
+                              (param, query)).fetchall()
+            if hits:
+                total = db.execute(f"SELECT count(*) FROM search_order WHERE {clause}=?", (param,)).fetchone()[0]
+                matches = [json.loads(row[0]) for row in hits]
+                for item in matches:
+                    item.pop("keys")
+                    item["match"] = "title" if titles else "identifier"
+                    if titles:
+                        item["title"] = titles[family]
+                return dict(status="cached", freshness="unknown", refs=refs, verified=False,
+                            total=total, matches=matches, more=total>3, scope="exact" if exact else "family")
     found = []
     rows = dict(db.execute("SELECT rowid,card FROM dossiers WHERE dossiers MATCH ? ORDER BY rank", (phrase,)))
     if ready and not explicit:

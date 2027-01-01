@@ -41,12 +41,31 @@ def sync(root, cfg, source):
                 check(blob_id(raw) == sha, "Object changed during sync.")
                 db.execute("INSERT OR REPLACE INTO objects VALUES(?,?,?)", (path, sha, raw))
                 changed += 1
-            rebuild(db, tree)
+            modified = gone | {p for p,sha in wanted.items() if prior.get(p) != sha}
+            rebuild_all = not dossier.current(db) or any(fmt.SESSION.fullmatch(p) for p in modified)
+            if not rebuild_all:
+                # A packet can be unchanged while its referenced bytes disappear.
+                assets = dict(db.execute("SELECT path,sha FROM assets"))
+                modified.update(p for p,h in assets.items() if tree.get(p)!=h)
+                modified.update(p for p in tree if "/artifacts/" in p and p not in assets)
+            if rebuild_all or any(not findings.PATH.fullmatch(p) for p in modified):
+                rebuild(db, tree)
             db.execute("DELETE FROM refs")
             db.execute("INSERT INTO refs VALUES(?,?)", (MAIN, head))
             from . import evidence
             evidence.sync(db, source, tree)
-            dossier.build(db)
+            if rebuild_all:
+                dossier.build(db)
+            else:
+                dirty = {"/".join(p.split("/")[:3]) for p in modified if not findings.PATH.fullmatch(p)}
+                families = {shared.problem(parse(raw)["id"]) for p,raw in db.execute(
+                    "SELECT path,data FROM objects WHERE path LIKE '%/problem.json'")
+                    if p.removesuffix("/problem.json") in dirty}
+                if families or any(not findings.PATH.fullmatch(p) for p in gone):
+                    dossier.build(db, None if gone else families)
+                else:
+                    from .backfill import snapshot
+                    db.execute("INSERT OR REPLACE INTO generations VALUES(?,?)", (knowledge.VERSION,snapshot(db)))
             findings.sync(db, tree)
             from lts_research.research import structural_recall
             structural_recall.sync_cached(db)

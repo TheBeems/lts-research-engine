@@ -125,6 +125,8 @@ A proved ancestor retires the task. Unknown coverage remains unknown.
   as leads. Verify the original assumptions and branch at the linked source before reuse.
   Expand with `chat recall ID` (statements/ID for formalizations) only for an open question.
   If the local index is unavailable use the private problem README when accessible.
+  State the changed claim, precise assumptions, scope, remaining obstacle and next test.
+  Keep superseded actions in history. Check the current receipt before reuse.
   A missing derived page never blocks a checkpoint or submission.
   Dot checkpoint projections appear in this same dossier and archive. Follow their exact private
   checkpoint references to recover the artifact; these are unverified leads, not native run metrics.
