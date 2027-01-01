@@ -88,10 +88,11 @@ def status(card, row):
     file_hash = event["sha256"] if exact else card.get("sha256") if contribution else None
     linked = None
     if event and not exact:
-        linked = {k: event[k] for k in ("pr", "path", "head", "sha256", "github", "at", "observed")
+        linked = {k: event[k] for k in ("pr", "path", "head", "sha256", "github", "tracker", "at", "observed")
                   if k in event}
     return dict(review=row["review"], scope=row["scope"], separateFile=linked,
                 credit=observed.get("credit"), points=observed.get("points"),
+                tracker=event.get("tracker") if exact else None,
                 formal=observed.get("lean") or "unknown",
                 official=official or "unknown", checkpoint=card.get("verification") or card.get("stage") or "unknown",
                 fileDigest=file_hash, revision=card.get("revision"),

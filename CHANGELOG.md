@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Preserve a recorded tracker state on the precise file that supplied it.
+
 - Keep optional reported details across native and external checkpoints and separate other file observations.
 
 - Serve bounded source-pinned readings through the managed local tools adapter with existing project permissions.
