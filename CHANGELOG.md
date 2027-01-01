@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Expose directional evidence conflicts and retire only the exact card with a current confirmed decision.
+
 - Preview historical findings in bounded batches and reject stale assessment proposals.
 
 - Read immutable, versioned claim assessments while keeping the original checkpoint and exact submission evidence separate.

@@ -34,6 +34,15 @@ class Navigation(unittest.TestCase):
             self.assertIn(b"undated-02.md",overview)
             self.assertFalse(pages.keys() & tree.keys())
 
+    def test_retirement_has_direction_and_requires_live_review(self):
+        """LTS risk: a proposed refutation or one on prior bytes must not close another target."""
+        from lts_research.memory.reviews import disputes
+        event = dict(kind="refutes", pair=["new","old"], pins=["a","b"], reason="Narrower domain")
+        for state in ("proposed", "stale", "confirmed"):
+            item, = disputes([dict(event, state=state)], {"old"})
+            self.assertEqual((item["affected"],item["retires"]), ("old",state=="confirmed"))
+        self.assertEqual(disputes([dict(event,state="confirmed")], {"sibling"}), [])
+
     def test_review_is_not_an_official_decision(self):
         """LTS risk: a written review may not promote a different candidate."""
         from lts_research.memory import assessments

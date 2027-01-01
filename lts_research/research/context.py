@@ -45,6 +45,9 @@ def describe(root, db, target, *, page=0, detail=False):
     ids = {i for g in exact for i in g["ids"]}
     decisions = reviews.latest(root, db)
     linked_ids = ids if shared.identity(target)[1] else {i for g in groups for i in g["ids"]}
+    issues = reviews.disputes(decisions, linked_ids)
+    if issues:
+        overview["disputes"] = issues
     links = [reviews.describe(db, r, families) for r in decisions if linked_ids.intersection(r["pair"])
              and r["state"] in ("confirmed", "proposed")]
     links.sort(key=lambda r: r["state"] != "confirmed")
@@ -82,7 +85,8 @@ def describe(root, db, target, *, page=0, detail=False):
              if c.get(k) is not None},
              **{k:c[k] for k in ("artifact","publicPR","official","intake","survives","scopeText") if c.get(k)})
 
-    selected = lines.select(groups)
+    retired = {r["affected"] for r in issues if r["retires"]}
+    selected = lines.select([g for g in groups if retired.isdisjoint(g["ids"])])
     highlights = [dict(scope="exact" if shared.within(g["target"],target) else "family",
                        evidence=card(g)) for g in selected]
     overview.update(remaining=len(groups)-len(selected),
