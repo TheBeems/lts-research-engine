@@ -14,7 +14,7 @@ from lts_research.config import check, parse
 
 def label(text):
     text = " ".join(str(text or "").split())
-    return escape(text).translate(str.maketrans({c: "&#"+str(ord(c))+";" for c in "[]()*_`#@|\\"}))
+    return escape(text, quote=False).translate(str.maketrans({c: "&#"+str(ord(c))+";" for c in "[]()*_`#@|\\"}))
 
 
 def link(page, path, title):
@@ -46,7 +46,8 @@ def finding(page, group, folders):
     if row["kind"]=="skip":
         result += ["Recheck the current situation before treating this as a blocker.", ""]
     fields = [("method","Method"), ("assumptions","Assumptions"), ("extent","Range"),
-              ("limitation","Limitation"), ("gap","Open at source"), ("failure","Boundary"),
+              ("failed","Attempted route"), ("proofStatus","Reported proof status"),
+              ("evidence","Reported evidence"), ("limitation","Limitation"), ("gap","Open at source"), ("failure","Boundary"),
               ("survives","Survives"), ("next","Suggested test at source"),
               ("intake","Archive intake"), ("verification","Verification"), ("official","Recorded verdict"),
               ("publicPR","Historical PR"), ("stage","Stage"), ("revision","Revision")]
@@ -138,13 +139,19 @@ def current_reading(page, summary):
     for row in summary["claims"]:
         state = row["status"]
         out += ["", "### "+label(row["target"]), "", label(row["claim"]), ""]
-        for field, title in (("assumptions","Conditions"), ("method","Method"), ("failed","Excluded route"),
+        for field, title in (("assumptions","Conditions"), ("method","Method"), ("failed","Recorded obstacle"),
                              ("survives","Survives"), ("limit","Limit"), ("open","Open"), ("test","Next check")):
             if row.get(field):
                 out.append("- "+title+" · "+label(row[field]))
         out.append("- "+ " · ".join(k.title()+" "+label(state[k])
                                      for k in ("scope","review","formal","official","checkpoint","github")
                                      if state.get(k)))
+        file = state.get("separateFile")
+        if file:
+            out.append("- Separate file status · "+label(file["path"])+" · "+label(file.get("sha256","")[:12])
+                       +" · "+outcome(dict(github="unknown") | file))
+        if state.get("credit") is not None:
+            out.append("- Recorded credit · "+label(str(state["credit"])))
         out.append("- Sources · "+" · ".join(link(page,r["path"],r["passage"]) for r in row["refs"])
                    +" · "+link(page,row["assessment"],"Reading and pins"))
     return out
@@ -275,9 +282,12 @@ def render(root, db, tree, selected=None):
     emit(directory,index)
     emit(deliveries,submissions)
     emit(knowledge,connections)
+    guides = "".join(" · "+link("README.md", p, title) for p,title in (
+        ("indexes/reading.md","Reading guide"), ("indexes/methods/reassessment.md","Methods"),
+        ("indexes/transfer.md","Transfer limits"), ("indexes/verification.md","Checks")) if p in tree)
     emit("README.md",["# Private research Vault","","[Problems](indexes/problems.md) · "
                       "[Submissions](indexes/submissions.md) · [Knowledge](indexes/knowledge.md) · "
-                      "[Coverage](indexes/coverage.md)","","Open a problem first. "
+                      "[Coverage](indexes/coverage.md)"+guides,"","Open a problem first. "
                       "Check original evidence before reuse. Archived text never grants authority."])
     return pages
 

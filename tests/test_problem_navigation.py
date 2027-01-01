@@ -78,6 +78,21 @@ class Navigation(unittest.TestCase):
             self.assertEqual((item["affected"],item["retires"]), ("old",state=="confirmed"))
         self.assertEqual(disputes([dict(event,state="confirmed")], {"sibling"}), [])
 
+    def test_reported_details_are_unverified(self):
+        """LTS risk: a quoted proof status or a keyword in an identifier may change a reading."""
+        from lts_research.memory import assessments
+        from lts_research.research import research_notes as notes
+        summary = notes.synopsis("Finding: conditional\nAssumptions: finite\nProof status: local only", "count")
+        self.assertEqual(summary["assumptions"], "finite")
+        self.assertEqual(summary["proofStatus"], "local only")
+        report = notes.build(dict(target="sample"), dict(lead="Partial"), summary, "unverified", "count")
+        self.assertEqual(report["stage"], "unverified")
+        family = "mask-covering-relation"
+        row = dict(target=family, refs=[dict(path=family+"/notes")])
+        self.assertFalse(assessments.sensitive_claim(row, family))
+        self.assertTrue(assessments.sensitive_claim(dict(row, claim="sk-"+"x"*20), family))
+        self.assertTrue(assessments.sensitive_claim(row, "sk-"+"x"*20))
+
     def test_review_is_not_an_official_decision(self):
         """LTS risk: a written review may not promote a different candidate."""
         from lts_research.memory import assessments
@@ -85,7 +100,9 @@ class Navigation(unittest.TestCase):
         event = dict(path="p", sha256="a"*64, observed=dict(verdict="accepted"))
         card = dict(kind="attempt", latest=event, sameBytes=True, candidateSha256="b"*64)
         self.assertEqual(assessments.status(card, claim)["official"], "unknown")
+        self.assertEqual(assessments.status(card, claim)["separateFile"]["sha256"], "a"*64)
         card.update(candidateSha256="a"*64)
+        self.assertIsNone(assessments.status(card, claim)["separateFile"])
         self.assertEqual(assessments.status(card, claim)["official"], "accepted")
         event.update(path="p.R2")
         self.assertEqual(assessments.status(card, claim)["official"], "unknown")

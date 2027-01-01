@@ -1,5 +1,23 @@
 # Private problem Vault
 
+### Capture an observed change
+
+For each exact target, record a technique, finding, remaining gap and next check.
+The native report also accepts short labeled lines for Assumptions, Extent, Failed,
+Survives, Evidence and Proof status. Use one source passage per observation.
+The external prepare command accepts --method, --assumptions, --extent, --failed,
+--survives, --evidence and --proof-status in addition to claim, blocker and next.
+Missing detail stays unknown. These fields cannot verify a proof. A separate
+file observation, including its own digest, is never a verdict on this claim.
+
+Upgrade readers first. Legacy notes keep their encoding. Older strict readers may
+reject extended packets. Keep the original packet and retry with an updated reader.
+Commit the immutable note first, then synchronize and refresh affected families and
+review neighbors. On a navigation failure reuse the original receipt and regenerate
+the index only. External projections retain their packet digest through recovery.
+A new finding changes coverage until the revised assessment has been reviewed.
+The summary reads indexed source state even while the generated page is pending.
+
 ### Local MCP reading
 
 From the trusted project directory, use lts_tools with action call, name

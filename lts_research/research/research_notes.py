@@ -24,6 +24,8 @@ INSTRUCTION = (" End with five short lines labeled Approach:, Finding:, Gap:, Ne
                "Name the technique (e.g. reduction, construction, counterexample, translation or estimate). "
                "State what changed, the assumptions and range, any superseded claim, the precise blocker, "
                "and a distinct falsifiable next check. "
+               "Add short labeled lines when available for Assumptions, Extent, Failed, Survives, "
+               "Evidence and Proof status. State the specific step and source passage for this target. "
                "Use exact lemma names or 'unknown'. Keep secrets, paths and identifying data out.")
 
 
@@ -43,7 +45,8 @@ def synopsis(text, method):
     result = dict(approach=method, finding=lines(text), gap="Unspecified", next="Unspecified", lemmas="unknown")
     for part in parts:
         label, _, value = part.replace("**", "").partition(":")
-        for name, key in zip(LABELS, SUMMARY):
+        for name, key in zip((*LABELS, "Assumptions", "Extent", "Failed", "Survives", "Evidence", "Proof status"),
+                             (*SUMMARY, *shared.OBSERVATIONS)):
             if label.strip().casefold() == name.casefold() and value.strip():
                 result[key] = lines(value)
     return result
@@ -79,7 +82,7 @@ def validate(note, target, sha):
     check(note["version"] == 1 and note["record"] == sha and note["target"] == target
           and note["stage"] in STAGES and len(canonical(note)) < LIMIT, "Invalid research attachment.")
     check(len(safe(note["topic"])) <= 350, "Oversized topic.")
-    fields(note["summary"], SUMMARY)
+    fields(note["summary"], SUMMARY, shared.OBSERVATIONS)
     for value in note["summary"].values():
         check(len(safe(value)) <= 300 and value.isprintable(), "Invalid summary.")
     fields(note["work"], (), (*ROLES, "search_engineer", "strategist", "ci_reader",

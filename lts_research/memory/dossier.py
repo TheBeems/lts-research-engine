@@ -179,6 +179,13 @@ def build(db, families=None):
         if row.get("checkpoint"):
             card["artifact"] = problems.resolve(row["checkpoint"]["path"], folders)
         if row.get("origin") == "dot-checkpoint-v1":
+            if "details" in row:
+                from . import dot_vault
+                from lts_research.config import fields
+                fields(row["details"], (), dot_vault.DETAILS)
+                dot_vault.summary(dict(claim=row["outcome"], blocker=row["failure"], next=row["next"],
+                                       **row["details"]))
+                card.update(row["details"])
             card.update(origin=row["origin"], checkpoint=dict(row["checkpoint"], path=card["artifact"]),
                         verification="unconfirmed")
             for field, key in (("outcome","finding"), ("failure","gap"), ("next","next")):

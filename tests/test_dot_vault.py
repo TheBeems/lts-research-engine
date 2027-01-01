@@ -196,10 +196,10 @@ class DotVaultTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             dot_vault.checked_packet(b"{}", cfg, "f" * 64)
 
-    def projected_fixture(self):
+    def projected_fixture(self, notes=NOTES):
         (self.root / "proofs/x.lean").write_text("example : True := trivial\n")
         packet = dot_vault.prepare(self.root, "catalogue/example/R1/H2", REV, REV,
-                                   "proofs/x.lean", NOTES)
+                                   "proofs/x.lean", notes)
         key = packet["sha256"]
         raw = Path(packet["packet"]).read_bytes()
         inbox = "vault/dot-connector/inbox/"+key+".json"
@@ -246,7 +246,8 @@ class DotVaultTests(unittest.TestCase):
                          {p:v.encode() for p,v in files.items()}),{})
 
     def test_native_archive_sync_recall_and_corruption(self):
-        key, inbox, raw = self.projected_fixture()
+        key, inbox, raw = self.projected_fixture(dict(NOTES, method="count", failed="uniform estimate",
+                                                      assumptions="finite", proofStatus="local only"))
         cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
         set_archive(self.root, cfg)
         src = Source()
@@ -262,6 +263,10 @@ class DotVaultTests(unittest.TestCase):
         card = dossier.find(self.root, P, "catalogue/example/R1/H2", expand=True)["matches"][0]
         self.assertEqual(card["origin"], dot_vault.ORIGIN)
         self.assertEqual(card["checkpoint"]["path"], artifact)
+        self.assertEqual((card["method"], card["failed"], card["proofStatus"]),
+                         ("count", "uniform estimate", "local only"))
+        note = next(text.encode() for path, text in files.items() if "/research/" in path)
+        self.assertEqual(dot_vault.recovery_packet(note, files[artifact].encode(), parse(raw)["vault"]), raw)
         self.assertEqual(card["verification"], "unconfirmed")
         src.heads["main"] = "d"*40
         src.trees["d"*40] = src.trees["1"*40].copy()

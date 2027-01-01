@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Keep optional reported details across native and external checkpoints and separate other file observations.
+
 - Serve bounded source-pinned readings through the managed local tools adapter with existing project permissions.
 
 - Show scoped conclusions with references on the problem page and in private archive, chat and session reads.
