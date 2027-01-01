@@ -1,5 +1,13 @@
 # Private problem Vault
 
+### Scoped assessments
+
+Version 2 readings live under assessments/<digest>.json for one technical
+member. Version 1 annotations remain readable. Check each card, target,
+scope, source blob and passage. A review describes an argument. Official
+and formal outcomes require the appropriate matching evidence. Older
+readers cannot display these assessments. Refresh the cache after upgrade.
+
 ### Coverage
 
 Open indexes/coverage.md for distinct folders, eligible technical IDs,

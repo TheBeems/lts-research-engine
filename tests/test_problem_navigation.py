@@ -29,3 +29,15 @@ class Navigation(unittest.TestCase):
             self.assertIn(b"undated-01.md",overview)
             self.assertIn(b"undated-02.md",overview)
             self.assertFalse(pages.keys() & tree.keys())
+
+    def test_review_is_not_an_official_decision(self):
+        """LTS risk: a written review may not promote a different candidate."""
+        from lts_research.memory import assessments
+        claim = dict(target="p", review="written", scope="helper")
+        event = dict(path="p", sha256="a"*64, observed=dict(verdict="accepted"))
+        card = dict(kind="attempt", latest=event, sameBytes=True, candidateSha256="b"*64)
+        self.assertEqual(assessments.status(card, claim)["official"], "unknown")
+        card.update(candidateSha256="a"*64)
+        self.assertEqual(assessments.status(card, claim)["official"], "accepted")
+        event.update(path="p.R2")
+        self.assertEqual(assessments.status(card, claim)["official"], "unknown")
