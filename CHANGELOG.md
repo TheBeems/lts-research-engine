@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Serve bounded source-pinned readings through the managed local tools adapter with existing project permissions.
+
 - Show scoped conclusions with references on the problem page and in private archive, chat and session reads.
 
 - Separate source changes awaiting review from invalid pins and the freshness of a local copy.

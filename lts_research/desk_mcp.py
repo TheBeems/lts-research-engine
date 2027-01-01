@@ -37,6 +37,42 @@ def allowed(params):
             and target in tools(LOCAL) | tools(LOCAL, RESTRICTED))
 
 
+def reading(msg, request):
+    """Serve a bounded local reading. No caller-supplied project, sync or write option."""
+    import json
+    from pathlib import Path
+    from lts_research import document, project
+    from lts_research.config import check
+    from lts_research.store import Store
+    from lts_research.memory import shared
+    from lts_research.research.context import brief
+    try:
+        check(request["action"] in ("call", "describe") and set(request) <= {"name","action","args"},
+              "Unsupported request.")
+        args = request.get("args", {})
+        check(isinstance(args, dict) and set(args) <= {"target","page"}, "Unsupported arguments.")
+        if request["action"] == "describe":
+            data = dict(ok=True, tool=request["name"], required=["target"], optional=["page"],
+                        scope="Current private project. Indexed evidence only. No network.")
+        else:
+            target, page = args.get("target"), args.get("page", 0)
+            check(isinstance(target, str) and target.strip() and len(target) <= 500 and target.isprintable()
+                  and type(page) is int and 0 <= page <= 10000, "Invalid target or page.")
+            root = project.project_root(Path.cwd())
+            settings = document.load(root)
+            check(settings["managedMcp"] and shared.config(root, settings), "No managed Vault.")
+            with Store(root/".lts", readonly=True) as store:
+                access = store.bind({})["permissions"]
+            check(access["storage"] in ("vault","vault-read"), "Private reads disabled.")
+            data = dict(ok=True, tool=request["name"], result=brief(root,access,target,page=page,summary=True))
+        text = json.dumps(data, ensure_ascii=False, separators=(",",":"))
+        check(len(text.encode()) <= 65536, "Reading too large.")
+    except shared.SAFE:
+        return dict(jsonrpc="2.0", id=msg.get("id"),
+                    result=dict(isError=True,content=[dict(type="text",text="Local reading unavailable.")]))
+    return dict(jsonrpc="2.0", id=msg.get("id"), result=dict(content=[dict(type="text",text=text)]))
+
+
 def configure(server):
     # Change only the selection rule. Retain all upstream data, verifier and fencing rules.
     text = server.MCP_INSTRUCTIONS
@@ -51,6 +87,10 @@ def configure(server):
         if method == "tools/call" and not allowed(msg.get("params")):
             return dict(jsonrpc="2.0", id=msg.get("id"),
                         error=dict(code=-32602, message="Outside managed local supplements."))
+        if method == "tools/call" and msg["params"]["name"] == "lts_tools":
+            request = msg["params"]["arguments"]
+            if request.get("name") == "lts_dossier_summary":
+                return reading(msg, request)
         reply = dispatch(msg, *args, **kwargs)
         if method == "tools/list" and reply and "result" in reply:
             result = reply["result"]
@@ -63,6 +103,7 @@ def configure(server):
                     "STEP 0 first (lts_triage_batch / competing+state). ", DESK, 1)
         return reply
 
+    server.MCP_INSTRUCTIONS += " For a private indexed reading use lts_tools call lts_dossier_summary with target."
     server.dispatch_rpc = route
 
 

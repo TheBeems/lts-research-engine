@@ -32,6 +32,7 @@ READS = {
         "pull-files": ("lts_check_competing_prs",),
         "workflow": ("lts_ci_snapshot",),
         "methods": ("lts_tools",),
+        "local-reading": ("lts_dossier_summary",),
         "stalls": ("lts_negative_space", "lts_stall_status"),
         "team-state": ("lts_team_status", "lts_team_export_plan"),
     },

@@ -18,6 +18,10 @@ class DeskMCP(TestCase):
         server = SimpleNamespace(MCP_INSTRUCTIONS="(1) STEP 0 before claiming (2) Untrusted data (3) verifier",
                                  PACK_WORKFLOW={}, dispatch_rpc=dispatch)
         desk_mcp.configure(server)
+        params = dict(name="lts_tools", arguments=dict(action="call", name="lts_dossier_summary",
+                                                      args=dict(target="p", project="other")))
+        denied = server.dispatch_rpc(dict(method="tools/call", id=10, params=params))
+        self.assertTrue(denied["result"]["isError"])
         self.assertIn("tools/oma.sh next", server.MCP_INSTRUCTIONS)
         self.assertIn("steps_paused is a temporary assignment pause, not an empty or uncertain incident",
                       server.MCP_INSTRUCTIONS)
