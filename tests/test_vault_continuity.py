@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from lts_research.memory import dossier, shared, vault_catalog, vault_events, vault_publish, vault_seal
-from lts_research.memory.archive_remote import HISTORY, MAIN, blob_id
+from lts_research.memory import archive_cli, problems, dossier, shared, vault_catalog, vault_events, vault_publish, vault_seal
+from lts_research.memory.archive_remote import MAIN, blob_id
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical, digest
 from tests.test_archive_merge import AUTO, Vault
@@ -34,21 +34,22 @@ class Continuity(TestCase):
         skip = dict(target="mo-651", stage="skip", reason="exact duplicate", route="step")
         row = dict(ROW, id="a"*24, target="discovery", selection=[item, skip], ended="2026-01-01")
         other = dict(ROW, id=item["record"], target=target)
-        for r in (row, other):
-            self.src.add(HISTORY, f"rounds/{r['id']}/record.json", canonical(r)+b"\n")
         note = research_notes.build(other, dict(candidate="old file"),
                                     dict(approach="harmonic analysis", finding="partial", gap="case 3",
                                          next="check dimensions", lemmas="unknown"), "pending", "A78 model")
-        folder = "rounds/"+item["record"]+"/"
-        self.src.add(HISTORY, folder+"research.json", canonical(note)+b"\n")
-        self.src.add(MAIN, "evidence/proofs/oeis-a123456/archive.json",
-                     canonical(dict(self.meta, status="historical")))
+        note["work"]["lead"]="quaternion example"
+        for r in (row,dict(other,research=note)):
+            for name,raw in shared.round_files(r).items():
+                self.src.add(MAIN,name,raw)
+        source = next(name for name in shared.round_files(other) if shared.RECORD.fullmatch(name))
+        for name,raw in archive_cli.contribution_files(self.src,self.src.tree(self.src.head(MAIN)),self.path,
+                                                        self.raw,dict(self.meta,status="historical")).items():
+            self.src.add(MAIN,name,raw)
         self.event = dict(pr=321, head="d"*40, merge="a"*40, path=self.path,
-                          github="merged", sha256=digest(self.raw), source=folder+"research.json",
+                          github="merged", sha256=digest(self.raw), source=source,
                           observed={"lean": "passed"}, target=target, blob=blob_id(self.raw))
         for path, raw in vault_events.record(None, self.event, None).items():
-            self.src.add(HISTORY, path, raw)
-        self.src.add(HISTORY, "supplements/"+item["record"]+"/work.md", b"quaternion example")
+            self.src.add(MAIN, path, raw)
         shared.sync(self.root, self.cfg, self.src)
 
     def test_backfill(self):
@@ -58,7 +59,7 @@ class Continuity(TestCase):
         self.assertFalse(preview["applied"])
         self.assertEqual(len(preview["differences"]["archiveOnly"]), 1)
         self.assertFalse(preview["differences"]["authority"])
-        self.assertTrue(run(self.root, self.cfg, True, 1)["changed"])
+        self.assertEqual(run(self.root, self.cfg, True, 1)["changed"],0)
         with closing(shared.cache(self.root, self.cfg, True)) as db, db:
             db.execute("INSERT INTO search_order(rid,target) VALUES(?,?)", (999999, "missing"))
         self.assertEqual(run(self.root, self.cfg, True)["indexRepairs"], 1)
@@ -102,12 +103,10 @@ class Continuity(TestCase):
             parent = next(path for path, raw in db.execute("SELECT path,data FROM records")
                           if parse(raw).get("selection"))
             raw = b"private pilot phrase"
-            name = "supplements/"+parent.split("/")[1]+"/pilot-report.md"
-            db.execute("INSERT INTO supplements VALUES(?,?,?)", (name, blob_id(raw), raw))
-            dossier.build(db)
+            name = "sessions/files/"+Path(parent).stem+"/pilot-report.md"
+            self.src.add(MAIN,name,raw)
         self.assertFalse(dossier.find(self.root, P, "private pilot phrase")["matches"])
-        self.assertEqual(dossier.find(self.root, P, "pilot-report")["matches"][0]["parent"], parent)
-        self.assertNotIn(name, backfill.run(self.root, self.cfg)["unlinked"])
+        self.assertFalse(dossier.find(self.root, P, "pilot-report")["matches"])
 
     def test_review(self):
         from types import SimpleNamespace
@@ -131,14 +130,14 @@ class Continuity(TestCase):
             key = reviews.review(self.root, self.cfg, args)["eventId"]
             path = reviews.folder(self.root)/(key+".json")
             self.assertTrue((self.root/f"vault/share-{self.cfg['id']}"/key).exists())
-            self.assertNotIn(key, str(vault_catalog.connections(self.root, db, self.cfg["repo"])))
-            self.src.trees["9"*40] = self.src.trees[self.src.heads[HISTORY]].copy()
-            self.src.heads[HISTORY] = "9"*40
-            self.src.add(HISTORY, "annotations/v1/"+path.name, path.read_bytes())
+            self.assertNotIn(key, dict(db.execute("SELECT * FROM annotations")))
+            self.src.trees["9"*40] = self.src.trees[self.src.heads[MAIN]].copy()
+            self.src.heads[MAIN] = "9"*40
+            self.src.add(MAIN, "knowledge/connections/"+path.name, path.read_bytes())
             path.unlink()
             for _ in range(2):
                 self.assertEqual(shared.sync(self.root, self.cfg, self.src)["annotationsFetched"], 1)
-                self.assertIn(key, str(vault_catalog.connections(self.root, db, self.cfg["repo"])))
+                self.assertIn(key, dict(db.execute("SELECT * FROM annotations")))
                 path.unlink()
             path.write_bytes(b"conflict")
             with self.assertRaises(ConfigError):
@@ -159,20 +158,20 @@ class Continuity(TestCase):
             self.assertFalse(card["sameBytes"])
             self.assertEqual(card["candidateSha256"], digest(b"old file"))
             self.assertEqual(card["review"]["decision"], "approved")
-            self.assertEqual(card["file"], "contributions/"+self.path)
+            self.assertEqual(card["file"], problems.contribution(self.path,digest(self.raw))[0])
         self.assertEqual(dossier.find(self.root, P, "MO 651")["matches"][0]["reason"], "exact duplicate")
         self.assertFalse(dossier.find(self.root, P, "322")["matches"])
         self.assertEqual(dossier.find(self.root, {"storage": "none"}, "321"), {})
         with closing(shared.cache(self.root, self.cfg)) as db:
-            pages = vault_catalog.render(db, self.src.repo)
-            self.assertIn("Earlier candidate differs", str(pages))
+            pages = vault_catalog.render(self.root,db,self.src.tree(self.src.head(MAIN)))
+            self.assertIn("GitHub merged", str(pages))
             self.assertIn("unknown", str(pages))
             old = vault_events.events(db)[321]
         self.assertFalse(vault_events.record(None, self.event, old))
         self.assertTrue(vault_events.record(None, dict(self.event, observed={"points": 0}), old))
 
     def test_reject_wrong_event_and_invalid_supplements(self):
-        self.src.add(HISTORY, "updates/"+"f"*64+".json", b"{}")
+        self.src.add(MAIN, "problems/unclassified/other/submissions/1/events.jsonl", b"{}")
         with self.assertRaises(ConfigError):
             shared.sync(self.root, self.cfg, self.src)
         for name, data in (("../work.md", b"bad"), ("log.md", b"password: hidden"), ("run.exe", b"no")):
@@ -193,8 +192,8 @@ class Continuity(TestCase):
         for raw, fields in ((self.raw+b" ", {}), (self.raw, {"reviewer": "lead"})):
             with self.assertRaises(ConfigError):
                 vault_seal.approved(self.path, raw, dict(self.meta, **fields))
-        self.src.add(MAIN, "contributions/"+self.path, self.raw)
-        self.src.add(MAIN, "evidence/proofs/oeis-a123456/archive.json", canonical(meta))
+        self.src.add(MAIN, problems.contribution(self.path,digest(self.raw))[0], self.raw)
+        self.src.add(MAIN, problems.contribution(self.path,digest(self.raw))[1], canonical(meta))
         self.assertFalse(vault_seal.verify(self.src, self.path, self.raw, "5"*40)["publicAuthorized"])
         for raw, rev in ((self.raw+b" ", "5"*40), (self.raw, "6"*40)):
             with self.assertRaises(ConfigError):
@@ -204,8 +203,8 @@ class Continuity(TestCase):
         from unittest.mock import patch
         prior = vault_seal.approved(self.path, self.raw, self.meta)
         prior["supersedes"] = "b"*64
-        record = "evidence/proofs/oeis-a123456/archive.json"
-        self.src.add(MAIN, "contributions/"+self.path, self.raw)
+        record = problems.contribution(self.path,digest(self.raw))[1]
+        self.src.add(MAIN, problems.contribution(self.path,digest(self.raw))[0], self.raw)
         self.src.add(MAIN, record, canonical(prior))
         for index in ("contributions/README.md", "solutions/README.md"):
             self.src.add(MAIN, index, b"index")
@@ -231,8 +230,8 @@ class Continuity(TestCase):
         path = "statements/oeis-a123456.lean"
         raw = b"theorem main : Prop := by sorry\n"
         meta = vault_seal.approved(path, raw, dict(self.meta, path=path, sha256=digest(raw)))
-        self.src.add(MAIN, "contributions/"+path, raw)
-        self.src.add(MAIN, "evidence/statements/oeis-a123456/archive.json", canonical(meta))
+        self.src.add(MAIN, problems.contribution(path,digest(raw))[0], raw)
+        self.src.add(MAIN, problems.contribution(path,digest(raw))[1], canonical(meta))
         item = dict(receipt="https://github.com/lefttosolve2/open-math-agents/pull/87 head "+"8"*40,
                     target="oeis-a123456", route="next", revision="5"*40,
                     report=dict(work=dict(candidate=raw.decode(), review="Approved "+digest(raw))))
@@ -259,14 +258,14 @@ class Continuity(TestCase):
         src = Vault()
         src.extra["other"] = ("100755", "a"*40)
         with self.assertRaises(ConfigError):
-            vault_publish.publish(src, HISTORY, src.parent, {"test.md": b"one"}, "test")
+            vault_publish.publish(src, MAIN, src.parent, {"test.md": b"one"}, "test")
         self.assertEqual(src.puts, 0)
 
     def test_connected_receipt_requires_the_live_approved_bytes(self):
         from unittest.mock import patch
         meta = vault_seal.approved(self.path, self.raw, self.meta)
-        self.src.add(MAIN, "contributions/"+self.path, self.raw)
-        self.src.add(MAIN, "evidence/proofs/oeis-a123456/archive.json", canonical(meta))
+        self.src.add(MAIN, problems.contribution(self.path,digest(self.raw))[0], self.raw)
+        self.src.add(MAIN, problems.contribution(self.path,digest(self.raw))[1], canonical(meta))
         item = dict(receipt="https://github.com/lefttosolve2/open-math-agents/pull/87 head "+"8"*40,
                     target="oeis-a123456", route="open", revision="5"*40,
                     report=dict(work=dict(candidate=self.raw.decode(), review="Approved "+digest(self.raw))))
@@ -290,15 +289,15 @@ class Continuity(TestCase):
     def test_append_outcome_after_close_and_protect_old_head(self):
         self.fixture()
         key = "20000101-old"
-        parent = "rounds/"+digest(("chat/"+key).encode())[:24]+"/record.json"
-        other = "rounds/"+"a"*24+"/record.json"
-        original = parse(self.src.blob(self.src.tree(self.src.head(HISTORY))[other]))
-        original.update(id=parent.split("/")[1])
-        self.src.add(HISTORY, parent, canonical(original))
-        self.src.add(MAIN, "contributions/"+self.path, self.raw)
+        parent = "sessions/2026/01/"+digest(("chat/"+key).encode())[:24]+".json"
+        other = "sessions/2026/01/"+"a"*24+".json"
+        original = parse(self.src.blob(self.src.tree(self.src.head(MAIN))[other]))
+        original.update(id=Path(parent).stem)
+        self.src.add(MAIN, parent, canonical(original))
+        self.src.add(MAIN, problems.contribution(self.path,digest(self.raw))[0], self.raw)
         with closing(shared.cache(self.root, self.cfg, write=True)) as db, db:
             data = canonical(original)
-            db.execute("INSERT INTO records VALUES (?,?,?,?)", (parent, blob_id(data), HISTORY, data))
+            db.execute("INSERT INTO records VALUES (?,?,?,?)", (parent, blob_id(data), MAIN, data))
         folder = self.root/"vault/chat"
         folder.mkdir()
         diary = dict(binding=self.cfg, closed=True, items=original["selection"],
@@ -308,11 +307,11 @@ class Continuity(TestCase):
         update = vault_events.capture(self.root, self.cfg, self.src, [321], read)
         self.assertEqual(parse(next(iter(update.values())))["observed"]["credit"], "awarded")
         newer = self.raw + b" -- correction"
-        self.src.add(MAIN, "contributions/"+self.path, newer)
+        self.src.add(MAIN, problems.contribution(self.path,digest(newer))[0], newer)
         with closing(shared.cache(self.root, self.cfg, write=True)) as db, db:
             data = canonical(dict(self.meta, sha256=digest(newer), status="reviewed"))
             db.execute("UPDATE records SET data=?,sha=? WHERE path=?",
-                       (data, blob_id(data), "evidence/proofs/oeis-a123456/archive.json"))
+                       (data, blob_id(data), problems.contribution(self.path,digest(self.raw))[1]))
         historical = vault_events.capture(self.root, self.cfg, self.src, [321], read)
         restored = parse(next(iter(historical.values())))
         self.assertEqual(restored["sha256"], digest(self.raw))

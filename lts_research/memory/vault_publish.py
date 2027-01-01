@@ -1,13 +1,13 @@
 """One exact private squash. No official client, fork, or public write."""
 from lts_research.memory.archive_merge import _commit
-from lts_research.memory.archive_remote import HISTORY, MAIN, blob_id, oid
+from lts_research.memory.archive_remote import MAIN, blob_id, oid
 from lts_research.config import check
 from lts_research.ledger import canonical, digest
 
 
 def publish(source, base, parent, files, title):
     """Call only with a verified private Remote and explicit auto-merge authority."""
-    check(base in (MAIN, HISTORY) and files and source.head(base) == oid(parent),
+    check(base == MAIN and files and source.head(base) == oid(parent),
           "Refresh the private base before proposing changes.")
     before = source.tree(parent, full=True)
     patch = {p: ("100644", blob_id(b)) for p, b in files.items()}

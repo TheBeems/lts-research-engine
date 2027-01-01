@@ -3,7 +3,7 @@ from contextlib import closing, contextmanager, nullcontext
 from pathlib import Path
 import sqlite3
 
-from lts_research.memory import shared
+from lts_research.memory import shared, problems
 from lts_research.memory.archive_remote import LEAN, MAIN, Remote, blob_id, oid
 from lts_research.config import ConfigError, check, fields, parse
 from lts_research.ledger import canonical, digest
@@ -48,11 +48,6 @@ def commands(groups):
     options = lookup.add_mutually_exclusive_group()
     options.add_argument("--query", help="one literal phrase in the optional note index")
     options.add_argument("--full", action="store_true", help="include unverified private research text")
-    migration = actions.add_parser("migrate-rounds")
-    migration.add_argument("head")
-    migration.add_argument("--writers-ready", action="store_true")
-    migration.add_argument("--apply", action="store_true")
-    actions.add_parser("index-notes").add_argument("target")
     search = actions.add_parser("find", help="offline IDs, PRs, phrases, history and skips")
     search.add_argument("target")
     search.add_argument("--all", action="store_true")
@@ -60,9 +55,6 @@ def commands(groups):
     reconcile.add_argument("numbers", type=int, nargs="+")
     reconcile.add_argument("--handle", help="also read official outcomes for this public handle")
     actions.add_parser("catalog", help="publish verified private navigation")
-    plan = actions.add_parser("navigation-plan", help="offline plan from exact pinned private Vault objects")
-    plan.add_argument("file")
-    plan.add_argument("--confirmed", action="store_true", help="coordinator confirmed the pinned private inventory")
     actions.add_parser("overview", help="compact problem overview from existing private dossier cache").add_argument("target")
     supplement = actions.add_parser("supplement")
     supplement.add_argument("record")
@@ -174,14 +166,12 @@ def flush_locked(root, cfg, source, key, *, merge=False, refresh=False):
 
 
 def contribution_files(source, tree, path, body, metadata):
-    """Only contributions list reviewed files. The register owns public status."""
-    code = "contributions/" + path
-    record = "evidence/" + path[:-5] + "/archive.json"
+    problems.changes(tree, {})
+    code, record = problems.contribution(path, digest(body))
     files = {code: body, record: canonical(metadata) + b"\n"}
-    index = "contributions/README.md"
-    raw = source.blob(tree[index]) if index in tree else b"# Reviewed contributions\n"
-    if f"](../{code})".encode() not in raw:
-        files[index] = raw + f"\n- [{path}](../{code}) · [Review](../{record})\n".encode()
+    info = problems.folder(path)+"/problem.json"
+    if info not in tree:
+        files[info] = problems.descriptor(path)
     return files
 
 
@@ -202,17 +192,15 @@ def contribution(source, args):
     check(0 < len(body) <= 524288, "Unsupported contribution size.")
     from lts_research.lts.preflight import require_path
     require_path(body, path)
-    code = "contributions/" + path
-    record = "evidence/" + path[:-5] + "/archive.json"
+    code, record = problems.contribution(path, digest(body))
     head = source.head(MAIN)
     tree = source.tree(head)
     if args.action == "stage":
         meta = parse(args.evidence.read_bytes())
         review(meta, path, body)
-        if code in tree or record in tree:
-            check(code in tree and record in tree and tree[code] != blob_id(body)
-                  and parse(source.blob(tree[record])).get("status") == "reviewed",
-                  "Already archived or historical. Reconcile before revising.")
+        if record in tree:
+            prev = parse(source.blob(tree[record]))
+            check(prev["path"] == path and prev["sha256"] != digest(body), "Reconcile this existing review.")
         meta["status"] = "reviewed"
         files = contribution_files(source, tree, path, body, meta)
         return source.proposal(MAIN, head, "review/" + digest(path.encode() + body)[:24],
@@ -231,7 +219,7 @@ def contribution(source, args):
     after = source.tree(merge)
     before = source.tree(commit["parents"][0]["sha"])
     changed = {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
-    check({code, record} <= changed <= {code, record, "contributions/README.md", "solutions/README.md"}
+    check({code, record} <= changed <= {code, record, problems.folder(path)+"/problem.json"}
           and after.get(record) == tree[record] and after.get(code) == tree[code]
           and source.head(MAIN) == head, "Stale or mixed archive evidence.")
     return dict(archiveVerified=True, publicAuthorized=False, path=path, sha256=digest(body), merge=merge)
@@ -258,11 +246,9 @@ def execute(args):
         result = shared.sync(root, cfg, src)
         update(root, archive=cfg, localOnly=False, create=("archive",))
         return dict(result, **cfg)
-    if action in ("navigation-plan","overview"):
-        from lts_research.memory import problem_navigation
-        if action == "navigation-plan":
-            return problem_navigation.packet_plan(root,args.file,args.confirmed)
-        return problem_navigation.local_overview(root,p,args.target)
+    if action == "overview":
+        from lts_research.research.context import brief
+        return brief(root,p,args.target)
     cfg = shared.config(root)
     check(cfg, "Connect the private archive first.")
     if action == "context":
@@ -317,15 +303,12 @@ def execute(args):
     if action == "lookup":
         if getattr(args, "query", None) is not None:
             from lts_research.memory.dossier import find
-            from lts_research.research.notes import search
             result = find(root, p, args.query, expand=True)
             scope = getattr(args, "scope", "exact")
             scoped = [h for h in result.get("matches", []) if shared.within(h["target"], args.target, scope)]
             if scoped:
                 return dict(matches=scoped[:3], more=len(scoped) > 3, verified=False, status="cached")
-            if scope != "family":
-                return dict(matches=[], verified=False, status=result.get("status", "unavailable"))
-            return search(root, cfg, args.target, args.query)
+            return dict(matches=[], more=False, status=result.get("status","unavailable"))
         from lts_research.research.research_notes import recall
         from lts_research.memory.dossier import find
         result = shared.history(root, cfg, args.target)
@@ -347,29 +330,25 @@ def execute(args):
             return vault_events.reconcile(root, cfg, src, args.numbers, args.handle)
         if action == "catalog":
             return vault_catalog.refresh(root, cfg, src)
+        tree = src.tree(src.head(MAIN))
+        matches = [k for k in tree if problems.NOTE.fullmatch(k) and problems.NOTE.fullmatch(k)[1]==args.record]
+        check(len(matches)==1, "Select one exact research attempt.")
+        target = problems.decode(src.blob(tree[matches[0]]))["target"]
         files = {}
         for filename in args.files:
             path = local(root, filename)
             check(Path(filename).parts[0] in ("reports", "proofs") and path.is_file()
                   and path.stat().st_size <= 240000, "Select a specific research file.")
             data = path.read_bytes()
-            name = vault_events.attachment(args.record, path.name, data)
+            vault_events.attachment(args.record, path.name, data)
+            name = problems.asset(target, args.record+"-"+path.name, digest(data))
             check(name not in files, "Duplicate supplement name.")
             files[name] = data
-        check("rounds/"+args.record+"/record.json" in src.tree(src.head("research-vault")), "Unknown round.")
         result = vault_events.apply(root, cfg, src, files)
         return dict(result, navigation=vault_catalog.refresh(root, cfg, src))
     if action == "review-transfer":
         from lts_research.memory.reviews import transfer
         return transfer(root, cfg, src, args)
-    if action == "migrate-rounds":
-        from lts_research.memory.round_index import prepare
-        check(not args.apply or (args.writers_ready and cfg.get("autoMerge") and cfg.get("researchNotes")),
-              "Confirm both v2 writers and private merge permissions.")
-        return prepare(src, args.head, args.apply)
-    if action == "index-notes":
-        from lts_research.research.notes import index
-        return index(root, cfg, args.target, src)
     if action == "sync":
         return shared.sync(root, cfg, src)
     if action == "flush":

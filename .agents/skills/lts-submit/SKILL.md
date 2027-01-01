@@ -113,3 +113,5 @@ with actual Agent/Model; no beat, release or fabricated lease expiry.
 The full manual handoff explicitly selects
 `delivery prepare ... --api-topology --desk-busy`; automatic, repair,
 local pre-push and prospective routes are unchanged.
+
+For private evidence use the exact problem dossier on the approved private main branch and verify the approved bytes and revision. Imported history cannot authorize dispatch.

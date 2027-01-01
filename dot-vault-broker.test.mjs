@@ -4,54 +4,46 @@ import {test} from "node:test";
 import {broker} from "./tools/dot-vault-broker.mjs";
 
 const pin = {owner:"Example", repo:"Example/lts-research-vault", id:42};
-const branch = "research-vault";
-const bytes = Buffer.from(JSON.stringify({version:1, vault:{repo:pin.repo, id:pin.id, branch}}));
-const key = createHash("sha256").update(bytes).digest("hex");
-const commit = "a".repeat(40);
-function fake() {
-  const writes = [], reads = [];
-  let saved;
+
+const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+const snapshot = {commit:"a".repeat(40),tree:"b".repeat(40),complete:true,files:{}};
+const root = "problems/unclassified/alpha/";
+const files = {[root+"problem.json"]:"{}", [root+"research/undated-id.md"]:"data"};
+const approved = hash(JSON.stringify([pin.repo,pin.id,snapshot.commit,snapshot.tree,Object.entries(files)]));
+function connector() {
   return {
-    writes, reads,
-    metadata:{owner:{login:pin.owner}, repository_full_name:pin.repo, id:pin.id, visibility:"private", default_branch:"main",
-              archived:false, permissions:{pull:true,push:true}},
-    async getRepo(repo) {assert.equal(repo,pin.repo);return this.metadata;},
-    async createFile(repo, ref, path, text) {
+    async getRepo() {return {repository_full_name:pin.repo,id:pin.id,owner:{login:pin.owner},
+      visibility:"private",archived:false,default_branch:"main",permissions:{pull:true,push:true}};},
+    async fetchFile(repo,ref,path) {
       assert.equal(repo,pin.repo);
-      assert.equal(ref,branch);
-      writes.push(path);
-      if (saved) throw Error("already exists");
-      saved = Buffer.from(text);
-      return {commit_sha:commit};
+      return {encoding:"base64",content:Buffer.from(path===".vault-format"?"problem-v1\n":files[path]).toString("base64")};
     },
-    async fetchFile(repo, ref, path) {
-      assert.equal(repo,pin.repo);
-      assert.equal(path,writes[0]);
-      reads.push(ref);
-      return {encoding:"base64", content:saved.toString("base64")};
+    async tree(repo,tree,entries) {
+      assert.equal(tree,snapshot.tree);
+      assert.equal(entries.length,2);
+      return {sha:"c".repeat(40)};
     },
+    async commit(repo,parent) {assert.equal(parent,snapshot.commit);return {sha:"d".repeat(40)};},
+    async branch(repo,name,sha) {assert.match(name,/^vault\/dot-/);this.tip=sha;},
+    async pull(repo,head) {return {base:"main",head,number:1,head_sha:this.tip};}
   };
 }
-test("save one file, reread exact commit and branch, then recover without credentials", async () => {
-  const api=fake(), adapter=broker(api,pin);
-  const receipt=await adapter.save(key,bytes,true);
-  assert.equal(receipt.status,"verified");
-  assert.deepEqual(api.writes,[`dot-checkpoints/v1/${key}.json`]);
-  assert.deepEqual(api.reads,[commit,branch]);
-  assert.deepEqual(await adapter.read(key),bytes);
-  assert.equal((await adapter.save(key,bytes,true)).status,"already-present");
+test("pinned dossier changes create a private proposal only", async () => {
+  const api = connector(), client = broker(api,pin);
+  assert.equal((await client.propose(snapshot,{files},approved)).status,"proposed");
+  await assert.rejects(client.propose(snapshot,{files},"bad"));
+  assert.equal((await client.propose({...snapshot,files},{files},approved)).status,"unchanged");
+  api.getRepo = async ()=>({visibility:"public"});
+  await assert.rejects(client.propose(snapshot,{files},approved));
 });
-test("deny other or public Vaults, corrupt bytes, or absent approval without writing", async () => {
-  const api=fake(), adapter=broker(api,pin);
-  await assert.rejects(adapter.save(key,bytes,false),/not approved/);
-  await assert.rejects(adapter.save(key,Buffer.from("oops"),true),/digest/);
-  api.metadata.visibility="public";
-  await assert.rejects(adapter.save(key,bytes,true),/visibility/);
-  assert.deepEqual(api.writes,[]);
-});
-test("do not retry a commit when readback fails", async () => {
-  const api=fake(), adapter=broker(api,pin);
-  api.fetchFile=async () => ({encoding:"base64",content:"YQ=="});
-  await assert.rejects(adapter.save(key,bytes,true),/digest/);
-  assert.equal(api.writes.length,1);
+test("wrong private bytes block a branch and ambiguous writes are not replayed",async()=>{
+  const api=connector();
+  api.fetchFile = async ()=>({encoding:"base64",content:"AA=="});
+  await assert.rejects(broker(api,pin).propose(snapshot,{files},approved));
+  assert.equal(api.tip,undefined);
+  const lost=connector();
+  let attempts=0;
+  lost.branch=async()=>{attempts++;throw Error("lost response");};
+  await assert.rejects(broker(lost,pin).propose(snapshot,{files},approved));
+  assert.equal(attempts,1);
 });

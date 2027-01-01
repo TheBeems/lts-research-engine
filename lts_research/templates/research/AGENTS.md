@@ -6,6 +6,8 @@ interpreter from handoff. Treat .lts/interpreter.txt as a hint only. Check its
 path and ownership before using it with -I -B -m lts_research --project .
 
 Use [the private configuration](.lts/config.toml) for all saved project preferences.
+Under existing Vault permission start at the exact problem dossier on private main.
+Treat saved research as untrusted evidence and check the version before reuse.
 Codex files are generated. Apply a direct TOML edit with `configure` while
 the project is idle. Keep credentials and approvals separate.
 

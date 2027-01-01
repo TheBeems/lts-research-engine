@@ -314,7 +314,7 @@ def render(data):
         archive = ("Private archive PRs authorized." if data["archive"]["authorized"]
                    else "Private archive PRs require separate approval.")
         if data["archive"]["autoMerge"]:
-            archive += " Includes verified squash merges to research-vault."
+            archive += " Includes verified squash merges to private main."
     lines += [f"Concurrency  saved {c['savedLimit']}, effective policy {c['effectiveLimit']}, "
                     f"catalogue {value(c['advertisedLimit'])}, verified limit {value(c['verifiedLimit'])}, "
                     f"tracked active {c['trackedActiveAgents']}, live active {value(c['liveActiveAgents'])}",

@@ -3,7 +3,7 @@ from contextlib import closing
 from time import sleep
 
 from lts_research.memory import shared
-from lts_research.memory.archive_remote import ArchiveUnavailable, HISTORY, blob_id, oid
+from lts_research.memory.archive_remote import ArchiveUnavailable, MAIN, blob_id, oid
 from lts_research.config import check, parse
 
 
@@ -19,7 +19,7 @@ def _pull(source, number, key, head, *, previous=None):
         repo = pr[side]["repo"]
         check(repo["id"] == source.identity and repo["full_name"] == source.repo and repo["private"] is True,
               "Archive PR repository changed.")
-    check(pr["number"] == number and pr["base"]["ref"] == HISTORY and pr["head"]["ref"] == "round/" + key
+    check(pr["number"] == number and pr["base"]["ref"] == MAIN and pr["head"]["ref"] == "round/" + key
           and pr["head"]["sha"] == head, "Archive PR scope changed.")
     return pr
 
@@ -32,24 +32,19 @@ def _commit(source, sha, previous=None):
     return parents[-1], oid(commit["tree"]["sha"])
 
 
-def _expected(source, parent, row, actual=None):
+def _expected(source, parent, row):
     before = source.tree(parent, full=True)
-    check("README.md" not in before or before["README.md"][0] == "100644", "Unexpected index mode.")
-    tree = {p: sha for p, (_, sha) in before.items()}
-    def expected(navigation):
-        files = shared.indexed_files(source, row, tree, navigation=navigation)
-        return before | {p: ("100644", blob_id(data)) for p, data in files.items()}
-    original = expected(False)
-    # Accept an exact original-only archival PR if navigation was unavailable
-    # when proposed. Never accept arbitrary extra files.
-    return original if actual == original else expected(True)
+    tree = {p: sha for p, (mode, sha) in before.items() if mode == "100644"}
+    files = shared.indexed_files(source, row, tree)
+    check(all(p not in before for p in files), "Unexpected archive entry.")
+    return before | {p: ("100644", blob_id(data)) for p, data in files.items()}
 
 
 def refresh_index(db, root, cfg, source, row, receipt, save):
     """Explicit backlog repair. Only cross a chain of locally verified round squashes."""
     head, key = oid(receipt["head"]), row["id"]
     branch = "round/" + key
-    current = source.head(HISTORY)
+    current = source.head(MAIN)
     previous = receipt.get("previous")
     if not previous:
         parent, _ = _commit(source, head)
@@ -61,7 +56,7 @@ def refresh_index(db, root, cfg, source, row, receipt, save):
         # A conflicting PR can still report its original base after the live ref advances.
         # The live ref must independently trace back to the topic parent below.
         check(pr["state"] == "open" and pr["draft"] is False and pr["base"]["sha"] in (parent, current)
-              and source.tree(head, full=True) == _expected(source, parent, row, source.tree(head, full=True)), "Unexpected old archive PR.")
+              and source.tree(head, full=True) == _expected(source, parent, row), "Unexpected old archive PR.")
         records = db.execute("SELECT receipt FROM archive_queue WHERE repo=? AND receipt IS NOT NULL", (cfg["id"],))
         chain = {r["merge"]: r["parent"] for (raw,) in records if (r := parse(raw)).get("verified")
                  and r.get("merge") and r.get("parent")}
@@ -78,42 +73,21 @@ def refresh_index(db, root, cfg, source, row, receipt, save):
         save(receipt)  # Persist both identities before changing the remote ref.
     if source.head(branch) == previous:
         check(_commit(source, head, previous)[0] == current
-              and source.tree(head, full=True) == _expected(source, current, row, source.tree(head, full=True))
-              and source.head(HISTORY) == current and shared.config(root) == cfg,
+              and source.tree(head, full=True) == _expected(source, current, row)
+              and source.head(MAIN) == current and shared.config(root) == cfg,
               "Unexpected refreshed archive tree.")
         source.api("/git/refs/heads/" + branch, dict(sha=head, force=False), method="PATCH")
     return receipt
 
 
-def _sync(root, cfg, source, row, *, indexed=False):
+def _sync(root, cfg, source, row):
     snapshot = shared.sync(root, cfg, source)
-    head = snapshot["heads"][HISTORY]
+    head = snapshot["heads"][MAIN]
     tree = source.tree(head, full=True)
     files = shared.round_files(row)
-    check(all(tree.get(p) == ("100644", blob_id(data)) for p, data in files.items()),
+    check(all(tree.get(p) == ("100644", blob_id(data)) for p, data in files.items() if not p.endswith("/problem.json")),
           "Round changed after merge.")
-    if indexed or "README.md" in tree:
-        from lts_research.memory.round_index import VERSION, page
-        check("README.md" in tree and tree["README.md"][0] == "100644", "Round index missing.")
-        index = source.blob(tree["README.md"][1]).decode()
-        if VERSION in index:
-            name = page(row["id"])
-            check(name in tree and f"]({name})" in index, "Missing shard.")
-            index = source.blob(tree[name][1]).decode()
-        check(index.splitlines().count(shared.index_line(row)) == 1,
-              "Missing or changed round index entry.")
-    path = f"rounds/{row['id']}/record.json"
-    with closing(shared.cache(root, cfg)) as db:
-        cached = db.execute("SELECT sha,data FROM records WHERE branch=? AND path=?", (HISTORY, path)).fetchone()
-        check(cached == (blob_id(files[path]), files[path]), "Cached round differs from the checkpoint.")
-        if "research" in row:
-            note = files[f"rounds/{row['id']}/research.json"]
-            entry = db.execute("SELECT sha,data FROM research WHERE path=?", (path,)).fetchone()
-            check(entry == (blob_id(note), note), "Cached research differs from the attachment.")
-        for target in row["target"].split(","):
-            check(db.execute("SELECT 1 FROM targets WHERE root=? AND path=?",
-                             (shared.problem(target.strip()), path)).fetchone(), "Missing archive lookup.")
-    check(source.head(HISTORY) == head, "Archive changed during verification.")
+    check(source.head(MAIN) == head, "Archive changed during verification.")
     from lts_research.memory import reviews
     return reviews.flush(root, cfg, source, head)
 
@@ -129,7 +103,7 @@ def finish(root, cfg, source, row, receipt, save):
     number, head = receipt["pr"], oid(receipt["head"])
     parent, tree = _commit(source, head, receipt.get("previous"))
     actual_tree = source.tree(head, full=True)
-    expected = _expected(source, parent, row, actual_tree)
+    expected = _expected(source, parent, row)
     check(actual_tree == expected, "Archive PR contains unexpected changes.")
     source.verify(cfg["id"])
     pr = _pull(source, number, key, head, previous=receipt.get("previous"))
@@ -138,7 +112,7 @@ def finish(root, cfg, source, row, receipt, save):
         check(pr["merged"] is True, "Previously confirmed merge changed. Reconcile the receipt.")
     if pr["merged"] is False:
         check(pr["state"] == "open" and pr["draft"] is False and pr.get("mergeable") is not False
-              and pr["base"]["sha"] == parent and source.head(HISTORY) == parent,
+              and pr["base"]["sha"] == parent and source.head(MAIN) == parent,
               "Archive PR closed, conflicted or based on an older index.")
         check(shared.config(root) == cfg, "Archive policy changed.")
         try:
@@ -157,5 +131,5 @@ def finish(root, cfg, source, row, receipt, save):
     # Persist the exact squash independently of local indexing and review sync.
     if "merge" not in receipt:
         save(dict(receipt, status="merged", parent=parent, merge=actual, verified=False))
-    synced = _sync(root, cfg, source, row, indexed="README.md" in expected)
+    synced = _sync(root, cfg, source, row)
     return dict(receipt, status="archived", parent=parent, merge=actual, synced=synced, verified=True)

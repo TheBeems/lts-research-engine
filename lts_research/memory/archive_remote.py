@@ -10,7 +10,6 @@ from lts_research.ledger import canonical
 from lts_research.lts.network import github_cli
 
 MAIN = "main"
-HISTORY = "research-vault"
 LEAN = re.compile(r"(?:proofs|reductions|statements)/[A-Za-z0-9_][A-Za-z0-9_.-]*\.lean")
 
 

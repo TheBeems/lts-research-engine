@@ -24,6 +24,8 @@ For engine development on any host use DEVELOPER.md.
 Keep the Vault and drafts outside this checkout. Use only the six official desk routes for Codex assignments.
 Never take a lease for setup or testing. Local Lean defaults to off. Use only the explicitly configured isolated CLI in a permitted private project; never use personal fork Actions.
 
+For approved private archive access follow the [problem dossier guide](docs/vault-navigation.md).
+
 ## Engine development
 
 For changes to the engine itself, read [DEVELOPER.md](DEVELOPER.md) before editing. Test engine PRs and merges locally only. Keep GitHub Actions disabled in this repository.

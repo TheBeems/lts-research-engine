@@ -16,27 +16,22 @@ def inventory(db):
     for table in ("records", "research", "supplements"):
         for path, sha, raw in db.execute(f"SELECT path,sha,data FROM {table}"):
             check(blob_id(raw) == sha, "Invalid source bytes.")
-            if table == "research":
-                path = path.replace("record.json", "research.json")
-            hashes[path] = sha
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_dot'").fetchone():
-        hashes.update(db.execute("SELECT path,sha FROM pending_dot"))
+            hashes[path] = digest(canonical([hashes.get(path), sha]))
     return hashes
 
 
 def inputs(card, hashes):
     paths = [card["source"], *card.get("supplements", [])]
-    if card.get("note"):
-        paths.append(card["note"].replace("results.md", "research.json"))
     if card.get("parent"):
         paths.append(card["parent"])
-    if card.get("latest"):
-        paths.append("updates/"+digest(canonical(card["latest"])+b"\n")+".json")
     if isinstance(card.get("review"), dict) and card["review"].get("evidence"):
         paths.append(card["review"]["evidence"])
     if card["kind"] == "outcome" and card["source"] not in hashes:
         paths.remove(card["source"])
-    return {path: hashes[path] for path in paths}
+    result = {path: hashes[path] for path in paths}
+    if card.get("latest"):
+        result["receipt"] = digest(canonical(card["latest"]))
+    return result
 
 
 def run(root, cfg, apply=False, batch=100):

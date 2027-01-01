@@ -14,16 +14,17 @@ from lts_research.ledger import canonical, digest
 CFG = dict(repo="example/lts-research-vault", id=7, autoPR=False)
 P = dict(network=True, storage="vault", providers={"github-evidence": "eligible"})
 ROW = dict(method="sieve", outcome="partial", failure="index", next="check zero", lemmas=["Nat.add"])
-PATH = "rounds/q/record.json"
+PATH = "problems/unclassified/alpha/research/undated-q.md"
 
 
 class Source:
     def __init__(self):
         self.repo = CFG["repo"]
-        self.heads = {"main": "1"*40, "research-vault": "2"*40}
+        self.heads = {"main": "1"*40}
         self.trees = {v: {} for v in self.heads.values()}
         self.blobs = {}
         self.reads = 0
+        self.add("main", ".vault-format", b"problem-v1\n")
 
     def add(self, branch, path, raw):
         sha = blob_id(raw)
@@ -53,22 +54,23 @@ class Shared(unittest.TestCase):
         (self.root/"vault").mkdir()
         (self.root/".lts").mkdir()
         self.src = Source()
-        self.raw = canonical(dict(ROW, id="q", target="alpha.R1, beta", tokens=None))
-        self.src.add("research-vault", PATH, self.raw)
+        self.raw = shared.round_files(dict(ROW, id="q", target="alpha.R1", tokens=None))[PATH]
+        self.src.add("main", PATH, self.raw)
 
     def sync(self):
         return shared.sync(self.root, CFG, self.src)
 
     def test_reader_sees_last_commit_during_large_refresh(self):
         self.sync()
-        self.src.heads["research-vault"] = "3"*40
+        self.src.heads["main"] = "3"*40
         self.src.trees["3"*40] = {}
+        self.src.add("main", ".vault-format", b"problem-v1\n")
         for i in range(8):
-            self.src.add("research-vault", f"rounds/{i}/record.json",
-                         canonical(dict(ROW, id=str(i), target="new", method="x"*400000)))
+            self.src.add("main", f"sessions/undated/{i}.json",
+                         canonical(dict(ROW, id=str(i), target="new, other", method="x"*400000)))
         fetch = self.src.blob
 
-        def read_while_writing(sha):
+        def read_while_writing(sha, limit=None):
             if self.src.reads == 8:
                 with closing(shared.cache(self.root, CFG)) as reader:
                     reader.execute("PRAGMA busy_timeout=0")
@@ -80,37 +82,27 @@ class Shared(unittest.TestCase):
         self.assertEqual(self.src.reads, 9)
 
     def test_optional_notes_are_scoped_bounded_and_invalidated(self):
-        from lts_research.research import notes
-        self.src.add("research-vault", "rounds/q/results.md",
-                     b"See [proof](../other/H2.md) [bad](../../secret/H2.md)")
-        self.src.add("research-vault", "rounds/other/H2.md", b"Threshold 9876. " + b"a"*500)
-        self.src.add("research-vault", "rounds/secret/H2.md", b"hidden")
+        from lts_research.memory import dossier
+        set_archive(self.root, CFG)
+        for path,raw in shared.round_files(dict(ROW,id="test",target="alpha",next="Threshold 9876")).items():
+            self.src.add("main",path,raw)
         self.sync()
-        before = shared.history(self.root, CFG, "alpha")
-        with self.assertRaises(ConfigError):
-            notes.search(self.root, CFG, "alpha", "9876")
-        self.assertEqual(notes.index(self.root, CFG, "alpha", self.src)["files"], 3)
-        hit = notes.search(self.root, CFG, "extra/alpha/R1/H2", "9876")
-        self.assertEqual(hit["matches"][0]["path"], "rounds/other/H2.md")
-        self.assertLessEqual(len(hit["matches"][0]["excerpt"]), 320)
-        self.assertFalse(hit["verified"])
-        for phrase in ("hidden", '9876" OR "missing'):
-            self.assertFalse(notes.search(self.root, CFG, "alpha", phrase)["matches"])
-        self.assertEqual(before, shared.history(self.root, CFG, "alpha"))
-        with self.assertRaises(ConfigError):
-            notes.search(self.root, CFG, "beta", "9876")
-        self.src.heads["research-vault"] = "9"*40
-        self.src.trees["9"*40] = {}
+        self.assertEqual(dossier.find(self.root,P,"Threshold 9876")["matches"][0]["target"],"alpha")
+        self.src.heads["main"]="4"*40
+        self.src.trees["4"*40]={}
+        self.src.add("main",".vault-format",b"problem-v1\n")
         self.sync()
-        with self.assertRaises(ConfigError):
-            notes.search(self.root, CFG, "alpha", "9876")
+        self.assertEqual(dossier.find(self.root,P,"Threshold 9876")["matches"],[])
 
     def test_only_exact_merged_parent_can_surface_open_leaves(self):
         from lts_research.research.continuations import followups
         from lts_research.evaluation.sample import document, record
         from lts_research.lts.targets import Graph
         path = "reductions/alpha.R1.lean"
-        self.src.add("main", "evidence/reductions/alpha.R1/archive.json",
+        from lts_research.memory.problems import contribution
+        asset, review = contribution(path,"a"*64)
+        self.src.add("main",asset,b"demo")
+        self.src.add("main", review,
                      canonical(dict(path=path, sha256="a"*64, status="reviewed")))
         self.sync()
         parent = "extra/alpha/R1"
@@ -141,9 +133,10 @@ class Shared(unittest.TestCase):
         self.assertEqual(run()["total"], 0)
 
     def test_nested_target_stays_with_its_problem(self):
-        self.src.add("research-vault", PATH, canonical(dict(ROW, id="q", target="catalogue/alpha/R1")))
-        self.src.add("main", "evidence/reductions/alpha.R1/archive.json",
-                     canonical(dict(path="reductions/alpha.R1.lean", sha256="a"*64, status="historical")))
+        from lts_research.memory.problems import contribution
+        asset, record = contribution("reductions/alpha.R1.lean","a"*64)
+        self.src.add("main",asset,b"demo")
+        self.src.add("main",record,canonical(dict(path="reductions/alpha.R1.lean",sha256="a"*64,status="historical")))
         self.sync()
         for target in ("catalogue/alpha", "catalogue/alpha/R1/H2", "extra/alpha/R2", "alpha.R1.lean"):
             self.assertEqual(len(shared.history(self.root, CFG, target)["matches"]), 2)
@@ -153,27 +146,16 @@ class Shared(unittest.TestCase):
         self.assertEqual(self.sync()["fetched"], 1)
         self.assertEqual(self.sync()["fetched"], 0)
         self.assertEqual(self.src.reads, 1)
-        self.src.heads["research-vault"] = "3"*40
-        self.src.trees["3"*40] = {}
-        self.src.add("research-vault", PATH, canonical(dict(ROW, id="q", target="other")))
-        self.src.heads["main"] = "4"*40
-        self.src.trees["4"*40] = {}
-        path = "evidence/reductions/example.R1/archive.json"
-        self.src.add("main", path, b'{}')
-        with self.assertRaises((ConfigError, KeyError)):
+        self.src.heads["main"] = "3"*40
+        self.src.trees["3"*40] = dict(self.src.trees["1"*40])
+        self.src.add("main",PATH,b"corrupt")
+        with self.assertRaises(ConfigError):
             self.sync()
-        for target in ("extra/alpha", "proofs/beta.R3.H1.lean"):
-            hit = shared.history(self.root, CFG, target)
-            self.assertEqual(hit["matches"][0]["status"], "revalidate")
-            self.assertFalse(hit["verified"])
-        self.assertIsNone(shared.insights(self.root, CFG)["observations"][0]["tokens"])
-        self.assertIsNone(shared.insights(self.root, CFG)["byMethod"][0]["totalTokens"])
-        self.src.trees["4"*40] = {}
-        self.assertEqual(self.sync()["fetched"], 1)
-        self.assertFalse(shared.history(self.root, CFG, "alpha")["matches"])
-        self.src.heads["research-vault"] = "5"*40
-        self.src.trees["5"*40] = {}
-        self.assertEqual(self.sync()["removed"], 1)
+        self.assertEqual(shared.history(self.root,CFG,"alpha")["matches"][0]["status"],"revalidate")
+        self.assertIsNone(shared.insights(self.root,CFG)["byMethod"][0]["totalTokens"])
+        del self.src.trees["3"*40][PATH]
+        self.assertEqual(self.sync()["removed"],1)
+        self.assertFalse(shared.history(self.root,CFG,"alpha")["matches"])
 
     def test_disabled_and_stale(self):
         with patch.object(shared, "Remote") as client:
@@ -212,9 +194,9 @@ class Shared(unittest.TestCase):
         source = Remote.__new__(Remote)
         source.repo = CFG["repo"]
         sha = "a"*40
-        files = {"rounds/q/record.json": self.raw}
+        files = {PATH: self.raw}
         pr = dict(head=dict(sha=sha, repo=dict(full_name=source.repo)),
-                  number=2, base=dict(ref="research-vault"), state="open")
+                  number=2, base=dict(ref="main"), state="open")
         def replay(path):
             if path.startswith("/git/matching-refs/"):
                 return [dict(ref="refs/heads/round/q", object=dict(sha=sha))]
@@ -225,7 +207,7 @@ class Shared(unittest.TestCase):
             tree = [dict(mode="100644", path=PATH, sha=blob_id(self.raw))] if sha in path else []
             return dict(truncated=False, tree=tree)
         source.api = replay
-        args = ("research-vault", "b"*40, "round/q", "archive")
+        args = ("main", "b"*40, "round/q", "archive")
         self.assertEqual(source.proposal(*args, files)["pr"], 2)
         with self.assertRaises(ConfigError):
             source.proposal(*args, {PATH: b"another round"})
@@ -235,14 +217,14 @@ class Shared(unittest.TestCase):
         source.repo = CFG["repo"]
         parent, sha = "1"*40, "2"*40
         pr = dict(head=dict(sha=sha, repo=dict(full_name=source.repo)),
-                  number=9, base=dict(ref="research-vault"), state="open")
+                  number=9, base=dict(ref="main"), state="open")
         with patch.object(source, "api", side_effect=[
-                [], [], dict(ref="refs/heads/research-vault", object=dict(sha=parent)),
+                [], [], dict(ref="refs/heads/main", object=dict(sha=parent)),
                 dict(tree=dict(sha="3"*40)), dict(sha="4"*40), dict(sha=sha), {}, pr]) as api:
-            result = source.proposal("research-vault", parent, "round/q", "archive", {PATH: self.raw})
+            result = source.proposal("main", parent, "round/q", "archive", {PATH: self.raw})
             self.assertEqual(result["pr"], 9)
             self.assertEqual(api.call_args_list[4].args[1]["base_tree"], "3"*40)
-            self.assertEqual(api.call_args_list[-1].args[1]["base"], "research-vault")
+            self.assertEqual(api.call_args_list[-1].args[1]["base"], "main")
 
     def test_gate_requires_correct_merge_and_bytes(self):
         path = "reductions/example.R1.lean"
@@ -255,6 +237,7 @@ class Shared(unittest.TestCase):
         args = SimpleNamespace(action="stage", path=path, file=file, evidence=evidence, pr=2)
         for index in ("contributions/README.md", "solutions/README.md"):
             self.src.add("main", index, b"# Test\n")
+        previous = dict(self.src.trees["1"*40])
         archive_cli.contribution(self.src, args)
         self.assertNotIn("solutions/README.md", self.src.files)
         args.action = "gate"
@@ -262,7 +245,7 @@ class Shared(unittest.TestCase):
             archive_cli.contribution(self.src, args)
         for k, v in self.src.files.items():
             self.src.add("main", k, v)
-        self.src.trees["3"*40] = {}
+        self.src.trees["3"*40] = previous
         pr = dict(merged=True, merge_commit_sha="1"*40, base=dict(ref="main", repo=dict(full_name=CFG["repo"])))
         self.src.api = lambda k: pr if k.startswith("/pulls/") else dict(parents=[dict(sha="3"*40)])
         self.assertFalse(archive_cli.contribution(self.src, args)["publicAuthorized"])
@@ -293,7 +276,7 @@ class Shared(unittest.TestCase):
         self.assertIsNone(row["tokens"])
         self.assertEqual(shared.submit_round(self.src, row)["pr"], 2)
         for path, body in self.src.files.items():
-            self.src.add("research-vault", path, body)
+            self.src.add("main", path, body)
         self.assertEqual(shared.submit_round(self.src, row)["status"], "archived")
         with self.assertRaises(ConfigError):
             shared.submit_round(self.src, dict(row, outcome="changed"))

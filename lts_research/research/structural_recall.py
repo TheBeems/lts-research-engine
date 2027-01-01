@@ -139,13 +139,13 @@ def _native_fingerprint(db, path, nsha, raw, rsha, original):
     if not target:
         return None
     note = research_notes.validate(parse(raw), row["target"], rsha)
-    source = dict(kind="native-note", target=target, path=path.replace("record.json", "research.json"),
+    source = dict(kind="native-note", target=target, path=path,
                   recordBlob=rsha, noteBlob=nsha, revision=_revision(row.get("revision")),
                   stage=note["stage"])
     if row.get("origin") == "dot-checkpoint-v1":
         # A Dot projection is admissible only after the existing pinned-tree
         # validation. A projected note alone is not a source checkpoint.
-        check(db.execute("SELECT 1 FROM dot_rounds WHERE path=?", (path,)).fetchone(),
+        check(db.execute("SELECT 1 FROM objects WHERE path=?", (path,)).fetchone(),
               "Unconfirmed Dot projection.")
         p = row["checkpoint"]
         source.update(kind="dot-projection", checkpoint=p["path"], checkpointSha256=p["sha256"],
@@ -204,7 +204,7 @@ def _dot_fingerprint(root, cfg, key, file, target=None, upstream=None):
     check(digest(dot_vault.bounded(local(root, restored), dot_vault.LIMIT)) == row["sha256"],
           "Changed restored checkpoint artifact.")
     source = dict(kind="dot-checkpoint", target=row["target"],
-                  path=dot_vault.PREFIX+key+".json", revision=row["upstream"],
+                  path=dot_vault.problems.asset(row["target"],row["file"],row["sha256"]), revision=row["upstream"],
                   engine=row["engine"], checkpointSha256=key,
                   artifactSha256=row["sha256"], stage="unverified")
     return fingerprint(row.get("witnessContract"), source)

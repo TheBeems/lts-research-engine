@@ -1,0 +1,93 @@
+"""Index a private problem tree transactionally. Derived pages are never inputs."""
+from contextlib import closing
+from . import dossier, knowledge, problems as fmt, reviews, shared
+from .archive_remote import MAIN, blob_id
+from lts_research.ledger import canonical, digest
+from lts_research.config import check, parse
+
+
+def sync(root, cfg, source):
+    head = source.head(MAIN)
+    heads = {MAIN: head}
+    with closing(shared.cache(root, cfg, True)) as db, db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("CREATE TABLE IF NOT EXISTS refs(branch TEXT PRIMARY KEY, sha TEXT)")
+        db.execute("CREATE TABLE IF NOT EXISTS objects(path TEXT PRIMARY KEY, sha TEXT, data BLOB)")
+        for t in ("records", "research", "supplements"):
+            branch = ",branch TEXT" if t == "records" else ""
+            db.execute(f"CREATE TABLE IF NOT EXISTS {t}(path TEXT PRIMARY KEY, sha TEXT{branch},data BLOB)")
+        db.execute("CREATE TABLE IF NOT EXISTS targets(root TEXT, path TEXT, PRIMARY KEY(root,path))")
+        knowledge.schema(db)
+        old = dict(db.execute("SELECT * FROM refs"))
+        changed = removed = 0
+        tree = None
+        if heads != old or not dossier.current(db):
+            tree = source.tree(head)
+            fmt.changes(tree, {})
+            wanted = {p: h for p,h in tree.items() if any(m.fullmatch(p) for m in
+                      (fmt.NOTE, fmt.SESSION, fmt.REVIEW, fmt.EVENT)) or p.endswith("/problem.json")}
+            prior = dict(db.execute("SELECT path,sha FROM objects"))
+            gone = prior.keys()-wanted.keys()
+            removed = len(gone)
+            db.executemany("DELETE FROM objects WHERE path=?", [(p,) for p in gone])
+            for path, sha in wanted.items():
+                if prior.get(path) == sha:
+                    continue
+                raw = source.blob(sha, limit=4194304)
+                check(blob_id(raw) == sha, "Object changed during sync.")
+                db.execute("INSERT OR REPLACE INTO objects VALUES(?,?,?)", (path, sha, raw))
+                changed += 1
+            rebuild(db, tree)
+            db.execute("DELETE FROM refs")
+            db.execute("INSERT INTO refs VALUES(?,?)", (MAIN, head))
+            dossier.build(db)
+            from lts_research.research import structural_recall
+            structural_recall.sync_cached(db)
+        pulled = reviews.receive(root, db, source, tree)
+        count = db.execute("SELECT count(*) FROM records").fetchone()[0]
+        return dict(heads=heads, fetched=changed, removed=removed, records=count, annotationsFetched=pulled)
+
+
+def rebuild(db, tree):
+    for table in ("targets", "records", "research", "supplements"):
+        db.execute(f"DELETE FROM {table}")
+    seen = set()
+    for path, sha, raw in db.execute("SELECT * FROM objects ORDER BY path"):
+        if path.endswith("/problem.json"):
+            check(fmt.folder(parse(raw)["id"])+"/problem.json" == path, "Wrong dossier identity.")
+            continue
+        if fmt.EVENT.fullmatch(path):
+            for line in raw.splitlines():
+                event = parse(line)
+                check(isinstance(event,dict) and "pr" in event and "target" in event, "Incomplete event.")
+                dossier.validate_event(event)
+                check(fmt.timeline(event) == path, "Wrong event scope.")
+                data = canonical(event)+b"\n"
+                db.execute("INSERT INTO supplements VALUES(?,?,?)",
+                           (path+"#"+digest(data), blob_id(data), data))
+            continue
+        if fmt.REVIEW.fullmatch(path):
+            row = parse(raw)
+            target = row["path"]
+            code, meta = fmt.contribution(target, row["sha256"])
+            check(path == meta and code in tree, "Missing reviewed bytes.")
+        else:
+            row = fmt.decode(raw) if fmt.NOTE.fullmatch(path) else parse(raw)
+            target = row["target"]
+            check(row["id"] not in seen and path in fmt.files(row), "Conflicting attempt identity.")
+            seen.add(row["id"])
+            if row.get("checkpoint"):
+                cp = row["checkpoint"]
+                check(cp["path"] in tree and tree[cp["path"]] == cp["blob"] and cp["path"] == fmt.asset(target, cp["artifact"], cp["artifactSha256"]),
+                      "Missing Dot artifact.")
+            if "research" in row:
+                note = row.pop("research")
+                check(note["record"] == blob_id(canonical(row)+b"\n") and shared.within(note["target"], target),
+                      "Research note belongs to another attempt.")
+                data = canonical(note)+b"\n"
+                db.execute("INSERT INTO research VALUES(?,?,?)", (path, blob_id(data), data))
+            raw = canonical(row)+b"\n"
+        db.execute("INSERT INTO records VALUES(?,?,?,?)", (path, blob_id(raw), MAIN, raw))
+        if not fmt.SESSION.fullmatch(path):
+            db.execute("INSERT INTO targets VALUES(?,?)", (shared.problem(target),path))

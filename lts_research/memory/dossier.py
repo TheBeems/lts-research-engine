@@ -5,14 +5,13 @@ import re
 import sqlite3
 import unicodedata
 
-from lts_research.memory import shared
-from lts_research.memory.archive_remote import HISTORY, MAIN, blob_id
+from lts_research.memory import shared, problems
+from lts_research.memory.archive_remote import MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 
-SCHEMA = 6
+SCHEMA = 7
 
-SUPPORT = re.compile(r"(?:updates/[0-9a-f]{64}\.json|supplements/[a-zA-Z0-9_-]+/[A-Za-z0-9_.-]+\.(?:md|mjs|js|py|lean|json))")
 PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
 
@@ -35,22 +34,6 @@ def aliases(target):
     return {normal(s) for s in keys} - {""}
 
 
-def sync_files(db, source, tree):
-    db.execute("CREATE TABLE IF NOT EXISTS supplements(path TEXT PRIMARY KEY, sha TEXT, data BLOB)")
-    prev = dict(db.execute("SELECT path,sha FROM supplements"))
-    for path, sha in tree.items():
-        if not SUPPORT.fullmatch(path) or prev.get(path) == sha:
-            continue
-        raw = source.blob(sha)
-        check(blob_id(raw) == sha, "Changed Vault attachment.")
-        raw.decode()
-        if path.startswith("updates/"):
-            check(digest(raw) == path[8:-5], "Invalid event identity.")
-            validate_event(parse(raw))
-        db.execute("INSERT OR REPLACE INTO supplements VALUES(?,?,?)", (path, sha, raw))
-    db.executemany("DELETE FROM supplements WHERE path=?", [(p,) for p in prev.keys()-tree.keys()])
-
-
 def validate_event(row):
     from lts_research.memory.archive_remote import LEAN, oid
     from datetime import datetime
@@ -59,7 +42,7 @@ def validate_event(row):
           and row["github"] in ("open", "closed", "merged")
           and (row["github"] != "merged" or oid(row["merge"]))
           and isinstance(row["observed"], dict)
-          and re.fullmatch(r"rounds/[a-zA-Z0-9_-]+/research\.json", row["source"])
+          and problems.NOTE.fullmatch(row["source"])
           and datetime.fromisoformat(row["at"]).tzinfo is not None, "Invalid private outcome.")
     return row
 
@@ -101,14 +84,8 @@ def build(db):
     for path, sha, data in db.execute("SELECT path,sha,data FROM research"):
         check(blob_id(data) == sha, "Corrupt Vault note.")
         notes[path] = parse(data)
-    for path, sha, raw in db.execute("SELECT path,sha,data FROM supplements ORDER BY path"):
-        check(blob_id(raw) == sha, "Corrupt Vault attachment.")
-        if path.startswith("updates/"):
-            row = validate_event(parse(raw))
-            if row["pr"] not in events or row["at"] > events[row["pr"]]["at"]:
-                events[row["pr"]] = row
-        else:
-            files[path] = raw.decode()
+    from .vault_events import events as latest
+    events = latest(db)
     for path, row in records.items():
         if shared.ENTRY.fullmatch(path):
             sources[row["path"]] = (path, row)
@@ -139,33 +116,30 @@ def build(db):
             pending.discard(identity)
             knowledge.write(db, card, backfill.inputs(card, hashes))
 
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_dot'").fetchone():
-        for raw, in db.execute("SELECT card FROM pending_dot WHERE card IS NOT NULL"):
-            add(parse(raw))
     from lts_research.research.research_notes import index_keys
     index_keys(db, notes)
     linked = set()
     for path, row in records.items():
         if shared.ENTRY.fullmatch(path):
             add(dict(kind="contribution", target=row["path"], status=row["status"],
-                     file="contributions/"+row["path"], sha256=row["sha256"], source=path,
+                     file=problems.contribution(row["path"],row["sha256"])[0], sha256=row["sha256"], source=path,
                      branch=MAIN, pr=row.get("submission", {}).get("pr"),
                      review=row.get("review"), verification=row.get("verification")))
             continue
         for n, item in enumerate(row.get("selection", []), 1):
             if item["stage"] == "skip":
                 add(dict(kind="skip", target=item["target"], route=item["route"], reason=item["reason"],
-                         source=path, branch=HISTORY, number=n, date=row["ended"]))
-        if row.get("selection"):
+                         source=path, branch=MAIN, number=n, date=row["ended"]))
+        if problems.SESSION.fullmatch(path) and (row.get("selection") or "," not in row["target"]):
             continue
         note = notes.get(path, {})
-        card = dict(kind="attempt", target=row["target"], date=row.get("ended"), branch=HISTORY,
+        card = dict(kind="attempt", target=row["target"], date=row.get("ended"), branch=MAIN,
                     source=path, topic=note.get("topic", ""), stage=note.get("stage", row.get("verification")),
                     **(note.get("summary") or {k: row[k] for k in shared.HINTS if row.get(k)}))
         if row.get("revision"):
             card["revision"] = row["revision"]
         if note:
-            card["note"] = path.replace("record.json", "results.md")
+            card["note"] = path
         if row.get("origin") == "dot-checkpoint-v1":
             card.update(origin=row["origin"], checkpoint=row["checkpoint"], verification="unconfirmed")
         elif row.get("origin") == "dot-observer-v1":
@@ -179,13 +153,13 @@ def build(db):
                 pr = int(match[1])
                 card.update(pr=pr, snapshot=records[parent].get("outcomes", {}).get(str(number), {}).get("verdict"))
                 event = events.get(pr)
-                if event and event.get("source") == path.replace("record.json", "research.json"):
+                if event and event.get("source") == path:
                     linked.add(pr)
                     keys.update(aliases(event["path"]))
                     card["latest"] = event
                     evidence, meta = sources.get(event["path"], (None, {}))
                     if meta.get("sha256") == event["sha256"]:
-                        card["file"] = "contributions/"+event["path"]
+                        card["file"] = problems.contribution(event["path"],event["sha256"])[0]
                         card["review"] = dict(evidence=evidence, decision=meta.get("review"),
                                               scope=meta.get("scope", "")[:300],
                                               verification=meta.get("verification", "")[:200])
@@ -193,25 +167,17 @@ def build(db):
                     card["candidateSha256"] = digest(candidate.encode()) if candidate else None
                     card["sameBytes"] = card["candidateSha256"] == event["sha256"] if candidate else None
         extra = json.dumps(note.get("work", {}), ensure_ascii=False)
-        refs = [p for p in files if p.startswith("supplements/"+row["id"]+"/")]
-        if refs:
-            card["supplements"] = refs
-            extra += " " + " ".join(files[p] for p in refs)
+        if card.get("sameBytes"):
+            card["historicalStage"] = card["stage"]
+            card["stage"] = card["latest"]["github"]
+        if problems.SESSION.fullmatch(path):
+            card["scope"] = "mixed"
+        card["attemptId"] = row["id"]
         add(card, extra, keys)
     for pr, event in events.items():
         if pr not in linked:
-            add(dict(kind="outcome", target=event["path"], pr=pr, latest=event, branch=HISTORY,
+            add(dict(kind="outcome", target=event["path"], pr=pr, latest=event, branch=MAIN,
                      source=event["source"]))
-    for path, text in files.items():
-        owner = "rounds/"+path.split("/")[1]+"/record.json"
-        if records.get(owner, {}).get("selection"):
-            # Mixed-round studies are discoverable by file, never attributed to a selected problem.
-            add(dict(kind="round_attachment", target=path.split("/")[-1], source=path,
-                     parent=owner, branch=HISTORY))
-        elif owner not in records:
-            add(dict(kind="supplement", target=path.split("/")[-1], source=path, branch=HISTORY), text)
-
-
     db.executemany("DELETE FROM dossiers WHERE rowid=?", [(r[0],) for r in existing.values()])
     db.executemany("DELETE FROM search_order WHERE rid=?", [(r[0],) for r in existing.values()])
     if enriched:

@@ -17,8 +17,8 @@ from lts_research.config import ConfigError, check, fields, parse
 from lts_research.ledger import canonical, digest
 from lts_research.project import local, project_root
 
-BRANCH = "research-vault"
-PREFIX = "dot-checkpoints/v1/"
+BRANCH = "main"
+from . import problems
 LIMIT = 48 * 1024
 PACKET_LIMIT = 70 * 1024
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -170,7 +170,7 @@ def prepare(root, target, upstream, engine, selected, notes, *, witness=None):
         check(bounded(packet, PACKET_LIMIT) == raw, "Local outbox conflict.")
     else:
         new_file(packet, raw)
-    return dict(sha256=key, path=PREFIX + key + ".json", packet=str(packet), **cfg)
+    return dict(sha256=key, packet=str(packet), **cfg)
 
 
 
@@ -186,7 +186,7 @@ ORIGIN = "dot-checkpoint-v1"
 
 def round_record(raw, cfg, key, commit=None, at=None):
     """Project immutable checkpoint evidence, not an invented native session."""
-    item, _ = checked_packet(raw, cfg, key)
+    item, body = checked_packet(raw, cfg, key)
     check((commit is None) == (at is None), "Supply both verified creation commit and UTC date, or neither.")
     if commit is not None:
         oid(commit)
@@ -199,26 +199,20 @@ def round_record(raw, cfg, key, commit=None, at=None):
                 mode="research-only", profile="Dot", method="Dot checkpoint",
                 started=None, ended=at, tokens=None, verification="unconfirmed",
                 outcome=notes["claim"], failure=notes["blocker"], next=notes["next"], lemmas=[],
-                checkpoint=dict(path=PREFIX+key+".json", sha256=key, artifact=item["file"],
-                                artifactSha256=item["sha256"], engine=item["engine"],
+                checkpoint=dict(path=problems.asset(item["target"],item["file"],item["sha256"]), sha256=key, artifact=item["file"],
+                                blob=blob_id(body), artifactSha256=item["sha256"], engine=item["engine"],
                                 creationCommit=commit, observedAt=at))
 
 
 def round_projection(raw, cfg, key, commit=None, at=None):
-    from lts_research.memory import shared
-    from lts_research.research import research_notes
     row = round_record(raw, cfg, key, commit, at)
-    witness = parse(raw).get("witnessContract")
-    # The summary is searchable in existing native recall; the exact proof bytes
-    # remain exclusively in the immutable packet. This note is not verification.
-    summary = dict(approach="Dot checkpoint", finding=row["outcome"][:300],
-                   gap=row["failure"][:300], next=row["next"][:300], lemmas="unknown")
-    note = research_notes.build(row, {"lead": ("Claim: "+row["outcome"]+"\nGap: "+row["failure"]+
-                                "\nNext test: "+row["next"]+"\nImmutable checkpoint: "+row["checkpoint"]["path"]+
-                                "\nArtifact SHA256: "+row["checkpoint"]["artifactSha256"])}, summary, "unverified", row["target"], witness=witness)
-    files = shared.round_files(dict(row, research=note))
+    packet, data = checked_packet(raw, cfg, key)
+    if "witnessContract" in packet:
+        row["witnessContract"] = packet["witnessContract"]
+    files = problems.files(row)
+    files[row["checkpoint"]["path"]] = data
     return dict(id=row["id"], sha256=key, origin=ORIGIN, verifiedProof=False,
-                indexLine=shared.index_line(row), files={p: b.decode("utf-8") for p, b in files.items()})
+                files={p: b.decode("utf-8") for p, b in files.items()})
 
 
 def project_round(root, key, file, commit=None, at=None):
@@ -226,145 +220,32 @@ def project_round(root, key, file, commit=None, at=None):
 
 
 
-def merge_pages(index, projections, read):
-    from lts_research.memory.round_index import update
-    return update(index, [(p["id"], p["indexLine"]) for p in projections], read)
-
-
-def merge_index(index, projections):
-    """Add only missing exact rows, preserving all native entries and text."""
-    marker = "|---|---|---|---|---|---|---:|"
-    check(isinstance(index, str) and index.count(marker) == 1, "Reconcile the round index.")
-    seen, additions = set(), []
-    for p in projections:
-        key = p["id"]
-        check(re.fullmatch("[0-9a-f]{24}", key) and key not in seen, "Duplicate projection.")
-        seen.add(key)
-        line = p["indexLine"]
-        check("\n" not in line and "\r" not in line and f"](rounds/{key}/)" in line,
-              "Invalid index entry.")
-        old = [row for row in index.splitlines() if f"](rounds/{key}/)" in row]
-        if old:
-            check(old == [line], "Conflicting index entry.")
-        else:
-            additions.append(line)
-    if not additions:
-        return index
-    return index.replace(marker, marker+"\n"+"\n".join(additions), 1)
-
-def projection_paths(tree, path, packet):
-    paths = [path.removesuffix("record.json")+f for f in
-             ("record.json", "report.md", "research.json", "results.md")] + [packet]
-    check(all(k in tree for k in paths), "Incomplete Dot projection or missing checkpoint.")
-    return paths
-
-
 def checkpoint_id(key):
     return digest((ORIGIN + ":" + key).encode())[:24]
 
 
-def packet_key(path):
-    if path.startswith(PREFIX) and path.endswith(".json"):
-        key = path[len(PREFIX):-5]
-        if HEX64.fullmatch(key):
-            return key
+def recovery_packet(note, data, cfg, *, original_branch=None):
+    """Reconstruct an inbox packet from two pinned files after a host reset."""
+    row = problems.decode(note)
+    cp = row["checkpoint"]
+    check(row["origin"] == ORIGIN and cp["blob"] == blob_id(data)
+          and cp["path"] == problems.asset(row["target"], cp["artifact"], digest(data))
+          and cp["artifactSha256"] == digest(data), "Changed checkpoint contents.")
+    packet = dict(version=1, vault=cfg, target=row["target"], upstream=row["revision"],
+                  engine=cp["engine"], notes=dict(claim=row["outcome"], blocker=row["failure"],
+                  next=row["next"]), file=cp["artifact"], sha256=digest(data),
+                  bytes=base64.b64encode(data).decode("ascii"))
+    if "witnessContract" in row:
+        packet["witnessContract"] = row["witnessContract"]
+    raw = canonical(packet)+b"\n"
+    checked_packet(raw,cfg)
+    if digest(raw) != cp["sha256"]:
+        # A migration changes the transport binding. Verify its original stamp
+        # without routing any operation to the archived destination.
+        check(original_branch and digest(canonical(dict(packet, vault=dict(
+            cfg, branch=original_branch)))+b"\n") == cp["sha256"], "Wrong packet identity.")
+    return raw
 
-
-def pending_packets(tree, projected):
-    for path in tree:
-        key = packet_key(path)
-        if key and "rounds/" + checkpoint_id(key) + "/record.json" not in projected:
-            yield path, key
-
-
-def index_pending(db, source, tree, trusted, active, rejected):
-    """Keep only validated summaries of unprojected packets. Never persist proof bytes here."""
-    db.execute("CREATE TABLE IF NOT EXISTS pending_dot(path TEXT PRIMARY KEY, sha TEXT, card BLOB)")
-    from .archive_remote import OversizedBlob
-    prior = dict(db.execute("SELECT path,sha FROM pending_dot"))
-    for path, key in pending_packets(tree, active):
-        sha = tree[path]
-        if prior.pop(path, None) == sha and path not in rejected:
-            continue
-        try:
-            raw = None if path in rejected else source.blob(sha, limit=PACKET_LIMIT)
-        except OversizedBlob:
-            raw = None
-        if raw is not None:
-            check(blob_id(raw) == sha, "Changed Dot packet.")
-        try:
-            row = round_record(raw, trusted, key) if raw is not None else None
-        except ConfigError:
-            row = None
-        if row is None:
-            # Keep the source identity for coverage, never index rejected content.
-            db.execute("INSERT OR REPLACE INTO pending_dot VALUES(?,?,NULL)", (path, sha))
-            continue
-        card = dict(kind="pending-checkpoint", branch=BRANCH, source=path, target=row["target"],
-                    stage="unverified", finding=row["outcome"], gap=row["failure"], next=row["next"])
-        db.execute("INSERT OR REPLACE INTO pending_dot VALUES(?,?,?)", (path, sha, canonical(card)))
-    db.executemany("DELETE FROM pending_dot WHERE path=?", [(p,) for p in prior])
-
-
-def sync_rounds(db, source, tree, cfg, *, rebuild=False):
-    """Validate each projected record and all its links against the pinned tree.
-
-    Cache only the verified tree fingerprint; a changed/missing packet or any
-    altered projection file forces revalidation. No raw proof bytes go to the
-    search index. A native record needs no extra reads.
-    """
-    db.execute("CREATE TABLE IF NOT EXISTS dot_rounds(path TEXT PRIMARY KEY, fingerprint TEXT)")
-    if rebuild:
-        db.execute("DELETE FROM dot_rounds")
-        if db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_dot'").fetchone():
-            db.execute("DELETE FROM pending_dot")
-    prior = dict(db.execute("SELECT path,fingerprint FROM dot_rounds"))
-    active = set()
-    rejected = set()
-    notes = {}
-    changed = []
-    trusted = dict(repo=cfg["repo"], id=cfg["id"], branch=BRANCH)
-    for path, record, raw in db.execute("SELECT path,sha,data FROM records WHERE branch=?", (BRANCH,)):
-        row = parse(raw)
-        if row.get("origin") != ORIGIN and "checkpoint" not in row:
-            continue
-        check(row.get("origin") == ORIGIN and isinstance(row.get("checkpoint"), dict),
-              "Invalid Dot projection.")
-        p = row["checkpoint"]
-        key = p.get("sha256")
-        check(isinstance(key, str) and HEX64.fullmatch(key) and p.get("path") == PREFIX+key+".json",
-              "Invalid Dot checkpoint reference.")
-        paths = projection_paths(tree, path, p["path"])
-        check(path == f"rounds/{checkpoint_id(key)}/record.json", "Invalid Dot projection identity.")
-        check(tree[path] == record, "Changed Dot record.")
-        fp = digest(canonical({k: tree[k] for k in paths}))
-        active.add(path)
-        if prior.get(path) == fp:
-            continue
-        changed.append((path, p, key, fp))
-    # Reject incomplete trees before fetching any potentially large packets.
-    for path, p, key, fp in changed:
-        packet = source.blob(tree[p["path"]], limit=PACKET_LIMIT)
-        check(blob_id(packet) == tree[p["path"]], "Changed checkpoint blob.")
-        try:
-            expected = round_projection(packet, trusted, key, p.get("creationCommit"), p.get("observedAt"))
-        except ConfidentialArtifact:
-            # Keep only the packet identity in pending_dot. Never expose the
-            # rejected projection or a previously cached note in search.
-            rejected.add(p["path"])
-            active.remove(path)
-            db.execute("DELETE FROM records WHERE path=?", (path,))
-            db.execute("DELETE FROM targets WHERE path=?", (path,))
-            continue
-        check(path == f"rounds/{expected['id']}/record.json" and
-              all(tree.get(k) == blob_id(v.encode("utf-8")) for k, v in expected["files"].items()),
-              "Dot projection does not match its checkpoint.")
-        note = path.removesuffix("record.json")+"research.json"
-        notes[path] = expected["files"][note].encode("utf-8")
-        db.execute("INSERT OR REPLACE INTO dot_rounds VALUES(?,?)", (path, fp))
-    db.executemany("DELETE FROM dot_rounds WHERE path=?", [(p,) for p in prior.keys()-active])
-    index_pending(db, source, tree, trusted, active, rejected)
-    return notes
 
 def restore(root, key, target, upstream, file):
     row, body = checked_packet(inbox_packet(root, key, file), binding(root), key)
@@ -403,7 +284,7 @@ def main(argv=None):
     connector.add_argument("repo")
     connector.add_argument("id", type=int)
     cmds.add_parser("status")
-    cmds.add_parser("plan-index")
+
     stage = cmds.add_parser("prepare")
     for key in ("target", "upstream", "engine", "file", *NOTES):
         stage.add_argument("--" + key, required=True)
@@ -425,12 +306,6 @@ def main(argv=None):
             value = bind(root, args.repo, args.id)
         elif args.action == "status":
             value = binding(root)
-        elif args.action == "plan-index":
-            raw = sys.stdin.buffer.read(4194305)
-            check(len(raw) <= 4194304, "Index request too large.")
-            request = parse(raw)
-            projections = [project_round(root, **item) for item in request["packets"]]
-            value = merge_pages(request["index"], projections, request["pages"].get)
         elif args.action == "prepare":
             witness = None
             if args.witness_contract is not None:

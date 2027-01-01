@@ -188,38 +188,12 @@ After verifying the existing private connector binding as in
 
     lts-research --project PROJECT dot-observer export ROUND_ID
 
-The output is a **local** proposed immutable `rounds/ROUND_ID/record.json` and
-`report.md` in the existing round hierarchy, plus individually content-addressed
-`supplements/ROUND_ID/dot-observer-SHA.json` event files. No duplicate round for
-an artifact and no rewrite of the older `dot-checkpoint-v1` projections (which
-remain unmeasured). The record links exact artifact hashes and optional legacy
-checkpoint hashes, preserves measured agent/skill metadata and stays an
-unconfirmed discovery hint, not certification. Later event export adds only
-missing supplements; original record/report bytes are identical. Use the
-existing private GitHub connector with the already verified numeric repository
-ID, owner, visibility, exact branch and pinned head. Create absent exact files
-only; on conflict accept identical bytes only, otherwise stop and reconcile.
-Neither the CLI nor this feature performs connector writes or retries after an
-ambiguous response.
-
-For the same v2 index, save a project `experiments/dot-index.json` containing
-`{"id": "ROUND_ID", "index": "<current README text>", "pages": {"round-index-XX.md": "<current affected shard>"}}`.
-Use the actual current branch tree to distinguish absent vs existing shard and
-verify the readback. Run:
-
-    lts-research --project PROJECT dot-observer plan-index experiments/dot-index.json
-
-Apply the returned patch to README/appropriate shard only on the pinned head,
-using the existing coordinator index workflow. Read back the exact files and
-head, compare hashes, and make no claim of durable upload before confirmation.
-Existing checkpoint broker remains scoped to its current checkpoint paths; for
-observer records use the same authenticated coordinator's verified private
-round/supplement/index write path, never a public repo or arbitrary URL.
-
-After a cloud reset, use the trusted coordinator to verify the private repo
-binding and **one pinned research-vault branch commit**. Read the exact round
-record/report and all matching event supplement files for the selected ID at
-that commit, including pagination/exact tree existence checks. Save a compact
+The local export contains the problem identity, one research note and the
+associated content-addressed observation events. Use the [private proposal
+procedure](dot-vault-connector.md) with approved exact files. Preserve the
+per-file SHA-256 values for restoration. If the envelope exceeds the connector
+limits keep it pending locally. Read all approved files from one verified
+private main commit before restoring. Save a compact
 `experiments/dot-restore.json` with the `vault`, `id` and `files` map (each file
 contains its exact UTF-8 `text` and SHA-256, as in export), plus `head` equal to
 the verified commit. The whole packet allows up to 512 files and 8 MiB of

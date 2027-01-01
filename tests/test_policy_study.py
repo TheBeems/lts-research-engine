@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 from tools.studies.adaptive import record, trial
-from lts_research.memory.archive_remote import HISTORY
+from lts_research.memory.archive_remote import MAIN
 from lts_research.config import ConfigError
 from tools.studies.field_study import POLICIES
 from lts_research.ledger import digest
@@ -94,7 +94,7 @@ class PolicyStudyTests(unittest.TestCase):
         remote.tree.return_value = {}
         propose(remote, parent, rows)
         args = remote.proposal.call_args.args
-        self.assertEqual(args[:2], (HISTORY, parent))
+        self.assertEqual(args[:2], (MAIN, parent))
         self.assertEqual(args[-1], {PATH: raw})
         remote.tree.return_value = {PATH: "f"*40}
         remote.blob.return_value = raw

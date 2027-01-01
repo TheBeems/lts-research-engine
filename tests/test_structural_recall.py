@@ -38,16 +38,15 @@ class Structure(TestCase):
 
     def add(self, name, target=FAMILY, w=None, *, case=None, stage="unverified"):
         row = dict(ROW, id=name, target=target, tokens=None, revision=REV)
-        path=f"rounds/{name}/"
-        self.src.add("research-vault",path+"record.json",canonical(row)+b"\n")
         text = dict(approach="Witness return", finding="Example", gap="Repeat", next="Test", lemmas="unknown")
         note = research_notes.build(row, dict(lead="Private non-structural content", review="Separate review"), text,
                                     stage, "Exact mathematical contract", witness=w, counterexample=case)
-        self.src.add("research-vault",path+"research.json",canonical(note)+b"\n")
+        for path,data in shared.round_files(dict(row,research=note)).items():
+            self.src.add("main",path,data)
 
     def advance(self, head):
-        old=self.src.heads["research-vault"]
-        self.src.heads["research-vault"]=head
+        old=self.src.heads["main"]
+        self.src.heads["main"]=head
         self.src.trees[head]=dict(self.src.trees[old])
 
     def sync(self):
@@ -105,8 +104,8 @@ class Structure(TestCase):
         self.assertFalse(self.query("nonstructural")["candidates"])
         self.assertEqual(len(self.query("",atlas_only=True)["candidates"]),1)
         self.advance("9"*40)
-        del self.src.trees["9"*40]["rounds/a/record.json"]
-        del self.src.trees["9"*40]["rounds/a/research.json"]
+        tree = self.src.trees["9"*40]
+        del tree[next(p for p in tree if p.endswith("-a.md"))]
         self.sync()
         self.assertFalse(self.query()["candidates"])
 
@@ -200,7 +199,7 @@ class Structure(TestCase):
         c=self.query()["candidates"][0]
         self.assertEqual(c["source"]["checkpointSha256"],key)
         self.assertEqual(c["source"]["stage"],"unverified")
-        self.assertEqual(c["source"]["path"],dot_vault.PREFIX+key+".json")
+        self.assertIn("/artifacts/",c["source"]["path"])
         self.assertFalse(c["verified"])
         # Exact restored bytes are rechecked only for shortlisted hits.
         Path(result["path"]).write_text("changed")
