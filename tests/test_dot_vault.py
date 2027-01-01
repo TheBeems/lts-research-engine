@@ -5,6 +5,7 @@ import unittest
 import subprocess
 import sys
 
+from lts_research import document
 from lts_research.memory import dot_vault, shared, dossier
 from lts_research.research import research_notes
 from lts_research.evaluation import desk_history
@@ -21,6 +22,7 @@ class DotVaultTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         (self.root / ".lts").mkdir()
+        (self.root / ".lts/config.toml").write_bytes(document.encode(document.defaults()))
         (self.root / "proofs").mkdir()
         (self.root / "experiments").mkdir()
         dot_vault.bind(self.root, "Example/lts-research-vault", 123)
