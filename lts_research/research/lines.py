@@ -1,29 +1,93 @@
-"""Conservative grouping. Always preserve individual evidence references."""
+"""Scoped evidence selection for both local recall and navigation."""
 from collections import defaultdict
 import json
-from lts_research.memory import shared
+import re
+from lts_research.memory import findings, shared
+
+
+def technique(card):
+    value = card.get("method") or card.get("approach")
+    if value and value.casefold() not in ("dot checkpoint", "dot observer", "unknown"):
+        return value
+    text = card.get("finding") or card.get("outcome") or ""
+    match = re.search(r"\b(CRT|Chinese remainder theorem|induction|double counting|"
+                      r"finite enumeration|interval arithmetic|orbit counting|inclusion.exclusion|"
+                      r"pigeonhole|modular arithmetic|sieve|recurrence|exhaustive search)\b", text, re.I)
+    return "mentioned: "+match[0] if match else "unknown"
+
+
+def priority(card):
+    return (bool(card.get("counterexample")), bool(card.get("annotation")),
+            card.get("kind") == "attempt", bool(card.get("latest")),
+            card.get("stage") in ("reviewed", "merged", "independent_full"),
+            bool(card.get("finding") or card.get("outcome")),
+            card.get("method") != "unknown", card.get("date") or "", card["id"])
 
 
 def group(db, target):
-    root = shared.identity(target)[0]
+    family = shared.problem(target)
+    edits = defaultdict(list)
+    for item in findings.reviewed(db, family):
+        edits[item["card"]].append(item)
     groups = defaultdict(list)
-    for raw, in db.execute("SELECT payload FROM facts WHERE root=? ORDER BY id", (root,)):
+    for raw, in db.execute("SELECT payload FROM facts WHERE root=? ORDER BY id", (family,)):
         card = json.loads(raw)
-        method = card.get("approach") or card.get("method")
-        gap = card.get("gap") or card.get("failure")
-        scope = card.get("assumptions")
-        # Never infer identical assumptions or merge findings based on terms alone.
-        label = (card["target"], method, gap, scope, card.get("stage"), card.get("kind"))
-        if method == "Dot checkpoint" and gap and card.get("revision") and card.get("finding"):
-            # Group identical reported observations only, retaining each artifact.
-            label += (card["revision"], card["finding"], card.get("next"))
-        elif not (method and gap and scope):
-            label += (card["id"],)
-        groups[label].append(card)
+        card["method"] = technique(card)
+        if card.get("findings"):
+            first = card["findings"][0]
+            card.update(finding=first["finding"], findingId=first["findingId"])
+        for edit in edits[card["id"]] or [{}]:
+            row = dict(card, **edit)
+            key = (shared.identity(row["target"]), row["kind"], row["method"], row.get("gap"),
+                   row.get("failure"), row.get("assumptions"), row.get("extent"), row.get("revision"),
+                   row.get("finding"), row.get("limitation"), row.get("next"), row.get("stage"),
+                   row.get("pr"), row.get("sha256"), row.get("candidateSha256"), row.get("annotation"))
+            if row["kind"] != "attempt" or not row.get("finding") or not row.get("revision"):
+                key += (row["id"],)
+            groups[key].append(row)
     output = []
-    for label, rows in groups.items():
-        rows.sort(key=lambda r: r.get("date") or "", reverse=True)
-        output.append(dict(target=label[0], method=label[1], gap=label[2], count=len(rows),
-                           ids=[r["id"] for r in rows], sample=rows[0]))
+    for rows in groups.values():
+        rows.sort(key=priority, reverse=True)
+        s = rows[0]
+        output.append(dict(target=s["target"], method=s["method"], gap=s.get("gap") or s.get("failure"),
+                           count=len(rows), ids=[r["id"] for r in rows], sample=s,
+                           sources=[r["source"] for r in rows]))
     return sorted(output, key=lambda g: (shared.within(g["target"], target),
-                  g["sample"].get("date") or ""), reverse=True)
+                  priority(g["sample"])), reverse=True)
+
+
+def select(groups, limit=3):
+    chosen, deferred, targets, tests = [], [], set(), set()
+    for group in groups:
+        row = group["sample"]
+        target, test = shared.identity(row["target"]), row.get("next")
+        if target in targets or test and test in tests:
+            deferred.append(group)
+            continue
+        chosen.append(group)
+        targets.add(target)
+        tests.add(test)
+        if len(chosen) == limit:
+            return chosen
+    for group in deferred:
+        test = group["sample"].get("next")
+        if not test or test not in tests:
+            chosen.append(group)
+            tests.add(test)
+        if len(chosen) == limit:
+            break
+    return chosen
+
+
+def summary(db, target):
+    groups = group(db, target)
+    buckets = defaultdict(list)
+    for g in groups:
+        family, branch = shared.identity(g["target"])
+        buckets[".".join((family, *branch))].append(g)
+    return dict(highlights=select(groups), targets=dict(sorted(buckets.items())),
+                undated=db.execute("SELECT count(*) FROM facts WHERE root=? AND "
+                                   "json_extract(payload,'$.kind')='attempt' AND "
+                                   "json_extract(payload,'$.date') IS NULL", (shared.problem(target),)).fetchone()[0],
+                stale=db.execute("SELECT count(*) FROM editorial WHERE family=? AND state='stale'",
+                                 (shared.problem(target),)).fetchone()[0])
