@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Bind findings and editorial corrections to exact source passages without changing card identities.
+
 - Search private reports and Lean declaration locations with explicit evidence coverage.
 
 - Resolve titles and ordered problem paths before text matches. Page through related evidence.

@@ -10,7 +10,7 @@ from lts_research.memory.archive_remote import MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 
-SCHEMA = 10
+SCHEMA = 11
 
 PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
@@ -156,6 +156,11 @@ def build(db):
             card["revision"] = row["revision"]
         if note:
             card["note"] = path
+        for field in ("witnessContract", "counterexample"):
+            if field in note or field in row:
+                card[field] = note.get(field, row.get(field))
+        if row.get("checkpoint"):
+            card["artifact"] = row["checkpoint"]["path"]
         if row.get("origin") == "dot-checkpoint-v1":
             card.update(origin=row["origin"], checkpoint=row["checkpoint"], verification="unconfirmed")
         elif row.get("origin") == "dot-observer-v1":

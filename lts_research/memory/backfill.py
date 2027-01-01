@@ -61,7 +61,7 @@ def run(root, cfg, apply=False, batch=100):
         with db:
             k.schema(db)
             db.execute("CREATE TABLE IF NOT EXISTS staged (id TEXT PRIMARY KEY, version TEXT, data TEXT)")
-        token = digest(canonical([refs, k.VERSION, "extraction-v1"]))
+        token = digest(canonical([refs, hashes, k.VERSION, "extraction-v2"]))
         done = {i for i, in db.execute("SELECT id FROM staged WHERE version=?", (token,))}
         todo = sorted(items.keys()-done)
         for offset in range(0, len(todo), batch):

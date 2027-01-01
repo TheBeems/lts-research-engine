@@ -5,7 +5,7 @@ from lts_research.memory import shared
 from lts_research.config import check
 from lts_research.ledger import canonical, digest
 
-VERSION = 3
+VERSION = 4
 METHODS = {
     "pigeonhole": r"pigeonhole|dirichlet.s box",
     "prime power": r"prime[ -]powers?",
@@ -34,6 +34,8 @@ def key(card):
 def extract(card, hashes):
     data = {k: v for k, v in card.items() if k not in ("keys", "checkpoint")}
     data.update(id=key(card), sources=hashes, extractor=VERSION)
+    from .findings import derive
+    derive(data)
     root, path = shared.identity(card["target"])
     links = [("part_of", root, "target")]
     if path:
