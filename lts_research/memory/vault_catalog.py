@@ -144,7 +144,7 @@ def current_reading(page, summary):
             if row.get(field):
                 out.append("- "+title+" · "+label(row[field]))
         out.append("- "+ " · ".join(k.title()+" "+label(state[k])
-                                     for k in ("scope","review","formal","official","checkpoint","github")
+                                     for k in ("scope","review","formal","official","checkpoint","github","tracker")
                                      if state.get(k)))
         file = state.get("separateFile")
         if file:

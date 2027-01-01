@@ -1,5 +1,11 @@
 # Private problem Vault
 
+### Tracker observations
+
+A tracker observation belongs to a specific file. It stays visible on a separate
+file when the digest or target differs. A missing observation stays unknown even
+if the file has a recorded verdict. Rebuild the affected pages after upgrading.
+
 ### Capture an observed change
 
 For each exact target, record a technique, finding, remaining gap and next check.
