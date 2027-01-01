@@ -337,7 +337,7 @@ def execute(args):
         status = context.get("state") or (view.get("dossier") or {}).get("status") or (
             "unavailable" if view.get("warning") else "disabled")
         result["brief"] = dict(state=status, refs=context.get("refs"), verified=False,
-                               findings=compact(view))
+                               findings=compact(view), overview=context.get("overview"))
         if view.get("warning"):
             result.setdefault("warning", view["warning"])
         return result
@@ -389,7 +389,7 @@ def execute(args):
                                        "byRouteAndKind", "skillCombinations") if k in report}
     if args.action == "recall":
         from lts_research.research.context import briefing
-        return dict(briefing(root, access, args.target),
-                    notes=research_notes.recall(root, access, args.target, full=args.full))
+        view = briefing(root, access, args.target)
+        return dict(view, notes=research_notes.selected(root, access, args.target, full=args.full, view=view))
     args.native = True
     return update(root, args, access, team)

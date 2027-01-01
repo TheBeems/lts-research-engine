@@ -83,3 +83,12 @@ The first card is the subject of the relation. Both views preserve this
 orientation. Rejection and withdrawal suppress the unchanged suggestion.
 A stale decision has historical value only. Treat structural matches as
 questions until independently assessed.
+
+### One brief for both clients
+
+Read `archive context TARGET` (also `archive overview TARGET`) first.
+The highlights use the same sources as chat recall and the research brief.
+Family warnings name the affected step. Compare relationships separately.
+`chat recall TARGET --full` expands available attached work for those selected
+sources. Missing attachments leave their cards readable. Use `--lines` with
+archive context to page through other groups.

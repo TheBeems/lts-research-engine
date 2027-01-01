@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Share scoped highlights across Codex, Dot, chat and regular research recall.
+
 - Show reviewed source pairs, direction and explicit conditions in both problem views.
 
 - Group repeated observations by ordered target, scope and result while retaining every source.
