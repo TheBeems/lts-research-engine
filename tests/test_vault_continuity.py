@@ -64,11 +64,15 @@ class Continuity(TestCase):
         tree = self.src.trees["2"*40] = {p.replace(old+"/",nested+"/"):h
                                         for p,h in self.src.trees["1"*40].items()}
         self.src.add(MAIN,parent+"/dossier.json",canonical(dict(title="Sample dossier")))
+        for name in ("dossier.json", "problem.json"):
+            asset = problems.asset(target,name,digest(b"{}"),problems.layout(tree))
+            self.src.add(MAIN,asset,b"{}")
         row = dict(ROW,id="other",target="example.variant")
         for p,raw in problems.files(row,{"example.variant":parent+"/members/example.variant"}).items():
             self.src.add(MAIN,p,raw)
         shared.sync(self.root,self.cfg,self.src)
         with closing(shared.cache(self.root,self.cfg)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM assets WHERE path LIKE '%/artifacts/%/%.json'").fetchone(),(2,))
             pages = vault_catalog.render(self.root,db,tree,{target})
             self.assertIn(parent+"/README.md",pages)
             self.assertNotIn(nested+"/README.md",pages)

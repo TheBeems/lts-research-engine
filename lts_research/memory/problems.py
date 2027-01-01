@@ -10,6 +10,8 @@ FORMAT = b"problem-v1\n"
 KEY = re.compile(r"[a-zA-Z0-9_-]{1,128}")
 DOSSIER = re.compile(r"problems/[a-z0-9_-]+/[a-z0-9_.-]+")
 ROOT = re.compile(DOSSIER.pattern + r"(?:/members/[a-z0-9_.-]+)?")
+HEADER_PATH = re.compile(DOSSIER.pattern + r"/dossier\.json")
+DESCRIPTOR = re.compile(ROOT.pattern + r"/problem\.json")
 NOTE = re.compile(ROOT.pattern + r"/research/(?:undated|\d{4}-\d\d-\d\d)-([a-zA-Z0-9_-]+)\.md")
 SESSION = re.compile(r"sessions/(?:\d{4}/\d\d|undated)/([a-zA-Z0-9_-]+)\.json")
 REVIEW = re.compile(ROOT.pattern + r"/reviews/[0-9a-f]{64}\.json")
@@ -22,10 +24,10 @@ def layout(paths):
     """Use the pinned inventory, never a mutable process-wide subject registry."""
     result, parents = {}, {}
     for path in paths:
-        if path.startswith("problems/") and path.endswith("/problem.json"):
+        if DESCRIPTOR.fullmatch(path):
             base = path.removesuffix("/problem.json")
             slug = base.rsplit("/", 1)[-1]
-            check(ROOT.fullmatch(base) and slug not in result and
+            check(slug not in result and
                   not {".", ".."}.intersection(base.split("/")), "Invalid or duplicate problem folder.")
             result[slug] = base
             parent = umbrella(base)
@@ -178,7 +180,7 @@ def changes(tree, proposed):
     for path, raw in proposed.items():
         if path not in tree:
             result[path] = raw
-        elif not path.endswith("/problem.json"):
+        elif not DESCRIPTOR.fullmatch(path):
             check(tree[path] == blob_id(raw), "Conflicting immutable Vault entry.")
     return result
 

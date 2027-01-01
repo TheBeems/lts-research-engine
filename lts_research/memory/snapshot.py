@@ -29,8 +29,8 @@ def sync(root, cfg, source):
             tree = source.tree(head)
             fmt.changes(tree, {})
             wanted = {p: h for p,h in tree.items() if any(m.fullmatch(p) for m in
-                      (fmt.NOTE, fmt.SESSION, fmt.REVIEW, fmt.EVENT, findings.PATH))
-                      or p.endswith(("/problem.json", "/dossier.json"))}
+                      (fmt.NOTE, fmt.SESSION, fmt.REVIEW, fmt.EVENT, findings.PATH,
+                       fmt.DESCRIPTOR, fmt.HEADER_PATH))}
             prior = dict(db.execute("SELECT path,sha FROM objects"))
             gone = prior.keys()-wanted.keys()
             removed = len(gone)
@@ -44,7 +44,7 @@ def sync(root, cfg, source):
                 changed += 1
             modified = gone | {p for p,sha in wanted.items() if prior.get(p) != sha}
             rebuild_all = not dossier.current(db) or any(
-                fmt.SESSION.fullmatch(p) or p.endswith("/dossier.json") for p in modified)
+                fmt.SESSION.fullmatch(p) or fmt.HEADER_PATH.fullmatch(p) for p in modified)
             if not rebuild_all:
                 # A packet can be unchanged while its referenced bytes disappear.
                 assets = dict(db.execute("SELECT path,sha FROM assets"))
@@ -82,14 +82,14 @@ def rebuild(db, tree):
     folders = fmt.layout(tree)
     seen = set()
     for path, sha, raw in db.execute("SELECT * FROM objects ORDER BY path"):
-        if path.endswith("/dossier.json"):
+        if fmt.HEADER_PATH.fullmatch(path):
             parent = path.removesuffix("/dossier.json")
             meta = parse(raw)
-            check(fmt.DOSSIER.fullmatch(parent) and len([p for p in folders.values()
+            check(len([p for p in folders.values()
                   if p.startswith(parent+"/members/")]) >= 2 and isinstance(meta.get("title"),str)
                   and meta["title"].strip(), "Invalid umbrella dossier.")
             continue
-        if path.endswith("/problem.json"):
+        if fmt.DESCRIPTOR.fullmatch(path):
             meta = parse(raw)
             check(fmt.folder(meta["id"], folders)+"/problem.json" == path
                   and meta.get("subject", path.split("/")[1]) == path.split("/")[1], "Wrong dossier identity.")

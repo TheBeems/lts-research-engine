@@ -81,7 +81,7 @@ def build(db, families=None):
                                "OR path LIKE '%/dossier.json' ORDER BY path"):
         meta = parse(raw)
         parent = problems.umbrella(path).split("/")[-1]
-        family = parent if path.endswith("/dossier.json") else shared.problem(meta["id"])
+        family = parent if problems.HEADER_PATH.fullmatch(path) else shared.problem(meta["id"])
         if "/members/" in path:
             db.execute("INSERT INTO dossier_members VALUES(?,?)", (family, parent))
         if meta.get("title"):
