@@ -48,6 +48,7 @@ class Project(unittest.TestCase):
             settings(self.root)
 
     def test_missing_config_does_not_reinitialize(self):
+        """LTS risk: missing project settings must never silently reset saved limits and permissions."""
         initialize(self.root)
         path = self.root/".lts/config.toml"
         path.rename(self.root/"backup")
