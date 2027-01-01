@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Count distinct problem folders and distinguish internal relationships from cross-dossier comparisons.
+
 - Read related technical IDs through one private problem dossier. Keep each target's original evidence, write location and verification scope.
 
 - Refresh affected problem views after recorded changes and keep historical delivery steps out of research briefs.

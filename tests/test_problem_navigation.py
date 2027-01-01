@@ -25,6 +25,7 @@ class Navigation(unittest.TestCase):
                 pages = vault_catalog.render(root,db,tree)
                 self.assertEqual(pages, vault_catalog.render(root,db,tree))
             overview = pages["problems/unclassified/example/README.md"]
+            self.assertIn(b"1 dossiers with attempts", pages["indexes/coverage.md"])
             self.assertIn(b"undated-01.md",overview)
             self.assertIn(b"undated-02.md",overview)
             self.assertFalse(pages.keys() & tree.keys())

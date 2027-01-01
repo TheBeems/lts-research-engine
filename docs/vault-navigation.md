@@ -1,5 +1,12 @@
 # Private problem Vault
 
+### Coverage
+
+Open indexes/coverage.md for distinct folders, eligible technical IDs,
+pair counts and the number screened for shared named methods or lemmas.
+Screening-only entries and duplicate subject links add no pairs. Coverage
+describes a lexical screen. Independent review is needed before reuse.
+
 Start at `indexes/problems.md` on the pinned private main commit. Each
 `problems/<subject>/<slug>/` holds one dossier with research attempts, immutable
 artifacts, review metadata and separate submission timelines. Sessions group

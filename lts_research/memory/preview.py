@@ -38,7 +38,7 @@ def plan(db, root, source, selected, annotations=None, *, indexes=False):
                 if not indexes:
                     continue
                 check(path in ("README.md","indexes/problems.md","indexes/knowledge.md",
-                               "indexes/submissions.md"), "Unexpected index.")
+                               "indexes/submissions.md","indexes/coverage.md"), "Unexpected index.")
             if tree.get(path) != blob_id(raw):
                 changes[path] = raw
         visible = {i for i, in db.execute("SELECT id FROM annotations")}
