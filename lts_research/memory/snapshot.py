@@ -1,6 +1,6 @@
 """Index a private problem tree transactionally. Derived pages are never inputs."""
 from contextlib import closing
-from . import dossier, findings, knowledge, problems as fmt, reviews, shared
+from . import assessments, dossier, findings, knowledge, problems as fmt, reviews, shared
 from .archive_remote import MAIN, blob_id
 from lts_research.ledger import canonical, digest
 from lts_research.config import check, parse
@@ -30,7 +30,7 @@ def sync(root, cfg, source):
             fmt.changes(tree, {})
             wanted = {p: h for p,h in tree.items() if any(m.fullmatch(p) for m in
                       (fmt.NOTE, fmt.SESSION, fmt.REVIEW, fmt.EVENT, findings.PATH,
-                       fmt.DESCRIPTOR, fmt.HEADER_PATH))}
+                       fmt.DESCRIPTOR, fmt.HEADER_PATH, assessments.PATH))}
             prior = dict(db.execute("SELECT path,sha FROM objects"))
             gone = prior.keys()-wanted.keys()
             removed = len(gone)
@@ -40,6 +40,9 @@ def sync(root, cfg, source):
                     continue
                 raw = source.blob(sha, limit=4194304)
                 check(blob_id(raw) == sha, "Object changed during sync.")
+                if assessments.PATH.fullmatch(path):
+                    doc = assessments.read(path, raw)
+                    check(fmt.folder(doc["family"], fmt.layout(tree)) == fmt.base(path), "Wrong assessment target.")
                 db.execute("INSERT OR REPLACE INTO objects VALUES(?,?,?)", (path, sha, raw))
                 changed += 1
             modified = gone | {p for p,sha in wanted.items() if prior.get(p) != sha}
@@ -96,7 +99,7 @@ def rebuild(db, tree):
             if "/members/" in path:
                 check(fmt.umbrella(path)+"/dossier.json" in tree, "Missing umbrella dossier.")
             continue
-        if findings.PATH.fullmatch(path):
+        if findings.PATH.fullmatch(path) or assessments.PATH.fullmatch(path):
             continue
         if fmt.EVENT.fullmatch(path):
             for line in raw.splitlines():
