@@ -100,3 +100,17 @@ results and limitations, then reviewed links, target pages, submission
 observations and the complete history. The first page of a target links to
 all its remaining parts. Return through the problem name. Original reports
 and artifacts remain at their pinned paths.
+
+### Offline preview
+
+In an isolated private staging project, open a local mirror with
+`with pinned.Pinned(git_dir, commit) as source:` and run
+`shared.sync(root, cfg, source)`. Use only an independently checked private
+repository ID and full commit hash. The adapter reads Git objects without a
+checkout. Run `backfill.run(root, cfg, True, batch=100)` to resume extraction.
+Inside a transaction on the staging database, call
+`preview.plan(db, root, source, selected_ids, annotations)` for a file map
+and inventory. The default excludes shared indexes. Inspect the exact bytes
+before any separate private proposal. Recheck the base and allowed paths at
+publication. The preview rolls back temporary interpretations, has no remote
+writer and cannot start research.

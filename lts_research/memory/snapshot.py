@@ -22,7 +22,10 @@ def sync(root, cfg, source):
         old = dict(db.execute("SELECT * FROM refs"))
         changed = removed = 0
         tree = None
-        if heads != old or not dossier.current(db):
+        offline = getattr(source,"offline",False)
+        incomplete = offline and dossier.current(db) and db.execute(
+            "SELECT 1 FROM assets WHERE state IN ('pending','unavailable') LIMIT 1").fetchone()
+        if heads != old or not dossier.current(db) or incomplete:
             tree = source.tree(head)
             fmt.changes(tree, {})
             wanted = {p: h for p,h in tree.items() if any(m.fullmatch(p) for m in
