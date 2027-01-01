@@ -44,6 +44,7 @@ def commands(groups):
     context.add_argument("--lines", action="store_true")
     lookup = actions.add_parser("lookup")
     lookup.add_argument("target")
+    lookup.add_argument("--page", type=int, default=0)
     lookup.add_argument("--scope", choices=("exact", "branch", "family"), default="exact")
     options = lookup.add_mutually_exclusive_group()
     options.add_argument("--query", help="one literal phrase in the optional note index")
@@ -303,18 +304,22 @@ def execute(args):
         return seal(root, p, args.path, local(root, args.file).read_bytes(),
                     parse(local(root, args.evidence).read_bytes()))
     if action == "lookup":
+        page = getattr(args, "page", 0)
+        check(page >= 0, "Use a non-negative page.")
         if getattr(args, "query", None) is not None:
             from lts_research.memory.dossier import find
             result = find(root, p, args.query, expand=True)
             scope = getattr(args, "scope", "exact")
             scoped = [h for h in result.get("matches", []) if shared.within(h["target"], args.target, scope)]
             if scoped:
-                return dict(matches=scoped[:3], more=len(scoped) > 3, verified=False, status="cached")
+                return dict(matches=scoped[page*3:page*3+3], more=len(scoped) > (page+1)*3, verified=False, status="cached")
             return dict(matches=[], more=False, status=result.get("status","unavailable"))
         from lts_research.research.research_notes import recall
         from lts_research.memory.dossier import find
         result = shared.history(root, cfg, args.target)
-        result["dossier"] = find(root, p, args.target)
+        result["dossier"] = find(root, p, args.target, expand=True)
+        cards = result["dossier"].get("matches", [])
+        result["dossier"].update(matches=cards[page*3:page*3+3], more=len(cards)>(page+1)*3)
         notes = recall(root, p, args.target, full=getattr(args, "full", False))
         if notes:
             result["research"] = notes
