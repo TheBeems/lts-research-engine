@@ -47,3 +47,12 @@ Use an ID, a complete title or a path such as `example.R2.H1` with
 matches. Use `archive lookup ID --scope branch --query TERM --page 1`
 for the second page. The first page is zero. Stop when `more` is false.
 Use `archive context ID --lines --page 0` for all lines in pages of ten.
+
+### Evidence search
+
+Seed the cache from a pinned offline Git tree. Network sync limits incremental
+optional reads to 24 blobs per changed snapshot. Check evidence coverage for
+pending or filtered items. Searchable inputs include report paragraphs, Lean
+declarations and selected JSON fields up to 2 MiB per file. A hit identifies
+the source blob, path and first matching line. Inspect the original before
+reuse. Textual declarations do not certify compilation.

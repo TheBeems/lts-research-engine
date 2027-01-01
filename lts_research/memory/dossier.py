@@ -10,7 +10,7 @@ from lts_research.memory.archive_remote import MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 
-SCHEMA = 9
+SCHEMA = 10
 
 PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
@@ -284,6 +284,12 @@ def lookup(db, query, *, expand=False):
                               c["match"] == "submission", c["match"] == "title",
                               c["match"] == "identifier", c["kind"] == "attempt",
                               c.get("date") or ""), reverse=True)
+    from . import evidence
+    coverage = evidence.coverage(db)
+    if not explicit and coverage["state"] != "unavailable" and (expand or not titles):
+        hits = list(evidence.search(db, phrase))
+        first_text = next((i for i,c in enumerate(found) if c["match"] == "text"), len(found))
+        found[first_text:first_text] = hits
     if titles or term.isdigit() or (found and found[0]["match"] == "text"):
         seen, first, rest = set(), [], []
         for c in found:
@@ -292,5 +298,5 @@ def lookup(db, query, *, expand=False):
             seen.add(key)
         found = first + rest
     return dict(status="cached", freshness="unknown", refs=refs, verified=False, total=len(found),
-                choices=list(titles) if len(titles)>1 else [],
+                evidenceCoverage=coverage["state"], choices=list(titles) if len(titles)>1 else [],
                 matches=found if expand else found[:3], more=not expand and len(found) > 3)
