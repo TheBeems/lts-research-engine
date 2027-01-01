@@ -22,6 +22,10 @@ class Navigation(unittest.TestCase):
             shared.sync(root,CFG,src)
             tree = src.tree(src.head("main"))
             with closing(shared.cache(root,CFG)) as db:
+                from lts_research.memory import assessments
+                batch = assessments.drafts(db, "example", tree, batch=1)
+                self.assertEqual(batch["inspected"], 1)
+                self.assertIsNone(assessments.drafts(db, "example", tree, after=batch["resume"])["resume"])
                 pages = vault_catalog.render(root,db,tree)
                 self.assertEqual(pages, vault_catalog.render(root,db,tree))
             overview = pages["problems/unclassified/example/README.md"]

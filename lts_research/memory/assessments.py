@@ -74,3 +74,58 @@ def status(card, row):
                 official=official or "unknown", checkpoint=card.get("verification") or card.get("stage") or "unknown",
                 fileDigest=file_hash, revision=card.get("revision"),
                 github=event.get("github") if exact else None)
+
+
+def coverage(db, family):
+    """Exclude generated pages and administrative session fields."""
+    inputs = []
+    for key, raw in db.execute("SELECT id,payload FROM facts WHERE root=? ORDER BY id", (family,)):
+        data = parse(raw)
+        if data.get("scope") != "mixed":
+            inputs.append((key, {k: v for k, v in data.items()
+                                  if k not in ("sources", "tokens", "profile", "extractor", "date")}))
+    inputs.extend(db.execute("SELECT path,sha FROM assets WHERE family=? ORDER BY path", (family,)))
+    inputs.extend(db.execute("SELECT DISTINCT path,state FROM editorial WHERE family=? ORDER BY path,state",
+                             (family,)))
+    return digest(canonical(inputs))
+
+
+def drafts(db, family, tree, *, after="", batch=50):
+    """Offline cursor. Never infer a review from a keyword or a declaration."""
+    check(0 < batch <= 200 and (after == "" or HEX.fullmatch(after)), "Invalid draft cursor.")
+    rows = db.execute("SELECT id,payload FROM facts WHERE root=? AND id>? ORDER BY id LIMIT ?",
+                      (family, after, batch+1)).fetchall()
+    results = []
+    for key, raw in rows[:batch]:
+        card = parse(raw)
+        if card.get("scope") == "mixed":
+            continue
+        path = card["source"]
+        seen = set()
+        for literal in card.get("findings", []):
+            claim = literal["finding"]
+            if claim in seen or not clean(claim) or path not in tree:
+                continue
+            seen.add(claim)
+            item = dict(target=card["target"], card=key, claim=claim, review="unknown", scope="unknown",
+                        refs=[dict(path=path, blob=tree[path], passage=literal["passage"])])
+            for source, field in (("method","method"), ("failure","failed"), ("gap","open"),
+                                  ("assumptions","assumptions"), ("extent","limit"), ("survives","survives")):
+                if clean(card.get(source)):
+                    item[field] = card[source]
+            if not sensitive_json(item):
+                results.append(item)
+    return dict(drafts=results, inspected=min(len(rows), batch),
+                resume=rows[batch-1][0] if len(rows)>batch else None)
+
+
+def prepare(db, tree, family, claims, replaces=None):
+    base = problems.folder(family, problems.layout(tree))
+    doc = dict(version=2, family=family, coverage=coverage(db, family), claims=claims)
+    if replaces:
+        doc.update(replaces=replaces)
+    raw = canonical(doc) + b"\n"
+    path = base + "/assessments/" + digest(raw) + ".json"
+    read(path, raw)
+    check(all(verify(db, path, row, tree) for row in claims), "Stale or mismatched claim.")
+    return {path: raw}
