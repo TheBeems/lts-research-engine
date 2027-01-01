@@ -12,7 +12,7 @@ from lts_research.config import check, parse
 
 
 def label(text):
-    text = " ".join(str(text or "").split())[:240]
+    text = " ".join(str(text or "").split())
     return escape(text).translate(str.maketrans({c: "&#"+str(ord(c))+";" for c in "[]()*_`#@|\\"}))
 
 
@@ -28,7 +28,86 @@ def outcome(e):
         ("credit", evidence.get("credit")), ("points", evidence.get("points"))])
 
 
-def render(root, db, tree):
+def finding(page, group, folders):
+    row = group["sample"]
+    target = row["target"]
+    if row["kind"] == "skip":
+        title = "Historical skip"
+    elif row.get("counterexample"):
+        title = "Counterexample for this step"
+    elif row["kind"] == "contribution":
+        title = "Preserved contribution"
+    else:
+        title = "Reported finding"
+    text = row.get("finding") or row.get("outcome") or row.get("reason") or row.get("scopeText")
+    result = ["", "### "+title+" · "+label(target), "", label(text or "No separate conclusion recorded."), ""]
+    if row["kind"]=="skip":
+        result += ["Recheck the current situation before treating this as a blocker.", ""]
+    fields = [("method","Method"), ("assumptions","Assumptions"), ("extent","Range"),
+              ("limitation","Limitation"), ("gap","Open at source"), ("failure","Boundary"),
+              ("survives","Survives"), ("next","Suggested test at source"),
+              ("intake","Archive intake"), ("verification","Verification"), ("official","Recorded verdict"),
+              ("publicPR","Historical PR"), ("stage","Stage"), ("revision","Revision")]
+    for k,name in fields:
+        if row.get(k) and row[k] != "unknown" and (k!="method" or row["kind"]=="attempt"):
+            result.append("- "+name+" — "+label(row[k]))
+    if row.get("latest"):
+        event = row["latest"]
+        binding = {True:"same bytes", False:"different candidate"}.get(row.get("sameBytes"),"identity unknown")
+        result.append("- "+link(page,problems.timeline(event, folders),"#"+str(event["pr"]))+
+                      " · "+binding+" · "+outcome(event)+" · "+label(event["sha256"]))
+    pointers = [link(page,row["source"],"Original · "+(row.get("date") or "date unknown"))]
+    for field, caption in (("artifact","Attachment"),("file","Exact file"),("annotation","Editorial note")):
+        if row.get(field):
+            pointers.append(link(page,row[field],caption))
+    for ref in row.get("references", []):
+        pointers.append(link(page,ref["path"],ref["passage"]))
+    pointers.extend(link(page,p,"Also reported") for p in group["sources"][1:])
+    result += ["- Sources — "+" · ".join(pointers)]
+    return result
+
+
+def overview(db, problem, page, folders, emit, related):
+    from lts_research.research.lines import summary
+    from lts_research.ledger import digest
+    data = summary(db,problem)
+    targets = data["targets"]
+    result = ["", "## Findings and limits", "",
+              f"{len(targets)} targets · {data['undated']} undated attempts · {data['stale']} stale annotations",
+              "", "These are historical reports. Check the exact assumptions before reuse."]
+    for group in data["highlights"]:
+        result.extend(finding(page, group, folders))
+    if related:
+        result += ["", "## Reviewed connections", ""]
+        for event in related:
+            other = event["counterpart"]
+            path = problems.folder(other["target"],folders)+"/README.md"
+            ends = [link(page,e["source"],e["target"]) for e in event["endpoints"]]
+            result += ["- "+link(page,path,other["target"])+" · "+label(event["reason"]),
+                       "  - "+ends[0]+" → "+label(event["kind"])+" → "+ends[1]]
+    if sum(map(len, targets.values())) <= 3:
+        for bucket in targets.values():
+            for group in bucket:
+                if group not in data["highlights"]:
+                    result.extend(finding(page,group,folders))
+        return result
+    result += ["", "## Research by target", ""]
+    for target, bucket in targets.items():
+        key = digest(target.encode())[:16]
+        parts = [bucket[i:i+40] for i in range(0,len(bucket),40)]
+        paths = [f"{dirname(page)}/lines/{key}-{n:04}.md" for n in range(1,len(parts)+1)]
+        result.append("- "+link(page,paths[0],target)+f" · {len(bucket)} findings · "+
+                      label(bucket[0]["sample"].get("method") or "unknown"))
+        for n,(part,dest) in enumerate(zip(parts,paths)):
+            nav = " · ".join([link(dest,page,problem)] + [link(dest,p,str(i+1)) for i,p in enumerate(paths)])
+            section = ["# "+label(target),"",nav,""]
+            for group in part:
+                section.extend(finding(dest,group,folders))
+            emit(dest,section+["",nav])
+    return result
+
+
+def render(root, db, tree, selected=None):
     folders = problems.layout(tree)
     pages = {}
     def emit(path, lines):
@@ -53,11 +132,14 @@ def render(root, db, tree):
         by_root[shared.problem(event["target"])].append(event)
         submissions.append("- "+link(deliveries,route,f"#{event['pr']} · {event['target']}")+
                            f" · {event['head'][:10]} · {label(event['at'])} · "+outcome(event))
+    related = defaultdict(list)
     visible = {i for i, in db.execute("SELECT id FROM annotations")}
     for event in sorted(reviews.latest(root,db,visible), key=lambda e:e["pair"]):
         if event["state"] != "confirmed":
             continue
         a,b = (ids[i] for i in event["pair"])
+        for family in {shared.problem(a["target"]),shared.problem(b["target"])}:
+            related[family].append(reviews.describe(db,event,family))
         connections.append("- "+link(knowledge,a["source"],a["target"])+" ↔ "+
                            link(knowledge,b["source"],b["target"])+" · "+label(event["reason"]))
     artifacts = defaultdict(list)
@@ -74,25 +156,25 @@ def render(root, db, tree):
         attempts = [r for r in rows if r["kind"]=="attempt"]
         date = next((r["date"][:10] for r in attempts if r.get("date")), "undated")
         subject = base.split("/")[1]
-        entry = "- "+link(directory,page,problem)+f" · {len(attempts)} attempts · {date}"
+        kind = f"{len(attempts)} attempts" if attempts else (
+            "historical contribution" if any(r["kind"]=="contribution" for r in rows) else "screening")
+        entry = "- "+link(directory,page,problem)+" · "+label(meta.get("title"))+f" · {kind} · {date}"
         for name in {subject, *meta.get("alsoIn", [])}:
             by_subject[name].append(entry)
-        lines = ["# "+label(meta.get("title") or problem), "",link(page,path,"Identity")+" · "+
-                 link(page,directory,"All problems"), "", "## Recent work", ""]
-        for row in attempts[:3]:
-            lines.append("- "+link(page,row["source"],row["target"])+" · "+label(row.get("finding") or row.get("outcome")))
-            for k, name in (("gap","Open"),("failure","Limitation"),("next","Next")):
-                if row.get(k) and row[k]!="unknown":
-                    lines.append("  - "+name+" — "+label(row[k]))
-        if not attempts:
-            lines.append("No attributable attempt in this snapshot.")
+        if selected is not None and problem not in selected:
+            continue
+        lines = ["# "+label(meta.get("title") or problem), "",link(page,path,problem)+" · "+
+                 link(page,directory,"All problems")]
+        lines.extend(overview(db,problem,page,folders,emit,related[problem]))
         if by_root[problem]:
             lines += ["", "## Recorded outcomes", ""]
             for e in by_root[problem]:
                 lines.append("- "+link(page,problems.timeline(e, folders),f"#{e['pr']} · {e['path']}")+
                              f" · {e['head'][:10]} · "+outcome(e))
         lines += ["", "## History by target", ""]
-        listing = sorted([(row["target"], row["source"], row["kind"]+" · "+(row.get("date") or "")[:10]) for row in rows])
+        listing = sorted([(row["target"], row["source"], row["kind"]+" · "+(row.get("date") or "undated")[:10]+
+                           " · "+str(row.get("finding") or row.get("outcome") or row.get("reason") or row.get("status") or ""))
+                          for row in rows])
         listing.extend(("Artifact", p, p.split("/")[-1]) for p in artifacts[base])
         for offset in range(0,len(listing),150):
             section = listing[offset:offset+150]

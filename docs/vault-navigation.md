@@ -92,3 +92,11 @@ Family warnings name the affected step. Compare relationships separately.
 `chat recall TARGET --full` expands available attached work for those selected
 sources. Missing attachments leave their cards readable. Use `--lines` with
 archive context to page through other groups.
+
+### Reading the private pages
+
+Open the problem index by subject and title. The problem page presents
+results and limitations, then reviewed links, target pages, submission
+observations and the complete history. The first page of a target links to
+all its remaining parts. Return through the problem name. Original reports
+and artifacts remain at their pinned paths.

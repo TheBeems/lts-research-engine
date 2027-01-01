@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Render complete limitations, per-target summaries, reciprocal links and navigable evidence pages.
+
 - Share scoped highlights across Codex, Dot, chat and regular research recall.
 
 - Show reviewed source pairs, direction and explicit conditions in both problem views.
