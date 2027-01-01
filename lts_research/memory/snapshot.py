@@ -41,9 +41,9 @@ def sync(root, cfg, source):
             rebuild(db, tree)
             db.execute("DELETE FROM refs")
             db.execute("INSERT INTO refs VALUES(?,?)", (MAIN, head))
-            dossier.build(db)
             from . import evidence
             evidence.sync(db, source, tree)
+            dossier.build(db)
             findings.sync(db, tree)
             from lts_research.research import structural_recall
             structural_recall.sync_cached(db)

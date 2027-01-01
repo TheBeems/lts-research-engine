@@ -66,3 +66,11 @@ fields include method, assumptions, extent, gap, survives, next, limitation
 and intake. Intake never dates an attempt. Set replaces to an earlier document
 digest to supersede that document. Changed references make the affected items
 stale. Preserve originals. Editorial review confers no mathematical verdict.
+
+### Reading a synthesis
+
+The first three findings prefer different tests and targets. Compare limitations
+and revisions before carrying a result over. Explicit counterexamples retain
+their target. Repeated reports remain accessible through each line's source
+list. A technique marked “mentioned” is a textual clue only. Undated records
+have no implied chronology.

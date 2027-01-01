@@ -10,7 +10,7 @@ from lts_research.memory.archive_remote import MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 
-SCHEMA = 11
+SCHEMA = 12
 
 PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
@@ -138,7 +138,8 @@ def build(db):
             add(dict(kind="contribution", target=row["path"], status=row["status"],
                      file=problems.contribution(row["path"],row["sha256"],problems.location(path))[0], sha256=row["sha256"], source=path,
                      branch=MAIN, pr=row.get("submission", {}).get("pr"),
-                     revision=row.get("revision"), review=row.get("review"), verification=row.get("verification")))
+                     revision=row.get("revision"), review=row.get("review"), verification=row.get("verification"),
+                     official=row.get("official"), publicPR=row.get("publicPR"), scopeText=row.get("scope")))
             continue
         for n, item in enumerate(row.get("selection", []), 1):
             if item["stage"] == "skip":
@@ -163,6 +164,9 @@ def build(db):
             card["artifact"] = row["checkpoint"]["path"]
         if row.get("origin") == "dot-checkpoint-v1":
             card.update(origin=row["origin"], checkpoint=row["checkpoint"], verification="unconfirmed")
+            for field, key in (("outcome","finding"), ("failure","gap"), ("next","next")):
+                if row.get(field) and row[field].startswith(card.get(key) or ""):
+                    card[key] = row[field]
         elif row.get("origin") == "dot-observer-v1":
             card.update(origin=row["origin"], verification="unconfirmed")
         keys = {normal(m) for m in re.findall(r"\b[A-Z]\d{2,}\b", card["topic"]+" "+card.get("finding", ""))}
@@ -202,6 +206,12 @@ def build(db):
                          card["next"], re.I):
                 card["historicalNext"] = card.pop("next")
         extra = json.dumps(note.get("work", {}), ensure_ascii=False)
+        if card.get("latest") and not card.get("candidateSha256"):
+            event = card["latest"]
+            for asset in row.get("attachments", []):
+                if (isinstance(asset, str) and asset.endswith("/"+event["sha256"]+"/"+event["path"].split("/")[-1])
+                        and db.execute("SELECT sha FROM assets WHERE path=?", (asset,)).fetchone() == (event.get("blob"),)):
+                    card.update(sameBytes=True, candidateSha256=event["sha256"], file=asset)
         if card.get("sameBytes"):
             card["historicalStage"] = card["stage"]
             card["stage"] = card["latest"]["github"]

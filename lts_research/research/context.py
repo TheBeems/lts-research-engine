@@ -63,7 +63,8 @@ def describe(root, db, target, *, page=0, detail=False):
         return dict(count=g["count"], **{k: c[k] for k in
             ("id", "target", "source", "kind", "stage", "date", "finding", "gap", "next",
              "method", "approach", "failure", "outcome", "reason", "sameBytes", "pr", "latest",
-             "revision", "candidateSha256", "sha256", "file", "verification", "historicalStage")
+             "revision", "candidateSha256", "sha256", "file", "verification", "historicalStage",
+             "findingId", "annotation", "references", "counterexample", "extent", "limitation", "assumptions")
              if c.get(k) is not None})
 
     return dict(state="cached", freshness="unknown", verified=False, overview=overview,

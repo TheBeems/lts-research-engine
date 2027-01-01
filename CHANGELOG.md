@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Group repeated observations by ordered target, scope and result while retaining every source.
+
 - Bind findings and editorial corrections to exact source passages without changing card identities.
 
 - Search private reports and Lean declaration locations with explicit evidence coverage.
