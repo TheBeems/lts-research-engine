@@ -38,10 +38,11 @@ def seal(root, access, path, body, metadata):
     base = source.head(MAIN)
     tree = source.tree(base)
     problems.changes(tree, {})
-    code, record = problems.contribution(path, digest(body))
+    folders = problems.layout(tree)
+    code, record = problems.contribution(path, digest(body), folders)
     if record in tree:
         prev = parse(source.blob(tree[record]))
-        code, _ = problems.contribution(path, prev["sha256"])
+        code, _ = problems.contribution(path, prev["sha256"], folders)
         check(code in tree and (prev.get("status") == "reviewed" or
                (prev.get("status") == "historical" and prev.get("submission", {}).get("github") == "open"
                 and prev["sha256"] != meta["sha256"])) and prev["path"] == path
@@ -72,7 +73,8 @@ def verify(source, path, body, revision):
     base = source.head(MAIN)
     tree = source.tree(base)
     problems.changes(tree, {})
-    code, record = problems.contribution(path, digest(body))
+    folders = problems.layout(tree)
+    code, record = problems.contribution(path, digest(body), folders)
     check(tree.get(code) == blob_id(body) and record in tree, "Missing or stale private file.")
     saved = parse(source.blob(tree[record]))
     check(saved.pop("status") == "reviewed" and saved["revision"] == revision, "Stale review.")

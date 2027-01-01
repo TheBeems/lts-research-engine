@@ -29,6 +29,7 @@ def outcome(e):
 
 
 def render(root, db, tree):
+    folders = problems.layout(tree)
     pages = {}
     def emit(path, lines):
         pages[path] = ("\n".join(lines)+"\n").encode()
@@ -48,7 +49,7 @@ def render(root, db, tree):
             groups[shared.problem(card["target"])].append(card)
     events = problems.status([parse(b) for b, in db.execute("SELECT data FROM supplements ORDER BY path")])
     for event in sorted(events, key=lambda e:(e["pr"],e["at"]), reverse=True):
-        route = problems.timeline(event)
+        route = problems.timeline(event, folders)
         by_root[shared.problem(event["target"])].append(event)
         submissions.append("- "+link(deliveries,route,f"#{event['pr']} · {event['target']}")+
                            f" · {event['head'][:10]} · {label(event['at'])} · "+outcome(event))
@@ -63,6 +64,7 @@ def render(root, db, tree):
     for path in sorted(tree):
         if "/artifacts/" in path:
             artifacts[path.split("/artifacts/")[0]].append(path)
+    by_subject = defaultdict(list)
     for path, raw in db.execute("SELECT path,data FROM objects WHERE path LIKE '%/problem.json' ORDER BY path"):
         meta = parse(raw)
         problem = meta["id"]
@@ -71,7 +73,10 @@ def render(root, db, tree):
         rows = sorted(groups[problem],key=lambda c:(c.get("date") or "",c["source"]),reverse=True)
         attempts = [r for r in rows if r["kind"]=="attempt"]
         date = next((r["date"][:10] for r in attempts if r.get("date")), "undated")
-        index.append("- "+base.split("/")[1]+" · "+link(directory,page,problem)+f" · {len(attempts)} attempts · {date}")
+        subject = base.split("/")[1]
+        entry = "- "+link(directory,page,problem)+f" · {len(attempts)} attempts · {date}"
+        for name in {subject, *meta.get("alsoIn", [])}:
+            by_subject[name].append(entry)
         lines = ["# "+label(meta.get("title") or problem), "",link(page,path,"Identity")+" · "+
                  link(page,directory,"All problems"), "", "## Recent work", ""]
         for row in attempts[:3]:
@@ -84,7 +89,7 @@ def render(root, db, tree):
         if by_root[problem]:
             lines += ["", "## Recorded outcomes", ""]
             for e in by_root[problem]:
-                lines.append("- "+link(page,problems.timeline(e),f"#{e['pr']} · {e['path']}")+
+                lines.append("- "+link(page,problems.timeline(e, folders),f"#{e['pr']} · {e['path']}")+
                              f" · {e['head'][:10]} · "+outcome(e))
         lines += ["", "## History by target", ""]
         listing = sorted([(row["target"], row["source"], row["kind"]+" · "+(row.get("date") or "")[:10]) for row in rows])
@@ -99,6 +104,8 @@ def render(root, db, tree):
                 lines.append("- "+link(page,dest,f"{offset+1}–{offset+len(section)} · {section[0][0]} … {section[-1][0]}"))
                 emit(dest,["# "+link(dest,page,problem),"",*entries])
         emit(page,lines)
+    for name, entries in sorted(by_subject.items()):
+        index.extend(["", "## "+label(name), "", *sorted(entries)])
     emit(directory,index)
     emit(deliveries,submissions)
     emit(knowledge,connections)

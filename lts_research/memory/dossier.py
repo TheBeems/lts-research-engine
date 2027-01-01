@@ -122,7 +122,7 @@ def build(db):
     for path, row in records.items():
         if shared.ENTRY.fullmatch(path):
             add(dict(kind="contribution", target=row["path"], status=row["status"],
-                     file=problems.contribution(row["path"],row["sha256"])[0], sha256=row["sha256"], source=path,
+                     file=problems.contribution(row["path"],row["sha256"],problems.location(path))[0], sha256=row["sha256"], source=path,
                      branch=MAIN, pr=row.get("submission", {}).get("pr"),
                      review=row.get("review"), verification=row.get("verification")))
             continue
@@ -159,7 +159,7 @@ def build(db):
                     card["latest"] = event
                     evidence, meta = sources.get(event["path"], (None, {}))
                     if meta.get("sha256") == event["sha256"]:
-                        card["file"] = problems.contribution(event["path"],event["sha256"])[0]
+                        card["file"] = problems.contribution(event["path"],event["sha256"],problems.location(evidence))[0]
                         card["review"] = dict(evidence=evidence, decision=meta.get("review"),
                                               scope=meta.get("scope", "")[:300],
                                               verification=meta.get("verification", "")[:200])

@@ -184,7 +184,7 @@ def inbox_packet(root, key, file):
 ORIGIN = "dot-checkpoint-v1"
 
 
-def round_record(raw, cfg, key, commit=None, at=None):
+def round_record(raw, cfg, key, commit=None, at=None, *, folders=None):
     """Project immutable checkpoint evidence, not an invented native session."""
     item, body = checked_packet(raw, cfg, key)
     check((commit is None) == (at is None), "Supply both verified creation commit and UTC date, or neither.")
@@ -199,24 +199,25 @@ def round_record(raw, cfg, key, commit=None, at=None):
                 mode="research-only", profile="Dot", method="Dot checkpoint",
                 started=None, ended=at, tokens=None, verification="unconfirmed",
                 outcome=notes["claim"], failure=notes["blocker"], next=notes["next"], lemmas=[],
-                checkpoint=dict(path=problems.asset(item["target"],item["file"],item["sha256"]), sha256=key, artifact=item["file"],
+                checkpoint=dict(path=problems.asset(item["target"],item["file"],item["sha256"], folders), sha256=key, artifact=item["file"],
                                 blob=blob_id(body), artifactSha256=item["sha256"], engine=item["engine"],
                                 creationCommit=commit, observedAt=at))
 
 
-def round_projection(raw, cfg, key, commit=None, at=None):
-    row = round_record(raw, cfg, key, commit, at)
+def round_projection(raw, cfg, key, commit=None, at=None, *, tree=()):
+    folders = problems.layout(tree)
+    row = round_record(raw, cfg, key, commit, at, folders=folders)
     packet, data = checked_packet(raw, cfg, key)
     if "witnessContract" in packet:
         row["witnessContract"] = packet["witnessContract"]
-    files = problems.files(row)
+    files = problems.files(row, folders)
     files[row["checkpoint"]["path"]] = data
     return dict(id=row["id"], sha256=key, origin=ORIGIN, verifiedProof=False,
                 files={p: b.decode("utf-8") for p, b in files.items()})
 
 
-def project_round(root, key, file, commit=None, at=None):
-    return round_projection(inbox_packet(root, key, file), binding(root), key, commit, at)
+def project_round(root, key, file, commit=None, at=None, *, tree=()):
+    return round_projection(inbox_packet(root, key, file), binding(root), key, commit, at, tree=tree)
 
 
 
@@ -229,7 +230,7 @@ def recovery_packet(note, data, cfg, *, original_branch=None):
     row = problems.decode(note)
     cp = row["checkpoint"]
     check(row["origin"] == ORIGIN and cp["blob"] == blob_id(data)
-          and cp["path"] == problems.asset(row["target"], cp["artifact"], digest(data))
+          and cp["path"] == problems.asset(row["target"], cp["artifact"], digest(data), problems.location(cp["path"]))
           and cp["artifactSha256"] == digest(data), "Changed checkpoint contents.")
     packet = dict(version=1, vault=cfg, target=row["target"], upstream=row["revision"],
                   engine=cp["engine"], notes=dict(claim=row["outcome"], blocker=row["failure"],

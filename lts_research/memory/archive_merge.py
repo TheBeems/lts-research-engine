@@ -84,7 +84,8 @@ def _sync(root, cfg, source, row):
     snapshot = shared.sync(root, cfg, source)
     head = snapshot["heads"][MAIN]
     tree = source.tree(head, full=True)
-    files = shared.round_files(row)
+    from .problems import layout
+    files = shared.round_files(row, layout(tree))
     check(all(tree.get(p) == ("100644", blob_id(data)) for p, data in files.items() if not p.endswith("/problem.json")),
           "Round changed after merge.")
     check(source.head(MAIN) == head, "Archive changed during verification.")

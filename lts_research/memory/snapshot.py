@@ -52,17 +52,20 @@ def sync(root, cfg, source):
 def rebuild(db, tree):
     for table in ("targets", "records", "research", "supplements"):
         db.execute(f"DELETE FROM {table}")
+    folders = fmt.layout(tree)
     seen = set()
     for path, sha, raw in db.execute("SELECT * FROM objects ORDER BY path"):
         if path.endswith("/problem.json"):
-            check(fmt.folder(parse(raw)["id"])+"/problem.json" == path, "Wrong dossier identity.")
+            meta = parse(raw)
+            check(fmt.folder(meta["id"], folders)+"/problem.json" == path
+                  and meta.get("subject", path.split("/")[1]) == path.split("/")[1], "Wrong dossier identity.")
             continue
         if fmt.EVENT.fullmatch(path):
             for line in raw.splitlines():
                 event = parse(line)
                 check(isinstance(event,dict) and "pr" in event and "target" in event, "Incomplete event.")
                 dossier.validate_event(event)
-                check(fmt.timeline(event) == path, "Wrong event scope.")
+                check(fmt.timeline(event, folders) == path, "Wrong event scope.")
                 data = canonical(event)+b"\n"
                 db.execute("INSERT INTO supplements VALUES(?,?,?)",
                            (path+"#"+digest(data), blob_id(data), data))
@@ -70,16 +73,16 @@ def rebuild(db, tree):
         if fmt.REVIEW.fullmatch(path):
             row = parse(raw)
             target = row["path"]
-            code, meta = fmt.contribution(target, row["sha256"])
+            code, meta = fmt.contribution(target, row["sha256"], folders)
             check(path == meta and code in tree, "Missing reviewed bytes.")
         else:
             row = fmt.decode(raw) if fmt.NOTE.fullmatch(path) else parse(raw)
             target = row["target"]
-            check(row["id"] not in seen and path in fmt.files(row), "Conflicting attempt identity.")
+            check(row["id"] not in seen and path in fmt.files(row, folders), "Conflicting attempt identity.")
             seen.add(row["id"])
             if row.get("checkpoint"):
                 cp = row["checkpoint"]
-                check(cp["path"] in tree and tree[cp["path"]] == cp["blob"] and cp["path"] == fmt.asset(target, cp["artifact"], cp["artifactSha256"]),
+                check(cp["path"] in tree and tree[cp["path"]] == cp["blob"] and cp["path"] == fmt.asset(target, cp["artifact"], cp["artifactSha256"], folders),
                       "Missing Dot artifact.")
             if "research" in row:
                 note = row.pop("research")

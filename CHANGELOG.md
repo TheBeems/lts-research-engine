@@ -4,7 +4,7 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
-- Organize private research by problem on a single private main branch. The new format requires an offline migration before activation. Keep the existing clients and archive paired until cutover.
+- Organize private research by problem on a single private main branch. Reuse the pinned dossier across clients and group navigation by subject. The new format requires an offline migration before activation. Keep the existing clients and archive paired until cutover.
 
 - Save private project preferences in `.lts/config.toml`, including subject scope,
   named profiles, teams and connections. Generate Codex settings on save. Use the

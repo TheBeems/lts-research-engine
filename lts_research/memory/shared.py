@@ -213,19 +213,19 @@ def checkpoint(state, summary, tokens):
     return row
 
 
-def round_files(row):
+def round_files(row, folders=None):
     from .problems import files
     from lts_research.research.research_notes import validate
     for entry in (row,*row.get("attempts",())):
         if "research" in entry:
             record = {k:v for k,v in entry.items() if k not in ("research","attempts","observerDiary")}
             validate(entry["research"],entry["target"],blob_id(canonical(record)+b"\n"))
-    return files(row)
+    return files(row, folders)
 
 
 def indexed_files(source, row, tree):
-    from .problems import changes
-    return changes(tree, round_files(row))
+    from .problems import changes, layout
+    return changes(tree, round_files(row, layout(tree)))
 
 
 def submit_round(source, row):

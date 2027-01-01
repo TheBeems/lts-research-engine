@@ -199,7 +199,7 @@ class Structure(TestCase):
         c=self.query()["candidates"][0]
         self.assertEqual(c["source"]["checkpointSha256"],key)
         self.assertEqual(c["source"]["stage"],"unverified")
-        self.assertIn("/artifacts/",c["source"]["path"])
+        self.assertTrue((self.root / c["source"]["path"]).is_file())
         self.assertFalse(c["verified"])
         # Exact restored bytes are rechecked only for shortlisted hits.
         Path(result["path"]).write_text("changed")

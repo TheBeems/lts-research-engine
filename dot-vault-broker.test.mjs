@@ -8,7 +8,7 @@ const pin = {owner:"Example", repo:"Example/lts-research-vault", id:42};
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const snapshot = {commit:"a".repeat(40),tree:"b".repeat(40),complete:true,files:{}};
 const root = "problems/unclassified/alpha/";
-const files = {[root+"problem.json"]:"{}", [root+"research/undated-id.md"]:"data"};
+const files = {[root+"problem.json"]:JSON.stringify({id:"alpha",source:"LTS"}), [root+"research/undated-id.md"]:"data"};
 const approved = hash(JSON.stringify([pin.repo,pin.id,snapshot.commit,snapshot.tree,Object.entries(files)]));
 function connector() {
   return {
@@ -32,6 +32,12 @@ test("pinned dossier changes create a private proposal only", async () => {
   const api = connector(), client = broker(api,pin);
   assert.equal((await client.propose(snapshot,{files},approved)).status,"proposed");
   await assert.rejects(client.propose(snapshot,{files},"bad"));
+  assert.equal((await client.propose({...snapshot,files},{files},approved)).status,"unchanged");
+  await assert.rejects(client.propose({...snapshot,files:{"problems/cs/alpha/problem.json":"abc"}},{files},approved));
+  const read = api.fetchFile;
+  api.fetchFile = async (...args) => args[2]===root+"problem.json" ?
+    {encoding:"base64",content:Buffer.from(JSON.stringify({id:"alpha",source:"LTS",title:"Alpha"})).toString("base64")} :
+    read(...args);
   assert.equal((await client.propose({...snapshot,files},{files},approved)).status,"unchanged");
   api.getRepo = async ()=>({visibility:"public"});
   await assert.rejects(client.propose(snapshot,{files},approved));

@@ -204,7 +204,7 @@ def _dot_fingerprint(root, cfg, key, file, target=None, upstream=None):
     check(digest(dot_vault.bounded(local(root, restored), dot_vault.LIMIT)) == row["sha256"],
           "Changed restored checkpoint artifact.")
     source = dict(kind="dot-checkpoint", target=row["target"],
-                  path=dot_vault.problems.asset(row["target"],row["file"],row["sha256"]), revision=row["upstream"],
+                  path=restored, revision=row["upstream"],
                   engine=row["engine"], checkpointSha256=key,
                   artifactSha256=row["sha256"], stage="unverified")
     return fingerprint(row.get("witnessContract"), source)

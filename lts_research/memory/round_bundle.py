@@ -31,7 +31,10 @@ def public_binding(key, number, item):
 
 
 def validate(item, *, public_target=None, bundling=False):
-    fields(item, COLUMNS, ("report", "revision", "receipt", "observation"))
+    fields(item, COLUMNS, ("report", "revision", "receipt", "observation", "subject"))
+    if "subject" in item:
+        from lts_research.skills.subjects import SUBJECTS
+        check(item["subject"] in SUBJECTS, "Unknown LTS subject.")
     for key in ("route", "kind", "target", "source", "topic", "stage", "reason"):
         value = item[key]
         if key != "target" or value != public_target:
@@ -48,7 +51,7 @@ def validate(item, *, public_target=None, bundling=False):
     tokens = item["tokens"]
     check(tokens is None or type(tokens) is int and tokens >= 0, "Unknown usage must be null.")
     if item["stage"] == "skip":
-        check(set(item)-{"observation"} == set(COLUMNS) and "reviewedSha256" not in item.get("observation", {}),
+        check(set(item)-{"observation", "subject"} == set(COLUMNS) and "reviewedSha256" not in item.get("observation", {}),
               "A skip only needs a reason.")
         return
     check(item["stage"] in (*research_notes.STAGES, "submitted"), "Unknown stage.")
@@ -89,6 +92,8 @@ def bundle(key, data, details):
         validate({k: v for k, v in item.items() if k not in ("end", "observed")},
                  public_target=item["target"] if public else None, bundling=True)
         entry = {k: item[k] for k in COLUMNS}
+        if "subject" in item:
+            entry["subject"] = item["subject"]
         if "receipt" in item:
             entry["receipt"] = item["receipt"]
             entry["revision"] = item["revision"]
@@ -108,6 +113,8 @@ def bundle(key, data, details):
         hints = dict(method=summary["approach"], outcome=summary["finding"], failure=summary["gap"],
                      next=summary["next"], lemmas=[summary["lemmas"]])
         row = shared.checkpoint(state, hints, item["tokens"])
+        if "subject" in item:
+            row["subject"] = item["subject"]
         note = attachment(row, item)
         if details:
             row["research"] = note

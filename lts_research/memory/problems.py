@@ -17,7 +17,24 @@ HEADER = b"```json\n"
 END = b"\n```\n"
 
 
-def folder(target):
+def layout(paths):
+    """Use the pinned inventory, never a mutable process-wide subject registry."""
+    result = {}
+    for path in paths:
+        if path.startswith("problems/") and path.endswith("/problem.json"):
+            base = path.removesuffix("/problem.json")
+            slug = base.rsplit("/", 1)[-1]
+            check(ROOT.fullmatch(base) and slug not in result, "Invalid or duplicate problem folder.")
+            result[slug] = base
+    return result
+
+
+def location(path):
+    """Recover a single dossier location from a pinned file inside it."""
+    return layout(["/".join(path.split("/")[:3]) + "/problem.json"])
+
+
+def folder(target, folders=None, subject=None):
     from . import shared
     root = shared.problem(target)
     check(root and root not in (".", ".."), "Missing problem ID.")
@@ -25,7 +42,13 @@ def folder(target):
     slug = re.sub("[^a-z0-9_.-]", "-", root)[:64].rstrip(".")
     if slug != root or re.fullmatch(r"(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?", slug):
         slug = "p-" + slug[:44] + "-" + digest(root.encode())[:12]
-    subject = "mathematics" if root.startswith(("oeis-", "mo-", "erdos-")) else "unclassified"
+    if folders and slug in folders:
+        return folders[slug]
+    from lts_research.skills.subjects import SUBJECTS
+    if subject == "math" or (not subject and root.startswith(("oeis-", "mo-", "erdos-"))):
+        subject = "mathematics"
+    elif subject not in SUBJECTS:
+        subject = "unclassified"
     return "problems/" + subject + "/" + slug
 
 
@@ -34,20 +57,20 @@ def descriptor(target):
     return canonical(dict(id=shared.problem(target), source="LTS")) + b"\n"
 
 
-def asset(target, name, sha):
+def asset(target, name, sha, folders=None):
     check(re.fullmatch(r"[a-f0-9]{64}", sha) and re.fullmatch(r"[a-zA-Z0-9_][\w.-]*", name)
           and not name.endswith("."), "Invalid private artifact.")
-    return f"{folder(target)}/artifacts/{sha}/{name}"
+    return f"{folder(target, folders)}/artifacts/{sha}/{name}"
 
 
-def contribution(path, sha):
-    base = folder(path)
-    return (asset(path, PurePosixPath(path).name, sha),
+def contribution(path, sha, folders=None):
+    base = folder(path, folders)
+    return (asset(path, PurePosixPath(path).name, sha, folders),
             base+"/reviews/"+digest(path.encode())+".json")
 
 
-def timeline(row):
-    return f"{folder(row['target'])}/submissions/{int(row['pr'])}/events.jsonl"
+def timeline(row, folders=None):
+    return f"{folder(row['target'], folders)}/submissions/{int(row['pr'])}/events.jsonl"
 
 
 def encode(row):
@@ -81,7 +104,7 @@ def decode(raw):
     return item
 
 
-def files(row):
+def files(row, folders=None):
     item = dict(row)
     key = item["id"]
     check(KEY.fullmatch(key), "Unsafe attempt ID.")
@@ -94,16 +117,16 @@ def files(row):
         month = date if date == "undated" else date[:7].replace("-", "/")
         out = {f"sessions/{month}/{key}.json": canonical(item)+b"\n"}
     else:
-        base = folder(target)
+        base = folder(target, folders, item.get("subject"))
         out = {base+"/problem.json": descriptor(target), f"{base}/research/{date}-{key}.md": encode(item)}
     for entry in item.get("selection", []):
         if entry.get("stage")=="skip" and entry.get("target") and "," not in entry["target"]:
-            out[folder(entry["target"])+"/problem.json"] = descriptor(entry["target"])
+            out[folder(entry["target"], folders, entry.get("subject"))+"/problem.json"] = descriptor(entry["target"])
     seen = {key}
     for child in attempts:
         check(not child.get("attempts") and child["id"] not in seen, "Duplicate nested attempt.")
         seen.add(child["id"])
-        out.update(files(child))
+        out.update(files(child, folders))
     return out
 
 

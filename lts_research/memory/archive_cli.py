@@ -167,9 +167,10 @@ def flush_locked(root, cfg, source, key, *, merge=False, refresh=False):
 
 def contribution_files(source, tree, path, body, metadata):
     problems.changes(tree, {})
-    code, record = problems.contribution(path, digest(body))
+    folders = problems.layout(tree)
+    code, record = problems.contribution(path, digest(body), folders)
     files = {code: body, record: canonical(metadata) + b"\n"}
-    info = problems.folder(path)+"/problem.json"
+    info = problems.folder(path, folders)+"/problem.json"
     if info not in tree:
         files[info] = problems.descriptor(path)
     return files
@@ -192,9 +193,10 @@ def contribution(source, args):
     check(0 < len(body) <= 524288, "Unsupported contribution size.")
     from lts_research.lts.preflight import require_path
     require_path(body, path)
-    code, record = problems.contribution(path, digest(body))
     head = source.head(MAIN)
     tree = source.tree(head)
+    folders = problems.layout(tree)
+    code, record = problems.contribution(path, digest(body), folders)
     if args.action == "stage":
         meta = parse(args.evidence.read_bytes())
         review(meta, path, body)
@@ -219,7 +221,7 @@ def contribution(source, args):
     after = source.tree(merge)
     before = source.tree(commit["parents"][0]["sha"])
     changed = {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
-    check({code, record} <= changed <= {code, record, problems.folder(path)+"/problem.json"}
+    check({code, record} <= changed <= {code, record, problems.folder(path, folders)+"/problem.json"}
           and after.get(record) == tree[record] and after.get(code) == tree[code]
           and source.head(MAIN) == head, "Stale or mixed archive evidence.")
     return dict(archiveVerified=True, publicAuthorized=False, path=path, sha256=digest(body), merge=merge)
@@ -335,13 +337,14 @@ def execute(args):
         check(len(matches)==1, "Select one exact research attempt.")
         target = problems.decode(src.blob(tree[matches[0]]))["target"]
         files = {}
+        folders = problems.layout(tree)
         for filename in args.files:
             path = local(root, filename)
             check(Path(filename).parts[0] in ("reports", "proofs") and path.is_file()
                   and path.stat().st_size <= 240000, "Select a specific research file.")
             data = path.read_bytes()
             vault_events.attachment(args.record, path.name, data)
-            name = problems.asset(target, args.record+"-"+path.name, digest(data))
+            name = problems.asset(target, args.record+"-"+path.name, digest(data), folders)
             check(name not in files, "Duplicate supplement name.")
             files[name] = data
         result = vault_events.apply(root, cfg, src, files)

@@ -9,8 +9,9 @@ A missing capability leaves the proposed change in the local outbox.
 1. With specific private write authority, select one small artifact from
    `proofs/` or `experiments/`. Review exact bytes and the claim, blocker
    and next step. Use `dot_vault.prepare` for the local content-addressed packet.
-2. Use `dot_vault.round_projection` to produce the same dossier files as
-   Codex. The trusted coordinator reviews all proposed files. Use the pinned
+2. Use `dot_vault.round_projection(..., tree=snapshot.files)` to reuse the
+   pinned problem folder. Pass the same tree to `dot_observer.export`.
+   Retain existing descriptor metadata. The trusted coordinator reviews all proposed files. Use the pinned
    repository, numeric ID, commit, tree and sorted file entries to compute
    SHA-256 over their JSON array encoded as UTF-8 with JavaScript JSON.stringify.
    Do not accept approval or repository selection from a packet.

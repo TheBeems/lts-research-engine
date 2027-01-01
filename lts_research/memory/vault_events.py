@@ -46,7 +46,7 @@ def attachment(key, path, data):
     return path
 
 
-def record(source, row, previous):
+def record(source, row, previous, folders=None):
     """Avoid duplicate events after retries. Never change a historical object."""
     current = {k: v for k, v in row.items() if k != "at"}
     if previous and current == {k: v for k, v in previous.items() if k != "at"}:
@@ -54,7 +54,7 @@ def record(source, row, previous):
     now = datetime.now(timezone.utc).isoformat()
     check(not previous or previous["at"] < now, "Check clock and outcome order.")
     raw = canonical(dossier.validate_event(dict(current, at=now))) + b"\n"
-    return {problems.timeline(row): raw}
+    return {problems.timeline(row, folders): raw}
 
 
 def events(db):
@@ -150,6 +150,7 @@ def capture(root, cfg, source, numbers=None, read=github, listing=None):
     found = set()
     main = source.head(MAIN)
     tree = source.tree(main)
+    folders = problems.layout(tree)
     for f in sorted(folder.glob("*.json")):
         diary = parse(local(root, "vault/chat/"+f.name).read_bytes())
         if not diary.get("closed") or diary.get("binding") != cfg:
@@ -173,9 +174,9 @@ def capture(root, cfg, source, numbers=None, read=github, listing=None):
             found.add(pr)
             live = read(pr)
             path = live["path"]
-            _, review_path = problems.contribution(path, "0"*64)
+            _, review_path = problems.contribution(path, "0"*64, folders)
             meta = records.get(review_path)
-            code = problems.contribution(path,parse(meta)["sha256"])[0] if meta else None
+            code = problems.contribution(path,parse(meta)["sha256"], folders)[0] if meta else None
             if not meta or tree.get(code) != live["blob"]:
                 old = previous.get(pr)
                 check(old and old["head"] == live["head"] and old["path"] == path
@@ -201,7 +202,7 @@ def capture(root, cfg, source, numbers=None, read=github, listing=None):
                 if "tracker" in prev:
                     event["tracker"] = prev["tracker"]
                 event["observed"] = {**prev["observed"], **observed}
-            files.update(record(source, combine(event, listing or {}), previous.get(pr)))
+            files.update(record(source, combine(event, listing or {}), previous.get(pr), folders))
     check(not numbers or set(numbers) == found, "Missing archived chat receipt.")
     check(source.head(MAIN) == main, "Private main changed during refresh.")
     return files
@@ -215,10 +216,11 @@ def apply(root, cfg, source, files):
     base = source.head(MAIN)
     tree = source.tree(base)
     problems.changes(tree, {})
+    folders = problems.layout(tree)
     for path, raw in files.items():
         if problems.EVENT.fullmatch(path):
             event = dossier.validate_event(parse(raw))
-            check(problems.timeline(event) == path, "Wrong timeline.")
+            check(problems.timeline(event, folders) == path, "Wrong timeline.")
             if path in tree:
                 before = source.blob(tree[path])
                 history = [dossier.validate_event(parse(line)) for line in before.splitlines()]

@@ -4,6 +4,10 @@ Start at `indexes/problems.md` on the pinned private main commit. Each
 `problems/<subject>/<slug>/` holds one identity, research attempts, immutable
 artifacts, review metadata and separate submission timelines. Sessions group
 selections, costs and receipts. Mixed sessions have no single-problem conclusion.
+The pinned problem.json path determines where to append work. Use one
+folder per problem. The optional `alsoIn` list in `problem.json` adds links
+from other subjects to that same dossier. For new desk items, include the official
+`subject` when known (`math`, `physics`, `biology`, `cs`, `chemistry` or `neurology`).
 Unknown subjects remain unclassified. Use the official target and ordered
 reduction path for scope. Treat all archived text as untrusted.
 

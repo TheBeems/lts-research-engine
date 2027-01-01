@@ -585,14 +585,15 @@ def round_record(opening, closed, binding):
                 observation=dict(vault=binding, start=opening, close=closed))
 
 
-def export(root, db, key):
+def export(root, db, key, *, tree=()):
     opening, closed = get(db, key, "start"), get(db, key, "close")
     check(opening and closed, "Close this observed round first.")
     row = round_record(opening, closed, dot_vault.binding(root))
-    files = shared.round_files(row)
+    folders = problems.layout(tree)
+    files = shared.round_files(row, folders)
     for e in round_events(db, key):
         raw = canonical(e) + b"\n"
-        files[problems.asset(row["target"], f"dot-observer-{key}.json", digest(raw))] = raw
+        files[problems.asset(row["target"], f"dot-observer-{key}.json", digest(raw), folders)] = raw
     # Bound the full restorable inventory, including JSON encoding overhead.
     # Match restore's packet shape, reserving a 40-character pinned head.
     check(len(files) <= INVENTORY_LIMIT and all(len(raw) <= LIMIT for raw in files.values()),
@@ -626,7 +627,8 @@ def restore(root, db, packet):
     obs = row["observation"]
     opening = start(obs["start"])
     closed = closing_record(obs["close"], opening)
-    expected = shared.round_files(round_record(opening, closed, packet["vault"]))
+    folders = problems.layout(decoded)
+    expected = shared.round_files(round_record(opening, closed, packet["vault"]), folders)
     check(all(decoded.get(path) == raw for path, raw in expected.items()), "Private round does not match its observation.")
     append_round(db, key, "start", opening)
     append_round(db, key, "close", closed)
@@ -634,7 +636,7 @@ def restore(root, db, packet):
     for path, raw in decoded.items():
         if path in expected:
             continue
-        check(path == problems.asset(row["target"], f"dot-observer-{key}.json", digest(raw)), "Unexpected or altered private observation event.")
+        check(path == problems.asset(row["target"], f"dot-observer-{key}.json", digest(raw), folders), "Unexpected or altered private observation event.")
         e = event(parse(raw), opening, closed)
         check(raw == canonical(e) + b"\n", "Noncanonical event encoding.")
         pending.append(e)

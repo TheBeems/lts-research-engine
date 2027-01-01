@@ -245,7 +245,10 @@ class DotVaultTests(unittest.TestCase):
         cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
         set_archive(self.root, cfg)
         src = Source()
-        p = dot_vault.project_round(self.root, key, inbox, REV, "2026-12-24T15:00:00Z")
+        folder = "problems/physics/example/"
+        p = dot_vault.project_round(self.root, key, inbox, REV, "2026-12-24T15:00:00Z",
+                                    tree=[folder+"problem.json"])
+        self.assertTrue(all(path.startswith(folder) for path in p["files"]))
         files = p["files"]
         artifact = next(path for path in files if "/artifacts/" in path)
         for path, text in files.items():

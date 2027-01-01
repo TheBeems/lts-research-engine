@@ -42,6 +42,10 @@ export function broker(tools, trusted) {
       const prefix = files[0][0].split("/").slice(0,3).join("/")+"/";
       const entries = [];
       if (!/^problems\/[\w-]+\/[\w.-]+\/$/u.test(prefix) || prefix.includes("..")) block("Invalid problem");
+      const slug = prefix.split("/")[2];
+      if (Object.keys(snapshot.files).some(path => path.startsWith("problems/") &&
+          path.endsWith("/"+slug+"/problem.json") && path!==prefix+"problem.json"))
+        block("Project against the pinned dossier folder");
       await verify(true);
       if (!(await read(snapshot.commit,".vault-format")).equals(Buffer.from("problem-v1\n")))
         block("Wrong format");
@@ -52,7 +56,13 @@ export function broker(tools, trusted) {
             leaf.includes("..")) block("Unexpected proposal file");
         if (leaf.startsWith("artifacts/") && digest(text)!==leaf.split("/")[1]) block("Changed artifact");
         if (Object.hasOwn(snapshot.files,path)) {
-          if (!(await read(snapshot.commit,path)).equals(Buffer.from(text))) block("Immutable conflict");
+          const saved = await read(snapshot.commit,path);
+          if (saved.equals(Buffer.from(text))) continue;
+          if (leaf!=="problem.json") block("Immutable conflict");
+          // An existing descriptor owns the title and subject. Never replace it.
+          const before = JSON.parse(saved.toString()), identity = JSON.parse(text);
+          if (!before.id || before.id!==identity.id || before.source!=="LTS" || identity.source!=="LTS")
+            block("Different problem identity");
         } else entries.push({path,mode:"100644",type:"blob",content:text});
       }
       if (!files.some(([path])=>path.startsWith(prefix+"research/")) ||
