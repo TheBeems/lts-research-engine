@@ -10,7 +10,7 @@ from lts_research.memory.archive_remote import MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 
-SCHEMA = 7
+SCHEMA = 8
 
 PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
@@ -124,7 +124,7 @@ def build(db):
             add(dict(kind="contribution", target=row["path"], status=row["status"],
                      file=problems.contribution(row["path"],row["sha256"],problems.location(path))[0], sha256=row["sha256"], source=path,
                      branch=MAIN, pr=row.get("submission", {}).get("pr"),
-                     review=row.get("review"), verification=row.get("verification")))
+                     revision=row.get("revision"), review=row.get("review"), verification=row.get("verification")))
             continue
         for n, item in enumerate(row.get("selection", []), 1):
             if item["stage"] == "skip":
@@ -136,6 +136,8 @@ def build(db):
         card = dict(kind="attempt", target=row["target"], date=row.get("ended"), branch=MAIN,
                     source=path, topic=note.get("topic", ""), stage=note.get("stage", row.get("verification")),
                     **(note.get("summary") or {k: row[k] for k in shared.HINTS if row.get(k)}))
+        if not card.get("method"):
+            card["method"] = card.get("approach") or row.get("method") or "unknown"
         if row.get("revision"):
             card["revision"] = row["revision"]
         if note:
@@ -166,6 +168,20 @@ def build(db):
                     candidate = note.get("work", {}).get("candidate")
                     card["candidateSha256"] = digest(candidate.encode()) if candidate else None
                     card["sameBytes"] = card["candidateSha256"] == event["sha256"] if candidate else None
+        # Preserve standalone outcome cards and their review identities.
+        if "latest" not in card:
+            related = [e for e in events.values() if e["source"] == path
+                       and shared.within(e["path"], card["target"])]
+            if len(related) == 1 and card.get("pr", related[0]["pr"]) == related[0]["pr"]:
+                event = related[0]
+                candidate = note.get("work", {}).get("candidate")
+                sha = digest(candidate.encode()) if candidate else None
+                card.update(latest=event, pr=event["pr"], candidateSha256=sha,
+                            sameBytes=sha == event["sha256"] if sha else None)
+        if card.get("latest", {}).get("github") in ("closed", "merged") and card.get("next"):
+            if re.search(r"\b(submit\w*|submission|lease|send|publish|monitor|track|receipt|PR)\b",
+                         card["next"], re.I):
+                card["historicalNext"] = card.pop("next")
         extra = json.dumps(note.get("work", {}), ensure_ascii=False)
         if card.get("sameBytes"):
             card["historicalStage"] = card["stage"]

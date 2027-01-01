@@ -32,3 +32,10 @@ Before activating this format, migrate the prior sources offline, reconcile
 all writers, pin final receipts and preserve a restorable source snapshot.
 A missing `.vault-format` marker blocks sync. Installation does not authorize
 conversion, remote writes or delivery.
+
+### Reading an outcome
+
+A submission decision belongs to the recorded file digest. A different
+candidate retains its own stage. Unknown identity stays unknown. Use the
+original note for historical actions. GitHub state, checks and credit remain
+separate observations.

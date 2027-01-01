@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Retain versioned outcomes, methods and historical skip reasons in short private briefs.
+
 - Organize private research by problem on a single private main branch. Reuse the pinned dossier across clients and group navigation by subject. The new format requires an offline migration before activation. Keep the existing clients and archive paired until cutover.
 
 - Save private project preferences in `.lts/config.toml`, including subject scope,

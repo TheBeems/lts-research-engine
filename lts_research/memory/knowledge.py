@@ -61,7 +61,8 @@ def persist(db, extraction):
     raw = canonical(data)
     # A reviewed claim follows its content, independent of directory and URL.
     fingerprint = digest(canonical([data["id"], sorted(data["sources"].values())]))
-    if db.execute("SELECT fingerprint FROM facts WHERE id=?", (data["id"],)).fetchone() == (fingerprint,):
+    if db.execute("SELECT fingerprint,payload FROM facts WHERE id=?", (data["id"],)).fetchone() == (
+            fingerprint, raw.decode()):
         return False
     db.execute("INSERT OR REPLACE INTO facts VALUES(?,?,?,?,?,?)",
                (data["id"], fingerprint, root, data["target"], data["source"], raw.decode()))
