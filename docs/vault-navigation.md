@@ -39,3 +39,11 @@ A submission decision belongs to the recorded file digest. A different
 candidate retains its own stage. Unknown identity stays unknown. Use the
 original note for historical actions. GitHub state, checks and credit remain
 separate observations.
+
+### Finding a target
+
+Use an ID, a complete title or a path such as `example.R2.H1` with
+`archive find`. Use `#123` for a receipt. A bare number includes text
+matches. Use `archive lookup ID --scope branch --query TERM --page 1`
+for the second page. The first page is zero. Stop when `more` is false.
+Use `archive context ID --lines --page 0` for all lines in pages of ten.

@@ -10,7 +10,7 @@ from lts_research.memory.archive_remote import MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 
-SCHEMA = 8
+SCHEMA = 9
 
 PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
@@ -47,8 +47,13 @@ def validate_event(row):
     return row
 
 
+def identity_term(target):
+    family, path = shared.identity(target)
+    return json.dumps([family, path])
+
+
 def order_row(rid, card):
-    return (rid, card["target"], normal(card["target"]), shared.identity(card["target"])[0],
+    return (rid, card["target"], identity_term(card["target"]), shared.identity(card["target"])[0],
             int(card["kind"] == "attempt"), card.get("date") or "", card.get("pr"))
 
 
@@ -65,6 +70,15 @@ def build(db):
     db.execute("CREATE TABLE IF NOT EXISTS search_order(rid INTEGER PRIMARY KEY, target TEXT, "
                "term TEXT, family TEXT, attempt INTEGER, date TEXT, pr INTEGER)")
     db.execute("CREATE INDEX IF NOT EXISTS exact_order ON search_order(target,attempt DESC,date DESC)")
+    db.execute("CREATE INDEX IF NOT EXISTS by_identity ON search_order(term,target)")
+    db.execute("CREATE INDEX IF NOT EXISTS by_family ON search_order(family)")
+    db.execute("CREATE TABLE IF NOT EXISTS titles(term TEXT, family TEXT, title TEXT)")
+    db.execute("DELETE FROM titles")
+    for raw, in db.execute("SELECT data FROM objects WHERE path LIKE '%/problem.json'"):
+        meta = parse(raw)
+        if meta.get("title"):
+            db.execute("INSERT INTO titles VALUES(?,?,?)",
+                       (normal(meta["title"]), shared.problem(meta["id"]), meta["title"]))
     existing = {}
     for rid, body, names, raw in db.execute("SELECT rowid,body,aliases,card FROM dossiers"):
         existing[knowledge.key(json.loads(raw))] = (rid, body, names, raw)
@@ -74,7 +88,7 @@ def build(db):
         pending = {i for i, in db.execute("SELECT id FROM facts")}
     db.execute("CREATE TABLE IF NOT EXISTS dossier_schema(version INTEGER PRIMARY KEY)")
     if not current(db):
-        db.execute("DELETE FROM search_order WHERE rid NOT IN (SELECT rowid FROM dossiers)")
+        db.execute("DELETE FROM search_order")
         db.execute("DELETE FROM dossier_schema")
         db.execute("INSERT INTO dossier_schema VALUES(?)", (SCHEMA,))
     records, notes, events, sources, parents, files = {}, {}, {}, {}, {}, {}
@@ -220,6 +234,7 @@ def find(root, access, query, *, expand=False):
 def lookup(db, query, *, expand=False):
     check(0 < len(query) <= 512 and query.isprintable(), "Expected a short local query.")
     match = PR.fullmatch(query.strip()) or re.search(r"/pull/(\d+)\b", query)
+    explicit = match and not query.strip().isdigit()
     term = match[1] if match else normal(query)
     if not term:
         return dict(matches=[], more=False)
@@ -227,34 +242,55 @@ def lookup(db, query, *, expand=False):
     phrase = '"'+term+'"'
     if term in ("prime power", "prime powers"):
         phrase = '"prime power" OR "prime powers"'
-    if not expand and not term.isdigit() and db.execute(
-            "SELECT 1 FROM sqlite_master WHERE name='search_order'").fetchone():
+    ready = current(db)
+    titles = dict(db.execute("SELECT family,title FROM titles WHERE term=? ORDER BY family",
+                             (term,))) if ready and not explicit else {}
+    identity = identity_term(query)
+    if ready and not expand and not titles and not term.isdigit():
         hits = db.execute("SELECT card FROM search_order JOIN dossiers ON dossiers.rowid=rid "
-                          "WHERE target=? ORDER BY attempt DESC,date DESC,rid LIMIT 3", (query,)).fetchall()
-        if len(hits) == 3:
-            total = db.execute("SELECT count(*) FROM dossiers WHERE dossiers MATCH ?", (phrase,)).fetchone()[0]
-            matches = [json.loads(row[0]) for row in hits]
+                          "WHERE term=? ORDER BY target=? DESC,attempt DESC,date DESC,rid LIMIT 4",
+                          (identity, query)).fetchall()
+        if len(hits) >= 3:
+            total = db.execute("SELECT count(*) FROM search_order WHERE term=?", (identity,)).fetchone()[0]
+            matches = [json.loads(row[0]) for row in hits[:3]]
             for item in matches:
-                item["match"] = "identifier" if term in item.pop("keys") else "text"
+                item.pop("keys")
+                item["match"] = "identifier"
             return dict(status="cached", freshness="unknown", refs=refs, verified=False,
-                        total=total, matches=matches, more=total>3)
+                        total=total, matches=matches, more=total>3, scope="exact")
     found = []
-    for (raw,) in db.execute("SELECT card FROM dossiers WHERE dossiers MATCH ? ORDER BY rank", (phrase,)):
+    rows = dict(db.execute("SELECT rowid,card FROM dossiers WHERE dossiers MATCH ? ORDER BY rank", (phrase,)))
+    if ready and not explicit:
+        for family in titles or [shared.problem(query)]:
+            rows.update(db.execute("SELECT rid,card FROM search_order JOIN dossiers ON dossiers.rowid=rid "
+                                   "WHERE family=? ORDER BY rid", (family,)))
+    for raw in rows.values():
         card = json.loads(raw)
         keys = card.pop("keys")
-        if term.isdigit() and str(card.get("pr")) != term:
+        receipt = str(card.get("pr")) == term
+        if explicit and not receipt:
             continue
-        exact = term in keys
-        card["match"] = "identifier" if exact else "text"
+        family = shared.problem(card["target"])
+        if receipt:
+            card["match"] = "submission"
+        elif family in titles:
+            card.update(match="title", title=titles[family])
+        elif term in keys or shared.within(card["target"], query):
+            card["match"] = "identifier"
+        else:
+            card["match"] = "text"
         found.append(card)
-    found.sort(key=lambda c: (c["target"] == query, normal(c["target"]) == term, c["match"] == "identifier",
-                              c["kind"] == "attempt", c.get("date") or ""), reverse=True)
-    if found and found[0]["match"] == "text":
+    found.sort(key=lambda c: (c["target"] == query, shared.within(c["target"], query),
+                              c["match"] == "submission", c["match"] == "title",
+                              c["match"] == "identifier", c["kind"] == "attempt",
+                              c.get("date") or ""), reverse=True)
+    if titles or term.isdigit() or (found and found[0]["match"] == "text"):
         seen, first, rest = set(), [], []
         for c in found:
-            family = shared.identity(c["target"])[0]
-            (rest if family in seen else first).append(c)
-            seen.add(family)
+            key = (shared.problem(c["target"]), c["match"] if term.isdigit() else "")
+            (rest if key in seen else first).append(c)
+            seen.add(key)
         found = first + rest
     return dict(status="cached", freshness="unknown", refs=refs, verified=False, total=len(found),
+                choices=list(titles) if len(titles)>1 else [],
                 matches=found if expand else found[:3], more=not expand and len(found) > 3)

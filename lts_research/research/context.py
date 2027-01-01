@@ -68,9 +68,9 @@ def describe(root, db, target, *, page=0, detail=False):
 
     return dict(state="cached", freshness="unknown", verified=False, overview=overview,
                 refs=json.loads(generation[0]), exact=[card(g) for g in exact[page*3:page*3+3]],
-                family=[card(g) for g in relatives[:1]], reviews=links[:2],
+                family=[card(g) for g in relatives[page:page+1]], reviews=links[page*2:page*2+2],
                 possibleConnections=hints, lines=len(groups),
-                more=len(exact)>(page+1)*3 or len(relatives)>1 or len(links)>2)
+                more=len(exact)>(page+1)*3 or len(relatives)>page+1 or len(links)>(page+1)*2)
 
 
 def compact(view):
