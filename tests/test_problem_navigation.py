@@ -34,6 +34,36 @@ class Navigation(unittest.TestCase):
             self.assertIn(b"undated-02.md",overview)
             self.assertFalse(pages.keys() & tree.keys())
 
+    def test_assessment_invalidated_by_new_evidence(self):
+        """LTS risk: a new note can invalidate a previously complete reading."""
+        from lts_research.memory import assessments
+        from lts_research.research import synthesis
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name).resolve()
+            (root/"vault").mkdir()
+            src = Source()
+
+            def advance(n, updates):
+                tree = src.tree(src.head("main")).copy()
+                src.heads["main"] = str(n)*40
+                src.trees[src.head("main")] = tree
+                for path, data in updates.items():
+                    src.add("main",path,data)
+                shared.sync(root,CFG,src)
+                return tree
+
+            tree = advance(2, problems.files(dict(ROW,id="a",target="alpha")))
+            with closing(shared.cache(root,CFG)) as db:
+                claims = assessments.drafts(db,"alpha",tree)["drafts"]
+                update = assessments.prepare(db,tree,"alpha",claims)
+            advance(3, update)
+            with closing(shared.cache(root,CFG)) as db:
+                self.assertEqual(synthesis.describe(db,"alpha",[])["state"], "current")
+                self.assertFalse(synthesis.describe(db,"alpha.R1",[])["claims"])
+            advance(4, problems.files(dict(ROW,id="b",target="alpha")))
+            with closing(shared.cache(root,CFG)) as db:
+                self.assertEqual(synthesis.describe(db,"alpha",[])["state"], "pending")
+
     def test_retirement_has_direction_and_requires_live_review(self):
         """LTS risk: a proposed refutation or one on prior bytes must not close another target."""
         from lts_research.memory.reviews import disputes

@@ -1,5 +1,13 @@
 # Private problem Vault
 
+### Current reading
+
+The assessment chain has one live tip per technical member. Add a new
+document with replaces set to the previous digest to revise an interpretation.
+Current means consistent with indexed sources. Pending means that new
+information needs assessment. Changed removes unsupported conclusions.
+Partial and absent identify missing readings. Offline recency remains unknown.
+
 ### Conflicting findings
 
 Use review-link with refutes or supersedes from the challenger to the older

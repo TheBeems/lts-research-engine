@@ -53,6 +53,7 @@ def sync(root, cfg, source):
                 assets = dict(db.execute("SELECT path,sha FROM assets"))
                 modified.update(p for p,h in assets.items() if tree.get(p)!=h)
                 modified.update(p for p in tree if "/artifacts/" in p and p not in assets)
+            modified = {p for p in modified if not assessments.PATH.fullmatch(p)}
             if rebuild_all or any(not findings.PATH.fullmatch(p) for p in modified):
                 rebuild(db, tree)
             db.execute("DELETE FROM refs")
