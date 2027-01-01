@@ -48,7 +48,8 @@ class OptionalLean(TestCase):
                 call.assert_not_called()
             bundle.assert_not_called()
             probe.assert_not_called()
-        self.assertFalse(project.local(self.root, lean.CONFIG).exists())
+        from lts_research import document
+        self.assertNotIn("lean", document.load(self.root))
 
     def test_opt_in_is_not_a_runtime_or_import_grant(self):
         saved = self.enable()

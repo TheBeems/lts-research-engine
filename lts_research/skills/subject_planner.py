@@ -50,7 +50,7 @@ def allocate(options, history, seconds, changes=None):
     return min(sorted(options), key=lambda k: load[k]), bucket
 
 
-def plan(data, *, changes=None):
+def plan(data, *, changes=None, settings=None):
     limits = data["remaining"]
     count = min(natural(limits["agents"]), natural(data["workers"]), 5)
     check(count >= 2, "No independent reviewer capacity.")
@@ -83,7 +83,7 @@ def plan(data, *, changes=None):
     check(options, "No eligible subject within budget.")
     key, bucket = allocate(options, data.get("history", []), unit * count, changes)
     offer = options[key]
-    route = data["route"] if "route" in data else route_for(key, data.get("mathHistory"))
+    route = data["route"] if "route" in data else route_for(key, data.get("mathHistory"), settings)
     check(route in PROCEDURES[key].routes and ("route" not in data or explicit == key),
           "An override requires the matching subject.")
     args = (["--problem", identifier(offer["authorizedTarget"])] if route == "exact"

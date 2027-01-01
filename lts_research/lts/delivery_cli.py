@@ -300,7 +300,7 @@ def handoff(root, spec, evidence, get, clock=time, *, verify_main=None, api_topo
               and gate.get("sha256") == spec["sha256"] and sha(gate.get("merge")),
               "Verify the exact private archive before delivery.")
     from lts_research.research.assignment import choose
-    with Store(local(root, ".lts/settings")) as db:
+    with Store(local(root, ".lts")) as db:
         run = db.bind({})
     check(evidence["screen"]["main"] == revision, "Refresh delivery evidence.")
     decision, _ = choose(root, run, evidence["target"], evidence["screen"])

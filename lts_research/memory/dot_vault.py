@@ -17,7 +17,6 @@ from lts_research.config import ConfigError, check, fields, parse
 from lts_research.ledger import canonical, digest
 from lts_research.project import local, project_root
 
-BINDING = ".lts/dot-vault.json"
 BRANCH = "research-vault"
 PREFIX = "dot-checkpoints/v1/"
 LIMIT = 48 * 1024
@@ -77,8 +76,9 @@ def new_file(path, data):
     path.chmod(0o600)
 
 
-def binding(root):
-    data = parse(bounded(local(root, BINDING), 4096))
+def binding(root, settings=None):
+    from lts_research.document import load
+    data = (settings or load(root)).get("dotVault")
     fields(data, ("repo", "id", "branch"))
     name(data["repo"])
     check(type(data["id"]) is int and data["id"] > 0 and data["branch"] == BRANCH,
@@ -89,11 +89,11 @@ def binding(root):
 def bind(root, repo, repo_id):
     cfg = dict(repo=name(repo), id=repo_id, branch=BRANCH)
     check(type(repo_id) is int and repo_id > 0, "Use the verified numeric GitHub repository ID.")
-    p = local(root, BINDING)
-    if p.exists():
+    from lts_research.document import load, update
+    if "dotVault" in load(root):
         check(binding(root) == cfg, "Existing binding differs; do not change it in place.")
     else:
-        new_file(p, canonical(cfg) + b"\n")
+        update(root, dotVault=cfg, create=("dotVault",))
     return cfg
 
 

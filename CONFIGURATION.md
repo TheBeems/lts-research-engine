@@ -9,7 +9,7 @@ Agent reference — use the verified environment launcher with the private
 project. Read `settings` for the effective selection, limits, methods, desk
 weights and origins. Preview tighter limits with `settings --seconds 900`.
 Use `configure` to persist requested changes. The engine resolves all choices
-in [config.py](lts_research/config.py). Project policy lives in `.lts/policy.json`.
+in [config.py](lts_research/config.py). All saved project choices live in **`.lts/config.toml`**.
 The saved duration caps each round, including a round within a longer campaign.
 A shorter temporary request expires with the assignment. The settings view includes
 network mode, both Vault bindings, delivery route and the source of each choice.
@@ -20,8 +20,36 @@ or `configure --advice adaptive` for desk routing. These are independent of lear
 Count empty requests even with learning off. `chat route ROUND --adaptive` applies
 to one recommendation only.
 
-Named team and profile records stay in the project database. Credentials and
-delivery approvals remain separate. The examples below omit the prefix
+The top level sets the subject, desk advice, local storage choice and MCP options.
+The selection points to a team and a profile. Named teams include the lead and
+specialist models and effort. Named profiles hold learning, storage and provider
+grants. Policy, methods and routes have their own tables. Omitting `policy.tokens`
+leaves the aggregate limit unset. Optional archive, Dot Vault, network, delivery
+and local Lean tables appear on setup. Use the guided connection commands for
+verified bindings. Keep the file private.
+
+Save via the agent in a closed project. A single save can change the selection,
+limits and methods together. For manual edits run `configure` without arguments
+to apply the file. Generated Codex files are updated on save. Conflicts with
+personal edits block the change. Reopen Codex to pick up changed host settings.
+Choose `configure --subject all` for all eligible subjects or name one subject.
+An explicit assignment takes priority. A readiness check can inspect one subject
+independently of the saved default.
+
+The state database holds pinned run history and generated-file hashes only.
+The installation marker, interpreter location, STOP, credentials and consent
+receipts remain separate. To upgrade an earlier project, preview the offline
+conversion in [INSTALL.md](INSTALL.md) and use a new private directory.
+The converter imports the active revisions and run history. Keep the source for
+rollback. Older projects retain math scope unless a different scope is explicitly
+chosen. No live fallback to earlier files exists.
+
+For a standalone editor, close the editor and preview with
+`python -I -B RELEASE/tools/migrate.py OLD NEW --standalone`. Add `--apply`
+to copy saved profiles, teams, the selection and pinned runs. Reopen the
+editor with `--config-dir NEW`. Keep OLD for rollback.
+
+The examples below omit the prefix
 `lts-research --project .`.
 
 ### Resume in either host

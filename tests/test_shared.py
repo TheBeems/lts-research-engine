@@ -1,3 +1,4 @@
+from tests.config_fixture import set_archive
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -177,7 +178,7 @@ class Shared(unittest.TestCase):
     def test_disabled_and_stale(self):
         with patch.object(shared, "Remote") as client:
             self.assertIsNone(shared.brief(self.root, P, "alpha"))
-            (self.root/".lts/shared.json").write_bytes(canonical(CFG))
+            set_archive(self.root, CFG)
             self.sync()
             self.assertIsNone(shared.brief(self.root, dict(P, storage="none"), "alpha"))
             for override in (dict(storage="vault-read"), dict(network=False), dict(providers={})):

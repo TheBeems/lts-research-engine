@@ -12,13 +12,14 @@ TRIAL = "vault/first-trial.json"
 OFFER = "Would you like your own private research Vault on GitHub, or local storage only?"
 
 
-def vault(root):
-    cfg = shared.config(root)
+def vault(root, settings=None):
+    from .document import load
+    settings = settings or load(root)
+    cfg = shared.config(root, settings)
     if cfg:
         return dict(choice="connected", repository=cfg["repo"], autoPR=cfg["autoPR"],
                     autoMerge=cfg.get("autoMerge", False))
-    path = project.local(root, ".lts/local-only")
-    return dict(choice="local") if path.is_file() else dict(choice="ask", question=OFFER)
+    return dict(choice="local") if settings["localOnly"] else dict(choice="ask", question=OFFER)
 
 
 def write(root, name, data):
@@ -69,5 +70,6 @@ def local_only(root):
     onboarding.require_closed(root)
     onboarding.check_install(root)
     check(not shared.config(root), "Reconcile and disconnect the existing archive first.")
-    project.local(root, ".lts/local-only").touch()
+    from .document import update
+    update(root, localOnly=True)
     return vault(root)

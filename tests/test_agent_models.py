@@ -1,4 +1,5 @@
 """Synthetic Codex metadata only. No actual sessions, agents or network."""
+from tests.config_fixture import set_archive
 from argparse import Namespace
 from datetime import datetime
 from io import BytesIO
@@ -39,7 +40,7 @@ class Models(TestCase):
         self.path = self.write(CHILD, "wiki_scout")
         self.ref = dict(id=CHILD, since=SINCE)
         self.cfg = dict(AUTO, researchNotes=True)
-        (self.root/".lts/shared.json").write_bytes(canonical(self.cfg))
+        set_archive(self.root, self.cfg)
 
     def write(self, thread, role, parent=PARENT):
         day = datetime.fromtimestamp(int(thread.replace("-", "")[:12], 16)/1000)

@@ -124,7 +124,7 @@ def compare_settings(revision):
         cases["save_profile"] = timed_case(lambda: save_reopen("profile", p["id"]), "save_profile")
         cases["save_team"] = timed_case(lambda: save_reopen("team", t["id"]), "save_team")
         cases["cold"] = timed_case(cold, "cold")
-        size = (folder / "settings.sqlite3").stat().st_size
+        size = (folder / "config.toml").stat().st_size
     return seal({"v": 1, "suite": "S02", "reference": fingerprint(reference), "revision": revision,
                  "checks": reference, "environment": {"os": sys.platform, "cpu": platform.machine(),
                  "python": platform.python_version()}, "cases": cases, "limits_ms": LIMITS_MS,

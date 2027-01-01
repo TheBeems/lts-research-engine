@@ -280,11 +280,11 @@ class Admission(unittest.TestCase):
         onboarding.install(source,{})
         with redirect_stdout(StringIO()):
             self.assertEqual(cli.main(["--project",str(source),"network","configure","coordinate"]),0)
-        before=(source/network.POLICY).read_bytes()
+        before=(source/".lts/config.toml").read_bytes()
         result=migrate.upgrade(source,dest,{},True)
         self.assertTrue(result["applied"])
-        self.assertEqual((dest/network.POLICY).read_bytes(),before)
-        self.assertEqual((source/network.POLICY).read_bytes(),before)
+        self.assertEqual((dest/".lts/config.toml").read_bytes(),before)
+        self.assertEqual((source/".lts/config.toml").read_bytes(),before)
         self.assertEqual(result["preview"]["before"]["permissions"],result["preview"]["after"]["permissions"])
         self.assertFalse(self.path.exists())
 

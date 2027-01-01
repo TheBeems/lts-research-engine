@@ -168,7 +168,7 @@ def check(stage, launchers):
         ui.terminate()
         ui.wait(timeout=10)
         ui.stdout.close()
-    settings = stage/"settings"/"settings.sqlite3"
+    settings = stage/"settings"/"config.toml"
     before = settings.read_bytes()
     call(python, "-I", "-m", "pip", "uninstall", "-y", "lts-research-engine")
     call(python, "-I", "-c", "import importlib.util as u; assert u.find_spec('lts_research') is None")

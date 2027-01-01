@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from lts_research import native, project
-from lts_research.config import ConfigError, POLICY, check, parse, save_policy as save, validate_policy as validate
+from lts_research import document, native, project
+from lts_research.config import ConfigError, POLICY, check, parse, validate_policy as validate
 from lts_research.ledger import canonical, digest
 from lts_research.onboarding import check_install, handoff, interpreter, outside_project, require_closed
 from lts_research.skills.skill_files import installed as skills
@@ -27,14 +27,18 @@ def previous_config(team):
                      '.agents/skills/lts-delegation/SKILL.md. Only the lead may reserve work. '
                      'Never launch a specialist without an engine reservation."\n' + native.generate(team)[native.CONFIG])
 
-CONNECTIONS = {".lts/shared.json", ".lts/dot-vault.json", ".lts/network-v1.json", ".lts/delivery-routing-v1.json"}
-DATA = CONNECTIONS | {
-    ".lts/settings/settings.sqlite3", ".lts/local-only", ".lts/STOP",
+OLD_DB = ".lts/settings/settings.sqlite3"
+OLD_SECTIONS = {"archive": ".lts/shared.json", "dotVault": ".lts/dot-vault.json",
+                "network": ".lts/network-v1.json", "delivery": ".lts/delivery-routing-v1.json",
+                "lean": ".lts/local-lean.json", "methods": ".lts/method-strategy.json"}
+OLD_INPUTS = {OLD_DB, ".lts/policy.json", ".lts/official-mcp.txt", ".lts/local-only", *OLD_SECTIONS.values()}
+DATA = {
+    ".lts/STOP",
     "vault/history/history.sqlite", "vault/sessions.sqlite", "vault/campaigns.sqlite",
     "vault/observer.sqlite", "vault/delivery.sqlite", "vault/dot-trials.sqlite", "vault/proof-maps.sqlite",
     "vault/first-trial.json",
 }
-REGENERATE = {".gitignore", ".lts/project.json", ".lts/interpreter.txt", ".lts/method-strategy.json", POLICY}
+REGENERATE = {".gitignore", ".lts/project.json", ".lts/interpreter.txt", POLICY, ".lts/state.sqlite3"} | OLD_INPUTS
 
 
 @contextmanager
@@ -85,22 +89,93 @@ def raise_error(error):
     raise error
 
 
-def current_settings(raw):
-    """Convert the obsolete passive learning label in a private copy only."""
+def legacy_entries(path, *, standalone=False):
+    data = document.defaults()
+    data["subject"] = "math"  # Never broaden an older project's scope implicitly.
     with closing(sqlite3.connect(":memory:")) as db:
-        db.deserialize(raw)
+        db.deserialize(path.read_bytes())
         db.execute("PRAGMA trusted_schema=OFF")
         check(not db.execute("SELECT 1 FROM sqlite_schema WHERE type IN ('trigger','view')").fetchone(),
               "Unexpected settings schema.")
-        for key, revision, data in db.execute("SELECT id,revision,data FROM revisions").fetchall():
-            settings = parse(data)
-            if settings.get("learning") == "advise":
-                settings["learning"] = "observe"
-                db.execute("UPDATE revisions SET data=? WHERE id=? AND revision=?", (canonical(settings), key, revision))
-        if not db.total_changes:
-            return raw
-        db.commit()
-        return db.serialize()
+        row = db.execute("SELECT data FROM selection WHERE id=1").fetchone()
+        check(row or standalone, "Missing project selection.")
+        if row:
+            data["selection"] = parse(row[0])
+        for kind, key, revision, source, raw in db.execute(
+                "SELECT kind,id,head,source,data FROM items JOIN revisions USING(id) "
+                "WHERE head=revision AND label IS NOT NULL ORDER BY kind,label"):
+            check(kind in ("team", "profile"), "Unknown settings entry.")
+            value = parse(raw)
+            if value.get("learning") == "advise":
+                value["learning"] = "observe"
+            item = dict(revision=revision, settings=value)
+            if source is not None:
+                item["source"] = source
+            data[kind+"s"][key] = item
+    return data
+
+
+def source_settings(root):
+    """Only this offline converter knows the pre-TOML layout. Never execute source code."""
+    current = project.local(root, POLICY)
+    if current.is_file():
+        check(not any(project.local(root, name).exists() for name in OLD_INPUTS),
+              "Conflicting old and current settings. Reconcile before upgrading.")
+        return document.load(root)
+    data = legacy_entries(project.local(root, OLD_DB))
+    policy = project.local(root, ".lts/policy.json")
+    saved = parse(policy.read_bytes()) if policy.exists() else {}
+    for key, name in OLD_SECTIONS.items():
+        path = project.local(root, name)
+        if path.exists():
+            check(key not in saved, "Conflicting saved preferences.")
+            data[key] = parse(path.read_bytes())
+    for key in ("methods", "routes", "advice"):
+        if key in saved:
+            data[key] = saved.pop(key)
+    if policy.exists():
+        data["policy"] = validate(saved)
+    from lts_research.lts.mcp_catalog import URL
+    official = project.local(root, ".lts/official-mcp.txt")
+    if official.exists():
+        check(official.read_bytes() == URL.encode(), "Unrecognized MCP preference.")
+        data["officialMcp"] = True
+    data["localOnly"] = "archive" not in data and project.local(root, ".lts/local-only").is_file()
+    return document.validate(data)
+
+
+def write_settings(source, stage, data):
+    history = project.local(source, ".lts/state.sqlite3" if project.local(source, POLICY).exists() else OLD_DB)
+    copy_settings(history, document.folder(stage), data)
+
+
+def copy_settings(history, directory, data):
+    document.replace(directory/"config.toml", document.encode(data))
+    with closing(sqlite3.connect(history.as_uri()+"?mode=ro&immutable=1", uri=True)) as old, \
+         closing(document.state(directory)) as new, new:
+        old.execute("PRAGMA trusted_schema=OFF")
+        new.execute("BEGIN IMMEDIATE")
+        new.executemany("INSERT INTO runs VALUES(?,?)", old.execute("SELECT id,data FROM runs"))
+
+
+def standalone(source, destination, apply):
+    """Convert an isolated editor without creating a research project."""
+    source, dest = map(project.project_root, (source, destination))
+    path = project.local(source, "settings.sqlite3")
+    check(not (source/"config.toml").exists() and not (source/"project.json").exists()
+          and not dest.exists() and dest.parent.is_dir() and source not in dest.parents
+          and outside_project(dest), "Choose an old editor and a new private destination.")
+    check(not any(path.with_name(path.name+s).exists() for s in ("-wal", "-shm", "-journal")),
+          "Close SQLite writers first.")
+    before = digest(path.read_bytes())
+    data = document.validate(legacy_entries(path, standalone=True))
+    if apply:
+        with private_stage(dest.parent) as stage:
+            copy_settings(path, stage, data)
+            check(not dest.exists() and digest(path.read_bytes()) == before, "Editor changed during conversion.")
+            stage.rename(dest)
+    return dict(applied=apply, destination=str(dest), conflicts=[], profiles=len(data["profiles"]),
+                teams=len(data["teams"]), selection=data["selection"])
 
 
 def open_teams(source, sessions):
@@ -127,8 +202,6 @@ def open_teams(source, sessions):
 
 
 def convert(name, raw, *, rehearsal=False, team=None):
-    if name == ".lts/settings/settings.sqlite3":
-        return current_settings(raw)
     if not name.startswith("vault/chat/") or not name.endswith(".json"):
         return raw
     diary = parse(raw)
@@ -156,32 +229,13 @@ def convert(name, raw, *, rehearsal=False, team=None):
 
 
 def migration_plan(source, changes, *, parent=None):
-    """Resolve the saved selection without running the old interpreter or migrating its DB."""
-    path = project.local(source, ".lts/settings/settings.sqlite3")
-    with private_stage(parent or source.parent) as temp:
-        (temp/path.name).write_bytes(current_settings(path.read_bytes()))
-        run, team, profile = selected(temp)
-    return plan(source, changes, run, team, profile)
-
-
-def selected(folder):
-    with Store(folder, readonly=True) as db:
-        check(db.db.execute("SELECT 1 FROM selection WHERE id=1").fetchone(), "Missing project selection.")
-        run = db.bind({})
-        team = db.get("team", run["teamId"])
-        profile = db.get("profile", run["profileId"])
-    return run, team, profile
-
-
-def plan(source, changes, run, team, profile):
-    from lts_research.config import connections, project_values, validate_method
-    values = project_values(source)
+    from lts_research.config import connections, resolve_run
+    values = source_settings(source)
+    selection = values["selection"]
+    team = Store.lookup(values, "team", selection["teamId"])
+    profile = Store.lookup(values, "profile", selection["profileId"])
+    run = resolve_run(selection, profile, team)
     current = values["policy"]
-    old_methods = project.local(source, ".lts/method-strategy.json")
-    if old_methods.is_file():
-        saved = project.local(source, POLICY)
-        check(not saved.exists() or "methods" not in parse(saved.read_bytes()), "Conflicting method settings.")
-        values["methods"] = validate_method(parse(old_methods.read_bytes()))
     proposed = validate(current | changes)
     hint = project.local(source, ".lts/interpreter.txt")
     old = hint.read_text("utf8").strip() if hint.is_file() else None
@@ -196,6 +250,9 @@ def plan(source, changes, run, team, profile):
     connected = bool(old and before_config in (files[native.CONFIG] + block.encode(),
                                                files[native.CONFIG] + direct.encode(),
                                                files[native.CONFIG] + full.encode(), previous + restricted.encode()))
+    if project.local(source, POLICY).exists():
+        check(values["managedMcp"] == connected,
+              "MCP preference differs from generated configuration.")
     if connected:
         check(native.compatible(run["permissions"]), "Incompatible MCP grants.")
         files[native.CONFIG] += native.server_config().encode()
@@ -218,10 +275,12 @@ def plan(source, changes, run, team, profile):
     saved = dict(profile=profile, team=team, permissions=run["permissions"],
                  methods=values["methods"], routes=values["routes"], advice=values["advice"],
                  mode=run["researchMode"], strategy=run["searchStrategy"],
-                 **connections(source), mcpRegistered=connected)
+                 **connections(source, values), mcpRegistered=connected, subject=values["subject"])
     preview = dict(before=dict(saved, policy=current, interpreter=old),
                    after=dict(saved, policy=proposed, interpreter=sys.executable),
                    policySource="saved" if project.local(source, POLICY).exists() else "legacy",
+                   settingsDigest=digest(document.encode(values)),
+                   historyDigest=digest(project.local(source, ".lts/state.sqlite3" if project.local(source, POLICY).exists() else OLD_DB).read_bytes()),
                    generated=generated, excluded=[".venv"])
     return files, conflicts, preview
 
@@ -241,9 +300,6 @@ def inspect_source(source, changes, *, parent=None, rehearsal=False, advice=None
     if rehearsal:
         preview["handoff"] = handoff(source)
         preview["openTeams"] = open_teams(source, preview["handoff"]["openSessions"])
-        for key in CONNECTIONS & transfers.keys():
-            excluded.add(key)
-            del transfers[key]
         files[native.CONFIG] = native.files_for(after["team"]["settings"])[native.CONFIG].encode()
         info = preview["generated"][native.CONFIG]
         info.update(after=digest(files[native.CONFIG]), changed=info["before"] != digest(files[native.CONFIG]))
@@ -281,7 +337,6 @@ def upgrade(source, destination, changes, apply, *, rehearsal=False, advice=None
         (stage/".gitignore").write_bytes(b"*\n")
         if rehearsal:
             (stage/".lts/STOP").touch()
-            (stage/".lts/local-only").touch()
         for name, checksum in preview["transfer"].items():
             raw = project.local(source, name).read_bytes()
             check(digest(raw) == checksum, "Source changed. Repeat the preview.")
@@ -295,7 +350,15 @@ def upgrade(source, destination, changes, apply, *, rehearsal=False, advice=None
             path.write_bytes(content)
         (stage/".lts/project.json").write_bytes(canonical(dict(version=1, guide=digest(files["AGENTS.md"]))))
         after = preview["after"]
-        save(stage, prefs, methods=after["methods"], routes=after["routes"], advice=after["advice"])
+        data = source_settings(source)
+        data.update(policy=prefs, methods=after["methods"], routes=after["routes"], advice=after["advice"],
+                    managedMcp=after["mcpRegistered"])
+        if rehearsal:
+            for key in ("archive", "dotVault", "network", "delivery", "lean"):
+                data.pop(key, None)
+            data.update(localOnly=True, officialMcp=False)
+        write_settings(source, stage, data)
+        native.remember(stage, native.files_for(after["team"]["settings"]))
         interpreter(stage)
         if rehearsal:
             check(handoff(stage) == dict(preview["handoff"], stop=True, nextAction="stop-and-reconcile"),
@@ -318,9 +381,11 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--standalone", action="store_true", help="convert an old standalone editor")
     args = parser.parse_args()
     try:
-        result = upgrade(args.source, args.destination, {}, args.apply)
+        result = (standalone(args.source, args.destination, args.apply) if args.standalone
+                  else upgrade(args.source, args.destination, {}, args.apply))
     except (OSError, ValueError, KeyError, sqlite3.Error, ConfigError) as exc:
         parser.error(str(exc))
     print(canonical(result).decode())

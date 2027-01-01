@@ -2,7 +2,9 @@
 import json
 from pathlib import Path
 import sys
-from tempfile import NamedTemporaryFile
+from contextlib import closing, contextmanager
+from . import document
+from .ledger import digest
 import tomllib
 
 from .codex_preview import CODEX, CONFIG, SKILLS, generate, probe
@@ -71,11 +73,11 @@ def equivalent(path, expected):
 
 
 def connected(root, files):
-    return equivalent(local(root, CONFIG), files[CONFIG] + server_config())
+    return document.load(root)["managedMcp"] and equivalent(local(root, CONFIG), files[CONFIG] + server_config())
 
 
 def inspect(root, files, *, isolate_roles=False):
-    if connected(root, files):
+    if document.load(root)["managedMcp"]:
         files = {**files, CONFIG: files[CONFIG] + server_config()}
     unavailable = []
     for name, value in files.items():
@@ -118,67 +120,88 @@ def install(root, team, *, preview=False, check_host=False):
             with path.open("xb") as handle:
                 handle.write(files[name].encode())
         inspect(root, files)
+        remember(root, files)
         result["applied"] = True
     return result
 
 
-def select_official(root, db, mode, preview):
-    """Set a project preference without touching the user's Codex configuration."""
+def remember(root, files):
+    """Track hashes only, so generated files can be updated without replacing local edits."""
+    with closing(document.state(document.folder(root))) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM generated")
+        db.executemany("INSERT INTO generated VALUES(?,?)",
+                       [(name, digest(local(root, name).read_bytes())) for name in files if name != GUIDE])
+
+
+@contextmanager
+def sync(root, db, data):
     from .onboarding import require_closed
-    from .mcp_config import OPT_IN, catalog
-    require_closed(root)
-    if mode == "read":
-        check(db.bound({})["permissions"]["network"], "Offline project.")
-    path = local(root, OPT_IN)
-    old = path.read_bytes() if path.exists() else None
-    desired = catalog.URL.encode() if mode == "read" else None
-    check(old in (None, catalog.URL.encode()), "Custom official registration preference.")
-    if not preview and old != desired:
-        if desired is None:
-            path.unlink()
-        else:
-            with path.open("xb") as handle:
-                handle.write(desired)
-    return dict(applied=not preview and old != desired, requested=mode, launch=False)
+    from .config import WORKERS
+    team = Store.lookup(data, "team", data["selection"]["teamId"])["settings"]
+    files = files_for(team)
+    del files[GUIDE]
+    if data["managedMcp"]:
+        files[CONFIG] += server_config()
+    saved = dict(db.execute("SELECT path,hash FROM generated"))
+    known = {".codex/agents/lts_" + k + ".toml" for k in WORKERS} | {CONFIG}
+    check(saved.keys() <= known, "Unexpected managed path.")
+    changes = {}
+    for name in sorted(saved.keys() | files.keys(), key=lambda k: k == CONFIG):
+        path = local(root, name)
+        if name in files and equivalent(path, files[name]):
+            continue
+        before = path.read_bytes() if path.exists() else None
+        check((before is None and name not in saved) or
+              (before is not None and digest(before) == saved.get(name)),
+              "Codex file changed locally. Reconcile " + name + " before applying settings.")
+        changes[name] = before
+    if changes:
+        require_closed(root)
+    written = []
+    try:
+        for name, before in changes.items():
+            path = local(root, name)
+            check((path.read_bytes() if path.exists() else None) == before, "Codex files changed.")
+            if name in files:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                document.replace(path, files[name].encode())
+            else:
+                path.unlink()
+            written.append(name)
+            db.execute("DELETE FROM generated WHERE path=?", (name,))
+            if name in files:
+                db.execute("INSERT INTO generated VALUES(?,?)", (name, digest(files[name].encode())))
+        yield
+    except BaseException:
+        for name in reversed(written):
+            path = local(root, name)
+            if changes[name] is None:
+                path.unlink(missing_ok=True)
+            else:
+                document.replace(path, changes[name])
+        raise
 
 
-def register(root, db, enable, preview):
-    """Serialize host registration with profile edits. Disconnect independently of the roster."""
+def registration(root, store, official, enable, preview):
     from .onboarding import require_closed
-
     require_closed(root)
-    path = local(root, CONFIG)
-    block = server_config().encode()
-    original = path.read_bytes()
-    if block not in original and block.replace(b"\n", b"\r\n") in original:
-        block = block.replace(b"\n", b"\r\n")
-    was_enabled = block in original
-    if not enable and was_enabled:
-        check(original.count(block) == 1, "Ambiguous managed registration.")
-        updated = original.replace(block, b"", 1)
-        before = tomllib.loads(original.decode()).get("mcp_servers", {})
-        for key, value in tomllib.loads(block.decode())["mcp_servers"].items():
-            check(before.get(key) == value, "Managed MCP configuration changed.")
-        tomllib.loads(updated.decode())
-    else:
-        run = db.bound({})
-        files = files_for(db.get("team", run["teamId"])["settings"])
-        inspect(root, files)
-        if MARKER.encode() in original and not was_enabled:
-            check(enable, "Reconcile the edited managed MCP block before disconnecting.")
-            was_enabled = True
-        if enable:
-            check(compatible(run["permissions"]), "Profile must allow both external MCP tool lists.")
-        updated = original if was_enabled or not enable else original + block
-        tomllib.loads(updated.decode())
-    changed = was_enabled != enable
+    field = "officialMcp" if official else "managedMcp"
+    data = document.load(root)
+    if enable:
+        access = store.bound({}, data=data)["permissions"]
+        check(access["network"] if official else compatible(access), "Profile does not allow these servers.")
+        if not official:
+            team = store.lookup(data, "team", data["selection"]["teamId"])
+            inspect(root, files_for(team["settings"]))
+    changed = data[field] != enable
     if changed and not preview:
-        check(path.read_bytes() == original, "Configuration changed during registration.")
-        with NamedTemporaryFile(dir=path.parent, delete=False) as out:
-            out.write(updated)
-        Path(out.name).replace(path)
-    return dict(applied=changed and not preview, mcpRegistered=was_enabled if preview else enable,
-                requested=enable, launch=False)
+        document.update(root, **{field: enable})
+    result = dict(applied=changed and not preview, requested=("read" if enable else "off") if official else enable,
+                  launch=False)
+    if not official:
+        result["mcpRegistered"] = data[field] if preview else enable
+    return result
 
 
 CONTRACT = """Supply a JSON object in a private local file. start requires authorized=true,
@@ -232,13 +255,12 @@ def execute(args):
     with Store(args.config_dir) as db:
         if args.group == "setup":
             if args.official_mcp:
-                with db.db:
-                    db.db.execute("BEGIN IMMEDIATE")
-                    return select_official(args.project, db, args.official_mcp, args.preview)
+                return registration(args.project, db, True, args.official_mcp == "read", args.preview)
             if args.connect_mcp or args.disconnect_mcp:
-                with db.db:
-                    db.db.execute("BEGIN IMMEDIATE")
-                    return register(args.project, db, args.connect_mcp, args.preview)
+                return registration(args.project, db, False, args.connect_mcp, args.preview)
+            if not (args.preview or args.probe or args.signed_in) and local(args.project, CONFIG).is_file():
+                with document.edit(db.directory, db.db):
+                    pass
             team = db.get("team", db.bind({})["teamId"])["settings"]
             if args.signed_in:
                 from .host import signed_in

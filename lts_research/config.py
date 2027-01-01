@@ -10,7 +10,7 @@ HOST_LIMIT = 5
 DESK_WEIGHTS = dict(step=3, open=3, formalize=4)
 INCIDENT_LIMIT = 3
 RETRY_DELAYS = (30, 60, 120, 240, 300)
-POLICY = ".lts/policy.json"
+POLICY = ".lts/config.toml"
 PROJECT_DEFAULTS = dict(version=1, reserve=30, seconds=3600, tokens=None, publicSubmission=False)
 DEFAULTS = dict(schemaVersion=2, profileId="quick-research", teamId="balanced",
                 researchMode="focused", searchStrategy="one-proof-away")
@@ -289,16 +289,9 @@ def validate_routes(routes):
 
 
 def project_values(root):
-    """One project document. Host limits and permissions can only narrow its scope."""
-    from .project import local
-    path = local(root, POLICY)
-    values = parse(path.read_bytes()) if path.exists() else PROJECT_DEFAULTS.copy()
-    check(isinstance(values, dict), "Expected project settings.")
-    methods = validate_method(values.pop("methods", METHOD_DEFAULT.copy()))
-    routes = values.pop("routes", DESK_WEIGHTS.copy())
-    advice = values.pop("advice", "fixed")
-    validate_advice(advice, routes)
-    return dict(policy=validate_policy(values), methods=methods, routes=validate_routes(routes), advice=advice)
+    from .document import load
+    data = load(root)
+    return {key: data[key] for key in ("policy", "methods", "routes", "advice")}
 
 
 def validate_advice(advice, routes):
@@ -311,17 +304,9 @@ def policy(root):
 
 
 def save_policy(root, prefs, *, methods=None, routes=None, advice=None):
-    from .project import local
-    import tempfile
-    path = local(root, POLICY)
-    current = project_values(root)
-    data = dict(validate_policy(prefs), methods=validate_method(current["methods"] if methods is None else methods),
-                routes=current["routes"] if routes is None else routes)
-    data["advice"] = current["advice"] if advice is None else advice
-    validate_advice(data["advice"], validate_routes(data["routes"]))
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
-        out.write(canonical(data))
-    Path(out.name).replace(path)
+    from .document import update
+    changes = dict(methods=methods, routes=routes, advice=advice)
+    update(root, policy=prefs, **{k: v for k, v in changes.items() if v is not None})
 
 
 def effective_policy(saved, changes, *, continuous=False):
@@ -366,42 +351,42 @@ def resolve_run(selected, profile, team, *, unavailable=(), models=(), limit=HOS
     return result
 
 
-def connections(root):
+def connections(root, data=None):
     """Local transport preferences only. Never infer access from a binding."""
-    from .project import local
+    from .document import load
+    data = data or load(root)
     from .journey import vault
     from .lts import network, delivery_route
     from .memory import dot_vault
-    dot = dot_vault.binding(root) if local(root, dot_vault.BINDING).exists() else None
-    link = vault(root)
-    mode = network.policy(root)
+    dot = dot_vault.binding(root, data) if "dotVault" in data else None
+    link = vault(root, data)
+    mode = network.policy(root, data)
     return dict(vault=link, dotVault=dot, networkMode=mode["mode"] if mode else "off",
-                deliveryRoute=delivery_route.mode(root))
+                deliveryRoute=delivery_route.mode(root, data))
 
 
 def project_settings(root, db, overrides=None, *, run=None):
     """Explain a run without persisting temporary choices or granting permission."""
-    from .project import local
-    run = run or (db.bound({}) if db.db.in_transaction else db.bind({}))
-    current = project_values(root)
+    from .document import load
+    current = load(root)
+    run = run or db.bound({}, data=current)
     saved = current["policy"]
     values = effective_policy(saved, overrides or {})
-    source = "project" if local(root, POLICY).is_file() else "default"
-    from .lts import network, delivery_route
-    links = connections(root)
+    source = "project"
+    links = connections(root, current)
     return dict(run=run, policy=values, methods=current["methods"],
-                **links, publicAuthorized=False,
+                **links, publicAuthorized=False, defaultSubject=current["subject"],
+                officialMcp=current["officialMcp"], managedMcp=current["managedMcp"],
                 restrictions=dict(missing=run["missingInputs"], paidCredits=False,
                                   review="independent-exact-version", ownership="unknown"),
                 desk=dict(weights=current["routes"], advice=current["advice"], incidentLimit=INCIDENT_LIMIT,
                           retrySeconds=list(RETRY_DELAYS)),
                 sources=dict(policy={k: "assignment" if values[k] != saved[k] else source for k in saved},
-                             methods=source, network="project" if local(root, network.POLICY).exists() else "default",
+                             methods=source, network="project" if "network" in current else "default",
                              vault="project" if links["vault"]["choice"] != "ask" else "unset",
                              dotVault="project" if links["dotVault"] else "unset",
-                             deliveryRoute="project" if local(root, delivery_route.POLICY).exists() else "default",
-                             selection="project" if db.db.execute("SELECT 1 FROM selection WHERE id=1").fetchone()
-                             else "default", desk=source),
+                             deliveryRoute="project" if "delivery" in current else "default",
+                             selection=source, desk=source),
                 savedPolicy=saved)
 
 

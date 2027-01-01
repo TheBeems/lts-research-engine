@@ -5,6 +5,18 @@ Generated Codex files are present on both routes. Use the verified environment
 interpreter from handoff. Treat .lts/interpreter.txt as a hint only. Check its
 path and ownership before using it with -I -B -m lts_research --project .
 
+Use [the private configuration](.lts/config.toml) for all saved project preferences.
+Codex files are generated. Apply a direct TOML edit with `configure` while
+the project is idle. Keep credentials and approvals separate.
+
+For authorized unassigned work on either host, use the saved subject. With
+`all`, follow the [subject cycle](.agents/skills/lts-research/references/subject-cycle.md)
+without a subject filter before choosing a route. Use the saved desk mix
+only within mathematics. Follow the selected procedure and record non-math
+work through the cycle. Neurology requires an authorized exact target.
+Explicit assignments, subjects and routes take precedence. A single-subject
+trial or readiness check does not change the default.
+
 Use the conversation as the interface. The active coordinator owns the round.
 On a settings request use `settings` once. Codex can reuse `chat status` for
 the same budget, route weights and method choices. Explain temporary limits

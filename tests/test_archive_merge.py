@@ -1,4 +1,5 @@
 """Synthetic private round PRs. Never read credentials or contact GitHub."""
+from tests.config_fixture import set_archive
 from contextlib import closing
 from pathlib import Path
 import sqlite3
@@ -75,8 +76,7 @@ class RoundMerge(unittest.TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
         (self.root/".lts").mkdir()
         (self.root/"vault").mkdir()
-        self.policy = self.root/".lts/shared.json"
-        self.policy.write_bytes(canonical(AUTO))
+        set_archive(self.root, AUTO)
         self.src = Vault()
         state = dict(id="fixture", target="alpha", revision="1"*40, start=1, end=8,
                      strategy="quick-wins", mode="focused")
@@ -99,11 +99,11 @@ class RoundMerge(unittest.TestCase):
 
     def test_refuse_changes_to_policy_repo_base_head_or_pr(self):
         for cfg in (CFG, dict(AUTO, id=8), dict(AUTO, autoMerge=1), dict(AUTO, autoPR=False)):
-            self.policy.write_bytes(canonical(cfg))
+            set_archive(self.root, cfg)
             with self.assertRaises(ConfigError):
                 self.flush()
         self.assertEqual(self.src.proposals, 0)
-        self.policy.write_bytes(canonical(AUTO))
+        set_archive(self.root, AUTO)
         self.flush(False)
         p = self.src.pr
         for obj, key, value in [(p["base"], "ref", "main"), (p["head"], "ref", "round/other"),

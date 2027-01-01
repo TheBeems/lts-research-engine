@@ -1,3 +1,4 @@
+from tests.config_fixture import set_archive
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -43,7 +44,7 @@ class Native(unittest.TestCase):
         from unittest.mock import patch
         from lts_research.memory.archive_cli import pending
         cfg = dict(repo="example/lts-research-vault", id=7, autoPR=True)
-        (self.root/".lts/shared.json").write_bytes(canonical(cfg))
+        set_archive(self.root, cfg)
         install(self.root, self.team)
         with patch("lts_research.memory.shared.Remote", side_effect=ConfigError("offline")):
             started = self.call("start", **self.start)
@@ -57,7 +58,7 @@ class Native(unittest.TestCase):
     def test_automatic_round_merge_at_close_and_persisted_verification(self):
         from unittest.mock import patch
         from tests.test_archive_merge import AUTO, Vault
-        (self.root/".lts/shared.json").write_bytes(canonical(AUTO))
+        set_archive(self.root, AUTO)
         install(self.root, self.team)
         source = Vault()
         with patch("lts_research.memory.shared.Remote", return_value=source):
@@ -70,7 +71,7 @@ class Native(unittest.TestCase):
     def test_private_merge_conflict_preserves_closed_session_and_proposal(self):
         from unittest.mock import patch
         from tests.test_archive_merge import AUTO, Vault
-        (self.root/".lts/shared.json").write_bytes(canonical(AUTO))
+        set_archive(self.root, AUTO)
         install(self.root, self.team)
         source = Vault()
         source.conflict = True

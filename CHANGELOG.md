@@ -4,6 +4,10 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Save private project preferences in `.lts/config.toml`, including subject scope,
+  named profiles, teams and connections. Generate Codex settings on save. Use the
+  offline conversion for earlier projects. Keep history and consent separate.
+
 - Resume the configured desk mix after a pause. Remove the `chat route --steps-paused`
   override. Reuse the original client's pause classification and keep the documented
   site nonreceipt replies in one place.

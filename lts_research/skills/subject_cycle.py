@@ -6,10 +6,10 @@ from lts_research.skills.subject_planner import plan
 from lts_research.memory.subject_vault import screen
 
 
-def decide(data, rows, old):
+def decide(data, rows, old, *, settings=None):
     check(data.get("pending") is False, "Resolve pending receipts first.")
     check("experiment" not in data, "Evaluate experimental changes offline.")
-    decision = plan(dict(data, history=rows))
+    decision = plan(dict(data, history=rows), settings=settings)
     decision["decisionId"] = fingerprint(dict(decision=decision, registry=data["registry"],
                                                evidence=None))
     if "assignment" not in data:

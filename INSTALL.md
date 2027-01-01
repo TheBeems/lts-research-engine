@@ -225,8 +225,10 @@ revision, pending receipts and both Vault revisions if connected.
    Compare the profile, team, limits, method choices, route weights, permissions,
    interpreter and managed files. Resolve personal edits separately.
 2. When the move is authorized, repeat with `--apply`. Only the new copy
-   receives updated templates and the combined policy. An old standalone
-   method file stays in OLD. Review every excluded file in the preview.
+   receives updated templates and a single `.lts/config.toml`. The converter
+   carries over current profile and team revisions, limits, methods, connections
+   and pinned runs. Earlier files stay in OLD. For older projects review the
+   subject scope separately. Review every excluded file in the preview.
    Only approved data paths transfer. Personal instructions, local environments,
    workspace scripts and project-bound consent stay outside NEW. Conflicting settings stop
    the move. No Vault branch is rewritten by this operation.

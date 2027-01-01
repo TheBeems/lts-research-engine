@@ -687,7 +687,8 @@ def cache_backfill(db, history, main, source, repo, additions=None):
 def binding(root):
     cfg = shared.config(root)
     direct = dict(repo=cfg["repo"],id=cfg["id"],branch=HISTORY) if cfg else None
-    if local(root,dot_vault.BINDING).is_file():
+    from lts_research.document import load
+    if "dotVault" in load(root):
         connector = dot_vault.binding(root)
         check(direct is None or direct == connector, "Private archive bindings disagree.")
         return connector

@@ -39,9 +39,11 @@ PROCEDURES = {
 }
 
 
-def route_for(key, history=None):
+def route_for(key, history=None, settings=None):
     if key == "math":
-        return recommend(history or {}, tuple(DEFAULT_WEIGHTS), adaptive=True)["route"]
+        return recommend(history or {}, tuple(DEFAULT_WEIGHTS),
+                         adaptive=settings is None or settings["advice"] == "adaptive",
+                         weights=settings["routes"] if settings else DEFAULT_WEIGHTS)["route"]
     return PROCEDURES[key].routes[0]
 
 

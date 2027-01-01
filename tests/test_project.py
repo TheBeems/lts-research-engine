@@ -47,9 +47,10 @@ class Project(unittest.TestCase):
         with self.assertRaises(ConfigError):
             settings(self.root)
 
-    def test_missing_database_does_not_reinitialize(self):
+    def test_missing_config_does_not_reinitialize(self):
+        """LTS risk: missing project settings must never silently reset saved limits and permissions."""
         initialize(self.root)
-        path = self.root/".lts/settings/settings.sqlite3"
+        path = self.root/".lts/config.toml"
         path.rename(self.root/"backup")
         with self.assertRaises(ConfigError):
             doctor(self.root)

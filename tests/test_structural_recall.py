@@ -1,4 +1,5 @@
 """Synthetic private sources; all structural advice remains offline and unverified."""
+from tests.config_fixture import set_archive
 from tools import migrate
 from contextlib import closing
 from copy import deepcopy
@@ -32,7 +33,7 @@ class Structure(TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
         for name in (".lts", "vault", "proofs", "experiments"):
             (self.root/name).mkdir()
-        (self.root/".lts/shared.json").write_bytes(canonical(CFG))
+        set_archive(self.root, CFG)
         self.src = Source()
 
     def add(self, name, target=FAMILY, w=None, *, case=None, stage="unverified"):

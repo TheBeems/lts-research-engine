@@ -241,23 +241,22 @@ def execute(args):
     root = args.project
     check(root, "Select a private project.")
     action = args.action
-    path = local(root, ".lts/shared.json")
+    from lts_research.document import update
     if action == "disconnect":
-        path.unlink(missing_ok=True)
+        update(root, archive=None)
         return dict(enabled=False)
     with Store(args.config_dir) as db:
         p = db.bind({})["permissions"]
     check(p["storage"] != "none", "History disabled.")
     if action == "connect":
-        check(not path.exists(), "Disconnect before changing repository or write policy.")
+        check(not shared.config(root), "Disconnect before changing repository or write policy.")
         shared.network(p)
         src = Remote(args.repo)
         cfg = dict(repo=src.repo, id=src.identity, autoPR=args.auto_pr)
         if args.auto_merge:
             cfg.update(autoPR=True, autoMerge=True)
         result = shared.sync(root, cfg, src)
-        with path.open("xb") as f:
-            f.write(canonical(cfg))
+        update(root, archive=cfg, localOnly=False, create=("archive",))
         return dict(result, **cfg)
     if action in ("navigation-plan","overview"):
         from lts_research.memory import problem_navigation
@@ -282,17 +281,17 @@ def execute(args):
         from lts_research.lts.coverage import status
         return status(root, cfg, shared.remote(cfg, p) if args.online else None)
     if action == "research-notes":
-        from lts_research import journey, onboarding
+        from lts_research import onboarding
         onboarding.require_closed(root)
         if args.policy == "on":
             shared.remote(cfg, p)
             cfg["researchNotes"] = True
         else:
             cfg.pop("researchNotes", None)
-        journey.write(root, ".lts/shared.json", cfg)
+        update(root, archive=cfg)
         return cfg
     if action == "auto-merge":
-        from lts_research import journey, onboarding
+        from lts_research import onboarding
         onboarding.require_closed(root)
         check(cfg["autoPR"], "Automatic private PRs must be enabled first.")
         if args.policy == "on":
@@ -300,7 +299,7 @@ def execute(args):
             cfg["autoMerge"] = True
         else:
             cfg.pop("autoMerge", None)
-        journey.write(root, ".lts/shared.json", cfg)
+        update(root, archive=cfg)
         return cfg
     if action == "followups":
         from lts_research.research.continuations import followups

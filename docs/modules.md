@@ -43,7 +43,7 @@ python -m lts_research team explain advanced --unavailable-model gpt-6.3-astra -
 
 Use `--enable` or `--disable` to change provider selection. Routes and role grants remain separate. Use `--unavailable-provider sqlite` with `profile explain` to simulate an outage. The `--lean on` preference requires a configured role and remains an offline request until the CLI backend is explicitly configured in a private project. See [local Lean](../INSTALL.md#optional-local-lean). Use `--lean off` to clear the request.
 
-The private settings file is `lts-research/settings.sqlite3` under LocalAppData on Windows or XDG_CONFIG_HOME on other platforms, falling back to `~/.config`. Use `--config-dir DIRECTORY` before the command group to isolate a session. This database holds settings even when research storage is off or the SQLite search provider is disabled. Keep it and personal exports outside Git.
+Private projects use `.lts/config.toml`. A standalone editor uses `config.toml` in its own configuration directory. Use `--config-dir DIRECTORY` for an isolated editor. Keep personal settings and exports outside Git.
 
 ## Build a personal profile
 

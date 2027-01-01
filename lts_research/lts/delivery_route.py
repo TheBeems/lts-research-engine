@@ -13,18 +13,17 @@ from lts_research.config import ConfigError, check, fields, fingerprint, parse
 from lts_research.ledger import canonical, digest
 from lts_research.lts.verification import UPSTREAM
 
-POLICY = ".lts/delivery-routing-v1.json"
 MODE = ("github-only", "github-then-site")
 RETRY = 120
 HOLD_STAGES = frozenset({"github-check", "github-unknown", "site-signing", "site-unknown",
                          "site-shadow", "site-held", "site-refused", "blocked"})
 
 
-def mode(root):
-    p = project.local(root, POLICY)
-    if not p.is_file():
+def mode(root, settings=None):
+    from lts_research.document import load
+    saved = (settings or load(root)).get("delivery")
+    if saved is None:
         return MODE[0]
-    saved = parse(p.read_bytes())
     fields(saved, ("version","mode"))
     check(saved["version"] == 1 and saved["mode"] in MODE, "Invalid delivery routing setting.")
     return saved["mode"]
@@ -58,7 +57,8 @@ def configure(root, value):
     check(value in MODE, "Unknown delivery route.")
     if value == "github-then-site":
         _approved(root)
-    journey.write(root, POLICY, dict(version=1, mode=value))
+    from lts_research.document import update
+    update(root, delivery=dict(version=1, mode=value))
     return dict(mode=value, submitted=False)
 
 
