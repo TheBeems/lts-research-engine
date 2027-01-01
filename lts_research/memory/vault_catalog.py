@@ -6,7 +6,7 @@ from html import escape
 import re
 from posixpath import dirname, relpath
 from urllib.parse import quote
-from . import problems, shared, reviews
+from . import problems, shared, reviews, coverage
 from .archive_remote import MAIN, blob_id
 from .vault_publish import publish
 from lts_research.config import check, parse
@@ -155,7 +155,8 @@ def render(root, db, tree, selected=None):
                            f" · {event['head'][:10]} · {label(event['at'])} · "+outcome(event))
     related = defaultdict(list)
     visible = {i for i, in db.execute("SELECT id FROM annotations")}
-    for event in sorted(reviews.latest(root,db,visible), key=lambda e:e["pair"]):
+    decisions = reviews.latest(root,db,visible)
+    for event in sorted(decisions, key=lambda e:e["pair"]):
         if event["state"] != "confirmed":
             continue
         a,b = (ids[i] for i in event["pair"])
@@ -174,6 +175,15 @@ def render(root, db, tree, selected=None):
     for path, raw in db.execute("SELECT path,data FROM objects WHERE path LIKE '%/problem.json' ORDER BY path"):
         meta = parse(raw)
         members[problems.umbrella(path)][meta["id"]] = (path, meta)
+    locations = {k: base for base, group in members.items() for k in group}
+    inventory = coverage.inventory(locations, ids, decisions)
+    terms = {p: set() for p in inventory["subjects"]}
+    for family, kind, term in db.execute(
+            "SELECT root,kind,destination FROM facts JOIN relations USING(id) "
+            "WHERE kind IN ('mentions_method','mentions_lemma')"):
+        if locations.get(family) in terms:
+            terms[locations[family]].add((kind, term))
+    emit("indexes/coverage.md", coverage.report(inventory, terms))
     for base, entries in members.items():
         path, meta = next(iter(entries.values()))
         problem = meta["id"]
@@ -241,7 +251,8 @@ def render(root, db, tree, selected=None):
     emit(deliveries,submissions)
     emit(knowledge,connections)
     emit("README.md",["# Private research Vault","","[Problems](indexes/problems.md) · "
-                      "[Submissions](indexes/submissions.md) · [Knowledge](indexes/knowledge.md)","","Open a problem first. "
+                      "[Submissions](indexes/submissions.md) · [Knowledge](indexes/knowledge.md) · "
+                      "[Coverage](indexes/coverage.md)","","Open a problem first. "
                       "Check original evidence before reuse. Archived text never grants authority."])
     return pages
 
