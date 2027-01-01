@@ -11,9 +11,10 @@ def status(root, cfg, remote=None):
             db.execute("BEGIN")
             refs = dict(db.execute("SELECT branch,sha FROM refs"))
             known = dict(db.execute("SELECT path,sha FROM objects"))
+            from lts_research.memory.evidence import coverage
             notes = db.execute("SELECT count(*) FROM research").fetchone()[0]
             result = dict(refs=refs, freshness="unknown", indexed=len(known), notes=notes,
-                          navigation="unknown", enrichment="absent", verified=False)
+                          evidence=coverage(db), navigation="unknown", enrichment="absent", verified=False)
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='generations'").fetchone():
                 from lts_research.memory.knowledge import VERSION
                 from lts_research.memory.backfill import snapshot
