@@ -3,7 +3,7 @@ from itertools import product
 from math import prod
 from unittest import TestCase
 
-from lts_research import skill_files
+from lts_research.skills import skill_files
 
 
 class Cases(TestCase):

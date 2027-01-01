@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from lts_research.methods import ROLES, select
+from lts_research.skills.methods import ROLES, select
 from tools.skill_baseline import observe
 
 
@@ -36,12 +36,14 @@ class MethodFit(TestCase):
             self.assertEqual(names("shared-index-bound", "missing-lemma", role=role), [atg])
             for veto in ("no-tensor-model", "incompatible-field"):
                 self.assertEqual(names("shared-witness", "shared-index-bound", veto, role=role), [wst])
+        self.assertEqual(names("lost information", "shared witness"), [wst])
+        self.assertFalse(names("no shared witness"))
         self.assertFalse(names("counting", "greedy", "shared-index"))
         self.assertFalse(names("shared-witness", role="ci_reader"))
         self.assertEqual(names("witness-multiplicity", "estimate", role="lead").count(general), 1)
 
     def test_targeted_operator_and_rank_fit(self):
-        from lts_research.desk_skills import OPTIONAL
+        from lts_research.skills.desk_skills import OPTIONAL
         op, rank, ret = ("lts-graded-operator-method", "lts-symbolic-rank-certificates",
                          "lts-witness-preservation")
         for role in ("lead", "strategist"):
@@ -60,7 +62,8 @@ class MethodFit(TestCase):
         from io import StringIO
         from pathlib import Path
         from tempfile import TemporaryDirectory
-        from lts_research import onboarding, strategy_policy
+        from lts_research import onboarding
+        from lts_research.skills import strategy_policy
         from lts_research.cli import main
         from lts_research.config import parse
         with TemporaryDirectory() as tmp:
@@ -84,7 +87,9 @@ class MethodFit(TestCase):
                     self.assertEqual(preview(role, gap)[role][0]["name"], skill)
 
     def test_method_predictions_are_distinct(self):
-        from lts_research import methods, strategy_log, strategy_trials
+        from lts_research.skills import methods
+        from lts_research.evaluation import strategy_log
+        from tools.studies import strategy_trials
         from lts_research.config import ConfigError
         for rule in methods.registry().values():
             self.assertLessEqual(set(methods.contributions(rule["outcomes"])), set(strategy_log.RESULTS))

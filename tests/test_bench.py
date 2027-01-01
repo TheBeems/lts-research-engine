@@ -5,9 +5,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lts_research import fixtures, suite
-from lts_research.benchmark import distribution
-from lts_research.cli import main
+from tools.studies import fixtures, suite
+from tools.studies.benchmark import distribution
+from tools.studies.offline_bench import main
 from lts_research.ledger import canonical, digest
 
 

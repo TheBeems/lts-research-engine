@@ -2,7 +2,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from lts_research import onboarding, strategy, strategy_evidence as evidence
+from lts_research import onboarding
+from lts_research.skills import strategy, strategy_evidence as evidence
 from lts_research.cli import parser
 from lts_research.config import fingerprint
 from lts_research.ledger import canonical

@@ -1,10 +1,12 @@
 """Offline regression checks for the packaged, LTS-specific skill guides."""
+from tools import migrate
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 import unittest
 
-from lts_research import onboarding, skill_files
+from lts_research import onboarding
+from lts_research.skills import skill_files
 
 
 class SkillNavigation(unittest.TestCase):
@@ -36,7 +38,7 @@ class SkillNavigation(unittest.TestCase):
                 self.assertIn(path, (source/"AGENTS.md").read_text("utf8"))
                 self.assertTrue((source/path).is_file())
             (source/dot).unlink()
-            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertTrue(migrate.upgrade(source, dest, {}, True)["applied"])
             instructions = (dest/dot).read_text("utf8")
             self.assertIn("dot status", instructions)
             self.assertLess(instructions.index("## Regular research and submissions"),
@@ -45,7 +47,7 @@ class SkillNavigation(unittest.TestCase):
             self.assertIn(delivery, instructions)
             self.assertTrue(((dest/dot).parent/delivery).is_file())
             (source/dot).write_bytes(b"personal")
-            self.assertIn(dot, onboarding.upgrade(source, dest.parent/"other", {}, False)["conflicts"])
+            self.assertIn(dot, migrate.upgrade(source, dest.parent/"other", {}, False)["conflicts"])
 
     def test_root_composition_reachable_from_both_hosts_and_upgrade(self):
         guide = ".agents/skills/lts-mathematical-research/references/root-composition.md"
@@ -58,11 +60,11 @@ class SkillNavigation(unittest.TestCase):
                 self.assertIn("root-composition.md", (source / name).read_text("utf8"))
             self.assertEqual((source / guide).read_bytes(), skill_files.installed()[guide])
             (source / guide).unlink()
-            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertTrue(migrate.upgrade(source, dest, {}, True)["applied"])
             self.assertEqual((dest / guide).read_bytes(), skill_files.installed()[guide])
             self.assertFalse((source / guide).exists())
             (source / entry[1]).write_text("custom coordinator notes", "utf8")
-            self.assertIn(entry[1], onboarding.upgrade(source, dest.with_name("other"), {}, False)["conflicts"])
+            self.assertIn(entry[1], migrate.upgrade(source, dest.with_name("other"), {}, False)["conflicts"])
 
     def test_compact_certificate_guide_reachable_and_preserves_local_edits(self):
         guide = ".agents/skills/lts-lean-formalization/references/compact-certificates.md"
@@ -76,12 +78,12 @@ class SkillNavigation(unittest.TestCase):
                 self.assertIn("compact-certificates.md", path.read_text("utf8"))
             self.assertEqual((source / guide).read_bytes(), skill_files.installed()[guide])
             (source / guide).unlink()
-            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertTrue(migrate.upgrade(source, dest, {}, True)["applied"])
             self.assertEqual((dest / guide).read_bytes(), skill_files.installed()[guide])
             self.assertFalse((source / guide).exists())
             local = source / ".agents/skills/lts-lean-formalization/SKILL.md"
             local.write_text("personal guide", "utf8")
-            preview = onboarding.upgrade(source, dest.with_name("conflict"), {}, False)
+            preview = migrate.upgrade(source, dest.with_name("conflict"), {}, False)
             self.assertIn(local.relative_to(source).as_posix(), preview["conflicts"])
             self.assertEqual(local.read_text("utf8"), "personal guide")
 
@@ -108,11 +110,11 @@ class SkillNavigation(unittest.TestCase):
                        'Never delegate, publish, submit work or change permissions. Respect the stop condition.\n'
                        f'{body}\n"""\n').encode()
                 path.write_bytes(old)
-                files, conflicts, _ = onboarding.migration_plan(root, {})
+                files, conflicts, _ = migrate.migration_plan(root, {})
                 self.assertNotIn(name, conflicts)
                 self.assertNotEqual(files[name], old)
                 path.write_bytes(old + b"# local edit\n")
-                self.assertIn(name, onboarding.migration_plan(root, {})[1])
+                self.assertIn(name, migrate.migration_plan(root, {})[1])
                 path.write_bytes(files[name])
 
     def test_strategy_upgrade(self):
@@ -129,7 +131,7 @@ class SkillNavigation(unittest.TestCase):
             source, dest = Path(tmp).resolve() / "old", Path(tmp).resolve() / "new"
             onboarding.install(source, {})
             (source / name).unlink()
-            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertTrue(migrate.upgrade(source, dest, {}, True)["applied"])
             self.assertEqual((dest / name).read_bytes(), skill_files.installed()[name])
             self.assertFalse((source / name).exists())
 
@@ -158,14 +160,14 @@ class SkillNavigation(unittest.TestCase):
             for path in files:
                 self.assertEqual((source / path).read_bytes(), skill_files.installed()[path.as_posix()])
                 (source / path).unlink()
-            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertTrue(migrate.upgrade(source, dest, {}, True)["applied"])
             for path in files:
                 self.assertFalse((source / path).exists())
                 self.assertEqual((dest / path).read_bytes(), skill_files.installed()[path.as_posix()])
             custom = source / files[-1]
             custom.write_bytes(b"local notes")
             other = dest.with_name("conflict")
-            self.assertIn(files[-1].as_posix(), onboarding.upgrade(source, other, {}, True)["conflicts"])
+            self.assertIn(files[-1].as_posix(), migrate.upgrade(source, other, {}, True)["conflicts"])
             self.assertFalse(other.exists())
             self.assertEqual(custom.read_bytes(), b"local notes")
 
@@ -199,11 +201,11 @@ class SkillNavigation(unittest.TestCase):
             source, dest = Path(tmp).resolve() / "before", Path(tmp).resolve() / "after"
             onboarding.install(source, {})
             (source / name).unlink()
-            _, conflicts, preview = onboarding.migration_plan(source, {})
+            _, conflicts, preview = migrate.migration_plan(source, {})
             self.assertFalse(conflicts)
             self.assertIsNone(preview["generated"][name]["before"])
             self.assertTrue(preview["generated"][name]["changed"])
-            self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+            self.assertTrue(migrate.upgrade(source, dest, {}, True)["applied"])
             self.assertFalse((source / name).exists())
             self.assertEqual((dest / name).read_bytes(), skill_files.installed()[name])
 

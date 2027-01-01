@@ -10,7 +10,8 @@ from time import time
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import remote_delivery_evidence as remote, onboarding
+from lts_research.lts import remote_delivery_evidence as remote
+from lts_research import onboarding
 from lts_research.cli import main
 from lts_research.config import ConfigError,parse
 from lts_research.ledger import canonical

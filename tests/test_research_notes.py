@@ -7,8 +7,10 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 from time import time
 
-from lts_research import archive_cli, exploration, research_notes as notes, shared
-from lts_research.archive_remote import HISTORY
+from lts_research.memory import archive_cli, shared
+from tools.studies import investigation as exploration
+from lts_research.research import research_notes as notes
+from lts_research.memory.archive_remote import HISTORY
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical, digest
 from tests.test_archive_merge import AUTO, Vault

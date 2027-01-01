@@ -4,7 +4,11 @@ from time import time
 import unittest
 from unittest.mock import patch
 
-from lts_research import campaign, collector, exploration, guided, observer, onboarding, runtime, trial
+from tools.studies import investigation as exploration
+from lts_research.research import campaign, rounds as runtime
+from lts_research.lts import evidence as collector
+from lts_research import guided, onboarding
+from tools.studies import observer_replay as observer
 from lts_research.config import ConfigError, parse
 from tests import test_periodic
 
@@ -40,94 +44,7 @@ class Desk:
         raise OSError("wiki offline")
 
 
-class Agent(test_periodic.Observed):
-    draft = False
-
-    def turn(self, *args):
-        result = super().turn(*args)
-        prompt = parse(args[3])
-        if "choices" in prompt:
-            result["answer"] = '{"key":"'+prompt["choices"][0]["key"]+'","skill":null,' \
-                               '"route":"Try a finite witness","test":"Check zero and one first",' \
-                               '"roles":["reducer","lean_formalizer","wiki_scout"]}'
-        if "privateExploration" in prompt:
-            result["answer"] = ("DRAFT" if self.draft else "INCOMPLETE")+" checked zero"
-        return result
-
-
 class Directed(unittest.TestCase):
-    cli = test_periodic.Periodic.cli
-    prepare = test_periodic.Periodic.prepare
-
-    def setUp(self):
-        test_periodic.Periodic.setUp(self)
-        trial.run(self.root, None)
-        self.cli("configure", "--no-token-limit")
-        self.cli("confirm", "--delivery", "research-only", "--periodic")
-        self.enterContext(patch.object(runtime, "prepare", collector.prepare))
-        self.enterContext(patch.object(collector, "PublicEvidence", Desk))
-        self.verify = self.enterContext(patch.object(collector, "prepare", side_effect=OSError("GitHub offline")))
-
-    @contextmanager
-    def connect(self, models, efforts, *, roster):
-        worker = Agent("host-"+str(len(self.calls)))
-        self.calls.append(worker)
-        yield worker
-
-    def test_three_hours_private_attempts_learn_and_move_on(self):
-        started = time()
-        events = self.cli("start", "--auto", "--continuous", "--seconds", "10800")
-        closed = [r for r in events if r.get("lesson")]
-        self.assertEqual([r["exploration"]["key"] for r in closed], ["alpha", "statements/mo-7"])
-        self.assertAlmostEqual(events[-1]["deadline"] - started, 10800, delta=30)
-        for attempt in closed:
-            self.assertLessEqual(attempt["deadline"] - attempt["start"], 3600)
-            self.assertLess(attempt["deadline"], events[-1]["deadline"])
-        self.assertEqual([r["lesson"] for r in closed], ["incomplete"]*2)
-        self.assertEqual(len(closed[0]["tasks"]), 3)
-        self.assertIsNone(closed[0]["pin"])
-        self.assertTrue(all(r["tokens"] for r in closed))
-        self.assertEqual(events[-1]["reason"], "no-eligible-target")
-        self.assertEqual(campaign.recent_targets(self.root, time()), {"alpha", "statements/mo-7"})
-        self.assertNotIn("experience", parse(self.calls[4].prompts[0]))
-        status = self.cli("observer", "status")[0]
-        self.assertEqual(status["metrics"]["attempts"], 2)
-        self.assertEqual(status["roles"]["lead"]["turns"], 4)
-        self.assertEqual(status["byMethod"]["proof"]["trials"], 1)
-        self.assertIn("wiki", parse(self.calls[0].prompts[1])["privateExploration"]["evidence"]["missing"])
-        self.assertEqual(len(list((self.root/"reports").glob("*-exploration.json"))), 2)
-        self.verify.assert_not_called()
-        self.assertFalse(any("delivery" in r for r in events))
-
-    def test_draft_kept_when_github_unavailable(self):
-        with patch.object(Agent, "draft", True):
-            result = self.cli("start", "--auto")
-        self.assertEqual(result[-1]["lesson"], "unverified")
-        self.assertIsNone(result[-1]["target"])
-        self.assertEqual(self.verify.call_args.kwargs["target"], "alpha")
-        self.assertFalse(any("delivery" in r for r in result))
-
-    def test_verified_route_still_gets_fresh_reviewer(self):
-        self.verify.side_effect = test_periodic.Periodic.prepare.__get__(self)
-        with patch.object(Agent, "draft", True):
-            result = self.cli("start", "--auto")
-        self.assertEqual(result[-1]["target"], "catalogue/alpha")
-        self.assertEqual(result[-1]["lesson"], "pending")
-        self.assertEqual(len(self.calls), 5)
-        self.assertNotIn("checked zero", self.calls[-1].prompts[0])
-
-    def test_observation_does_not_change_order_and_can_be_disabled(self):
-        run = self.db.bind({})
-        stats = observer.learn([dict(closed=True, start=0, end=60, strategy=run["searchStrategy"],
-                                     exploration=dict(version=1, key="alpha"), lesson="incomplete")],
-                               run["searchStrategy"])
-        with patch.object(observer, "advice", return_value=stats):
-            hints = exploration.shortlist(self.root, run, Desk(), set(), True, 600)
-        self.assertEqual(hints["options"][0]["key"], "alpha")
-        run["permissions"]["learning"] = "off"
-        with patch("sqlite3.connect", side_effect=AssertionError):
-            self.assertEqual(observer.advice(self.root, run), {})
-
     def test_learning_rewards_reviewed_work_and_discounts_slow_routes(self):
         def attempt(key, duration, outcome):
             return dict(closed=True, strategy="quick-wins", start=0, end=duration,
@@ -141,7 +58,7 @@ class Directed(unittest.TestCase):
         self.assertEqual(stats["template/research-progress"]["reviewed"], 2)
 
     def test_unverified_record_preserves_problem_without_credentials(self):
-        from lts_research import shared
+        from lts_research.memory import shared
         notes = exploration.summary(dict(skill=None, finding="INCOMPLETE bearer secret"), "incomplete")
         row = shared.checkpoint(dict(id="a"*32, target=None, exploration=dict(key="alpha"),
                                      revision=None, start=1, end=2, strategy="quick-wins", mode="focused"),
@@ -150,7 +67,7 @@ class Directed(unittest.TestCase):
         self.assertEqual((row["target"], row["verification"]), ("alpha", "unconfirmed"))
 
     def test_allow_only_exact_public_question_reads(self):
-        from lts_research.public_evidence import public_request
+        from lts_research.lts.public_evidence import public_request
         for site in ("math", "mathoverflow"):
             path = "/2.3/questions/12/comments?site="+site+"&filter=withbody&pagesize=100"
             self.assertEqual(public_request("api.stackexchange.com", path).full_url,

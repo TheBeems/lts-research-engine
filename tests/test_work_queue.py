@@ -5,10 +5,12 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research import collector, project, work_queue as q
+from lts_research.lts import prepare_cli as collector
+from lts_research import project
+from lts_research.research import work_queue as q
 from lts_research.cli import parser
 from lts_research.config import ConfigError
-from lts_research.public_evidence import desk_get
+from lts_research.lts.public_evidence import desk_get
 
 
 def listing(node, difficulty=2, **extra):
@@ -110,7 +112,7 @@ class WorkQueue(unittest.TestCase):
         self.assertEqual(len(source.calls), 1)
 
     def test_desk_proxy_keeps_the_request_public_and_never_retries_http_errors(self):
-        with patch("lts_research.public_evidence.build_opener") as build:
+        with patch("lts_research.lts.public_evidence.build_opener") as build:
             open_request = build.return_value.open
             open_request.side_effect = HTTPError("https://lefttosolve.com", 429, "busy", {}, None)
             with self.assertRaisesRegex(ConfigError, "429"):

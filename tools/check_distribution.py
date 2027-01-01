@@ -44,7 +44,7 @@ def inspect(wheel, tracked):
                 else:
                     assert item in {"METADATA", "WHEEL", "RECORD", "entry_points.txt", "top_level.txt"}, name
             else:
-                origin = name.replace("lts_research/skills/", ".agents/skills/")
+                origin = name.replace("lts_research/skill_data/", ".agents/skills/")
                 assert origin in tracked and name.startswith("lts_research/"), name
                 if origin.startswith(".agents/skills/"):
                     assert z.read(name) == (ROOT/origin).read_bytes()
@@ -97,7 +97,7 @@ def check(stage, launchers):
     ready = json.loads(call(*guided, "ready"))
     assert json.loads(call(*guided, "strategy", "status"))["settings"]["mode"] == "off"
     hints = json.loads(call(*guided, "strategy", "preview", "demo", "--gap", "quotient"))
-    assert hints["advice"]["reducer"][0]["name"] == "lts-witness-preservation"
+    assert "lts-witness-preservation" in {m["name"] for picks in hints["advice"].values() for m in picks}
     assert not ready["policy"]["publicSubmission"] and not ready["publicAuthorized"]
     assert json.loads(call(*guided, "next"))["action"] == "trial"
     assert json.loads(call(*guided, "trial"))["simulation"]["ledgerClosed"]
@@ -130,7 +130,7 @@ def check(stage, launchers):
     assert json.loads(call(*cli, "snapshot", "sample", "--output", "sample.json"))["discovered"] == 5
     brief = json.loads(call(*project, "research", "prepare", "sample.json", "catalogue/alpha",
                             "--assumptions", "0 < n", "--source-role", "scout", "--skill", "auto"))
-    assert brief["history"]["status"] == "empty" and brief["guide"]["skill"] == "template/mathematical-research"
+    assert brief["history"]["status"] == "empty" and brief["guide"] is None and brief["need"]
     assert (stage/"research/.agents/skills/lts-research/SKILL.md").is_file()
     call(*cli, "catalogue", "build", "sample.json", "--output", "catalogue.sqlite")
     call(*cli, "codex", "preview", "--team", "advanced", "--stage", "codex")
@@ -138,9 +138,8 @@ def check(stage, launchers):
     for profile in ("quick-research", "deep-research", "formalization"):
         status = json.loads(call(*cli, "profile", "explain", profile))
         assert not status["localLean"]["enabled"]
-    trial = json.loads(call(*cli, "bench", "verify", "--suite", "S10", "--offline", timeout=180))
-    assert trial["simulated"] and trial["liveUsage"] is None and trial["officialOutcomes"] is None
-    report["offlineTrial"] = trial["auditedPayload"]
+    # The installation contains the first-run rehearsal, not the development benchmark suites.
+    assert b"bench" not in call(*cli, "--help")
     messages = [dict(method="initialize"), dict(method="tools/list"),
                 dict(method="tools/call", params=dict(name="problem_search", arguments=dict(query="demo")))]
     data = b"".join(json.dumps(dict(m, jsonrpc="2.0", id=i)).encode()+b"\n" for i,m in enumerate(messages))

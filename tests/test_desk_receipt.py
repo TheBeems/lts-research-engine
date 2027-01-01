@@ -26,9 +26,15 @@ class Guard(unittest.TestCase):
         for p in ("tools/oma.sh","curl"):
             Path(p).chmod(0o700)
         Path("tools/lease_files.py").write_text('import json,sys,pathlib\nr=json.load(sys.stdin)\npathlib.Path(".oma/leases/x").write_text(r["lease"])')
-        env=patch.dict(os.environ,PATH=tmp.name+os.pathsep+os.environ["PATH"],EXIT="1",OMA_BATCH="0",OMA_PREVIEW_KEY="",OMA_SITE="")
-        env.start()
-        self.addCleanup(env.stop)
+        # Restoring all of os.environ drops unrelated empty Git settings on Windows.
+        env = dict(PATH=tmp.name+os.pathsep+os.environ["PATH"], EXIT="1",
+                   OMA_BATCH="0", OMA_PREVIEW_KEY="", OMA_SITE="")
+        for key, value in env.items():
+            if key in os.environ:
+                self.addCleanup(os.environ.__setitem__, key, os.environ[key])
+            else:
+                self.addCleanup(os.environ.pop, key, None)
+            os.environ[key] = value
         Path("fixture").write_text(json.dumps(dict(problem=dict(id="x"),lease="dummy")))
 
     @unittest.skipUnless(LINUX, "Linux receipt helper")

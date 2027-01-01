@@ -51,7 +51,7 @@ class Pilot(MapCase):
     def test_limits_and_stop(self):
         self.save("plan", self.plan)
         for bad in (dict(stop=True), dict(now=10), dict(spent=12), dict(spent=11)):
-            from lts_research.proof_pilot import advance
+            from tools.studies.proof_pilot import advance
             snap = self.get()["state"]
             advance(snap, "synthesize", self.draft | bad)
             self.assertEqual(snap["pilot"]["stage"], "halted")

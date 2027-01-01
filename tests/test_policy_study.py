@@ -3,15 +3,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from lts_research.adaptive import record, trial
-from lts_research.archive_remote import HISTORY
+from tools.studies.adaptive import record, trial
+from lts_research.memory.archive_remote import HISTORY
 from lts_research.config import ConfigError
-from lts_research.field_study import POLICIES
+from tools.studies.field_study import POLICIES
 from lts_research.ledger import digest
-from lts_research.policy_study import (
+from tools.studies.policy_study import (
     PATH, compare, encode, historical, paired_order, propose, read_remote, verified_outcomes,
 )
-from lts_research.vault import archive
+from lts_research.memory.vault import archive
 from tests.test_adaptive import Fake
 
 

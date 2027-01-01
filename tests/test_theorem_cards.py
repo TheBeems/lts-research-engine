@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import cfsg_sources, theorem_cards as cards, wst_sources
+from lts_research.skills import cfsg_sources, theorem_cards as cards, wst_sources
 from lts_research.config import ConfigError
 
 

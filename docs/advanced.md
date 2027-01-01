@@ -65,25 +65,23 @@ See the [Sprint 02 scorecard](sprint-02.md) for the selection demo. To try the [
 python -m lts_research snapshot import examples/targets.json --output pinned.json --profile deep-research
 python -m lts_research target explain pinned.json catalogue/alpha/r/x --profile deep-research
 python -m lts_research target open pinned.json catalogue/alpha/r/x --raw --profile deep-research
-python -m lts_research target rank pinned.json --profile deep-research --strategy quick-wins
-python -m lts_research target plan pinned.json catalogue/alpha/r/x --profile deep-research --team balanced --mode focused --tokens 6000 --seconds 900
 ```
 
 The [Sprint 03 scorecard](sprint-03.md) covers exact-path checks, timing and payload costs. The plan previews work and reserves review capacity. It never dispatches an agent.
 
-Reproduce the [Sprint 01 reference](../lts_research/reference.json) from a clean checkout. This uses the standard library, a temporary directory and synthetic data only.
+Reproduce the [Sprint 01 reference](../tools/studies/reference.json) from a clean checkout. This uses the standard library, a temporary directory and synthetic data only.
 
 ```sh
-python -m lts_research bench verify --suite S01 --offline
-python -m lts_research bench verify --suite S02 --offline
-python -m lts_research bench verify --suite S03 --offline
-python -m lts_research bench verify --suite S04 --offline
-python -m lts_research bench verify --suite S05 --offline
-python -m lts_research bench verify --suite S06 --offline
-python -m lts_research bench verify --suite S07 --offline
-python -m lts_research bench verify --suite S08 --offline
-python -m lts_research bench verify --suite S09 --offline
-python -m lts_research bench verify --suite S10 --offline
+python -m tools.studies.offline_bench bench verify --suite S01 --offline
+python -m tools.studies.offline_bench bench verify --suite S02 --offline
+python -m tools.studies.offline_bench bench verify --suite S03 --offline
+python -m tools.studies.offline_bench bench verify --suite S04 --offline
+python -m tools.studies.offline_bench bench verify --suite S05 --offline
+python -m tools.studies.offline_bench bench verify --suite S06 --offline
+python -m tools.studies.offline_bench bench verify --suite S07 --offline
+python -m tools.studies.offline_bench bench verify --suite S08 --offline
+python -m tools.studies.offline_bench bench verify --suite S09 --offline
+python -m tools.studies.offline_bench bench verify --suite S10 --offline
 ```
 
 The [offline runner](benchmark-protocol.md#offline-runner) generates and checks target, search and agent fixtures. It compares optional metrics against mandatory budget accounting. See the [scorecard](sprint-01.md) for measured costs and limits.

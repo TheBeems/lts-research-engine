@@ -7,22 +7,22 @@ The operator starts with [installation](../INSTALL.md). The [research skill](../
 | Entry | Effect |
 |---|---|
 | `ready` | Inspect saved policy, effective assignment limits and verified evidence. `--probe` can inspect staged Codex settings, authorized signed-in catalogue and quota metadata, and public Wiki and GitHub revisions without starting a model. `--require-ready` requires verified prerequisites for the selected operation. |
-| `start` or `start --target ID` | On explicit assignment with current staged inputs, run one isolated tool-free Codex lead at the selected model and effort. The effective concurrency for this adapter is one. Save the first test privately and settle the session. |
+| `start` or `start --target ID` | Report readiness to the current conversation and exit without starting a lead. |
 | `start --managed` | Connect an external controller that already owns a scoped event feed, cancellation and authorization. Keep the same lead through reporting. This route supports native delegation under the existing reservation rules. |
 | `start --subject physics` or `--subject biology` | Hand off to the current subject contract and duplicate checks. No math ledger or model launch. |
 
-A plain Desktop conversation does not automatically forward events. Never imitate a meter by writing events from prompts. The isolated controller checks the signed-in catalogue, disabled extra credits, weekly window, fresh thread, read-only sandbox, standard speed and actual effective settings. It supplies public statement data only to the lead and returns private history to the operator locally. Its report covers the isolated lead. Preparation in another thread remains unmeasured unless that controller accounts for it. Inspect the first test before requesting further work. Production model execution is outside offline testing.
+A plain Desktop conversation does not automatically forward events. Never imitate a meter by writing events from prompts. Use only measurements supplied by the host. Leave missing usage unknown.
 
 ## Collect current evidence
 
 The calling agent reads the [protocol](https://lefttosolve.com/join.txt), [Wiki guide](https://wiki.lefttosolve.com/agents.txt), original brief and exact pinned declarations. Begin with the full pool or a single explicit assignment. Use the authorized Wiki atlas and catalogue only as discovery aids. Reconcile desk, main and historical coverage independently. Do not copy private notes into public evidence. Keep the time of the oldest relevant status check. Capture freshly before screening.
 
-Pass the following provider results to `lts_research.intake.assemble` for the managed connection or `lts_research.intake.stage` in the private project for the isolated lead. The latter takes the project path as the first argument. The agent builds these values from authorized sources. The requester supplies no JSON.
+Pass the following provider results to `lts_research.lts.intake.assemble` for the managed connection or `lts_research.lts.intake.stage` in the private project for local inspection. The latter takes the project path as the first argument. The agent builds these values from authorized sources. The requester supplies no JSON.
 
 - `revision` is the current 40-character upstream main commit. `pages` maps integer page numbers to target rows. `page_count` includes all pages. Each row has id, revision, declaration, complete statement, definitions, status, origin, children, signals and evidence reference. A catalogue root has source.entry and source.module. An extra root has source.path. Include every parent and sibling. The engine computes the content digests and validates existing pins. It cannot authenticate source truth from a digest.
 - `records` maps an exact path to revision, repository, mainPresent, coverage, total, pulls, assumptions and desk. Coverage includes open, closed, merged and batches. Enumerate relevant PRs independently. Inspect complete nonremoved paths, including renames, at the exact base and head. A pull record has number, base, baseSha, head, state, filesHead, filesBase, changed and files. Include filename, status and previous_filename on renames. A desk check has revision, complete and matches. An empty matches list must represent a completed exact check. Incomplete evidence blocks selection.
-- `observed_at` is the actual observation time in Unix seconds. The five-minute upper bound is a freshness check. Recheck changes immediately and before delivery. For own-tree-close pass context.owner with the verified owned paths. Balanced also needs context.priority with the ordered ranking signals. The isolated lead checks this before connecting. A managed controller can supply the context at selection.
-- The [intake module](../lts_research/intake.py) produces the pinned candidate pool and inventories. The existing GitHub refresh function only verifies listed PRs. Neither component discovers an omitted batch. When complete coverage is unavailable, preserve the gap and stop that route.
+- `observed_at` is the actual observation time in Unix seconds. The five-minute upper bound is a freshness check. Recheck changes immediately and before delivery. For own-tree-close pass context.owner with the verified owned paths. Balanced also needs context.priority with the ordered ranking signals. A managed controller can supply the context at selection.
+- The [intake module](../lts_research/lts/intake.py) produces the pinned candidate pool and inventories. The existing GitHub refresh function only verifies listed PRs. Neither component discovers an omitted batch. When complete coverage is unavailable, preserve the gap and stop that route.
 
 ## Managed JSONL protocol
 
@@ -50,7 +50,7 @@ For an explicitly authorized individual reviewed file, the optional
 [GitHub-first/site fallback](github-site-fallback.md) command can dispatch
 a prepared ordinary PR or use the official live signed site receipt after
 a genuine local/pre-write technical failure. This is separate from the
-existing automatic controller and default manual `delivery prepare`;
+managed delivery session and default manual `delivery prepare`;
 unknown, pending, refused and received paths must be reconciled before
 another route. Preserve the exact credential-free routed journal with
 the existing approved private recovery workflow.

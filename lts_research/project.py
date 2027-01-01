@@ -7,19 +7,16 @@ import stat
 from .codex_preview import BASE
 from .config import check, parse
 from .ledger import canonical, digest
-from .skill_files import installed
+from lts_research.skills.skill_files import installed
 from .store import Store
-from .vault import archive
+from lts_research.memory.vault import archive
 
 FOLDERS = (".lts", ".lts/settings", ".agents/skills", "vault", "workspace",
            "experiments", "proofs", "reports")
 GUIDE = BASE / "research" / "AGENTS.md"
 
 
-def commands(root, groups):
-    access = root.add_mutually_exclusive_group()
-    access.add_argument("--config-dir", type=Path)
-    access.add_argument("--project", type=Path, help="use only this research workspace")
+def commands(groups):
     init = groups.add_parser("init", help="minimal local project without Codex setup. Use install for research")
     init.add_argument("directory", type=Path)
     init.add_argument("--pilot", action="store_true", help="select Deep research and initialize history")

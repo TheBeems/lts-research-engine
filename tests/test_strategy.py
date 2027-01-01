@@ -3,7 +3,7 @@ from copy import deepcopy
 import os
 from unittest import TestCase
 
-from lts_research import methods
+from lts_research.skills import methods
 from lts_research.config import ConfigError
 
 
@@ -24,6 +24,8 @@ class Registry(TestCase):
         def choices(*tags, failed=()):
             return [r["name"] for r in methods.select(list(tags), ["reducer"], failed=failed)["reducer"]]
         self.assertEqual(choices("quotient"), ["lts-witness-preservation"])
+        proposal, = methods.select(["quotient"], ["reducer"])["reducer"]
+        self.assertEqual(proposal["firstTest"], methods.registry()[proposal["name"]]["firstTest"])
         self.assertFalse(choices("unknown"))
         self.assertFalse(choices("symmetry", "syntax"))
         self.assertFalse(choices("symmetry", failed=["lts-symmetry-analysis"]))
@@ -41,7 +43,8 @@ class StrategyProject(TestCase):
         self.team = native.research_team()
 
     def test_reserve_is_opt_in_and_leaves_cap_unchanged(self):
-        from lts_research import strategy_policy as policy, agent_models
+        from lts_research.skills import strategy_policy as policy
+        from lts_research.research import agent_models
         roster = lambda: agent_models.command(self.root, self.team, [])["agents"]
         self.assertNotIn("strategist", roster())
         policy.configure(self.root, dict(mode="adaptive", effort="light"))
@@ -66,7 +69,9 @@ class StrategyProject(TestCase):
 
     def shadow_case(self, route=None):
         from unittest.mock import patch
-        from lts_research import strategy_policy as policy, strategy_log as log, journey, desk_observer
+        from lts_research.skills import strategy_policy as policy
+        from lts_research.evaluation import strategy_log as log, desk_observer
+        from lts_research import journey
         from tests.test_desk_skills import turn, MATCH, ACCESS, TRY
         policy.configure(self.root, dict(mode="shadow"))
         key = "20261226-test"
@@ -92,7 +97,7 @@ class StrategyProject(TestCase):
                         dict(route, remaining="00000000-1111-2222-3333-444444444444")):
                 with self.assertRaises(ConfigError):
                     log.start(*args, proof_route=bad)
-        with patch("lts_research.agent_models.verify", return_value=MATCH):
+        with patch("lts_research.research.agent_models.verify", return_value=MATCH):
             log.start(*args, **({"proof_route": route} if route else {}))
         with self.assertRaises(ConfigError):
             log.start(*args)
@@ -119,7 +124,7 @@ class StrategyProject(TestCase):
         with self.assertRaises(ConfigError):
             call("advise", advice)
         pair = dict(model=replay["spawn"]["model"], reasoningEffort=replay["spawn"]["reasoning_effort"])
-        with patch("lts_research.agent_models.observed", return_value=(pair, "verified")):
+        with patch("lts_research.research.agent_models.observed", return_value=(pair, "verified")):
             if route:
                 with self.assertRaises(ConfigError):
                     call("advise", dict(advice, proofRoute=dict(route, test=None)))
@@ -132,7 +137,7 @@ class StrategyProject(TestCase):
         row, = log.reports(self.root, ACCESS)
         self.assertTrue(row["agreement"] and row["reviewed"])
         self.assertNotIn("synthetic", str(row))
-        from lts_research.strategy_trials import dashboard
+        from tools.studies.strategy_trials import dashboard
         summary = dashboard([row])["proofRoutes"]
         if not route:
             self.assertEqual((summary["missing"], summary["assessed"]), (1, 0))
@@ -161,7 +166,7 @@ class StrategyProject(TestCase):
 
     def test_shadow_comparability_has_independent_gates(self):
         from lts_research.config import fingerprint
-        from lts_research.strategy_log import comparability
+        from lts_research.evaluation.strategy_log import comparability
         plan = dict(mode="shadow", context={"target": "demo"}, isolation="verified",
                     leadRoute={}, strategistRoute={}, advisor=dict(seconds=3, tokens=10))
         sample = dict(methodPlan=fingerprint(plan["context"]), methodScopeMatched=True, leadMatched=True,
@@ -179,8 +184,11 @@ class StrategyProject(TestCase):
 
     def test_changed_effort_keeps_observer_sample_out_of_method_evidence(self):
         from unittest.mock import patch
-        from lts_research import desk_observer, journey, observer_store, strategy_discovery, strategy_trials
-        from lts_research import strategy_log as log, strategy_policy as policy
+        from lts_research.evaluation import desk_observer, observer_store
+        from tools.studies import strategy_trials
+        from lts_research import journey
+        from lts_research.evaluation import strategy_log as log
+        from lts_research.skills import strategy_policy as policy
         from tests.test_desk_skills import EVOLVE, MATCH, PAIR, PRIMARY, TRY, turn
         policy.configure(self.root, dict(mode="lead"))
         key = "20261226-drift"
@@ -188,7 +196,7 @@ class StrategyProject(TestCase):
         pick = dict(methods={"lead": [PRIMARY]}, prediction="lemma")
         ctx = {k: TRY[k] for k in ("target", "kind", "route", "revision")}
         ctx.update(gap="stall", domain="algebra", phase="opening", budget=900, mix="fixed")
-        with patch("lts_research.agent_models.verify", return_value=MATCH):
+        with patch("lts_research.research.agent_models.verify", return_value=MATCH):
             log.start(self.root, EVOLVE, sid, ctx, pick, ["lead"])
         log.update(self.root, EVOLVE, self.team, sid, "choose", pick)
         override = dict(expected=PAIR, actual=dict(PAIR, reasoningEffort="medium"), status="override")
@@ -209,11 +217,13 @@ class StrategyProject(TestCase):
         (self.root/"vault/chat").mkdir(exist_ok=True)
         journey.write(self.root, f"vault/chat/{key}.json", dict(items=[item], closed=True))
         with self.assertRaises(ConfigError):
-            strategy_discovery.signal(self.root, EVOLVE, sid, dict(kind="harm", skills=[PRIMARY]))
+            log.signal(self.root, EVOLVE, sid, dict(kind="harm", skills=[PRIMARY]))
 
     def series(self, mode="lead", test="AB", consult=None):
         from unittest.mock import patch
-        from lts_research import desk_observer, strategy_trials, strategy_log as log, strategy_policy as policy
+        from lts_research.evaluation import desk_observer, strategy_log as log
+        from tools.studies import strategy_trials
+        from lts_research.skills import strategy_policy as policy
         from tests.test_desk_skills import TRY, EVOLVE, MATCH, PRIMARY, turn
         policy.configure(self.root, dict(mode=mode))
         pick = dict(methods={"lead": [PRIMARY]}, prediction="lemma")
@@ -225,15 +235,15 @@ class StrategyProject(TestCase):
             ctx.update(target=f"case{i}", gap="invariant", domain="algebra", phase="blocker", budget=900, mix="fixed")
             args = self.root, EVOLVE, sid, ctx, pick, ["lead", "strategist"]
             model = policy.specialist(self.root, self.team)
-            with patch("lts_research.agent_models.verify", return_value=MATCH):
+            with patch("lts_research.research.agent_models.verify", return_value=MATCH):
                 if i < 5:
                     with self.assertRaises(ConfigError):
-                        log.start(*args, model=model, test=test)
-                result = log.start(*args, model=model, test=test if i >= 5 else None)
+                        strategy_trials.freeze(*args, model=model, test=test)
+                result = strategy_trials.freeze(*args, model=model, test=test if i >= 5 else None)
             if i == 5:
-                assigned = desk_observer.plan(self.root, EVOLVE, ctx["route"], ctx["kind"], ctx["target"],
-                                              PRIMARY, ["lts-symmetry-analysis"])
-                self.assertEqual(assigned["selectionTest"], test)
+                from lts_research.evaluation import observer_store
+                with observer_store.database(self.root) as db:
+                    self.assertEqual(log.get(db, sid)["test"], test)
             arm = result["arm"] or ""
             arms += arm
             names = [PRIMARY] + (["lts-skill-selection"] if arm in ("B", "C") else [])
@@ -259,14 +269,14 @@ class StrategyProject(TestCase):
 
     def test_evolve_bc(self):
         from unittest.mock import patch
-        from lts_research import strategy_log as log
+        from lts_research.evaluation import strategy_log as log
         from tests.test_desk_skills import EVOLVE, MATCH
 
         def consult(sid, pick, result):
             self.assertEqual(result["seconds"], 45)
             advice = dict(selection=pick, revised=pick, seconds=46, tokens=100,
                           thread=dict(id="synthetic", since=result["since"]))
-            with patch("lts_research.agent_models.verify", return_value=MATCH):
+            with patch("lts_research.research.agent_models.verify", return_value=MATCH):
                 args = self.root, EVOLVE, self.team, sid, "advise"
                 with self.assertRaises(ConfigError):
                     log.update(*args, advice)
@@ -274,7 +284,7 @@ class StrategyProject(TestCase):
         self.series("adaptive", "BC", consult)
 
     def test_milestones(self):
-        from lts_research import strategy_policy as policy
+        from lts_research.skills import strategy_policy as policy
         self.assertEqual(list(map(policy.allowance, (300, 900, 1800, 3600))), [0, 45, 144, 360])
         plan = dict(model=True, context=dict(budget=900), policy=policy.DEFAULT, capacity=5, mode="adaptive")
 
@@ -289,7 +299,7 @@ class StrategyProject(TestCase):
         self.assertEqual(event(4, "missing")["decision"], "SKILL_GAP")
 
     def test_stall_and_opening_gate(self):
-        from lts_research import strategy_policy as policy
+        from lts_research.skills import strategy_policy as policy
         plan = dict(model=dict(allowOpeningPlan=False), context=dict(budget=900, phase="opening"),
                     trigger="ambiguous", policy=policy.DEFAULT, capacity=5, mode="adaptive")
         self.assertFalse(policy.eligible(plan))
@@ -301,7 +311,9 @@ class StrategyProject(TestCase):
                          "STOP_ROUTE")
 
     def test_discovery(self):
-        from lts_research import strategy_discovery as gaps, strategy_log as log, journey
+        from tools.studies import strategy_discovery as gaps
+        from lts_research.evaluation import strategy_log as log
+        from lts_research import journey
         from tests.test_desk_skills import EVOLVE, PRIMARY
         self.series()
         for i in range(3):
@@ -309,22 +321,25 @@ class StrategyProject(TestCase):
             sid = log.session(key, 1)
             entry = dict(kind="unrecorded-method", skills=[])
             with self.assertRaises(ConfigError):
-                gaps.signal(self.root, EVOLVE, sid, entry)
+                log.signal(self.root, EVOLVE, sid, entry)
             (self.root/"vault/chat").mkdir(exist_ok=True)
             journey.write(self.root, f"vault/chat/{key}.json", dict(items=[{}], closed=True))
-            gaps.signal(self.root, EVOLVE, sid, entry)
+            log.signal(self.root, EVOLVE, sid, entry)
             with self.assertRaises(ConfigError):
-                gaps.signal(self.root, EVOLVE, sid, entry)
+                log.signal(self.root, EVOLVE, sid, entry)
         rows = log.reports(self.root, EVOLVE)
         self.assertEqual(gaps.proposals(rows[:2]*3)["proposals"], [])
         candidate, = gaps.proposals(rows)["proposals"]
         self.assertEqual(candidate["independentRoots"], 3)
         self.assertFalse(candidate["applied"])
-        gaps.signal(self.root, EVOLVE, sid, dict(kind="harm", skills=[PRIMARY]))
+        log.signal(self.root, EVOLVE, sid, dict(kind="harm", skills=[PRIMARY]))
         self.assertEqual(len(gaps.proposals(log.reports(self.root, EVOLVE))["proposals"]), 2)
 
     def test_proof_progress_advisory_is_measured_and_native_only(self):
-        from lts_research import strategy_policy as policy, strategy_log as log, journey, desk_observer, chat, proof_progress
+        from lts_research.skills import strategy_policy as policy
+        from lts_research.evaluation import strategy_log as log, desk_observer
+        from lts_research import journey
+        from lts_research.research import chat, proof_progress
         from lts_research.config import fingerprint
         from tests.test_desk_skills import turn, MATCH, ACCESS, TRY
         from unittest.mock import patch
@@ -345,7 +360,7 @@ class StrategyProject(TestCase):
             with self.assertRaises(ConfigError):
                 chat.validate(dict(item, observation=dict(item["observation"], proofProgress=bad)))
         (self.root/"vault/chat").mkdir(exist_ok=True)
-        with patch("lts_research.agent_models.verify", return_value=MATCH):
+        with patch("lts_research.research.agent_models.verify", return_value=MATCH):
             for i in (1, 2):
                 key = f"20261226-progress{i}"
                 sid = log.session(key, 1)
@@ -368,7 +383,7 @@ class StrategyProject(TestCase):
         for i in (3, 4):
             key = f"20261226-differentbudget{i}"
             sid = log.session(key, 1)
-            with patch("lts_research.agent_models.verify", return_value=MATCH):
+            with patch("lts_research.research.agent_models.verify", return_value=MATCH):
                 log.start(self.root, ACCESS, sid, dict(ctx, budget=3600), pick, ["lead"])
                 log.update(self.root, ACCESS, self.team, sid, "choose", pick)
                 desk_observer.record(self.root, ACCESS, key, 1, item)
@@ -378,7 +393,7 @@ class StrategyProject(TestCase):
         # New observed work without a frozen plan must not hide behind an old streak.
         key = "20261226-newwork"
         bare = dict(item, observation=dict(roles=dict(lead=turn("lts-proof-progress"))))
-        with patch("lts_research.agent_models.verify", return_value=MATCH):
+        with patch("lts_research.research.agent_models.verify", return_value=MATCH):
             desk_observer.record(self.root, ACCESS, key, 1, bare)
         journey.write(self.root, f"vault/chat/{key}.json", dict(items=[dict(bare, end=50)], closed=True))
         self.assertIsNone(log.progress_advice(self.root, log.reports(self.root, ACCESS), ctx["target"], ctx["revision"]))
@@ -401,7 +416,7 @@ class StrategyProject(TestCase):
 
         self.assertEqual(cli("strategy status")["settings"]["mode"], "off")
         self.assertFalse(cli("strategy preview b")["advice"])
-        self.assertFalse(cli("strategy configure adaptive")["started"])
+        self.assertFalse(cli("configure --methods adaptive")["started"])
         self.assertEqual(cli("strategy status")["capacity"], 5)
         self.assertIn("strategist", cli("chat models")["agents"])
         self.assertIn("metadata", cli("chat skills --details --role reducer")["skills"][0])
@@ -411,9 +426,9 @@ class StrategyProject(TestCase):
         ctx.update(gap="invariant", domain="algebra", phase="opening", budget=300, mix="fixed")
         output = dict(lead={PRIMARY: methods.registry()[PRIMARY]["outcomes"][0]})
         pick = dict(methods={"lead": [PRIMARY]}, prediction="reduction", methodPredictions=output)
-        roles = dict(lead=dict(effect="continue", skill=PRIMARY, value="helped"), proof_reviewer=dict(effect="clean"))
+        roles = dict(lead=dict(effect="continue", skills=[dict(name=PRIMARY, value="helped")]), proof_reviewer=dict(effect="clean"))
         obs = dict(roles=roles, contribution="reduction")
-        with patch("lts_research.agent_models.verify", return_value=MATCH):
+        with patch("lts_research.research.agent_models.verify", return_value=MATCH):
             self.assertFalse(cli(f"strategy start {key} 1", dict(context=ctx, initial=pick))["seconds"])
             cli(f"strategy choose {key} 1", pick)
             item = dict(TRY, observation=obs)
@@ -422,16 +437,19 @@ class StrategyProject(TestCase):
         self.assertEqual(cli("strategy history b")["selections"][0]["result"], "reduction")
         cli(f"strategy result {key} 1", dict(result="reduction", overclaim=False, repeated=None,
                                              methodOutputs=output))
-        stats = cli("observer strategy")["modes"]["adaptive"]["methodPredictions"]
+        from tools.studies import strategy_trials, strategy_discovery
+        rows = cli(f"strategy compare {key}")["selections"]
+        dashboard = strategy_trials.dashboard(rows)
+        stats = dashboard["modes"]["adaptive"]["methodPredictions"]
         self.assertEqual(stats, dict(predicted=1, known=1, matches=1))
-        diagnostics = cli("observer strategy")["modes"]["adaptive"]["diagnostics"]
+        diagnostics = dashboard["modes"]["adaptive"]["diagnostics"]
         self.assertIsNone(diagnostics["repeated"]["rate"])
         self.assertEqual(diagnostics["overclaim"]["rate"], 0)
-        self.assertEqual(cli("strategy evaluate")["roots"], 1)
-        self.assertEqual(cli("observer strategy")["modes"]["adaptive"]["predictionMatches"], 1)
-        self.assertFalse(cli("observer skill-gaps")["proposals"])
+        self.assertEqual(strategy_trials.evaluate(rows, 100)["roots"], 1)
+        self.assertEqual(dashboard["modes"]["adaptive"]["predictionMatches"], 1)
+        self.assertFalse(strategy_discovery.proposals(rows)["proposals"])
         self.assertTrue(cli("strategy preview b")["advice"]["lead"])
-        cli("strategy configure off")
+        cli("configure --methods off")
         self.assertNotIn("strategist", cli("chat models")["agents"])
 
 
@@ -468,7 +486,7 @@ class OfflineEvaluation(TestCase):
                     self.assertEqual(name in [p["name"] for p in picks], expected)
 
     def test_synthetic_history_replay_excludes_repeats_and_outcomes(self):
-        from lts_research import strategy_trials
+        from tools.studies import strategy_trials
         rows = [dict(usable=True, root=str(i), context=dict(gap="quotient"), roles=["reducer"],
                      actual=dict(reducer={"lts-witness-preservation": "helped"}), policy=dict(extras=1))
                 for i in range(60)]

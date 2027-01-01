@@ -4,12 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lts-research-engine"
-version = "0.1.0b1"
+dynamic = ["version"]
 license = "MIT"
 license-files = ["LICENSE", "CREDITS.md", "licenses/*.txt"]
-description = "Local research, evidence and offline evaluation for Left to Solve"
+description = "Agent skills, research memory and evidence for Left to Solve"
 requires-python = ">=3.11"
 dependencies = []
+
+[tool.setuptools.dynamic]
+version = {attr = "lts_research.__version__"}
 
 [project.scripts]
 lts-research = "lts_research.cli:main"
@@ -17,14 +20,14 @@ lts-research-mcp = "lts_research.cli:mcp"
 
 [tool.setuptools]
 include-package-data = false
-packages = ["lts_research", "lts_research.templates", "lts_research.skills", "lts_research.patterns"]
+packages = ["lts_research", "lts_research.evaluation", "lts_research.lts", "lts_research.memory", "lts_research.research", "lts_research.skills", "lts_research.templates", "lts_research.skill_data", "lts_research.patterns"]
 
 [tool.setuptools.package-dir]
-"lts_research.skills" = ".agents/skills"
+"lts_research.skill_data" = ".agents/skills"
 "lts_research.patterns" = "docs/certificates"
 
 [tool.setuptools.package-data]
 "lts_research.patterns" = ["WitnessPreservation.lean", "FiniteCoverage.lean", "FarkasSoundness.lean", "MinimumRealizer.lean"]
-lts_research = ["reference.json", "web/*.html", "web/*.css", "web/*.js"]
-"lts_research.templates" = ["profiles.json", "skills.json", "methods.json", "wst_collatz_sources.json", "cfsg_sources.json", "knowledge/*.json", "teams/*.json", "codex/*.toml", "codex/AGENTS.md", "research/AGENTS.md", "codex/agents/*.toml"]
-"lts_research.skills" = ["*/SKILL.md", "*/agents/*.yaml", "*/references/*.md"]
+lts_research = ["web/*.html", "web/*.css", "web/*.js"]
+"lts_research.templates" = ["profiles.json", "methods.json", "wst_collatz_sources.json", "cfsg_sources.json", "knowledge/*.json", "teams/*.json", "codex/*.toml", "codex/AGENTS.md", "research/AGENTS.md", "codex/agents/*.toml"]
+"lts_research.skill_data" = ["*/SKILL.md", "*/agents/*.yaml", "*/references/*.md"]

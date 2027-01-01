@@ -2,12 +2,12 @@ from copy import deepcopy
 from unittest.mock import patch
 from unittest import TestCase
 
-from lts_research.evaluation import trial
-from lts_research.evaluation_bench import AUDIT, BUDGET, compare, score, validate_budget, verify
-from lts_research.soak import exercise
-from lts_research.holdout import COUNT, assess, question, snapshot, solve
-from lts_research.targets import Graph
-from lts_research.trials import Payloads
+from tools.studies.evaluation import trial
+from tools.studies.evaluation_bench import AUDIT, BUDGET, compare, score, validate_budget, verify
+from tools.studies.soak import exercise
+from tools.studies.holdout import COUNT, assess, question, snapshot, solve
+from lts_research.lts.targets import Graph
+from tools.studies.trials import Payloads
 
 
 class Holdout(TestCase):

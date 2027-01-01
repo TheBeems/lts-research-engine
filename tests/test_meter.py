@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical
-from lts_research.meter import pipe
+from lts_research.research.meter import pipe
 from tests import test_native
 
 
@@ -42,7 +42,7 @@ class Meter(unittest.TestCase):
     def test_disconnect_holds_reservation_and_checkpoints_only_aggregate(self):
         from contextlib import closing
         import sqlite3
-        from lts_research.shared import checkpoint
+        from lts_research.memory.shared import checkpoint
         from lts_research.config import parse
 
         self.send("start")

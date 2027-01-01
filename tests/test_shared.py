@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lts_research import archive_cli, shared
-from lts_research.archive_remote import Remote, blob_id
+from lts_research.memory import archive_cli, shared
+from lts_research.memory.archive_remote import Remote, blob_id
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical, digest
 
@@ -79,7 +79,7 @@ class Shared(unittest.TestCase):
         self.assertEqual(self.src.reads, 9)
 
     def test_optional_notes_are_scoped_bounded_and_invalidated(self):
-        from lts_research import notes
+        from lts_research.research import notes
         self.src.add("research-vault", "rounds/q/results.md",
                      b"See [proof](../other/H2.md) [bad](../../secret/H2.md)")
         self.src.add("research-vault", "rounds/other/H2.md", b"Threshold 9876. " + b"a"*500)
@@ -105,9 +105,9 @@ class Shared(unittest.TestCase):
             notes.search(self.root, CFG, "alpha", "9876")
 
     def test_only_exact_merged_parent_can_surface_open_leaves(self):
-        from lts_research.continuations import followups
-        from lts_research.target_fixture import document, record
-        from lts_research.targets import Graph
+        from lts_research.research.continuations import followups
+        from lts_research.evaluation.sample import document, record
+        from lts_research.lts.targets import Graph
         path = "reductions/alpha.R1.lean"
         self.src.add("main", "evidence/reductions/alpha.R1/archive.json",
                      canonical(dict(path=path, sha256="a"*64, status="reviewed")))
@@ -255,6 +255,7 @@ class Shared(unittest.TestCase):
         for index in ("contributions/README.md", "solutions/README.md"):
             self.src.add("main", index, b"# Test\n")
         archive_cli.contribution(self.src, args)
+        self.assertNotIn("solutions/README.md", self.src.files)
         args.action = "gate"
         with self.assertRaises(ConfigError):
             archive_cli.contribution(self.src, args)

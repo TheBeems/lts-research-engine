@@ -55,7 +55,7 @@ function dashboard(boot,data) {
     </section>`:card('Target selection',note(data.catalogueIssue||'No eligible targets. Check the strategy and required sources.'));
   const stats=`<div class="stamps">${stamp('Eligible targets',number(cat?.eligible),cat?'Across '+number(cat.total)+' paths':source,'research')}
     ${stamp('Saved attempts',number(data.attempts),data.historyIssue||'Read-only history','vault')}
-    ${stamp('Team capacity',s.team.effectiveLimit,'Including the lead · simulated','teams')}</div>`;
+    ${stamp('Team capacity',s.team.effectiveLimit,'Including the lead','teams')}</div>`;
   const queue=card('Shortlist',cat?.rows.length?targetRows(cat.rows):note(cat?.missing.length?'Missing '+cat.missing.join(', '):'No matches.'),badge(source));
   const history=card('Recent attempts',recent.length?historyRows(recent):note(data.historyIssue||'No attempts recorded.'),button('vault','View Vault','','link'));
   return heading+stats+`<div class="dash"><div class="stack">${hero}${queue}</div><div class="stack">${setup(boot)}${history}</div></div>`;
@@ -66,7 +66,7 @@ function picker(name,caption,items,selected) {
 function researchForm(boot) {
   const s=boot.selected;
   const choices=values=>values.map(id=>({id,name:label(id)}));
-  return title('Research','Select a setup, inspect a statement and simulate a bounded plan.',badge('Offline simulation'))+
+  return title('Research','Inspect a pinned statement and its dependencies.',badge('Offline preview'))+
     card('Run settings',`<div id="choices" class="fields">
     ${picker('profileId','Profile',boot.profiles,s.profileId)}
     ${picker('teamId','Team',boot.teams,s.teamId)}
@@ -78,30 +78,20 @@ function researchForm(boot) {
 function runPreview(s) {
   const gaps=s.missingInputs.length?'Missing '+s.missingInputs.join(', '):s.team.effectiveLimit+' available slots for simulation';
   return `<span class="grow">${esc(gaps)}<small>History · ${esc(label(s.permissions.storage))} / Local Lean · ${s.permissions.localLean.enabled?'Setup required':'Off'}</small></span>
-    ${badge(s.team.workers.proof_reviewer?.moduleRole==='reviewer'&&s.team.workers.proof_reviewer.status==='eligible'?'Review simulated':'Review pending')}`;
+    ${badge(s.team.workers.proof_reviewer?.moduleRole==='reviewer'&&s.team.workers.proof_reviewer.status==='eligible'?'Reviewer available':'Review pending')}`;
 }
-function details(item,budget) {
+function details(item) {
   return card('Exact target',slab(`<h3>${esc(item.id)}</h3>${diagram(item)}<pre>${esc(item.statement)}</pre>
     <p>${esc(item.definitions)}</p><hr>
     ${stat('Revision',item.revision)}${stat('Siblings on path',item.siblingCount)}
     ${stat('Dependencies',item.dependencies.length)}
-    <details><summary>Evidence and digest</summary><small>${esc(item.evidence)}</small><code>${esc(item.pin)}</code></details>`),badge(label(item.progress)))+
-    card('Session budget',`<div class="fields"><label class="field">Total tokens<input id="tokens" type="number" min="1" step="1" value="${budget.tokens}"></label>
-    <label class="field">Time in seconds<input id="seconds" type="number" min="1" step="1" value="${budget.seconds}"></label></div>
-    <div class="row">${button('simulate','Simulate plan','research','primary')}<small>No agents will start.</small></div>`)+
-    '<div id="result"></div>';
-}
-function plan(result) {
-  return card('Simulated plan',slab(stat('Estimated seconds',result.elapsed)+stat('Illustrative token cost',number(result.ledger.tokens))+
-    stat('Peak agents',result.peakAgents)+stat('Independent review','Pending')+
-    `<hr>${result.actions.map(item=>stat(label(item.role)+' · '+label(item.task),item.start+'–'+item.end+' s')).join('')}`),badge('Simulation'));
+    <details><summary>Evidence and digest</summary><small>${esc(item.evidence)}</small><code>${esc(item.pin)}</code></details>`),badge(label(item.progress)));
 }
 async function researchScreen(root,boot,options) {
   root.innerHTML=researchForm(boot);
   const el=id=>root.querySelector('#'+id);
   const read=data=>wire('research',data,boot);
-  let picked=null,pin,preview,serial=0;
-  let budget={tokens:6000,seconds:900};
+  let pin,preview,serial=0;
   const choices=()=>Object.fromEntries([...el('choices').querySelectorAll('select')].map(e=>[e.name,e.value]));
   async function setup() {
     const n=++serial;
@@ -134,22 +124,13 @@ async function researchScreen(root,boot,options) {
   }
   async function inspect(target) {
     const n=++serial;
-    picked=null;
     el('detail').replaceChildren();
     const item=await read({action:'target',target,pin});
     if(n!==serial)return;
-    picked=target;
     root.querySelectorAll('[data-target]').forEach(b=>b.classList.toggle('selected',b.dataset.target===target));
-    el('detail').innerHTML=details(item,budget);
+    el('detail').innerHTML=details(item);
   }
   root.onchange=e=>{if(e.target.closest('#choices'))run(setup)};
-  root.oninput=e=>{
-    if(['tokens','seconds'].includes(e.target.id)){
-      budget[e.target.id]=e.target.valueAsNumber;
-      el('result').replaceChildren();
-      ++serial;
-    }
-  };
   root.onsubmit=e=>{e.preventDefault();run(()=>search(el('query').querySelector('input').value))};
   root.onclick=e=>run(async()=>{
     const b=e.target.closest('button');
@@ -163,15 +144,6 @@ async function researchScreen(root,boot,options) {
         notify('Run settings saved');
         await setup();
       } finally {root.inert=false}
-    }
-    if(b.dataset.do==='simulate'&&picked) {
-      if(!Object.values(budget).every(v=>Number.isSafeInteger(v)&&v>0))throw Error('Use positive whole numbers for both limits.');
-      const n=++serial;
-      const result=await read({action:'simulate',target:picked,pin,...budget});
-      if(n===serial){
-        el('result').innerHTML=plan(result);
-        el('result').scrollIntoView({block:'nearest'});
-      }
     }
   });
   await setup();

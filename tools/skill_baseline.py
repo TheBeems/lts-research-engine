@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from lts_research import cfsg_sources, methods, skill_files, wst_sources
+from lts_research.skills import cfsg_sources, methods, skill_files, wst_sources
 
 ROLES = ("lead", "strategist", "reducer", "search_engineer", "lean_formalizer")
 CASES = Path(__file__).resolve().parents[1] / "tests" / "selection_cases.json"

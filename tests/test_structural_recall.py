@@ -1,4 +1,5 @@
 """Synthetic private sources; all structural advice remains offline and unverified."""
+from tools import migrate
 from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
@@ -7,10 +8,11 @@ from unittest import TestCase
 from unittest.mock import patch
 import sqlite3
 
-from lts_research import dot_vault, research_notes, shared, structural_recall as sr, witness_contract
+from lts_research.memory import dot_vault, shared
+from lts_research.research import research_notes, structural_recall as sr, witness_contract
 from lts_research.config import ConfigError
-from lts_research.ledger import canonical
-from lts_research.strategy_evidence import packet
+from lts_research.ledger import canonical, digest
+from lts_research.skills.strategy_evidence import packet
 from tests.test_shared import Source, CFG, P, ROW
 from tests.test_witness_contract import EXAMPLE, EXTENDED
 
@@ -255,11 +257,11 @@ class StrategyIntegration(TestCase):
                  gap="residue",phase="opening",budget=300,mix="fixed")
         payload=dict(context=ctx,initial=dict(methods={"lead":["lts-witness-preservation"]},prediction="lemma"))
         # Starts with a native shadow plan never fetch the new private hints.
-        with patch("lts_research.strategy_log.start",return_value={"applied":False}),patch.object(
+        with patch("lts_research.evaluation.strategy_log.start",return_value={"applied":False}),patch.object(
                 sr,"preview",side_effect=AssertionError("must retain frozen evidence")):
             self.assertNotIn("privateStructure",self.cli("strategy","start","20261230-demo","1",payload=payload))
         self.cli("strategy","configure","lead")
-        with patch("lts_research.strategy_log.start",side_effect=lambda *a,**k:{"applied":False}):
+        with patch("lts_research.evaluation.strategy_log.start",side_effect=lambda *a,**k:{"applied":False}):
             self.assertTrue(self.cli("strategy","start","20261230-demo","1",payload=payload)
                             ["privateStructure"]["candidates"])
             with patch.object(sr,"preview",side_effect=sqlite3.OperationalError("unavailable")):
@@ -290,24 +292,24 @@ class StrategyIntegration(TestCase):
         for name, (extra, replacement) in replacements.items():
             path=self.root/name
             raw=path.read_bytes()
-            if name in onboarding.BEFORE_KIMIHIRO_METHODS:
+            if name in ('.agents/skills/lts-arithmetic-tensor/SKILL.md', '.agents/skills/lts-arithmetic-tensor/references/index.md', '.agents/skills/lts-mathematical-research/SKILL.md', '.agents/skills/lts-skill-selection/SKILL.md', '.agents/skills/lts-skill-selection/references/strategist.md'):
                 start = raw.index(b"   For `gln-bounded-deficit`")
                 end = raw.index(b"   These routes require a concrete gap", start)
                 raw = raw[:start] + raw[end:]
-                self.assertEqual(onboarding.digest(raw), onboarding.BEFORE_KIMIHIRO_METHODS[name])
-            if name in onboarding.BEFORE_MULTIPLICITY:
+                self.assertIn(digest(raw), migrate.managed_files()[name])
+            if name in ('.agents/skills/lts-skill-selection/SKILL.md', '.agents/skills/lts-witness-preservation/SKILL.md', '.agents/skills/lts-research-triage/SKILL.md'):
                 start = raw.index(b"Describe the actual gap beyond")
                 end = raw.index(b"If the gap is equal observations", start)
                 raw = raw[:start] + raw[end:]
-                self.assertEqual(onboarding.digest(raw), onboarding.BEFORE_MULTIPLICITY[name])
+                self.assertIn(digest(raw), migrate.managed_files()[name])
             if extra:
                 old=raw.replace(extra.encode(),replacement.encode())
             else:
                 old=raw.split(b"\n\n## Optional obstruction declarations (version 2)")[0]
-            self.assertEqual(onboarding.digest(old),onboarding.BEFORE_STRUCTURAL_RECALL[name],name)
+            self.assertIn(digest(old), migrate.managed_files()[name],name)
             path.write_bytes(old)
-        self.assertFalse(onboarding.migration_plan(self.root,{})[1])
+        self.assertFalse(migrate.migration_plan(self.root,{})[1])
         for name in replacements:
             path=self.root/name
             path.write_bytes(path.read_bytes()+b"\ncustom edit")
-        self.assertTrue(set(replacements)<=set(onboarding.migration_plan(self.root,{})[1]))
+        self.assertTrue(set(replacements)<=set(migrate.migration_plan(self.root,{})[1]))

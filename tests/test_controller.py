@@ -6,13 +6,15 @@ from time import time
 import unittest
 from unittest.mock import patch
 
-from lts_research import collector, controller, guided, onboarding, project
+from lts_research.lts import evidence as collector
+from lts_research.research import rounds as runtime
+from lts_research import guided, onboarding, project
 from lts_research.cli import main
 from lts_research.config import ConfigError, parse
 from lts_research.store import Store
 from tests.test_guided import packet
 from tests.test_meter import event, totals
-from lts_research.rehearsal import Synthetic
+from lts_research.evaluation.trial import Synthetic
 
 
 class Controller(unittest.TestCase):
@@ -40,10 +42,12 @@ class Controller(unittest.TestCase):
 
     def simulate(self, target=None, collect=None):
         data = guided.describe(self.root, self.db, "math", target)
-        return controller._run(self.root, self.db, data, self.events.append, collect or self.collect, self.connect)
+        return runtime.run_round(self.root, self.db, data, self.events.append, collect or self.collect, self.connect)
 
     def test_embedding_requires_authority_and_enforcement(self):
-        from lts_research import runtime, preferences, trial
+        from lts_research.research import rounds as runtime
+        from lts_research import preferences
+        from lts_research.evaluation import trial
         from types import SimpleNamespace
         @contextmanager
         def enforce(**limits):
@@ -77,21 +81,20 @@ class Controller(unittest.TestCase):
             if onboarding.policy(self.root) != data["policy"]:
                 raise ConfigError("revoked")
         with self.assertRaisesRegex(ConfigError, "revoked"):
-            controller._run(self.root, self.db, data, self.events.append, collect, self.connect, validate=current)
+            runtime.run_round(self.root, self.db, data, self.events.append, collect, self.connect, validate=current)
         self.assertFalse(self.hosts[0].prompts)
         self.assertEqual(self.events[-1]["status"], "resume-required")
 
     def test_auto_never_dispatches_without_enforcement(self):
+        from lts_research.research import rounds as runtime
         with patch("subprocess.Popen", side_effect=AssertionError), redirect_stdout(StringIO()) as out:
-            self.assertEqual(main(["--project", str(self.root), "start", "--auto", "--target", "alpha"]), 2)
+            self.assertEqual(main(["--project", str(self.root), "start", "--target", "alpha"]), 2)
         report = parse(out.getvalue())
         self.assertEqual(report["target"], "alpha")
-        self.assertIn("included-only", report["host"]["blockers"])
         self.assertIsNone(onboarding.last(self.root))
-        with redirect_stdout(StringIO()) as out:
-            self.assertEqual(main(["--project", str(self.root), "start", "--auto", "--text"]), 2)
-        self.assertIn("Automatic research blocked", out.getvalue())
-        self.assertIn("Next action", out.getvalue())
+        with self.assertRaises(ConfigError):
+            runtime.dispatch(self.root, None, self.fail)
+
 
     def test_discovery_review_and_report(self):
         with patch.object(self.hosts[0], "turn", wraps=self.hosts[0].turn) as turns:
@@ -111,8 +114,11 @@ class Controller(unittest.TestCase):
 
     def test_two_chat_workflow_rehearsal_to_individual_receipt(self):
         from types import SimpleNamespace
-        from lts_research import delivery_cli, journey, preferences, runtime, trial
-        from lts_research.verification import UPSTREAM
+        from lts_research.lts import delivery_cli
+        from lts_research import journey, preferences
+        from lts_research.research import rounds as runtime
+        from lts_research.evaluation import trial
+        from lts_research.lts.verification import UPSTREAM
         self.assertEqual(journey.route(self.root)["action"], "trial")
         trial.run(self.root, "alpha")
         self.assertEqual(journey.route(self.root)["action"], "settings")
@@ -179,7 +185,9 @@ class Controller(unittest.TestCase):
 
     def test_campaign_owns_the_new_ledger_and_stops_at_gross_cost(self):
         from types import SimpleNamespace
-        from lts_research import campaign, preferences, runtime, trial
+        from lts_research.research import campaign, rounds as runtime
+        from lts_research import preferences
+        from lts_research.evaluation import trial
         trial.run(self.root, None)
         preferences.confirm(self.root, self.db, "research-only")
 
@@ -198,7 +206,7 @@ class Controller(unittest.TestCase):
         self.assertEqual(campaign.status(self.root), result)
 
     def test_advisory_progress_from_real_ledger(self):
-        from lts_research.progress import progress
+        from lts_research.evaluation.progress import progress
         self.assertFalse(progress(self.root)["rounds"])
         before = self.db.bind({})["digest"]
         self.assertEqual(self.simulate(), 0)
@@ -332,7 +340,7 @@ class Controller(unittest.TestCase):
             self.simulate()
         self.assertEqual(self.events[-1]["status"], "resume-required")
         self.assertIsNone(self.events[-1]["usage"])
-        from lts_research.progress import progress
+        from lts_research.evaluation.progress import progress
         self.assertIsNone(progress(self.root)["grossTokens"])
         self.assertEqual(len(self.hosts[0].prompts), 1)
         self.assertEqual(onboarding.last(self.root)["meter"]["status"], "open")
@@ -372,7 +380,7 @@ class Controller(unittest.TestCase):
         self.assertTrue(self.hosts[0].interrupted)
         self.assertEqual(self.events[-1]["status"], "resume-required")
         self.assertIsNone(self.events[-1]["usage"])
-        from lts_research.progress import progress
+        from lts_research.evaluation.progress import progress
         self.assertIsNone(progress(self.root)["grossTokens"])
         with self.assertRaises(ConfigError):
             self.simulate("alpha")
@@ -381,14 +389,14 @@ class Controller(unittest.TestCase):
     def test_reducer_is_metered_and_separate_from_review(self):
         reducer = Synthetic("dependency")
         self.hosts.insert(1, reducer)
-        from lts_research import managed
+        from lts_research.research import assignment as managed
         tree = managed.tree_test
         def unresolved(graph, key):
             return tree(graph, key) | dict(unresolved=["catalogue/beta"])
         with patch.object(managed, "tree_test", unresolved):
             self.assertEqual(self.simulate(), 0)
         self.assertEqual(len(reducer.prompts), 1)
-        self.assertEqual(parse(reducer.prompts[0])["dependency"], controller.Graph(packet()["snapshot"]).open("catalogue/beta"))
+        self.assertEqual(parse(reducer.prompts[0])["dependency"], runtime.Graph(packet()["snapshot"]).open("catalogue/beta"))
         self.assertIn("dependency finding", self.hosts[0].prompts[1])
         self.assertNotIn("dependency finding", self.hosts[2].prompts[0])
         self.assertEqual(self.events[-1]["tokens"], 840)

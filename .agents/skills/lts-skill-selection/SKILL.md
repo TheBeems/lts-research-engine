@@ -14,8 +14,7 @@ When a specialist needs a concrete handoff, see
    full proof assess the distinct obligations or mechanisms in the
    [root-first composition plan](../lts-mathematical-research/references/root-composition.md).
    Nominate complementary role methods only where they meet a shared exact
-   interface or cover a genuine residual case. Preserve the existing arm and
-   frozen inputs; this does not request an extra consultation.
+   interface or cover a genuine residual case. Preserve the frozen inputs and consultation limit.
 3. Identify structure and feasible operations. Check the field, resources,
    permissions, time and actual observations. A subject label alone cannot
    establish suitability. Describe the actual gap beyond `missing-lemma`.
@@ -117,7 +116,7 @@ When a specialist needs a concrete handoff, see
 6. Pick one primary method per participant and up to two extras with distinct
    contributions. Allow no match. Explain a different choice or changed
    premise before repeating a failed route. Preserve mandatory checks,
-   independent review, permissions and the assigned experimental arm.
+   independent review and permissions.
 7. Give a prediction, cheapest discriminating test, scope and stop condition.
    Reconsider only with new evidence. Record actual use separately. Never
    infer use from this selection or charge whole role costs to each method.

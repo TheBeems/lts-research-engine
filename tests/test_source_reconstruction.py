@@ -1,6 +1,6 @@
 """Synthetic local Git objects only; no network or real signature claim."""
 import copy, pathlib, subprocess, tempfile, unittest
-from lts_research.source_reconstruction import API, Refusal, reconstruct, reconstruct_next, git_hash
+from lts_research.lts.git_tree import API, Refusal, baseline, oid, reconstruct_next, git_hash, verified_update
 
 class Test(unittest.TestCase):
     def setUp(self):
@@ -68,3 +68,10 @@ class Test(unittest.TestCase):
         prior=self.verify(); prior.entries[b'exec']=(b'100755',self.a); self.assertRaises(Refusal,reconstruct_next,prior,self.old,{}, {})
 
 if __name__=='__main__': unittest.main()
+
+
+def reconstruct(repo, old, new, compare, new_commit):
+    if oid(old) == oid(new):
+        raise Refusal("Expected distinct revisions")
+    node, _ = baseline(repo, old)
+    return verified_update(node, old, new, compare, new_commit)

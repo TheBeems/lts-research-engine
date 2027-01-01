@@ -9,7 +9,8 @@ from unittest import TestCase
 from unittest.mock import patch
 from time import time
 
-from lts_research import api_delivery_gate as api, remote_delivery_evidence as remote, onboarding, project
+from lts_research.lts import api_delivery_gate as api, remote_delivery_evidence as remote
+from lts_research import onboarding, project
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical
 from lts_research.cli import main
@@ -201,7 +202,7 @@ class LiveGate(TestCase):
         # Actual gh --include parser strips all nonselected headers. The
         # token-like synthetic header must never leave this boundary.
         from subprocess import CompletedProcess
-        from lts_research.github_backoff import gh, RateLimited
+        from lts_research.lts.github_backoff import gh, RateLimited
         raw=b"HTTP/2 200 OK\r\nContent-Type: application/vnd.github.v3.diff\r\nX-Private: ghp_synthetic\r\n\r\ndiff"
         def observed(stdout,code=0):
             return lambda *a,**k:CompletedProcess(a,code,stdout,b"")
@@ -216,7 +217,7 @@ class LiveGate(TestCase):
 
     def test_exact_first_only_compare_link_is_not_pagination(self):
         from subprocess import CompletedProcess
-        from lts_research.github_backoff import gh
+        from lts_research.lts.github_backoff import gh
         endpoint="repos/"+UP+f"/compare/{BASE}...{HEAD}?per_page=100&page=1"
         numeric=f"https://api.github.com/repositories/17/compare/{BASE}...{HEAD}?per_page=100&page=1"
         named="https://api.github.com/"+endpoint
@@ -384,7 +385,7 @@ class LiveGate(TestCase):
                 self.assertFalse((self.root/"workspace/registry-trees-v1"/(tree+".tree")).exists())
 
     def test_registry_cache_corruption_and_revoked_permission(self):
-        from lts_research.registry_tree_cache import RegistryTreeCache
+        from lts_research.lts.registry_tree_cache import RegistryTreeCache
         t=Transport(drift=True)
         result=self.run_gate(t)
         tree=result["scope"]["registryTrees"]["reductions"]["current"]
@@ -409,8 +410,8 @@ class LiveGate(TestCase):
 
     def test_existing_local_flat_git_object_never_fetches(self):
         import subprocess
-        from lts_research.source_cache import DIRECTORY
-        from lts_research.registry_tree_cache import canonical_tree
+        from lts_research.lts.source_cache import DIRECTORY
+        from lts_research.lts.registry_tree_cache import canonical_tree
         source=self.root/DIRECTORY
         subprocess.run(["git","init","--bare",str(source)],check=True,capture_output=True)
         entries={"sample.R1.lean":("100644","blob",git_hash(b"public source"))}
@@ -445,7 +446,7 @@ class LiveGate(TestCase):
         self.assertFalse((self.root/"vault/delivery.sqlite").exists())
         # Existing full handoff uses a real live topology capture, not an
         # arbitrary advisory receipt. The normal screen is separately tested.
-        from lts_research.delivery_cli import handoff,journal
+        from lts_research.lts.delivery_cli import handoff,journal
         transport=Transport(now=now)
         evidence=dict(revision=BASE,observedAt=now,leaseUntil=now+300,target=TARGET,
                       review=dict(path=PATH,sha256=sha(NEW),revision=BASE,author="lead",reviewer="peer",
@@ -453,7 +454,7 @@ class LiveGate(TestCase):
                       screen=dict(main=BASE,inventories={TARGET:dict(path=PATH,pulls=[])},desk={}),
                       deskClear=True,workflowSafe=True,protocolCurrent=True,authorized=True,stop=False)
         with patch.object(api,"Capture",side_effect=build),patch("lts_research.onboarding.policy",return_value={"publicSubmission":True}), \
-             patch("lts_research.managed.choose",return_value=({"target":TARGET},{})):
+             patch("lts_research.research.assignment.choose",return_value=({"target":TARGET},{})):
             result=handoff(self.root,spec(),evidence,lambda *_:self.fail("Unexpected legacy read"),
                            clock=lambda:now,api_topology=True)
         self.assertTrue(result["apiTopology"]["topologyVerified"])

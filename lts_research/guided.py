@@ -5,22 +5,28 @@ import shutil
 import sqlite3
 import sys
 
-from . import native, onboarding as setup, project, sessions, shared
+from lts_research import native, onboarding as setup, project
+from lts_research.research import sessions
+from lts_research.memory import shared
 from .config import ConfigError, check
 from .ledger import canonical
-from .reuse import STARTUP, startup_observations
+from lts_research.research.reuse import STARTUP, startup_observations
 from .store import Store
 
-from .subjects import SUBJECTS, contract
+from lts_research.skills.subjects import SUBJECTS, contract
+from .config import effective_policy, HOST_LIMIT
 
 
 def commands(groups):
     from .preferences import MODES_SUBMISSION
     from .config import LEARNING
     monitor = groups.add_parser("observer", help="inspect local findings or change the active profile")
-    monitor.add_argument("action", choices=("status", "advice", "strategy", "skill-gaps", "rollback", *LEARNING), nargs="?", default="status")
-    monitor.add_argument("--version", help="proposal ID to retire")
-    groups.add_parser("settings", help="show current choices and examples").add_argument("--text", action="store_true")
+    monitor.add_argument("action", choices=("status", *LEARNING), nargs="?", default="status")
+    view = groups.add_parser("settings", help="show effective configuration and preview tighter limits")
+    view.add_argument("--text", action="store_true")
+    view.add_argument("--seconds", type=int)
+    view.add_argument("--tokens", type=int)
+    view.add_argument("--reserve", type=float)
     confirmation = groups.add_parser("confirm", help="record explicit post-trial preferences")
     confirmation.add_argument("--delivery", choices=MODES_SUBMISSION, required=True)
     confirmation.add_argument("--periodic", action="store_true",
@@ -35,20 +41,28 @@ def commands(groups):
     entry = groups.add_parser("next", help="resolve the first action in this chat without starting a model")
     entry.add_argument("--target")
     groups.add_parser("local-only", help="record a declined GitHub Vault offer")
-    for name in ("install", "upgrade", "configure"):
+    for name in ("install", "configure"):
         cmd = groups.add_parser(name, help={"install": "prepare an isolated research project",
-                                          "upgrade": "preview a side-by-side upgrade",
                                           "configure": "save a closed project's limits"}[name])
         if name != "configure":
             cmd.add_argument("directory", type=Path)
         if name == "install":
             cmd.add_argument("--preview", action="store_true")
             cmd.add_argument("--pages", type=Path, help="complete local public discovery capture")
-        if name == "upgrade":
-            cmd.add_argument("--apply", action="store_true", help="create the new copy")
         budget = cmd.add_mutually_exclusive_group()
         budget.add_argument("--tokens", type=int, help="optional aggregate token ceiling for periodic Codex")
         if name == "configure":
+            from .config import METHOD_MODES, METHOD_EFFORT, MODES, STRATEGIES
+            cmd.add_argument("--profile", dest="profileId")
+            cmd.add_argument("--team", dest="teamId")
+            cmd.add_argument("--mode", dest="researchMode", choices=MODES)
+            cmd.add_argument("--strategy", dest="searchStrategy", choices=STRATEGIES)
+            cmd.add_argument("--methods", dest="methodMode", choices=METHOD_MODES)
+            cmd.add_argument("--advice", choices=("fixed", "adaptive"))
+            cmd.add_argument("--weights", nargs=3, type=int, metavar=("STEP", "OPEN", "FORMALIZE"))
+            cmd.add_argument("--effort", choices=METHOD_EFFORT)
+            for key in ("extras", "exploration", "retries"):
+                cmd.add_argument("--"+key, type=int)
             budget.add_argument("--no-token-limit", action="store_true", help="clear the saved aggregate ceiling")
         cmd.add_argument("--reserve", type=float)
         cmd.add_argument("--seconds", type=int)
@@ -63,9 +77,7 @@ def commands(groups):
                                 help="restrict periodic discovery to new mathematics statements")
         cmd.add_argument("--text", action="store_true", help="readable checklist")
         cmd.add_argument("--tokens", type=int, help="lower this round's aggregate ceiling")
-        cmd.add_argument("--seconds", type=int, help="round limit or total continuous duration")
-        cmd.add_argument("--continuous", action="store_true",
-                         help="keep selecting fresh problems under one shared periodic budget")
+        cmd.add_argument("--seconds", type=int, help="round limit")
         cmd.add_argument("--reserve", type=float, help="raise this round's weekly floor")
         cmd.add_argument("--archive-authorized", action="store_true", help="authorize the configured private round PR and merge policy")
         if name == "ready":
@@ -73,10 +85,7 @@ def commands(groups):
             cmd.add_argument("--operation", choices=("research", "inspection"), default="research")
             cmd.add_argument("--require-ready", action="store_true", help="exit 2 unless the selected operation is verified")
         if name == "start":
-            host = cmd.add_mutually_exclusive_group()
-            host.add_argument("--auto", action="store_true", help="check the engine-owned controller before dispatch")
-            host.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
-            host.add_argument("--codex", action="store_true", help="use the isolated Codex lead (default for prepared projects)")
+            cmd.add_argument("--managed", action="store_true", help="trusted controller JSONL on stdin")
 
 
 def subject_for(subject, target):
@@ -87,9 +96,11 @@ def subject_for(subject, target):
 
 
 def describe(root, db, subject, target, *, readiness_options=None, auto=False, private_trial=False):
-    run = db.bind({})
+    from .config import project_settings
+    settings = project_settings(root, db, (readiness_options or {}).get("assignment"))
+    run = settings["run"]
     access = run["permissions"]
-    prefs = setup.policy(root)
+    prefs = settings["savedPolicy"]
     info = project.doctor(root)
     state = setup.last(root)
     active = state and not state["closed"]
@@ -117,7 +128,8 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
         else:
             add("mcp", "required", "External MCP servers are managed separately.",
                 "Use lts-install for a connected host or check the authorized engine clients.")
-        check(all(project.local(root, k).read_bytes() == v for k,v in setup.skills().items()), "Skill mismatch.")
+        if readiness_options is not None:
+            check(all(project.local(root, k).read_bytes() == v for k,v in setup.skills().items()), "Skill mismatch.")
     except (OSError, ConfigError):
         add("setup", "blocked", "Codex files or project skills are missing or changed.",
             "Preview setup codex or a side-by-side upgrade. Preserve personal files.")
@@ -127,7 +139,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
         periodic = approval(root, run, receipt(root))[1]
         if not (periodic and (auto or readiness_options is not None)):
             add("budget", "blocked", "Only confirmed periodic checks allow an unset token ceiling.",
-                "Use start --auto." if periodic else
+                "Use the current host." if periodic else
                 "Choose periodic checks after the trial or configure --tokens N for hard controls.")
     catalogue = None
     sqlite_allowed = any("sqlite" in [route.get("primary"), *route.get("fallbacks", [])]
@@ -145,12 +157,12 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
             catalogue_state = "unavailable"
             add("catalogue", "warning", "Unusable local listing.", "Rebuild into a new file before use.")
     if subject == "math":
-        from .planning import CONTEXT_INPUTS, missing_inputs
-        from .targets import Graph
+        from lts_research.lts.targets import CONTEXT_INPUTS, missing_inputs
+        from lts_research.lts.targets import Graph
         missing = [] if target else run["missingInputs"]
         source = project.local(root, "workspace/current.json")
         if not source.is_file():
-            add("evidence", "required", "No current evidence staged for the isolated lead.",
+            add("evidence", "required", "No current evidence staged for the lead.",
                 "The agent collects the pinned sources, desk and PR inventory with intake.stage or uses the managed feed.")
         else:
             from .config import parse
@@ -159,7 +171,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
                 packet = parse(source.read_bytes())
                 current = 0 <= time()-packet["observedAt"] <= 300
                 if current and readiness_options is not None:
-                    from .screen import sha
+                    from lts_research.lts.screen import sha
                     graph = Graph(packet["snapshot"])
                     current = bool(graph.complete and graph.rows and not any(graph.problems.values())
                                    and sha(packet["main"]) == graph.revision)
@@ -174,7 +186,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
             # A managed controller supplies contextual evidence at selection, after discovery.
             status = "blocked" if set(missing).difference(CONTEXT_INPUTS) else "required"
             add("inputs", status, ", ".join(missing), "Supply strategy inputs in the staged or managed packet.")
-        from .target_cli import require_snapshot
+        from lts_research.lts.target_cli import require_snapshot
         try:
             require_snapshot(access, "scout")
             check("researcher" in access["roles"], "Missing researcher.")
@@ -187,7 +199,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
         add("target" if target else "discovery", "required", "Current evidence required.",
             "Resolve the exact assignment and screen it." if target else "Rank the full pool and screen up to five paths.")
     else:
-        from .procedures import PROCEDURES
+        from lts_research.skills.procedures import PROCEDURES
         spec = PROCEDURES[subject]
         add("contract", "required", "Use the subject verifier.", contract(subject))
         add("subject-procedure", "required", spec.skill, "Review " + ", ".join(spec.checks)
@@ -219,7 +231,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
                             for role, worker in run["team"]["workers"].items() if role != "lead"
                             and (readiness_options is not None or role == "proof_reviewer")}
     hold = max([STARTUP, *observed.get("proof_reviewer", [])])
-    share = 1 if auto else 5
+    share = 1 if auto else HOST_LIMIT
     fits = bool(reviewer and reviewer["moduleRole"] and
                 (prefs["tokens"] is None or prefs["tokens"]//share >= hold+500))
     result = dict(subject=subject, target=target, project=str(root), profile=profile["name"], team=team["name"],
@@ -233,27 +245,17 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
                 checks=checks)
     if readiness_options is not None:
         from .readiness import extend
+        result["configuration"] = {k: v for k, v in settings.items() if k != "run"}
+        readiness_options["effective"] = settings["policy"]
         extend(result, root, run, profile_record, team_record, state if active else None,
                cfg, catalogue_state, observed, **readiness_options)
     return result
 
 
-def effective_policy(saved, changes, *, continuous=False):
-    requested = changes.get("seconds", saved["seconds"])
-    if continuous:
-        check(type(requested) is int and 0 < requested <= 2**31-1, "Invalid campaign duration.")
-        changes = changes | dict(seconds=min(requested, saved["seconds"]))
-    limits = setup.validate(saved | changes)
-    return saved | dict(tokens=setup.token_limit(saved["tokens"], limits["tokens"]),
-                        seconds=(requested if continuous and saved["seconds"] == setup.DEFAULT["seconds"]
-                                 else min(saved["seconds"], limits["seconds"])),
-                        reserve=max(saved["reserve"], limits["reserve"]))
-
-
-def apply_limits(data, changes, *, continuous=False):
-    p = data["policy"] = effective_policy(data["policy"], changes, continuous=continuous)
+def apply_limits(data, changes):
+    p = data["policy"] = effective_policy(data["policy"], changes)
     if p["tokens"] is not None:
-        share = 1 if data["delegation"].get("sharedBudget") else 5
+        share = 1 if data["delegation"].get("sharedBudget") else HOST_LIMIT
         data["delegation"]["review500Fits"] &= p["tokens"]//share >= data["delegation"]["startupFloor"]+500
     return p
 
@@ -286,8 +288,8 @@ def execute(args):
     root = project.project_root(args.project or Path.cwd())
     check(project.local(root,".lts/project.json").is_file(), "Open the private project or use install DIRECTORY.")
     if group == "observer":
-        from .observer import command
-        emit(command(root, args.action, args.version))
+        from lts_research.evaluation.observer import command
+        emit(command(root, args.action))
         return 0
     if group in ("settings", "confirm"):
         from . import preferences
@@ -295,22 +297,22 @@ def execute(args):
             if group == "confirm":
                 emit(preferences.confirm(root, db, args.delivery, periodic=args.periodic))
             else:
-                view = preferences.overview(root, db)
+                view = preferences.overview(root, db, changes)
                 if args.text:
                     print(preferences.render(view))
                 else:
                     emit(view)
         return 0
     if group == "campaign-recover":
-        from .campaign import recover_discovery
+        from lts_research.research.campaign import recover_discovery
         emit(recover_discovery(root, args.request, args.session, apply=args.apply))
         return 0
     if group == "campaign-status":
-        from .campaign import status
+        from lts_research.research.campaign import status
         emit(status(root))
         return 0
     if group == "trial":
-        from .trial import run
+        from lts_research.evaluation.trial import run
         check(args.target is None or args.target.strip(), "Supply an exact target.")
         emit(run(root, args.target))
         return 0
@@ -318,26 +320,21 @@ def execute(args):
         from .journey import local_only, route
         emit(route(root, args.target) if group == "next" else local_only(root))
         return 0
-    if group == "upgrade":
-        result = setup.upgrade(root, args.directory, changes, args.apply)
-        emit(result)
-        return 2 if result["conflicts"] else 0
     folder = project.settings(root)
     if group == "configure":
-        setup.require_closed(root)
-        check(project.local(root, setup.POLICY).exists(), "Configure a guided project. Preview upgrade first.")
-        if changes:
-            from .preferences import CONFIRMATION
-            updated = setup.validate(setup.policy(root) | changes)
-            if updated != setup.policy(root):
-                project.local(root, CONFIRMATION).unlink(missing_ok=True)
-                setup.save(root, updated)
-        emit(setup.policy(root))
+        check(project.local(root, setup.POLICY).exists(), "Configure a guided project. Preview the release migration first.")
+        from lts_research import config, preferences
+        selection = {k: v for k, v in vars(args).items() if k in config.DEFAULTS and v is not None}
+        methods = {k: v for k, v in vars(args).items() if k in config.METHOD_DEFAULT and v is not None}
+        if args.methodMode is not None:
+            methods["mode"] = args.methodMode
+        weights = dict(zip(config.DESK_WEIGHTS, args.weights)) if args.weights else None
+        emit(preferences.configure(root, limits=changes, selection=selection, methods=methods, weights=weights, advice=args.advice))
         return 0
     if group == "start":
-        from .statements import requested
-        check(not requested(args.target) or args.auto, "Use start --auto for statement assignments.")
-        from .campaign import require_owner
+        from lts_research.lts.statements import requested
+        check(not requested(args.target), "Use the current host for statement assignments.")
+        from lts_research.research.campaign import require_owner
         previous = setup.last(root)
         if not (args.managed and previous and not previous["closed"]):
             require_owner(root)
@@ -346,56 +343,34 @@ def execute(args):
         if group == "ready":
             from .readiness import render
             data = describe(root, db, subject, args.target, readiness_options=dict(
-                effective=effective_policy(setup.policy(root), changes, continuous=args.continuous), assignment=changes,
+                assignment=changes,
                 probe=args.probe, archive_authorized=args.archive_authorized, operation=args.operation))
+            data["handoff"] = setup.handoff(root)
+            if data["handoff"]["nextAction"] != "check-host-state":
+                data.update(status="blocked", projectBlocked=True)
             if args.text:
                 print(render(data))
             else:
                 emit(data)
-            default_blocked = data["legacyBlocked"] if args.operation == "research" else data["status"] == "blocked"
+            default_blocked = data["projectBlocked"] if args.operation == "research" else data["status"] == "blocked"
             return 2 if default_blocked or (args.require_ready and data["status"] != "ready") else 0
-        if args.auto:
-            from .mcp_config import MARKER
-            config = project.local(root, ".codex/config.toml")
-            check(not config.exists() or MARKER not in config.read_text("utf8"),
-                  "Use the lts-research skill in this Codex chat. The desk assigns work.")
-        data = describe(root, db, subject, args.target, auto=args.auto)
-        apply_limits(data, changes, continuous=args.continuous)
-        if args.continuous:
-            from uuid import uuid4
-            from . import campaign
-            check(args.auto and not args.target and not data["target"] and subject == "math"
-                  and data["status"] != "blocked", "Continuous mode requires unassigned automatic mathematics.")
-            check(not data["privateAutoPR"] or args.archive_authorized, "Authorize private archive PRs first.")
-            policy = data["policy"]
-            result = campaign.run(root, None, emit, request=uuid4().hex, rounds=None,
-                                  seconds=policy["seconds"], tokens=policy["tokens"], reserve=policy["reserve"],
-                                  archive_authorized=args.archive_authorized)
-            emit(result)
-            return 0 if result["status"] == "closed" else 2
+        data = describe(root, db, subject, args.target)
+        apply_limits(data, changes)
+        data["handoff"] = setup.handoff(root)
         if args.text:
-            check(not getattr(args, "managed", False), "Managed requests use JSONL.")
-            if group == "start" and args.auto:
-                from .controller import render, start
-                return start(root, db, data, args.archive_authorized, render)
+            check(not args.managed, "Managed requests use JSONL.")
             print(f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']} [{data['status']}]")
             print(json.dumps(data["policy"]))
             for item in data["checks"]:
                 print(item["status"], item["code"], item["reason"], item["action"])
-        elif group == "start" and args.auto:
-            from .controller import start
-            return start(root, db, data, args.archive_authorized, emit)
         else:
             emit(data)
         if subject != "math":
             return 2
         if not args.managed:
-            if data["status"] == "blocked" or any(
-                    c["code"] == "evidence" and c["status"] != "ok" for c in data["checks"]):
-                return 2
-            from .lead import conduct
-            return conduct(root, db, data, args.archive_authorized, emit)
+            # Native hosts already own the conversation. Never spawn a second lead.
+            return 2
         if any(c["status"] == "blocked" and c["code"] != "resume" for c in data["checks"]):
             return 2
-        from .managed import serve
+        from lts_research.research.host_stream import serve
         return serve(root, db, data, sys.stdin.buffer, emit)

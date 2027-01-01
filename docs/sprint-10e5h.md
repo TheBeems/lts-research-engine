@@ -46,7 +46,7 @@ Limit each job to 90 seconds and 20,000 net tokens, with no Max retry. Stop disp
 
 ### Replaying advice
 
-Use `lts_research.policy_study` from an authorized operator process. This API has no automatic dispatch. Keep learning on Observe.
+Use `tools.studies.policy_study` from an authorized operator process. This API has no automatic dispatch. Keep learning on Observe.
 
 1. Select the reviewed v1 references explicitly. `historical(vault, refs)` reads author records from the local Vault. Keep interruptions and unstarted jobs explicit when reconstructing a complete schedule. An interrupted counter is a lower bound and belongs in the private event journal.
 2. For new observations use a SHA-256 study digest and a pin digest covering the exact source packet and any review proposal. Include role, target, family, arm, grade, turn count, milliseconds and cumulative input, cached input and output once per task. `firstCached` is part of total cached input. Leave it null for unknown history. Inspect `encode(rows)` before any authorized publication. Only the closed metric schema for OEIS hypotheses is supported. Preserve raw prompts, responses, IDs and private evidence locally.
@@ -65,7 +65,7 @@ Sprint 10E.5h.7 tests whether an independently approved change of method can jus
 
 ### Vault advice
 
-`python -m lts_research.adaptive ARCHIVE REFS.json ROOT FAMILY METHOD --objective credits` reads an explicit list of private Vault references. Choose `time` for the fastest historical route. The command has no dispatch capability. A disabled archive (`advise(None, ...)`) returns no recommendation and incurs no reads. Learning remains on Observe.
+`python -m tools.studies.adaptive ARCHIVE REFS.json ROOT FAMILY METHOD --objective credits` reads an explicit list of private Vault references. Choose `time` for the fastest historical route. The command has no dispatch capability. A disabled archive (`advise(None, ...)`) returns no recommendation and incurs no reads. Learning remains on Observe.
 
 Use `adaptive.record` with an authorized writable local archive, the full Vault pin, family, method, policy, independent grade, Standard-speed turn deltas and frozen study ID. Supply complete paired tasks including failed attempts. Retain timeouts separately. The compact record stores the model, effort sequence, aggregate counters, duration and grade. No prompt or answer text enters the record. Select references before testing new roots and preserve them for rollback. Recompute advice only for subsequent studies.
 
@@ -146,7 +146,7 @@ Sprint 10E.5h.6 compares **authors** on exact hypotheses in public LTS reduction
 
 ### Replay offline
 
-Run `python -m lts_research.field_study targets.json` for the plan. Add `--evidence evidence.json --reviews reviews.json` for the paired report. Neither command starts an agent. Keep input files private. The [synthetic test](../tests/test_field_study.py) includes a complete example.
+Run `python -m tools.studies.field_study targets.json` for the plan. Add `--evidence evidence.json --reviews reviews.json` for the paired report. Neither command starts an agent. Keep input files private. The [synthetic test](../tests/test_field_study.py) includes a complete example.
 
 1. Supply an even JSON array of unique targets. Each object carries `target` (exact declaration ID), `revision` (proposal head), `statement` and `reduction` (Git blob IDs) and `digest` (SHA-256 of the UTF-8 prompt extract with LF endings). Record the upstream revision separately. Recheck source hashes before dispatch. The plan binds the ordered roster, prompts, schedule and policies.
 2. With separate research authorization, use fresh threads at Standard speed. Run B then E on the first half, E then B on the second. Use the module's `RULES`, `ROUTE` plus extract, then `SOLVE`. Only E receives `RETRY` at Max when the first solution reports GAP. Keep the two or three turns on the same thread. Honor the predeclared time, token and allowance limits. Stop on a changed window, unexpected settings or unconfirmed receipt. Never rerun an uncertain turn automatically.
@@ -237,7 +237,7 @@ A zero denominator yields null. A zero change on the integer weekly meter is bel
 
 ### Matched comparison
 
-Preview `python -m lts_research.cost_study --reserve 0` offline. The fixed design alternates B–E–E–B and E–B–B–E. Each block contains three independent twelve-item threads. Both policies receive identical requirements and proposals on matched threads. The first half covers the 36 development items held out of the five-policy run. Subsequent cycles shuffle and repeat those items. The second half uses 36 generated arithmetic arguments per cycle, in six families with independently enumerated checks. Parameters change, templates repeat. A complete cycle gives 72 judgments per policy. Scoring uses final labels, not explanation quality. No external tools, local Lean or LTS activity.
+Preview `python -m tools.studies.cost_study --reserve 0` offline. The fixed design alternates B–E–E–B and E–B–B–E. Each block contains three independent twelve-item threads. Both policies receive identical requirements and proposals on matched threads. The first half covers the 36 development items held out of the five-policy run. Subsequent cycles shuffle and repeat those items. The second half uses 36 generated arithmetic arguments per cycle, in six families with independently enumerated checks. Parameters change, templates repeat. A complete cycle gives 72 judgments per policy. Scoring uses final labels, not explanation quality. No external tools, local Lean or LTS activity.
 
 Only after authorization, add `--live --output private/new-study.jsonl` with a fresh private destination. The default reserve is 20. Use the explicitly authorized floor. The maximum is four cycles, 300,000 net tokens, 45 minutes to start new turns or a three-point account drop, whichever comes first. Stop at a complete cycle if both policies show a positive observed drop. The existing 15,000-token headroom and delayed accounting limitations apply. No paid credits. Never retry a pending turn without reconciliation. Include measured unmatched costs in the run total and use only matched panels for comparisons. The journal contains model replies and must stay private. To roll back, omit efficiency flags and discontinue the optional study.
 
@@ -285,9 +285,9 @@ Hypothesis. A cheaper requirements pass with selective escalation can reduce mea
 | D | GPT-6.2 Sol | Low | Medium | High then Max |
 | E | GPT-6.3 Astra | Medium | High | Max |
 
-The synthetic [case bank](../lts_research/review_cases.py) has ten examples each for lemma transfer, reduction, gaps, witnesses, static Lean diagnostics and strategy. It includes sanitized analogues of earlier indexing, predicate mismatch, natural subtraction, aggregate versus pointwise and finite extrapolation errors. No private problem file, model response or original Vault note is bundled. Each item has a frozen answer and grading reason. The balanced screen contains twelve examples, development has 36 disjoint examples and holdout has twelve. Keep evaluation cases and their grades out of prompts during development. These are short, curated tasks. They cannot establish proof acceptance, live scientific yield or performance on an unseen field.
+The synthetic [case bank](../tools/studies/review_cases.py) has ten examples each for lemma transfer, reduction, gaps, witnesses, static Lean diagnostics and strategy. It includes sanitized analogues of earlier indexing, predicate mismatch, natural subtraction, aggregate versus pointwise and finite extrapolation errors. No private problem file, model response or original Vault note is bundled. Each item has a frozen answer and grading reason. The balanced screen contains twelve examples, development has 36 disjoint examples and holdout has twelve. Keep evaluation cases and their grades out of prompts during development. These are short, curated tasks. They cannot establish proof acceptance, live scientific yield or performance on an unseen field.
 
-Preview a fixed plan with `python -m lts_research.review_screen --split screen --seed 17`. The plan records the case and protocol digests and randomized order. Arm identity and grades are unavailable to each reviewer. All five receive identical questions and proposals in the same order. Only a complete, measured requirements answer unlocks proposals. Each arm handles a block of cases in one context. A follow-up sees only the IDs it marked UNSURE, on that same thread. Neither the answer key nor the other arms influence escalation. Keep all retries and corrections in the cost. Cases within a thread share context and are not independent replications.
+Preview a fixed plan with `python -m tools.studies.review_screen --split screen --seed 17`. The plan records the case and protocol digests and randomized order. Arm identity and grades are unavailable to each reviewer. All five receive identical questions and proposals in the same order. Only a complete, measured requirements answer unlocks proposals. Each arm handles a block of cases in one context. A follow-up sees only the IDs it marked UNSURE, on that same thread. Neither the answer key nor the other arms influence escalation. Keep all retries and corrections in the cost. Cases within a thread share context and are not independent replications.
 
 Before live use, verify authorization, reserve, remaining allowance and signed-in settings. Supply `--live --output private/new-run.jsonl` with a fresh private destination. Use `--reserve` in weekly percentage points and `--cap` for the **remaining** authorized net tokens across all splits. The default reserve is 20 and the per-invocation maximum is 150,000. Run one journal at a time. Never reuse the full cap after an earlier run. The same 15,000-token headroom and asynchronous accounting limitations as the effort probe apply. Stop new turns after 45 minutes. A review turn has a six-minute host timeout. A transport or settings failure requires reconciliation. Never automatically repeat a pending request.
 
@@ -335,7 +335,7 @@ The packet preserves the exact statement, definitions, declaration, revision, so
 
 ### Paired synthetic protocol
 
-Preview offline with `python -m lts_research.effort_probe --review-cache --seed 17 --cap 100000`. The usual separate preflight and live authorization rules apply. Supply a new private journal for each authorized run. Four interval exercises are each assigned to both layouts in counterbalanced order. The control serializes the standard fields plus a declaration to match the available evidence. The alternative uses the same packet builder as session reserve. Both use a fresh marker, a common synthetic output instruction and a deliberately incomplete argument withheld until the follow-up. Check the two required boundaries first and then identify the omitted endpoint from the proposal. This narrow exercise does not assess general proof quality.
+Preview offline with `python -m tools.studies.effort_probe --review-cache --seed 17 --cap 100000`. The usual separate preflight and live authorization rules apply. Supply a new private journal for each authorized run. Four interval exercises are each assigned to both layouts in counterbalanced order. The control serializes the standard fields plus a declaration to match the available evidence. The alternative uses the same packet builder as session reserve. Both use a fresh marker, a common synthetic output instruction and a deliberately incomplete argument withheld until the follow-up. Check the two required boundaries first and then identify the omitted endpoint from the proposal. This narrow exercise does not assess general proof quality.
 
 Only complete matched pairs enter comparisons. Charge all measured turns to the budget, even in unmatched cases. A failed requirement, marker or settings check stops dispatch. The performance targets for the alternative are at least 40% first-turn cache, at least 85% follow-up cache and at most 9,000 median first-turn net tokens. Report targetsMet only with four complete pairs. These checks do not change production defaults.
 
@@ -360,12 +360,12 @@ For one fixed synthetic marker the initial message was 730 bytes in control and 
 
 Hypothesis. An effort change between turns can retain context on the same thread. Cache reuse may still fall. Falsify the first claim by checking a random per-case marker and the host settings after each turn. Falsify a cache benefit by comparing matched follow-up costs, cache ratios and latency. These arithmetic checks cannot determine proof quality.
 
-Run `python -m lts_research.effort_probe` for the offline plan. No host starts by default. Use `--preflight` for signed-in catalogue, tool inventory and quota checks without any model turns. This standalone experiment has no role in the research scheduler. It never changes team settings or the learning policy.
+Run `python -m tools.studies.effort_probe` for the offline plan. No host starts by default. Use `--preflight` for signed-in catalogue, tool inventory and quota checks without any model turns. This standalone experiment has no role in the research scheduler. It never changes team settings or the learning policy.
 
 Only with a separate live budget and sufficient weekly balance, run the following in a private environment with the installed engine. Choose a new output file. Use the actual authorized reserve.
 
 ```text
-python -m lts_research.effort_probe --live --reserve 20 --cap 60000 --seed 17 --output private/effort.jsonl
+python -m tools.studies.effort_probe --live --reserve 20 --cap 60000 --seed 17 --output private/effort.jsonl
 ```
 
 The experiment uses GPT-6.3 Astra and GPT-6.2 Sol with standard service, synthetic arithmetic and an identical table. Within each block the order is randomized by seed. The full schedule contains 42 turns across 22 isolated ephemeral threads. The ceiling may stop the experiment after a subset.

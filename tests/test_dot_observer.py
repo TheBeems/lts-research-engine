@@ -7,7 +7,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research import dot_observer as obs, dot_vault, onboarding, observer_store, project, shared, round_index
+from lts_research.memory import dot_observer as obs, dot_vault, shared, round_index
+from lts_research import onboarding, project
+from lts_research.evaluation import observer_store
 from lts_research.cli import main
 from lts_research.config import parse
 from lts_research.ledger import canonical, digest
@@ -132,7 +134,8 @@ class DotObserver(unittest.TestCase):
             self.assertEqual(observer_store.load(db, 'versions'), [])
 
     def test_optional_proof_progress_reuse_advice_and_restore(self):
-        from lts_research import proof_progress, strategy_policy
+        from lts_research.research import proof_progress
+        from lts_research.skills import strategy_policy
         self.enable()
         strategy_policy.configure(self.root, {"mode": "lead"})
         evidence = None

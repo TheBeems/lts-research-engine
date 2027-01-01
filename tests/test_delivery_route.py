@@ -11,10 +11,12 @@ from unittest.mock import patch
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
-from lts_research import delivery_route as route, network, onboarding, rehearsal, site_transport as site
+from lts_research.lts import delivery_route as route, network, site_transport as site
+from lts_research import onboarding
+from lts_research.evaluation import trial
 from lts_research.cli import main
 from lts_research.config import ConfigError, parse
-from lts_research.github_backoff import GitHubCliUnavailable, GitHubLoginRequired, GitHubTransient, RateLimited, GitHubLocalCaptureFailure, GitHubReadUnavailable, gh
+from lts_research.lts.github_backoff import GitHubCliUnavailable, GitHubLoginRequired, GitHubTransient, RateLimited, GitHubLocalCaptureFailure, GitHubReadUnavailable, gh
 from lts_research.ledger import canonical,digest
 
 PATH="proofs/alpha.lean"
@@ -34,7 +36,7 @@ class Route(TestCase):
         self.root=self.base/"project"
         onboarding.install(self.root,dict(publicSubmission=True))
         self.now=time()
-        self.screen=rehearsal.packet()
+        self.screen=trial.packet()
         self.screen["desk"][TARGET]["notes"]=[]
         self.screen["observedAt"]=self.now
         self.join=(b"SITE RECEIPTS\nOnly the public key is sent.\n"
@@ -147,11 +149,11 @@ class Route(TestCase):
         self.authorize()
         (self.root/"reports/route.json").write_bytes(canonical(self.packet))
         output=BytesIO()
-        with patch("lts_research.delivery_route.gh_probe",side_effect=self.probe), \
-             patch("lts_research.public_evidence.desk_get",side_effect=self.get), \
-             patch("lts_research.individual.request",side_effect=self.request), \
-             patch("lts_research.site_transport.sign_agent",side_effect=self.signer), \
-             patch("lts_research.site_transport.post",side_effect=self.post), \
+        with patch("lts_research.lts.delivery_route.gh_probe",side_effect=self.probe), \
+             patch("lts_research.lts.public_evidence.desk_get",side_effect=self.get), \
+             patch("lts_research.lts.individual.request",side_effect=self.request), \
+             patch("lts_research.lts.site_transport.sign_agent",side_effect=self.signer), \
+             patch("lts_research.lts.site_transport.post",side_effect=self.post), \
              redirect_stdout(TextIOWrapper(output,encoding="utf-8")) as out, redirect_stderr(StringIO()):
             self.assertEqual(main(["--project",str(self.root),"delivery","route-dispatch",
                                    "reports/route.json","--confirmed","--ssh-public-key",str(self.public_key)]),0)
@@ -161,7 +163,7 @@ class Route(TestCase):
         self.assertEqual(result["receipt"],"https://lefttosolve.com/r/7")
         self.assertIsNone(result["official"])
         self.assertEqual(result["receiptState"],"queued")
-        from lts_research.site_evidence import inspect
+        from lts_research.lts.site_evidence import inspect
         access=route.permissions(self.root)["permissions"]
         observed=inspect(access,result["submission"],result["seq"],PATH,digest(RAW),
                          get=lambda _:canonical(self.receipt))
@@ -211,8 +213,8 @@ class Route(TestCase):
         self.authorize()
         for error in (RateLimited(self.now+900), GitHubLoginRequired()):
             # Fresh isolated route state per real refusal scenario.
-            with self.subTest(error=type(error).__name__), patch("lts_research.delivery_route.start",
-                    side_effect=lambda root,initial:initial), patch("lts_research.delivery_route.update",
+            with self.subTest(error=type(error).__name__), patch("lts_research.lts.delivery_route.start",
+                    side_effect=lambda root,initial:initial), patch("lts_research.lts.delivery_route.update",
                     side_effect=lambda root,state,**changes:state|changes):
                 def refused(*_):raise error
                 result=self.dispatch(probe=refused)
@@ -255,9 +257,9 @@ class Route(TestCase):
         self.assertGreaterEqual(first["retryAt"],self.now+240)
         self.assertNotIn("post",self.calls)
         # Local failure on a separate pre-dispatch attempt uses no provider delay.
-        with patch("lts_research.delivery_route.start",side_effect=lambda root,initial:initial), \
-             patch("lts_research.delivery_route.update",side_effect=lambda root,state,**changes:state|changes), \
-             patch("lts_research.delivery_route.fresh",side_effect=ConfigError("not clear")):
+        with patch("lts_research.lts.delivery_route.start",side_effect=lambda root,initial:initial), \
+             patch("lts_research.lts.delivery_route.update",side_effect=lambda root,state,**changes:state|changes), \
+             patch("lts_research.lts.delivery_route.fresh",side_effect=ConfigError("not clear")):
             def local_unavailable(*_):
                 raise GitHubTransient()  # no observed HTTP provider status
             result=self.dispatch(probe=local_unavailable)
@@ -266,7 +268,7 @@ class Route(TestCase):
             self.assertNotIn("retryAt",result)
 
     def test_second_github_read_hold_can_refresh_directly_to_site(self):
-        self.enterContext(patch("lts_research.managed.time",side_effect=self.clock))
+        self.enterContext(patch("lts_research.research.assignment.time",side_effect=self.clock))
         self.authorize()
         def busy(*_):
             self.calls.append("github-read")
@@ -302,7 +304,7 @@ class Route(TestCase):
 
     def test_shared_actual_github_cooldown_is_not_a_fallback_or_third_retry(self):
         from types import SimpleNamespace
-        self.enterContext(patch("lts_research.managed.time",side_effect=self.clock))
+        self.enterContext(patch("lts_research.research.assignment.time",side_effect=self.clock))
         self.authorize()
         c=network.Coordinator(self.base/"shared"/"requests.sqlite",clock=self.clock,elapsed=self.clock,
                               pause=lambda dt:setattr(self,"now",self.now+dt))
@@ -334,7 +336,7 @@ class Route(TestCase):
 
     def test_local_capture_after_real_incident_respects_shared_hold(self):
         from types import SimpleNamespace
-        self.enterContext(patch("lts_research.managed.time",side_effect=self.clock))
+        self.enterContext(patch("lts_research.research.assignment.time",side_effect=self.clock))
         self.authorize()
         c=network.Coordinator(self.base/"shared"/"requests.sqlite",clock=self.clock,elapsed=self.clock,
                               pause=lambda dt:setattr(self,"now",self.now+dt))

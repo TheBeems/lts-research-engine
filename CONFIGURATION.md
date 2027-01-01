@@ -1,9 +1,37 @@
 # Configure a private research project
 
 Open the private folder. Ask the agent to **show the current settings, explain
-the consequences and preview changes before saving**. Use the environment's
-launcher. In the tables prepend `lts-research --project .` to each command.
-Run `doctor` for file integrity and `run preview` for effective settings.
+the consequences and preview changes before saving**. Use the same conversation for either host.
+“Keep 40% in reserve for this round” is temporary. “Save 40% as my weekly
+reserve” changes future rounds. Neither grants permission to publish.
+
+Agent reference — use the verified environment launcher with the private
+project. Read `settings` for the effective selection, limits, methods, desk
+weights and origins. Preview tighter limits with `settings --seconds 900`.
+Use `configure` to persist requested changes. The engine resolves all choices
+in [config.py](lts_research/config.py). Project policy lives in `.lts/policy.json`.
+The saved duration caps each round, including a round within a longer campaign.
+A shorter temporary request expires with the assignment. The settings view includes
+network mode, both Vault bindings, delivery route and the source of each choice.
+It cannot establish live ownership or authorize delivery.
+
+Use `configure --methods MODE` for method selection and `configure --advice fixed`
+or `configure --advice adaptive` for desk routing. These are independent of learning.
+Count empty requests even with learning off. `chat route ROUND --adaptive` applies
+to one recommendation only.
+
+Named team and profile records stay in the project database. Credentials and
+delivery approvals remain separate. The examples below omit the prefix
+`lts-research --project .`.
+
+### Resume in either host
+
+Use the handoff included in project settings. Stop and reconcile after a stop
+request or an expired clock. Resolve conflicting local sessions before picking
+one. For an unresolved reservation, locate the existing worker and verify
+its state before considering another assignment. Keep the original deadline.
+Without pending workers verify the original assignment and latest receipt.
+An empty local ledger gives no information about external workers or leases.
 
 ## Codex
 
@@ -14,7 +42,7 @@ Run `doctor` for file integrity and `run preview` for effective settings.
 | Duration and reserve | 3,600 seconds and 30% weekly reserve in a new project | `configure --seconds 900 --reserve 40` saves a 15-minute limit and 40% reserve. Periodic checks can overshoot during an active turn. |
 | Token ceiling | Unset | “Preview a hard token budget and check if this host can enforce it.” Keep any existing cap. Hard controls need an enforceable limit. |
 | Problem | Official desk for automatic work | “Explain the available routes without taking a lease.” Use `chat status`. Specify an exact ID if needed. [Route mix](docs/research-workflow.md#choose-the-assignment). |
-| Learning | Inspect `observer status` | “Use Observe for this round.” Off omits learning samples, Observe records findings, Evolve can compare reversible changes. |
+| Learning | Inspect `observer status` | “Use Observe for this round.” Off omits learning samples, Observe records findings, Evolve preserves evidence for offline comparisons. |
 | Research history | Local plaintext | “Keep my Vault local.” A private GitHub archive requires separate permission. [Detailed export](docs/research-workflow.md#reuse-private-research) expands what leaves the machine. |
 | Verification | Local Lean off | “Explain the review requirements.” [Isolated Lean](INSTALL.md#optional-local-lean) is optional. Only upstream evidence establishes official acceptance. |
 | Publication | Disabled at installation | “Keep this round private.” Review the actual grants before confirming any automated mode. A public branch or PR can disclose work. |
@@ -89,7 +117,7 @@ Codex/standalone MCP, browser, direct shell/other CLI tools and external
 connectors are not instrumented or coordinated; their counts and quota remain
 unknown. For the existing approved Dot manual procedure, Python callers can
 wrap already-authorized engine transport calls with
-`lts_research.network.project_scope(project, "delivery", actual_round_id)`.
+`lts_research.lts.network.project_scope(project, "delivery", actual_round_id)`.
 This binds telemetry/admission only, never grants permission to claim or
 publish and never executes a request itself. Preserve all original current
 source, identity, duplicate, eligibility, STOP, lease, exact proof and

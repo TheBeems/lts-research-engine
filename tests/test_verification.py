@@ -3,10 +3,10 @@ import unittest
 from zipfile import ZipFile
 
 from lts_research.config import ConfigError, TEMPLATES, resolve_profile
-from lts_research.github_evidence import GitHub
+from lts_research.lts.github_evidence import GitHub
 from lts_research.ledger import canonical, digest
-from lts_research.verification import Outcomes, UPSTREAM
-from lts_research.verification_bench import proof, SCOPE, ROLES
+from lts_research.lts.verification import Outcomes, UPSTREAM
+from tools.studies.verification_bench import proof, SCOPE, ROLES
 
 
 class Replay(unittest.TestCase):

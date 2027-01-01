@@ -1,6 +1,6 @@
 # Sprint 01 scorecard
 
-[Scope](sprints.md#s01) · [Measured candidate 5397af3](https://github.com/TheBeems/lts-research-engine/commit/5397af3d9359326a5ad41aa80c34e3afd021f072) · [Reference](../lts_research/reference.json) · [Machine-readable measurements](sprint-01-results.json) · [Reproduction commands](benchmark-protocol.md#offline-runner)
+[Scope](sprints.md#s01) · [Measured candidate 5397af3](https://github.com/TheBeems/lts-research-engine/commit/5397af3d9359326a5ad41aa80c34e3afd021f072) · [Reference](../tools/studies/reference.json) · [Machine-readable measurements](sprint-01-results.json) · [Reproduction commands](benchmark-protocol.md#offline-runner)
 
 **Decision on 16 December 2026** — Accept the offline reference for S02. All three collection workloads passed the [predeclared rule](benchmark-protocol.md#performance). Five-agent overhead varied enough to warrant recording every comparison. This sprint measures accounting and instrumentation on synthetic inputs. Live study costs and research quality remain unknown.
 
@@ -34,7 +34,7 @@ A timing miss triggers two repeats. Two misses in three would fail. Preserve thi
 
 ## Token accounting
 
-The [fixed transcript](../lts_research/fixtures.py) uses separately tokenized text segments. Hand-calculated totals, simulated provider counters and an independent offline tiktoken 0.14.0 pass with `o200k_base` agreed on all three calls. Offline tokenization after five warm-ups took 31.2 µs median and 86.6 µs p95 across 100 passes.
+The [fixed transcript](../tools/studies/fixtures.py) uses separately tokenized text segments. Hand-calculated totals, simulated provider counters and an independent offline tiktoken 0.14.0 pass with `o200k_base` agreed on all three calls. Offline tokenization after five warm-ups took 31.2 µs median and 86.6 µs p95 across 100 passes.
 
 | Call | Uncached input segments | Cached input | Output | Session measure |
 |---|---|---:|---:|---:|
@@ -47,7 +47,7 @@ The three calls include 36 input and output tokens including cached reads. The r
 
 ## Reproduction and limits
 
-Run `python -B -m lts_research bench report --input docs/sprint-01-results.json` to validate the published measurement. Run the [offline commands](benchmark-protocol.md#offline-runner) into new destinations to repeat it. The fixture hashes and accounting answers are deterministic. Timings depend on the machine.
+Run `python -B -m tools.studies.offline_bench bench report --input docs/sprint-01-results.json` to validate the published measurement. Run the [offline commands](benchmark-protocol.md#offline-runner) into new destinations to repeat it. The fixture hashes and accounting answers are deterministic. Timings depend on the machine.
 
 The installed Python package reproduced the reference from outside the checkout. Windows application control blocked the generated console launcher on this host. Use the Python module command here. CI exercises the installed console command on Linux. No Windows policy was changed.
 

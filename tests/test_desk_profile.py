@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from lts_research.desk_profile import profile, reset_once
+from lts_research.lts.desk_profile import profile, reset_once
 
 
 def page(n, extra=""):
@@ -18,7 +18,7 @@ def page(n, extra=""):
     return Mock(stdout=body.encode())
 
 
-@patch("lts_research.desk_profile.subprocess.run")
+@patch("lts_research.lts.desk_profile.subprocess.run")
 class ActivityTests(unittest.TestCase):
     def test_active_on_second_page(self, curl):
         curl.side_effect = [page(1), page(2, "Active leases: 1")]
@@ -26,6 +26,28 @@ class ActivityTests(unittest.TestCase):
         self.assertTrue(result["visibleLease"])
         self.assertEqual(result["takenWithoutReturn"], 1)
         self.assertEqual(curl.call_count, 2)
+
+    def test_grouped_history_without_timestamp(self, curl):
+        """LTS risk: missing history time must not hide a lease or admit a malformed date."""
+        def grouped(n, extra=""):
+            reply = page(n, extra)
+            reply.stdout = reply.stdout.replace(b"record as it was at 2020-01-01 10:00 UTC", b"")
+            return reply
+
+        curl.side_effect = [grouped(1), grouped(2, "Active leases: 1")]
+        result = dict(profile("Example"), localLeases=0)
+        self.assertIsNone(result["asOf"])
+        self.assertTrue(result["visibleLease"])
+        with TemporaryDirectory() as folder:
+            marker = Path(folder) / "round"
+            with self.assertRaises(ValueError):
+                reset_once(result, marker, [], 0, 0, Mock())
+            curl.side_effect = [grouped(1), grouped(2)]
+            reset_once(dict(profile("Example"), localLeases=0), marker, [], 0, 0, Mock())
+            self.assertTrue(marker.exists())
+        curl.side_effect = [grouped(1, "record as it was at invalid UTC")]
+        with self.assertRaises(ValueError):
+            profile("Example")
 
     def test_unknown(self, curl):
         for replies in ([page(1), page(1)], [page(1), OSError()], [Mock(stdout=b"error\n200")]):
@@ -74,7 +96,7 @@ class ActivityTests(unittest.TestCase):
                     reset_once(snapshot | change, marker, [str(n) for n in range(count)], stamp, wait,
                                save, only_1102=True)
                 self.assertFalse(marker.exists())
-            with patch("lts_research.desk_backoff.time.time", return_value=stamp + 59):
+            with patch("lts_research.lts.desk_backoff.time.time", return_value=stamp + 59):
                 with self.assertRaises(ValueError):
                     reset_once(snapshot, marker, ids, stamp, 0, save, only_1102=True)
                 self.assertFalse(marker.exists())

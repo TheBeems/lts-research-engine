@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 
 from lts_research.config import fingerprint, parse
-from lts_research.trials import decision
+from tools.studies.trials import decision
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 # Frozen historical targets documented in docs/sprint-10d.md; do not

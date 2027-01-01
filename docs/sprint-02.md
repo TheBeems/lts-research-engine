@@ -26,11 +26,11 @@ The team-save maximum exceeded 100 ms. The agreed target covers p95. Track the t
 
 ## Token audit
 
-The prediction was that exposing only the scout's eligible primary operations would at least halve the full registry's schema cost. Reject any disabled descriptor or reduction below 50%. The offline audit used tiktoken 0.14.0 with cached `o200k_base` on canonical UTF-8 JSON. The [runner](../lts_research/config_bench.py) checks the payload hashes before reusing those counts. To audit again with a cached tokenizer, run this Python snippet in the checkout.
+The prediction was that exposing only the scout's eligible primary operations would at least halve the full registry's schema cost. Reject any disabled descriptor or reduction below 50%. The offline audit used tiktoken 0.14.0 with cached `o200k_base` on canonical UTF-8 JSON. The [runner](../tools/studies/config_bench.py) checks the payload hashes before reusing those counts. To audit again with a cached tokenizer, run this Python snippet in the checkout.
 
 ```python
 import tiktoken
-from lts_research.config_bench import payloads
+from tools.studies.config_bench import payloads
 from lts_research.ledger import canonical
 enc = tiktoken.get_encoding("o200k_base")
 for key, data in payloads().items():
@@ -57,10 +57,10 @@ All three candidate trials passed. Treat the small negative value as measurement
 ```sh
 python -B -m unittest discover -s tests
 node --test
-python -B -m lts_research bench verify --suite S02 --offline
-python -B -m lts_research bench compare --suite S02 --offline --output .cache/s02-new.json
-python -B -m lts_research bench report --suite S02 --input docs/sprint-02-results.json
-python -B -m lts_research bench report --input docs/sprint-02-replay.json
+python -B -m tools.studies.offline_bench bench verify --suite S02 --offline
+python -B -m tools.studies.offline_bench bench compare --suite S02 --offline --output .cache/s02-new.json
+python -B -m tools.studies.offline_bench bench report --suite S02 --input docs/sprint-02-results.json
+python -B -m tools.studies.offline_bench bench report --input docs/sprint-02-replay.json
 ```
 
 Create the output directory first and choose an unused filename. Pass `--revision` with the full commit hash when recording new measurements. The [S01 protocol](benchmark-protocol.md#offline-runner) also applies to the two replay files. Reading the preserved baseline returns exit code 2 for the missed gate.

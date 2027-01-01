@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from lts_research.config import ConfigError
-from lts_research.procedures import packet, review, route_for
+from lts_research.skills.procedures import packet, review, route_for
 
 
 def sample(key, verifier="lean", **values):
@@ -52,7 +52,7 @@ class Procedures(TestCase):
         self.exercise("cs", "lean", scopeChecked=True, formatChecked=True)
 
     def test_file_method_and_declared_record(self):
-        from lts_research.procedures import team
+        from lts_research.skills.procedures import team
         a = sample("cs", "file", scopeChecked=True, formatChecked=True)
         plan = packet("cs", a)
         self.assertEqual(team(plan, 3)["skills"],
@@ -81,9 +81,9 @@ class Procedures(TestCase):
         self.exercise("neurology", "lean", modelOnly=True, exactAssignment=True)
 
     def test_team_and_drift(self):
-        from lts_research.procedures import handoff, PROCEDURES
-        from lts_research.skill_files import markdown
-        from lts_research.subjects import SUBJECTS
+        from lts_research.skills.procedures import handoff, PROCEDURES
+        from lts_research.skills.skill_files import markdown
+        from lts_research.skills.subjects import SUBJECTS
         self.assertEqual(set(SUBJECTS), set(PROCEDURES))
         for key, spec in PROCEDURES.items():
             a = sample(key, spec.checks[0], **dict.fromkeys(spec.required, True))

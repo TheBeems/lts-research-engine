@@ -4,6 +4,41 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Resume the configured desk mix after a pause. Remove the `chat route --steps-paused`
+  override. Reuse the original client's pause classification and keep the documented
+  site nonreceipt replies in one place.
+- Rehearse a stopped migration with open work and inherited private directory
+  permissions. Preserve role limits on resume and authors on exact PR matches.
+- Isolate confidential checkpoint artifacts during indexing. Repair missing
+  round links without exposing the directory to an older README writer.
+
+- Share project settings and the next safe action across hosts. Preserve open
+  work, time limits and uncertain deliveries when resuming.
+- Track outcomes per exact version and repair divergent private references selectively.
+- Move historical studies and side-by-side conversion to release tools. Review
+  the [migration and rollback instructions](INSTALL.md#move-a-private-project-to-the-new-layout).
+
+- Coordinate research in the active Codex or Dot conversation. The ordinary
+  start helper reports readiness without launching another lead.
+- Resolve budget, desk mix and methods through project settings. Show open local
+  sessions separately from live ownership. Upgrade a closed project side by side.
+- Separate research, skills, memory, LTS and evaluation. Offline studies live in
+  `tools/studies` in the checkout. Archived receipt inspection is read-only.
+- Keep eligible catalogue entries in source order. Treat comparison results as
+  advice and count verified acceptances separately from merges.
+- Surface up to three distinct private findings. Keep dated history pages and
+  pending Dot checkpoints discoverable without treating them as verified proof.
+
+- Load only the requested command family and package skill texts under `skill_data`.
+- Use one method registry for grants, optional trials and first tests. Existing profile IDs still work.
+- Record verified private squash identity before indexing. A pending sync reports `merged` with
+  `verified=false`. Resume the same operation to complete sync without resubmitting.
+- Repair stale search references during index upgrades. Use one snapshot for both briefing views
+  and skip private lookups for proven duplicates.
+- Accept complete grouped Activity without historical time while retaining lease and delay checks.
+- Capture worker identity and turn together. Bind each archived note to the final checkpoint once.
+  Report duplicate screening time within the elapsed time of the same measured assignments.
+
 - Allow a new round to reset the incident count when complete Activity data lags behind an incident. Keep lease checks and retry delays.
 
 - Validate observed MCP visibility independently of registration, flag duplicate tools and document staged activation and rollback.

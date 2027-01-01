@@ -1,8 +1,8 @@
 import unittest
 
-from lts_research.fixtures import call, lines, transcript_events
+from tools.studies.fixtures import call, lines, transcript_events
 from lts_research.ledger import Ledger, Usage, canonical
-from lts_research.suite import Metrics, checked_cost, collect
+from tools.studies.suite import Metrics, checked_cost, collect
 
 
 class Accounting(unittest.TestCase):

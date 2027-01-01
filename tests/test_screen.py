@@ -1,11 +1,11 @@
 import unittest
 
 from lts_research.config import ConfigError
-from lts_research.github_evidence import refresh_inventory
+from lts_research.lts.github_evidence import refresh_inventory
 from lts_research.ledger import canonical
-from lts_research.screen import evaluate, record
-from lts_research.target_cli import read_snapshot
-from lts_research.vault import archive
+from lts_research.lts.screen import evaluate, record
+from lts_research.lts.target_cli import read_snapshot
+from lts_research.memory.vault import archive
 from tests import test_native
 
 
@@ -20,7 +20,7 @@ class Screening(unittest.TestCase):
         f.setUp()
         self.addCleanup(f.doCleanups)
         from lts_research.config import fingerprint
-        from lts_research.target_fixture import document, record as fixture
+        from lts_research.evaluation.sample import document, record as fixture
         doc = document([fixture("catalogue/alpha", revision="a"*40)]) | dict(revision="a"*40)
         f.snapshot.write_bytes(canonical(dict(snapshot=doc, sha256=fingerprint(doc))))
         self.graph, self.pin = read_snapshot(f.snapshot)
@@ -94,7 +94,7 @@ class Screening(unittest.TestCase):
 
     def test_incomplete_snapshot_rejection_is_recoverable(self):
         from lts_research.config import fingerprint
-        from lts_research.targets import Graph
+        from lts_research.lts.targets import Graph
         doc = dict(v=1, revision=self.graph.revision, pageCount=2,
                    pages=[dict(number=1, rows=[self.graph.rows[self.key]])])
         graph, pin = Graph(doc), fingerprint(doc)

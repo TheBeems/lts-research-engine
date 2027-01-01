@@ -1,3 +1,5 @@
+from tools import migrate
+from lts_research.research import host_stream
 from contextlib import closing
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -11,14 +13,15 @@ import tomllib
 import unittest
 from unittest.mock import patch
 
-from lts_research import guided, managed, native, onboarding as setup, project, sessions
+from lts_research import guided, native, onboarding as setup, project
+from lts_research.research import assignment as managed, sessions
 from lts_research.cli import main
 from lts_research.config import MODELS, ConfigError, fingerprint
-from lts_research.delivery_cli import blob, handoff
+from lts_research.lts.delivery_cli import blob, handoff
 from lts_research.ledger import canonical, digest
 from lts_research.store import Store
-from lts_research.target_fixture import document, record
-from lts_research.verification import UPSTREAM
+from lts_research.evaluation.sample import document, record
+from lts_research.lts.verification import UPSTREAM
 from tests.test_meter import event, totals
 
 SHA = "a"*40
@@ -89,8 +92,8 @@ class Guided(unittest.TestCase):
                 out.buffer = BytesIO()
                 self.assertEqual(main(["--project", str(self.root), "archive", *options]), 0)
 
-        with patch("lts_research.archive_cli.Remote", return_value=remote), \
-             patch("lts_research.shared.Remote", return_value=remote):
+        with patch("lts_research.memory.archive_cli.Remote", return_value=remote), \
+             patch("lts_research.memory.shared.Remote", return_value=remote):
             archive("connect", remote.repo, "--auto-pr")
             self.assertFalse(self.cli(*args, "next")["vault"]["autoMerge"])
             archive("auto-merge", "on")
@@ -124,6 +127,35 @@ class Guided(unittest.TestCase):
         run("run", "select", "--mode", "quick")
         self.assertIsNone(run("settings")["confirmed"])
 
+    def test_project_configuration(self):
+        """LTS risk: temporary limits must not persist or grant delivery."""
+        self.cli("install", str(self.root))
+        prefix = ["--project", str(self.root)]
+        self.cli(*prefix, "configure", "--weights", "5", "2", "1", "--methods", "lead",
+                 "--extras", "1", "--seconds", "500")
+        self.cli(*prefix, "configure", "--seconds", "300", "--extras", "9", expected=1)
+        view = self.cli(*prefix, "settings", "--seconds", "150")
+        self.assertEqual(view["policy"]["seconds"], 150)
+        self.assertEqual(view["sources"]["policy"]["seconds"], "assignment")
+        self.assertEqual(view["methods"]["extras"], 1)
+        self.assertEqual(view["desk"]["weights"]["step"], 5)
+        self.assertEqual(view["delivery"], "research-only")
+        self.assertEqual(self.cli(*prefix, "settings")["policy"]["seconds"], 500)
+        self.assertFalse((self.root/".lts/method-strategy.json").exists())
+        from lts_research.config import effective_policy, PROJECT_DEFAULTS
+        for cap in (3599, 3600):
+            limited = effective_policy(dict(PROJECT_DEFAULTS, seconds=cap), dict(seconds=7200), continuous=True)
+            self.assertEqual(limited["seconds"], cap)
+        self.cli(*prefix, "observer", "off")
+        self.cli(*prefix, "chat", "empty", "20261231-r", "step", "--seconds", "3")
+        self.assertEqual(self.cli(*prefix, "chat", "route", "20261231-r")["requests"], 1)
+        state = self.cli(*prefix, "chat", "status")
+        self.assertEqual(state["handoff"], self.cli(*prefix, "dot", "status")["handoff"])
+        self.assertEqual(state["action"], "resume-required")
+        self.cli(*prefix, "chat", "close", "20261231-r")
+        (self.root/".lts/STOP").touch()
+        self.assertEqual(self.cli(*prefix, "next")["action"], "stop-and-reconcile")
+
     def test_fresh_periodic_approval_needs_no_token_decision(self):
         setup.install(self.root, {})
         args = ("--project", str(self.root))
@@ -140,7 +172,7 @@ class Guided(unittest.TestCase):
     def test_failed_trial_retries(self):
         setup.install(self.root, {})
         args = ("--project", self.root)
-        with patch("lts_research.trial.simulate", side_effect=ConfigError("failed")):
+        with patch("lts_research.evaluation.trial.simulate", side_effect=ConfigError("failed")):
             self.cli(*args, "trial", expected=1)
         self.assertEqual(self.cli(*args, "next")["action"], "trial")
 
@@ -316,7 +348,7 @@ class Guided(unittest.TestCase):
         self.assertEqual(data["workers"]["reducer"]["startup"]["effectiveTokens"], 15000)
 
     def test_managed_skill_and_native_roster_installation(self):
-        from lts_research.skill_files import NAMES, SKILLS
+        from lts_research.skills.skill_files import NAMES, SKILLS
         setup.install(self.root, self.opts)
         names = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
         self.assertEqual(set(NAMES), names)
@@ -349,7 +381,7 @@ class Guided(unittest.TestCase):
                 self.assertEqual(roles[name]["sandbox_mode"], "read-only")
         (self.root / ".agents/skills/lts-lemma-transfer/SKILL.md").write_text("edited")
         self.assertIn("setup", [x["code"] for x in self.cli("--project", self.root, "ready", expected=2)["checks"]])
-        self.assertTrue(setup.upgrade(self.root, self.other, {}, False)["conflicts"])
+        self.assertTrue(migrate.upgrade(self.root, self.other, {}, False)["conflicts"])
 
     def test_managed_mcp_registration_is_local_reversible_and_guarded(self):
         setup.install(self.root, self.opts)
@@ -369,7 +401,7 @@ class Guided(unittest.TestCase):
                 self.assertTrue(status()["reads"])
                 self.assertFalse(status()["actions"])
                 self.assertIsNone(status()["reachable"])
-                from lts_research.mcp_reads import inspect_host, plan
+                from lts_research.lts.mcp_reads import inspect_host, plan
                 inventory = {"left-to-solve": dict(visible=["lts_status"], succeeded=True),
                              "lts-mcp": dict(visible=["lts_status", "lts_tools", "lts_load_pack"])}
                 report = inspect_host(self.root, {"network": True}, True, inventory)["servers"]
@@ -401,10 +433,10 @@ class Guided(unittest.TestCase):
         self.assertEqual(servers["lts-mcp"], dict(command=sys.executable,
                                                  args=["-I","-B","-m","lts_research.desk_mcp","--packs","core"]))
         self.assertEqual(servers["wiki-mcp"]["url"], "https://wiki.lefttosolve.com/mcp")
-        from lts_research.discovery import TOOLS
+        from lts_research.lts.discovery import TOOLS
         self.assertEqual(set(servers["wiki-mcp"]["enabled_tools"]), {"index_info", *TOOLS.values()})
         self.assertFalse(setup.install(self.root, self.opts)["created"])
-        self.assertTrue(setup.upgrade(self.root, self.other, {}, True)["applied"])
+        self.assertTrue(migrate.upgrade(self.root, self.other, {}, True)["applied"])
         self.assertEqual((self.other / ".codex/config.toml").read_bytes(), path.read_bytes())
         with Store(project.settings(self.root)) as db:
             active = db.bind({})["profileId"]
@@ -443,16 +475,49 @@ class Guided(unittest.TestCase):
             self.assertIn("duplicates",[r["code"] for r in route["checks"]])
         self.assertIsNone(setup.last(self.other))
 
+    def test_settings_migration_replay_and_rollback(self):
+        """LTS risk: changing a saved method or original project during upgrade."""
+        from lts_research.config import METHOD_DEFAULT, project_values
+        project.initialize(self.root, pilot=True)
+        old = self.root/".lts/method-strategy.json"
+        methods = dict(METHOD_DEFAULT, mode="lead", extras=1)
+        old.write_bytes(canonical(methods))
+        script = self.root/"workspace/default_route.py"
+        script.write_text("raise AssertionError('old script')", encoding="utf8")
+        name = "vault/chat/20261231-old.json"
+        diary = self.root/name
+        diary.parent.mkdir(exist_ok=True)
+        role = dict(effect="continue", skill="lts-proof-progress", value="neutral")
+        diary.write_bytes(canonical(dict(closed=True, outcomes={"1": dict(verdict="merged")},
+                                         items=[dict(observation=dict(roles=dict(lead=role)))])))
+        plan = migrate.upgrade(self.root, self.other, {}, False)
+        self.assertIn("workspace/default_route.py", plan["preview"]["excluded"])
+        self.assertEqual(plan["preview"]["after"]["methods"], methods)
+        self.assertFalse(self.other.exists())
+        for dest in (self.other, self.other.with_name("retry")):
+            result = migrate.upgrade(self.root, dest, {}, True)
+            self.assertTrue(result["applied"])
+            self.assertEqual(project_values(dest)["methods"], methods)
+            self.assertFalse((dest/old.relative_to(self.root)).exists())
+            self.assertFalse((dest/"workspace/default_route.py").exists())
+            converted = json.loads((dest/name).read_bytes())
+            self.assertEqual(converted["outcomes"]["1"], {"merge": "merged"})
+            self.assertEqual(converted["items"][0]["observation"]["roles"]["lead"]["skills"],
+                             [dict(name=role["skill"], value=role["value"])])
+            self.assertEqual(Path(result["rollback"]), self.root)
+            self.assertEqual(old.read_bytes(), canonical(methods))
+            self.assertFalse(project.doctor(self.root)["publication"])
+
     def test_legacy_upgrade_keeps_denial_and_reports_explicit_changes(self):
         project.initialize(self.root, pilot=True)
-        plan = setup.upgrade(self.root, self.other, dict(publicSubmission=True, tokens=70000), False)["preview"]
+        plan = migrate.upgrade(self.root, self.other, dict(publicSubmission=True, tokens=70000), False)["preview"]
         self.assertEqual(plan["policySource"], "legacy")
         self.assertFalse(plan["before"]["policy"]["publicSubmission"])
         self.assertTrue(plan["after"]["policy"]["publicSubmission"])
         self.assertEqual(plan["after"]["policy"]["tokens"], 70000)
-        for field in ("permissions", "profile", "team", "archive"):
+        for field in ("permissions", "profile", "team", "vault", "dotVault", "deliveryRoute", "networkMode"):
             self.assertEqual(plan["before"][field], plan["after"][field])
-        self.assertTrue(setup.upgrade(self.root, self.other, {}, True)["applied"])
+        self.assertTrue(migrate.upgrade(self.root, self.other, {}, True)["applied"])
         self.assertFalse(project.doctor(self.other)["publication"])
         self.assertFalse((self.root/setup.POLICY).exists())
 
@@ -461,10 +526,10 @@ class Guided(unittest.TestCase):
             setup.install(self.root, self.opts)
         guide = self.root/"AGENTS.md"
         original = guide.read_text("utf8")
-        self.assertEqual(digest(guide.read_bytes()), setup.BEFORE_11A["AGENTS.md"])
-        self.assertNotIn("AGENTS.md", setup.upgrade(self.root, self.other, {}, False)["conflicts"])
+        self.assertIn(digest(guide.read_bytes()), migrate.managed_files()["AGENTS.md"])
+        self.assertNotIn("AGENTS.md", migrate.upgrade(self.root, self.other, {}, False)["conflicts"])
         guide.write_bytes(original.encode()+b"Personal edits")
-        self.assertIn("AGENTS.md", setup.upgrade(self.root, self.other, {}, False)["conflicts"])
+        self.assertIn("AGENTS.md", migrate.upgrade(self.root, self.other, {}, False)["conflicts"])
 
     def test_rebind_recognized_mcp_and_preserve_edited_guide(self):
         setup.install(self.root, self.opts)
@@ -473,7 +538,7 @@ class Guided(unittest.TestCase):
             self.cli("--project", self.root, "setup", "codex", "--connect-mcp")
         config = self.root/".codex/config.toml"
         config.write_bytes(config.read_bytes().replace(b"lts_research.desk_mcp", b"lts_mcp.server"))
-        plan = setup.upgrade(self.root, self.other, {}, True)["preview"]
+        plan = migrate.upgrade(self.root, self.other, {}, True)["preview"]
         self.assertIn(b"lts_research.desk_mcp", (self.other/".codex/config.toml").read_bytes())
         self.assertEqual(plan["before"]["interpreter"], "old-python")
         self.assertTrue(plan["generated"][".codex/config.toml"]["changed"])
@@ -482,7 +547,7 @@ class Guided(unittest.TestCase):
         self.assertFalse("old-python" in (self.other/".codex/config.toml").read_text())
         (self.root/"AGENTS.md").write_text("personal")
         dest = self.root.with_name("another")
-        self.assertIn("AGENTS.md", setup.upgrade(self.root, dest, {}, True)["conflicts"])
+        self.assertIn("AGENTS.md", migrate.upgrade(self.root, dest, {}, True)["conflicts"])
         self.assertFalse(dest.exists())
 
     def test_side_by_side_and_conflict(self):
@@ -490,14 +555,27 @@ class Guided(unittest.TestCase):
         custom = self.root/"reports/operator.md"
         custom.write_text("custom")
         before = (self.root/".lts/settings/settings.sqlite3").read_bytes()
-        self.assertFalse(setup.upgrade(self.root,self.other,{},False)["applied"])
+        self.assertFalse(migrate.upgrade(self.root,self.other,{},False)["applied"])
         self.assertFalse(self.other.exists())
-        self.assertTrue(setup.upgrade(self.root,self.other,{},True)["applied"])
+        self.assertTrue(migrate.upgrade(self.root,self.other,{},True)["applied"])
         self.assertEqual((self.other/"reports/operator.md").read_text(),"custom")
         self.assertEqual(before,(self.root/".lts/settings/settings.sqlite3").read_bytes())
+        diary = self.root/"vault/chat/20260101-hold.json"
+        diary.parent.mkdir(exist_ok=True)
+        diary.write_text('{"items":[],"closed":false}')
+        with self.assertRaises(ConfigError):
+            migrate.upgrade(self.root, self.root.with_name("blocked"), {}, True)
+        stopped = self.root.with_name("rehearsal")
+        migrate.upgrade(self.root, stopped, {"publicSubmission": True}, True, rehearsal=True)
+        status = self.cli("--project", stopped, "chat", "status")
+        self.assertEqual(status["handoff"]["nextAction"], "stop-and-reconcile")
+        self.assertEqual(status["handoff"]["openSessions"][0]["session"], "20260101-hold")
+        self.assertFalse(status["policy"]["publicSubmission"])
+        self.assertEqual(status["vault"], {"choice": "local"})
+        diary.unlink()
         (self.root/".agents/skills/lts-research/SKILL.md").write_text("mine")
         dest = self.root.with_name("new")
-        self.assertTrue(setup.upgrade(self.root,dest,{},True)["conflicts"])
+        self.assertTrue(migrate.upgrade(self.root,dest,{},True)["conflicts"])
         self.assertFalse(dest.exists())
 
     def stream(self, data, messages, expected=0):
@@ -505,9 +583,9 @@ class Guided(unittest.TestCase):
         with Store(project.settings(self.root)) as db:
             meta = guided.describe(self.root,db,"math",data)
             stream = BytesIO(b"".join(canonical(m)+b"\n" for m in messages))
-            with patch("lts_research.sessions.uuid4") as uuid:
+            with patch("lts_research.research.sessions.uuid4") as uuid:
                 uuid.return_value.hex = "sid"
-                self.assertEqual(managed.serve(self.root,db,meta,stream,out.append),expected)
+                self.assertEqual(host_stream.serve(self.root,db,meta,stream,out.append),expected)
         return out
 
     def test_discovery_reject_then_select_measure_close(self):
@@ -584,7 +662,9 @@ class Guided(unittest.TestCase):
             return dict(ref="refs/heads/work/test",object=dict(sha=spec["head"]))
         result = handoff(self.root,spec,e,get)
         self.assertFalse(result["submitted"] or result["batch"])
-        from lts_research import submission, trial, preferences
+        from lts_research.lts import submission
+        from lts_research.evaluation import trial
+        from lts_research import preferences
         from types import SimpleNamespace
         trial.run(self.root, None)
         with Store(project.settings(self.root)) as db:
@@ -648,7 +728,7 @@ class Guided(unittest.TestCase):
         inventory = data["inventories"][target] | dict(path=path)
         duplicate = dict(number=3,base="main",baseSha=SHA,filesBase=SHA,head="c"*40,filesHead="c"*40,
                          state="open",changed=1,files=[dict(filename=path,status="added")])
-        from lts_research.problem_inventory import coverage
+        from lts_research.lts.problem_inventory import coverage
         scoped = inventory | dict(coverage=coverage(path))
         for bad in (None, scoped | dict(mainPresent=True), scoped | dict(total=1,pulls=[duplicate]),
                     scoped | dict(coverage=coverage("reductions/beta.R1.lean"))):
@@ -670,7 +750,7 @@ class Guided(unittest.TestCase):
             return dict(ref="refs/heads/work/test",object=dict(sha=spec["head"]))
         # Recovering a reviewed artifact need not start a fresh metered
         # engine session just to identify the file for a manual submission.
-        from lts_research.delivery_cli import candidate
+        from lts_research.lts.delivery_cli import candidate
         ticket = candidate(self.root,path,spec["file"],review)
         self.assertEqual((ticket["path"],ticket["sha256"]), (path,spec["sha256"]))
         self.assertFalse(ticket["publicAuthorized"] or ticket["submitted"])
@@ -684,7 +764,7 @@ class Guided(unittest.TestCase):
             handoff(self.root,spec,e | dict(reductionInventory=scoped | dict(pulls=[historical])),self.fail)
 
     def test_agent_intake_preserves_real_coverage_and_pins(self):
-        from lts_research.intake import stage
+        from lts_research.lts.intake import stage
         setup.install(self.root,self.opts)
         p = packet()
         records = {}
@@ -714,69 +794,10 @@ class Guided(unittest.TestCase):
                     dict(action="close",session="sid",balance=65,finalTurn="first",drained=True)])
         self.assertEqual(out[4]["research"]["target"],"catalogue/beta")
 
-    def test_isolated_lead_with_real_meter_and_simulated_transport(self):
-        from contextlib import contextmanager
-        from lts_research.lead import conduct
-        from lts_research.targets import row_pin
-        setup.install(self.root,self.opts)
-        p = packet()
-        for row in p["snapshot"]["pages"][0]["rows"]:
-            row["evidence"] = "primary/example"
-            row["pin"] = row_pin(row)
-        for inventory in p["inventories"].values():
-            inventory["snapshot"] = fingerprint(p["snapshot"])
-        (self.root/"workspace/current.json").write_bytes(canonical(p))
-
-        prompts = []
-
-        class Fake:
-            count = 0
-            reset = int(time()) + 3600
-
-            def limits(self):
-                return dict(rateLimits=dict(credits=dict(hasCredits=False),
-                            secondary=dict(usedPercent=25,windowDurationMins=10080,resetsAt=self.reset)))
-
-            def start(self,*args):
-                return "lead"
-
-            def turn(self,thread,model,effort,prompt,limit):
-                prompts.append(json.loads(prompt))
-                self.count += 1
-                name = str(self.count)
-                for message in turn(name, self.count*120):
-                    self.on_event(message)
-                return dict(id=name, model=model, effort=effort, answer="Synthetic test.")
-
-            def interrupt(self):
-                pass
-
-        @contextmanager
-        def fake(*args):
-            yield Fake()
-
-        with Store(project.settings(self.root)) as db:
-            for strategy in ("own-tree-close", "balanced"):
-                db.bind(dict(searchStrategy=strategy), action="select")
-                status = guided.describe(self.root,db,"math",None)
-                self.assertEqual(status["status"],"awaiting-host")
-                with self.assertRaisesRegex(ConfigError, "missing ranking evidence"):
-                    conduct(self.root,db,status,False,self.fail,self.fail)
-            p["context"] = dict(owner=["catalogue/beta"],priority=["last"])
-            (self.root/"workspace/current.json").write_bytes(canonical(p))
-            for strategy in ("own-tree-close", "balanced"):
-                db.bind(dict(searchStrategy=strategy), action="select")
-                status = guided.describe(self.root,db,"math",None)
-                self.assertFalse(any(c["code"] == "inputs" for c in status["checks"]))
-                self.assertEqual(status["status"],"awaiting-host")
-            for name,total in [(None,260),("beta",140)]:
-                status = guided.describe(self.root,db,"math",name)
-                out = []
-                self.assertEqual(conduct(self.root,db,status,False,out.append,fake),0)
-                guide = self.root / ".agents/skills/lts-mathematical-research/SKILL.md"
-                self.assertEqual(prompts[-1]["guide"], guide.read_text("utf8"))
-                self.assertNotIn("prior", prompts[-1])
-                self.assertEqual(out[-1]["tokens"],total)
-                self.assertEqual(out[-1]["target"],"catalogue/beta")
-                self.assertTrue(out[-1]["closed"])
-                self.assertTrue((self.root/"reports"/(out[-1]["session"]+".json")).is_file())
+    def test_native_start_never_opens_a_second_lead(self):
+        """LTS risk: opening prepared work must not start an unrequested host."""
+        setup.install(self.root, self.opts)
+        with patch("subprocess.Popen", side_effect=AssertionError):
+            with patch("sys.stdout", new_callable=StringIO):
+                self.assertEqual(main(["--project", str(self.root), "start"]), 2)
+            self.assertIsNone(setup.last(self.root))

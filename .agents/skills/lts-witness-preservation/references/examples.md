@@ -83,5 +83,5 @@ Do not infer the external target's ratio inequality from descent alone.
 For the R2.H2 ratio question use actual ordinary odd/even counts and
 split exact next valuations below the ratio threshold from the entire
 divisibility tail. Record all unresolved classes. The optional
-`lts_research.collatz_realizer` module implements these exact arithmetic
+`lts_research.lts.collatz_realizer` module implements these exact arithmetic
 checks. See [the proof and its scope](collatz.md).

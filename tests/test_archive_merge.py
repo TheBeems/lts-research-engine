@@ -6,8 +6,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research import archive_cli, shared
-from lts_research.archive_remote import ArchiveUnavailable, HISTORY, Remote, blob_id
+from lts_research.memory import archive_cli, shared
+from lts_research.memory.archive_remote import ArchiveUnavailable, HISTORY, Remote, blob_id
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical
 from tests.test_shared import CFG, ROW, Source
@@ -127,7 +127,9 @@ class RoundMerge(unittest.TestCase):
     def test_no_false_success_or_duplicate_when_sync_fails(self):
         with patch.object(shared, "sync", side_effect=ConfigError("offline")), self.assertRaises(ConfigError):
             self.flush()
-        self.assertEqual(archive_cli.pending(self.root, AUTO)[0]["receipt"]["status"], "proposed")
+        receipt = archive_cli.pending(self.root, AUTO)[0]["receipt"]
+        self.assertEqual(receipt["status"], "merged")
+        self.assertFalse(receipt["verified"])
         self.assertTrue(self.flush()["verified"])
         self.assertEqual((self.src.proposals, self.src.puts), (1, 1))
 
@@ -204,7 +206,7 @@ class RoundMerge(unittest.TestCase):
             return remote(path, *args, **kwargs)
 
         src.api = delayed
-        with patch("lts_research.archive_merge.sleep") as pause:
+        with patch("lts_research.memory.archive_merge.sleep") as pause:
             self.assertTrue(refresh()["verified"])
             pause.assert_called_once_with(1)
         self.assertIn(b"prior row", src.blob(src.trees[MERGE]["README.md"]))

@@ -26,12 +26,10 @@ previous interpreter together for rollback after reconciling newer leases and re
 
 ## Temporary assignment pause
 
-The exact official HTTP 503 JSON `steps_paused` response is a definitive
-temporary assignment refusal. Use the [installed assignment pause guide](../../.agents/skills/lts-research/references/assignment-pause.md)
-and its offline classifier; preserve the deadline without adding an uncertain
-incident, empty response or new assignment. Keep any existing lease or
-uncertain receipt, retry only within the same authority, and use the unchanged
-named-desk and proof-delivery rules.
+Use the [assignment pause guide](../../.agents/skills/lts-research/references/assignment-pause.md)
+for direct official refusals. A pause affects timing only. The desk now checks
+availability when assigning work. A past pause gives no reason to prefer open
+problems over steps on the next authorized request.
 
 ## Interrupted requests
 
@@ -55,7 +53,7 @@ appear in the Observer diary. Incident-only rounds support `chat summary ROUND` 
 assignments or empty responses. Closing grants no authority to claim or retry.
 Keep any pending receipts under the project desk procedure across upgrades.
 
-Private guards can opt into `lts_research.desk_profile` when the owner accepts
+Private guards can opt into `lts_research.lts.desk_profile` when the owner accepts
 absence of visible activity indicators as operational evidence. Public Activity
 is a snapshot. A historical Taken without a return is reported separately.
 Only the official desk can settle an uncertain receipt.

@@ -8,11 +8,11 @@ import sys
 import tempfile
 import unittest
 
-from lts_research.certificates import freeze, verify
+from lts_research.lts.certificates import freeze, verify
 from lts_research.config import ConfigError, fingerprint
 from lts_research.ledger import canonical
-from lts_research.target_fixture import demo
-from lts_research.targets import Graph
+from lts_research.evaluation.sample import demo
+from lts_research.lts.targets import Graph
 
 
 def weighted():

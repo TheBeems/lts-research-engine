@@ -35,7 +35,7 @@ To roll back, retain private records and use the earlier standalone Vault, catal
 
 ## Evidence
 
-Windows ARM64, Python 3.14. Start with the [preparation fixture](../tests/test_prepare.py) and append [synthetic records](../lts_research/vault_bench.py) 0 through 999, then rebuild the private index. Measure a first call, five warmups and 100 timed calls with the same selection. Each call opens its own archive. Measure peak Python allocation separately via tracemalloc. These timings exclude process startup and overlapped other tests.
+Windows ARM64, Python 3.14. Start with the [preparation fixture](../tests/test_prepare.py) and append [synthetic records](../tools/studies/vault_bench.py) 0 through 999, then rebuild the private index. Measure a first call, five warmups and 100 timed calls with the same selection. Each call opens its own archive. Measure peak Python allocation separately via tracemalloc. These timings exclude process startup and overlapped other tests.
 
 | In-process operation | First ms | Warm p95 ms | Peak bytes | o200k_base tokens |
 |---|---:|---:|---:|---:|

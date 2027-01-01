@@ -15,7 +15,7 @@ from .ledger import canonical, digest
 
 BASE = Path(__file__).with_name("templates")
 CODEX = BASE / "codex"
-SKILLS = BASE.parent / "skills"
+SKILLS = BASE.parent / "skill_data"
 if not SKILLS.is_dir():
     SKILLS = BASE.parent.parent / ".agents/skills"
 CONFIG = ".codex/config.toml"

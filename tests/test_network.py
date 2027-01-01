@@ -1,4 +1,5 @@
 """Actual local admission/transport fixtures; never call public providers."""
+from tools import migrate
 from contextlib import closing, redirect_stdout
 from io import StringIO
 import json
@@ -13,8 +14,9 @@ import unittest
 from unittest.mock import patch, Mock
 from urllib.error import HTTPError
 
-from lts_research import cli, network, individual, project, public_evidence
-from lts_research.github_backoff import gh, RateLimited
+from lts_research import cli, project
+from lts_research.lts import network, individual, public_evidence
+from lts_research.lts.github_backoff import gh, RateLimited
 from lts_research.config import ConfigError
 
 
@@ -279,7 +281,7 @@ class Admission(unittest.TestCase):
         with redirect_stdout(StringIO()):
             self.assertEqual(cli.main(["--project",str(source),"network","configure","coordinate"]),0)
         before=(source/network.POLICY).read_bytes()
-        result=onboarding.upgrade(source,dest,{},True)
+        result=migrate.upgrade(source,dest,{},True)
         self.assertTrue(result["applied"])
         self.assertEqual((dest/network.POLICY).read_bytes(),before)
         self.assertEqual((source/network.POLICY).read_bytes(),before)
@@ -305,7 +307,7 @@ class Admission(unittest.TestCase):
                 def __enter__(self):return self
                 def __exit__(self,*_):pass
                 def read(self,_):return b'<a class="domain" href="/">Math</a>'
-            with patch("lts_research.subjects.build_opener") as opener:
+            with patch("lts_research.skills.subjects.build_opener") as opener:
                 opener.return_value.open.return_value=Response()
                 main("--network-round","c"*24,"subjects","registry","--refresh")
                 self.assertEqual(opener.return_value.open.call_count,2)
@@ -316,7 +318,7 @@ class Admission(unittest.TestCase):
             main("network","configure","off")
             self.assertEqual(main("network","status")["mode"],"off")
             before=self.path.read_bytes()
-            with patch("lts_research.subjects.build_opener") as opener:
+            with patch("lts_research.skills.subjects.build_opener") as opener:
                 opener.return_value.open.return_value=Response()
                 main("subjects","registry","--refresh")
             self.assertEqual(self.path.read_bytes(),before)
@@ -327,7 +329,7 @@ class Admission(unittest.TestCase):
                 template=db.get("profile",db.bind({})["profileId"])["settings"]
                 offline=db.save("profile",template|{"name":"Offline fixture","network":False})
                 db.bind({"profileId":offline["id"]},action="select")
-            with patch("lts_research.subjects.build_opener") as opener, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            with patch("lts_research.skills.subjects.build_opener") as opener, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                 self.assertEqual(cli.main(["--project",str(p),"subjects","registry","--refresh"]),1)
                 opener.assert_not_called()
             self.assertEqual(self.path.read_bytes(),before)

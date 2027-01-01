@@ -3,7 +3,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research import campaign, onboarding, preferences, project, trial
+from lts_research.research import campaign
+from lts_research import onboarding, preferences, project
+from lts_research.evaluation import trial
 from lts_research.config import ConfigError
 from lts_research.store import Store
 
@@ -18,8 +20,8 @@ class Campaign(unittest.TestCase):
         self.opts = dict(request="one", rounds=2, tokens=90500, seconds=600, reserve=40)
         self.calls = []
         self.rows = []
-        self.enterContext(patch("lts_research.runtime.dispatch", self.dispatch))
-        self.enterContext(patch("lts_research.sessions.report", lambda row: row))
+        self.enterContext(patch("lts_research.research.rounds.dispatch", self.dispatch))
+        self.enterContext(patch("lts_research.research.sessions.report", lambda row: row))
         self.enterContext(patch.object(onboarding, "last", lambda root: self.rows[-1] if self.rows else None))
 
     def dispatch(self, root, host, emit, **kwargs):
@@ -31,7 +33,7 @@ class Campaign(unittest.TestCase):
         return 0
 
     def execute(self):
-        return campaign.run(self.root, None, lambda event: None, **self.opts)
+        return campaign.run(self.root, self.dispatch, lambda event: None, **self.opts)
 
     def test_aggregate_cost_and_exclusions(self):
         self.opts["tokens"] = 180000
@@ -44,12 +46,12 @@ class Campaign(unittest.TestCase):
             self.execute()
 
     def test_lost_round_is_not_replayed(self):
-        with patch("lts_research.runtime.dispatch", side_effect=OSError), self.assertRaises(OSError):
+        with patch("lts_research.research.rounds.dispatch", side_effect=OSError), self.assertRaises(OSError):
             self.execute()
         self.assertTrue(campaign.status(self.root)["inFlight"])
         self.assertIsNone(campaign.status(self.root)["remaining"])
         self.assertEqual(campaign.journey.route(self.root)["action"], "resume-required")
-        from lts_research import sessions
+        from lts_research.research import sessions
         from lts_research.cli import main
         with patch("sys.stdin.readline", side_effect=AssertionError), patch("sys.stderr"):
             self.assertEqual(main(["--project", str(self.root), "start", "--managed"]), 1)
@@ -70,7 +72,7 @@ class Campaign(unittest.TestCase):
         self.assertIsNone(result["remaining"])
         self.assertEqual([call["limits"]["tokens"] for call in self.calls], [90000, 90000])
         self.opts["request"] = "two"
-        with patch("lts_research.sessions.report", lambda row: row | dict(tokens=None)):
+        with patch("lts_research.research.sessions.report", lambda row: row | dict(tokens=None)):
             self.assertEqual(self.execute()["status"], "resume-required")
 
     def test_continuous_receipt_and_hold_respect_one_cap(self):
@@ -82,7 +84,7 @@ class Campaign(unittest.TestCase):
             emit(dict(delivery=dict(submitted=len(self.calls) == 1)))
             return result
         self.opts.update(rounds=None, tokens=90000)
-        with patch("lts_research.runtime.dispatch", dispatch):
+        with patch("lts_research.research.rounds.dispatch", dispatch):
             outcome = self.execute()
         self.assertEqual(outcome["reason"], "budget")
         self.assertEqual([item["limits"]["tokens"] for item in self.calls], [90000, 60000, 30000])
@@ -90,11 +92,11 @@ class Campaign(unittest.TestCase):
         self.assertFalse(outcome["completed"][1]["delivery"]["submitted"])
 
     def test_unknown_cost_or_floor_stops(self):
-        with patch("lts_research.sessions.report", lambda row: row | dict(tokens=None)):
+        with patch("lts_research.research.sessions.report", lambda row: row | dict(tokens=None)):
             self.assertEqual(self.execute()["status"], "resume-required")
         self.assertEqual(len(self.calls), 1)
         campaign.acknowledge(self.root, "one")
         self.opts["request"] = "two"
-        with patch("lts_research.sessions.report", lambda row: row | dict(closing=40)):
+        with patch("lts_research.research.sessions.report", lambda row: row | dict(closing=40)):
             self.assertEqual(self.execute()["reason"], "stop")
         self.assertEqual(len(self.calls), 2)

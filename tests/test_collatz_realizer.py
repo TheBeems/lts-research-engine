@@ -3,7 +3,7 @@ from fractions import Fraction
 from itertools import product
 from unittest import TestCase
 
-from lts_research.collatz_realizer import Domain, Word, analyze, cycle_ratio_witness, next_ratio_exponent, one_cycle_candidate, pilot, ratio_good
+from lts_research.lts.collatz_realizer import Domain, Word, analyze, cycle_ratio_witness, next_ratio_exponent, one_cycle_candidate, pilot, ratio_good
 
 
 def oracle(n, length):

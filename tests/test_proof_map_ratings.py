@@ -1,5 +1,5 @@
 from lts_research.config import ConfigError
-from lts_research.proof_rubric import validate
+from tools.studies.proof_rubric import validate
 from tests.test_proof_map import MapCase, ROOT, NODE
 
 RATING = dict(method="lts-witness-preservation", actor="alice", reviewer="bob", applicable=True,

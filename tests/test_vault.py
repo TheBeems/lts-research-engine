@@ -7,8 +7,8 @@ import unittest
 
 from lts_research.config import ConfigError, fingerprint
 from lts_research.store import Store
-from lts_research.vault import archive, handoff, transfer
-from lts_research.vault_bench import fixture
+from lts_research.memory.vault import archive, handoff, transfer
+from tools.studies.vault_bench import fixture
 
 
 class Continuity(unittest.TestCase):
@@ -28,8 +28,8 @@ class Continuity(unittest.TestCase):
     def test_interrupted_transaction_and_reopen(self):
         prelude = """from pathlib import Path
 import sys, os
-from lts_research.vault import archive
-from lts_research.vault_bench import fixture, fingerprint
+from lts_research.memory.vault import archive
+from tools.studies.vault_bench import fixture, fingerprint
 path = Path(sys.argv[1])
 """
         def process(script):

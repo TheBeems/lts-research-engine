@@ -4,8 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from lts_research import dossier, shared, vault_catalog, vault_events, vault_publish, vault_seal
-from lts_research.archive_remote import HISTORY, MAIN, blob_id
+from lts_research.memory import dossier, shared, vault_catalog, vault_events, vault_publish, vault_seal
+from lts_research.memory.archive_remote import HISTORY, MAIN, blob_id
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical, digest
 from tests.test_archive_merge import AUTO, Vault
@@ -26,7 +26,7 @@ class Continuity(TestCase):
                          author="lead", reviewer="peer", review="approved", scope="one", verification="static")
 
     def fixture(self):
-        from lts_research import research_notes
+        from lts_research.research import research_notes
         target = "oeis-a123456"
         item = dict(target=target, stage="submitted", receipt="https://github.com/lefttosolve2/open-math-agents/pull/321",
                     record="b"*24)
@@ -51,33 +51,51 @@ class Continuity(TestCase):
         shared.sync(self.root, self.cfg, self.src)
 
     def test_backfill(self):
-        from lts_research.backfill import run
+        from lts_research.memory.backfill import run
         self.fixture()
-        self.assertFalse(run(self.root, self.cfg)["applied"])
+        preview = run(self.root, self.cfg)
+        self.assertFalse(preview["applied"])
+        self.assertEqual(len(preview["differences"]["archiveOnly"]), 1)
+        self.assertFalse(preview["differences"]["authority"])
         self.assertTrue(run(self.root, self.cfg, True, 1)["changed"])
-        self.assertEqual(run(self.root, self.cfg, True)["changed"], 0)
+        with closing(shared.cache(self.root, self.cfg, True)) as db, db:
+            db.execute("INSERT INTO search_order(rid,target) VALUES(?,?)", (999999, "missing"))
+        self.assertEqual(run(self.root, self.cfg, True)["indexRepairs"], 1)
+        repeat = run(self.root, self.cfg, True)
+        self.assertEqual((repeat["changed"], repeat["indexRepairs"]), (0, 0))
 
     def test_context(self):
-        from lts_research import context, backfill
+        from lts_research.research import context
+        from lts_research.memory import backfill
         self.fixture()
         self.assertEqual(context.brief(self.root, {"storage": "none"}, "x"), {})
         backfill.run(self.root, self.cfg, True)
         result = context.brief(self.root, P, "oeis-a123456")
+        view = context.briefing(self.root, P, "oeis-a123456")
+        self.assertEqual(view["context"], result)
+        short = context.compact(view)
+        self.assertTrue(0 < len(short) <= 3)
+        self.assertEqual(short[0]["scope"], "exact")
+        self.assertEqual(len(short), len({(v["evidence"]["source"], v["evidence"]["target"]) for v in short}))
+        self.assertEqual(view["dossier"], dossier.find(self.root, P, "oeis-a123456"))
         self.assertTrue(result["exact"])
         self.assertFalse(result["verified"])
 
     def test_change_after_import(self):
-        from lts_research import backfill
+        from lts_research.memory import backfill
         self.fixture()
         backfill.run(self.root, self.cfg, True)
         with closing(shared.cache(self.root, self.cfg, True)) as db, db:
             before = list(db.execute("SELECT rowid,card FROM dossiers ORDER BY rowid"))
+            db.execute("UPDATE dossier_schema SET version=4")
+            db.execute("INSERT INTO search_order(rid) VALUES(-1)")
             dossier.build(db)
+            self.assertIsNone(db.execute("SELECT 1 FROM search_order WHERE rid=-1").fetchone())
             self.assertEqual(before, list(db.execute("SELECT rowid,card FROM dossiers ORDER BY rowid")))
         self.assertEqual(backfill.run(self.root, self.cfg, True)["changed"], 0)
 
     def test_orphan_round_attachments_remain_separate(self):
-        from lts_research import backfill
+        from lts_research.memory import backfill
         self.fixture()
         with closing(shared.cache(self.root, self.cfg, True)) as db, db:
             parent = next(path for path, raw in db.execute("SELECT path,data FROM records")
@@ -92,7 +110,7 @@ class Continuity(TestCase):
 
     def test_review(self):
         from types import SimpleNamespace
-        from lts_research import reviews, backfill
+        from lts_research.memory import reviews, backfill
         self.fixture()
         backfill.run(self.root, self.cfg, True)
         with closing(shared.cache(self.root, self.cfg)) as db:
@@ -103,7 +121,7 @@ class Continuity(TestCase):
 
     def test_recover_shared_decision(self):
         from types import SimpleNamespace
-        from lts_research import reviews, backfill
+        from lts_research.memory import reviews, backfill
         self.fixture()
         backfill.run(self.root, self.cfg, True)
         with closing(shared.cache(self.root, self.cfg)) as db:
@@ -126,7 +144,7 @@ class Continuity(TestCase):
                 shared.sync(self.root, self.cfg, self.src)
 
     def test_offline_status(self):
-        from lts_research.coverage import status
+        from lts_research.lts.coverage import status
         self.fixture()
         self.assertEqual(status(self.root, self.cfg)["freshness"], "unknown")
         self.assertEqual(status(self.root, self.cfg, self.src)["freshness"], "current")
@@ -161,6 +179,14 @@ class Continuity(TestCase):
                 vault_events.attachment("a"*24, name, data)
 
     def test_review_and_revision_binding(self):
+        from lts_research.lts.delivery_cli import reviewed_bytes
+        rev = self.meta["revision"]
+        corrected = self.raw + b" "
+        with self.assertRaises(ConfigError):
+            reviewed_bytes(self.path, self.raw, dict(self.meta, review="objection"), rev)
+        with self.assertRaises(ConfigError):
+            reviewed_bytes(self.path, corrected, self.meta, rev)
+        reviewed_bytes(self.path, corrected, dict(self.meta, sha256=digest(corrected)), rev)
         meta = vault_seal.approved(self.path, self.raw, self.meta)
         self.assertNotEqual(meta["author"], self.meta["author"])
         for raw, fields in ((self.raw+b" ", {}), (self.raw, {"reviewer": "lead"})):

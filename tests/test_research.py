@@ -1,18 +1,19 @@
 import unittest
 from unittest.mock import patch
 from lts_research.cli import parser
-from lts_research.research_cli import execute
+from lts_research.research.research_cli import execute
 from lts_research.config import EMPTY
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from lts_research.config import ConfigError, SKILLS
-from lts_research.research import CARDS, Diagnostics, Project, Review, changes, draft, experiment, select
-from lts_research.research_bench import ACCESS, Fake, GUIDE, ON, PROJECT, cases
-from lts_research.scheduler import simulate
+from tools.studies.diagnostics import Diagnostics, Project, changes
+from lts_research.skills.experiments import CARDS, Review, draft, experiment, select
+from tools.studies.research_bench import ACCESS, Fake, GUIDE, ON, PROJECT, cases
+from tools.studies.scheduler import simulate
 from lts_research.store import Store
-from lts_research.target_fixture import demo
-from lts_research.targets import Graph, row_pin
+from lts_research.evaluation.sample import demo
+from lts_research.lts.targets import Graph, row_pin
 
 
 class Research(unittest.TestCase):
@@ -60,7 +61,7 @@ class Research(unittest.TestCase):
                                   ("quick-research", ["review", "pin", "id", "--author", "a",
                                                       "--reviewer", "b"])]:
                 args = parser().parse_args(["--config-dir", tmp, "research", *tail, "--profile", profile])
-                with patch("lts_research.research_cli.read_snapshot") as read:
+                with patch("lts_research.research.research_cli.read_snapshot") as read:
                     with self.assertRaises(ConfigError):
                         execute(args)
                     read.assert_not_called()

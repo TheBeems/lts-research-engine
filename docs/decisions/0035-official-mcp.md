@@ -5,7 +5,7 @@ The official server is available separately from the two project registrations.
 Both the official and local servers expose lts_status and lts_find_problems with
 different inputs. Local Wiki proxies can repeat a direct Wiki request.
 
-Use the [catalogue](../../lts_research/mcp_catalog.py) to identify one server
+Use the [catalogue](../../lts_research/lts/mcp_catalog.py) to identify one server
 and one method for each question. Never infer permission from discovery.
 Use the official service for platform data. Use the Wiki directly for proof
 knowledge. Use the local service for the remaining analysis and coordination.
@@ -28,7 +28,7 @@ actions. Do not take a lease or publish as a test.
 
 ## Action rollout
 
-Use `chat mcp-replay` on synthetic JSON only. For example,
+Use `tools.studies.mcp_actions.replay(data)` on synthetic JSON only. For example,
 `{"target":"demo","events":[{"target":"demo","event":"workspace"},{"target":"demo","event":"claim"},{"target":"demo","event":"timeout"}]}`
 must report reconciliation. Replay checks transition order only. It cannot verify a
 real approval, signature, heartbeat deadline or remote receipt. The targeted lost

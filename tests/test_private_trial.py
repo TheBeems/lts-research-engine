@@ -6,9 +6,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lts_research import onboarding, progress, project, runtime, trial
+from lts_research import onboarding, project
+from lts_research.evaluation import progress, trial
+from lts_research.research import rounds as runtime
 from lts_research.config import ConfigError
-from lts_research.rehearsal import Synthetic, packet
+from lts_research.evaluation.trial import Synthetic, packet
 from lts_research.store import Store
 
 

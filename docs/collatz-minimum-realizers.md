@@ -76,7 +76,7 @@ After the engine update, in a trusted private research project using the
 updated engine interpreter:
 
 ```sh
-python -B -m lts_research.collatz_realizer --depth 12 --max-nodes 100000 > experiments/r2-h2-minimum-realizers.json
+python -B -m lts_research.lts.collatz_realizer --depth 12 --max-nodes 100000 > experiments/r2-h2-minimum-realizers.json
 ```
 
 This emits exact finite ratio-tail and unresolved-class certificates, source

@@ -30,18 +30,13 @@ def research_team():
     return dict(name=roster["name"], maxActiveAgents=slots+1, lead=settings(config), specialists=workers)
 
 
-def files_for(team, *, previous=False):
+def files_for(team):
     files = generate(team)
     del files["AGENTS.md"]
     # Include the trigger in the lead context even if skill auto-selection is disabled.
-    if previous:
-        files[CONFIG] = ('developer_instructions = "For LTS delegation first read '
-                         '.agents/skills/lts-delegation/SKILL.md. Only the lead may reserve work. '
-                         'Never launch a specialist without an engine reservation."\n' + files[CONFIG])
-    else:
-        files[CONFIG] = ('developer_instructions = "Run LTS research in the current chat. Read '
-                         '.agents/skills/lts-research/SKILL.md. Only the lead may spawn visible Codex '
-                         'specialists or use the official desk."\n' + files[CONFIG])
+    files[CONFIG] = ('developer_instructions = "Run LTS research in the current chat. Read '
+                     '.agents/skills/lts-research/SKILL.md. Only the lead may spawn visible Codex '
+                     'specialists or use the official desk."\n' + files[CONFIG])
     for key in list(files):
         if key != CONFIG:
             files[key] = 'sandbox_mode = "read-only"\n' + files[key]
@@ -249,10 +244,10 @@ def execute(args):
                 from .host import signed_in
                 return signed_in(team)
             return install(args.project, team, preview=args.preview, check_host=args.probe)
-        from .sessions import transition
+        from lts_research.research.sessions import transition
         if args.action == "meter":
             import sys
-            from .meter import pipe
+            from lts_research.research.meter import pipe
             check(args.request is None and args.session, "Use session meter --session ID with stdin.")
             return pipe(db, args.project, args.session, sys.stdin.buffer)
         check(args.session is None, "--session is for the meter only.")

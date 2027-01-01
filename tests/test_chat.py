@@ -1,4 +1,5 @@
 """Synthetic native sessions only. No assignment, external services or agents."""
+from tools import migrate
 from argparse import Namespace
 from io import BytesIO
 from pathlib import Path
@@ -6,10 +7,14 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import desk_observer, observer_store, chat, native, onboarding, project, research_notes, shared
+from lts_research.evaluation import desk_observer, observer_store
+from lts_research.research import chat, research_notes
+from lts_research import native, onboarding, project
+from lts_research.memory import shared
 from lts_research.config import ConfigError
 from lts_research.cli import main
-from lts_research.ledger import canonical
+from lts_research.evaluation.desk_history import statistics
+from lts_research.ledger import canonical, digest
 from lts_research.store import Store
 from tests.test_archive_merge import AUTO, Vault
 
@@ -43,7 +48,8 @@ class Chat(TestCase):
 
         def during_sync(root, cfg, source):
             entry, = chat.archive_cli.pending(root, cfg)
-            self.assertEqual(entry["receipt"]["status"], "proposed")
+            self.assertEqual(entry["receipt"]["status"], "merged")
+            self.assertFalse(entry["receipt"]["verified"])
             with self.assertRaisesRegex(ConfigError, "Archive busy"):
                 chat.archive_cli.pending(root, cfg, src, entry["key"], merge=True)
             cmd = Namespace(action="record", round="20000101-next", number=1)
@@ -94,7 +100,7 @@ class Chat(TestCase):
             self.call("outcome", 2, verdict="merged", evidence="upstream PR 12")
             self.call("close", archive=True)
             self.assertEqual(source.proposals, 1)
-        summary = chat.statistics(self.root, ACCESS)
+        summary = statistics(self.root, ACCESS)
         stats = summary["route"]["level-warmup"]
         self.assertEqual(stats["outcomes"], {"merged": 1, "pending": 1})
         self.assertEqual((stats["unknownUsage"], stats["measuredTokens"]), (1, 42))
@@ -125,8 +131,8 @@ class Chat(TestCase):
         self.assertNotIn("witnessContract", compact)
 
     def test_batch_paths_and_observed_skips(self):
-        from lts_research.screen import overlap
-        from lts_research.verification import UPSTREAM
+        from lts_research.lts.screen import overlap
+        from lts_research.lts.verification import UPSTREAM
         path = "proofs/a.lean"
         files = [dict(filename=f"proofs/b{i}.lean", status="added") for i in range(201)]
         pr = dict(number=3, state="open", base="main", head="a"*40, filesHead="a"*40,
@@ -153,7 +159,7 @@ class Chat(TestCase):
                 self.call("record", item=dict(SKIP, observation=dict(obs, overlap=invalid)))
         self.call("record", item=dict(SKIP, observation=obs))
         self.call("record", 2, dict(SKIP, observation=dict(roles={}, overlap=scan())))
-        s = chat.statistics(self.root, ACCESS)["total"]
+        s = statistics(self.root, ACCESS)["total"]
         self.assertEqual(s["overlap"], {"related": 1, "exact": 1})
         self.assertEqual(s["avoidedDuplicates"], 1)
 
@@ -178,14 +184,14 @@ class Chat(TestCase):
         with patch.object(shared, "remote", return_value=source):
             self.call("record", item=item)
             self.call("close", archive=True)
-        local = chat.statistics(self.root, ACCESS)["total"]
+        local = statistics(self.root, ACCESS)["total"]
         self.assertEqual((local["counterexamples"], local["refutedSteps"], local["ltsConfirmedSteps"],
                           local["ltsConfirmedFindings"]), (1, 3, 3, 1))
         self.assertEqual(local["outcomes"], {})
         self.assertIsNone(local["points"])
         file, = (self.root/"vault/chat").glob("*.json")
         file.rename(file.with_suffix(".backup"))
-        self.assertEqual(chat.statistics(self.root, ACCESS)["total"], local)
+        self.assertEqual(statistics(self.root, ACCESS)["total"], local)
         note, = research_notes.recall(self.root, ACCESS, steps[-1], full=True)
         self.assertEqual((note["match"], note["counterexample"]), ("exact", case))
         self.assertEqual(research_notes.recall(self.root, ACCESS, "sample")[0]["match"], "related")
@@ -201,7 +207,7 @@ class Chat(TestCase):
                          (1, 0, 0))
         self.call("record", item=item, access=dict(ACCESS, learning="off"))
         self.call("close", access=dict(ACCESS, learning="off"), archive=False)
-        self.assertFalse(chat.statistics(self.root, ACCESS))
+        self.assertFalse(statistics(self.root, ACCESS))
         file, = (self.root/"vault/chat").glob("*.json")
         data = chat.parse(file.read_bytes())
         self.assertNotIn(case["evidence"].encode(), canonical(chat.bundle(file.stem, data, False)))
@@ -212,7 +218,7 @@ class Chat(TestCase):
             with self.assertRaises(ConfigError):
                 self.call("outcome", verdict=status, evidence="run 1", lean="failed")
             self.call("outcome", verdict=status, evidence="run 1")
-            stats = chat.statistics(self.root, ACCESS)["total"]
+            stats = statistics(self.root, ACCESS)["total"]
             self.assertEqual(stats["outcomes"], {status: 1})
             self.assertEqual(stats["lean"], {"unknown": 1})
         self.call("outcome", verdict="accepted", evidence="run 2", lean="passed")
@@ -228,7 +234,7 @@ class Chat(TestCase):
                 return self.call("mcp-outcome", 2, item=event | values)
             self.assertTrue(observe()["changed"])
             self.assertFalse(observe()["changed"])
-            total = chat.statistics(self.root, ACCESS)["total"]
+            total = statistics(self.root, ACCESS)["total"]
             self.assertEqual(total["outcomes"], {"accepted": 1, "pending": 1})
             self.assertIsNone(total["points"])
             del event["merge"]
@@ -238,14 +244,14 @@ class Chat(TestCase):
             with self.assertRaises(ConfigError):
                 observe(verdict="pending")
             observe(tool="lts_problem_credit", credit="awarded", points=3)
-            self.assertEqual(chat.statistics(self.root, ACCESS)["total"]["points"], 3)
+            self.assertEqual(statistics(self.root, ACCESS)["total"]["points"], 3)
 
     def test_off_and_archive_permissions(self):
         off = dict(ACCESS, learning="off")
         self.call("record", 1, SKIP, off)
         self.call("close", access=off, archive=False)
         self.assertFalse(list((self.root/"vault/chat").glob("*.md")))
-        self.assertFalse(chat.statistics(self.root, ACCESS))
+        self.assertFalse(statistics(self.root, ACCESS))
         (self.root/".lts/shared.json").write_bytes(canonical(dict(self.cfg, id=22)))
         with self.assertRaises(ConfigError):
             self.call("close", archive=True)
@@ -257,15 +263,16 @@ class Chat(TestCase):
                 self.call("record", item=item)
         for i, target in enumerate(("a", "a", "b"), 1):
             self.call("record", i, dict(SKIP, target=target))
-        self.assertFalse(chat.statistics(self.root, ACCESS)["kind"]["known"]["recurring"])
+        self.assertFalse(statistics(self.root, ACCESS)["kind"]["known"]["recurring"])
         with self.assertRaises(ConfigError):
             self.call("record", 3, SKIP)
         self.call("record", 4, dict(SKIP, target="c"))
-        self.assertEqual(chat.statistics(self.root, ACCESS)["topic"]["parity"]["recurring"],
+        self.assertEqual(statistics(self.root, ACCESS)["topic"]["parity"]["recurring"],
                          {"missing source": 3})
 
     def test_only_1102_has_a_delay_cap_but_no_attempt_limit(self):
-        from lts_research import cli, desk_backoff
+        from lts_research import cli
+        from lts_research.lts import desk_backoff
         for n, seconds in enumerate([30, 60, 120, 240] + [300]*8, 1):
             result = self.call("incident", route="open", request_id=f"{n:032x}", consecutive=n, only_1102=True)
             self.assertFalse(result["closed"])
@@ -288,7 +295,7 @@ class Chat(TestCase):
         from contextlib import redirect_stdout
         from io import StringIO
         from time import time
-        from lts_research import desk_backoff
+        from lts_research.lts import desk_backoff
 
         # The actual local entry point must not touch an existing round or
         # silently turn this pause into a mixed incident or route observation.
@@ -319,7 +326,7 @@ class Chat(TestCase):
 
     def test_assignment_pause_observation_and_retry_boundaries(self):
         from email.utils import formatdate
-        from lts_research import desk_backoff
+        from lts_research.lts import desk_backoff
         body = canonical(dict(error="steps_paused"))
         def pause(**changes):
             return desk_backoff.assignment_pause(**(dict(status=503, content_type="application/json",
@@ -330,6 +337,8 @@ class Chat(TestCase):
                 result = pause(retry_after=retry)
                 self.assertEqual((result["retryAt"],result["remainingSeconds"]),(due,due-1010))
         self.assertEqual(pause(clock=lambda:1120)["remainingSeconds"],0)
+        refusal = dict(error="desk_unavailable", hint=desk_backoff.NO_ASSIGNMENT[0])
+        self.assertEqual(pause(body=canonical(refusal))["reason"], "desk_unavailable")
         for change in (dict(status=429),dict(status=200),dict(direct_next=False),
                        dict(content_type="text/html"),dict(body=b"error code: 1102\n"),
                        dict(body=canonical(dict(error="busy"))),
@@ -378,7 +387,7 @@ class Chat(TestCase):
                 self.assertNotIn("archive", result)
         with self.assertRaises(ConfigError):
             self.call("incident", route="open", request_id="c"*32)
-        summary = chat.statistics(self.root, ACCESS)
+        summary = statistics(self.root, ACCESS)
         self.assertFalse(summary.get("route"))
         total = summary["total"]
         self.assertEqual(total["deskIncidents"], 2)
@@ -389,7 +398,7 @@ class Chat(TestCase):
         self.assertNotIn(key, diary.read_text("utf8"))
 
     def test_incident_does_not_consume_an_assignment_or_change_route_advice(self):
-        from lts_research import desk_checks
+        from lts_research.lts import desk as desk_checks
         key = "20000101-abc"
         self.call("incident", route="formalize", request_id="a"*32)
         data = desk_checks.history(self.root, ACCESS, key)
@@ -407,7 +416,7 @@ class Chat(TestCase):
 
     def test_empty_route_and_optional_reflection(self):
         self.call("empty", route="warmup", seconds=4)
-        summary = chat.statistics(self.root, ACCESS)["route"]["warmup"]
+        summary = statistics(self.root, ACCESS)["route"]["warmup"]
         self.assertEqual((summary["requests"], summary["empty"], summary["assignments"]), (1, 1, 0))
         self.assertIsNone(summary["passedPerHour"])
         note = dict(worked="Check", loss="Empty queue", next="Test later", open="None")
@@ -444,18 +453,18 @@ class Chat(TestCase):
         with patch.object(shared, "remote", return_value=src):
             self.call("record", item=dict(TRY, observation=obs))
             self.call("close", archive=True)
-            local = chat.statistics(self.root, ACCESS)
+            local = statistics(self.root, ACCESS)
             file, = (self.root/"vault/chat").glob("*.json")
             file.rename(file.with_suffix(".backup"))
-            archive = chat.statistics(self.root, ACCESS)
+            archive = statistics(self.root, ACCESS)
         self.assertEqual(len(local["skills"]), 2)
         self.assertEqual(local["skillCombinations"], archive["skillCombinations"])
         self.assertEqual(len(archive["skillCombinations"]), 1)
-        self.assertFalse(observer_store.status(self.root, "evolve")["skillTests"])
+        self.assertNotIn("skillTests", observer_store.status(self.root, "evolve"))
 
     def test_archive_roundtrip_dedup_off_and_delayed_official_evidence(self):
         source = Vault()
-        obs = dict(roles=dict(lead=dict(effect="pivot", skill="lts-proof-progress", value="prevented-error"),
+        obs = dict(roles=dict(lead=dict(effect="pivot", skills=[dict(name="lts-proof-progress", value="prevented-error")]),
                               proof_reviewer=dict(effect="clean", seconds=10)), contribution="reduction")
         with patch.object(shared, "remote", return_value=source), patch.object(desk_observer, "context", return_value="scope"):
             self.call("record", 1, dict(SKIP, reason="Exact statement already in PR 1"))
@@ -463,7 +472,7 @@ class Chat(TestCase):
             self.call("record", 3, dict(SKIP, observation=obs), dict(ACCESS, learning="off"))
             self.call("outcome", 2, verdict="pending", evidence="official check", lean="passed")
             self.call("close", archive=True)
-            before = chat.statistics(self.root, ACCESS)
+            before = statistics(self.root, ACCESS)
             self.assertEqual(before["coverage"]["overlap"], 1)
             self.assertEqual(before["total"]["assignments"], 2)
             self.assertEqual(before["total"]["duplicateSeconds"], 5)
@@ -474,18 +483,18 @@ class Chat(TestCase):
             self.call("outcome", 2, verdict="merged", evidence="official credit", points=2, credit="awarded")
             self.call("close", archive=True)
             self.assertEqual(source.proposals, 1)
-            self.assertEqual(chat.statistics(self.root, ACCESS)["total"]["points"], 2)
+            self.assertEqual(statistics(self.root, ACCESS)["total"]["points"], 2)
         file, = (self.root/"vault/chat").glob("*.json")
         file.rename(file.with_suffix(".backup"))
-        after = chat.statistics(self.root, ACCESS)
+        after = statistics(self.root, ACCESS)
         self.assertEqual(after["total"], before["total"])
         self.assertEqual(after["coverage"]["reports"], 1)
         self.assertEqual(after["coverage"]["importedRounds"], 1)
-        self.assertFalse(chat.statistics(self.root, dict(ACCESS, learning="off")))
+        self.assertFalse(statistics(self.root, dict(ACCESS, learning="off")))
         with shared.cache(self.root, self.cfg, write=True) as db:
             db.execute("UPDATE records SET sha='wrong'")
         db.close()
-        bad = chat.statistics(self.root, ACCESS)
+        bad = statistics(self.root, ACCESS)
         self.assertGreater(bad["coverage"]["invalid"], 0)
         self.assertEqual(bad["total"]["assignments"], 0)
 
@@ -495,32 +504,20 @@ class Chat(TestCase):
         access = dict(ACCESS, learning="evolve")
         skill = "lts-proof-progress"
         pair = dict(model="gpt-6.2-sol", reasoningEffort="high")
-        self.enterContext(patch("lts_research.agent_models.observed", return_value=pair))
+        self.enterContext(patch("lts_research.research.agent_models.observed", return_value=pair))
         runtime = dict(expected=pair, actual=pair, status="matched")
-        roles = dict(lead=dict(effect="continue", skill=skill, value="neutral", runtime=runtime),
+        roles = dict(lead=dict(effect="continue", skills=[dict(name=skill, value="neutral")], runtime=runtime),
                      proof_reviewer=dict(effect="clean", runtime=runtime))
         obs = dict(roles=roles, signal="source-gap")
         def add(i, key, **extra):
             item = dict(TRY, target=f"sample{i}", observation=dict(obs, **extra))
             return desk_observer.record(root, access, key, i, item)
-        def plan(i):
-            return desk_observer.plan(root, access, "level-warmup", "known", f"sample{i}", skill)
         for i in range(5):
-            add(i, "first")
-        self.assertFalse(plan(5))
-        self.assertEqual(len(observer_store.recommendations(root)["suggestions"]), 1)
-        self.assertEqual(add(5, "second")["status"], "proposed")
-        self.assertFalse(plan("1.R1"))
-        self.assertFalse(desk_observer.plan(root, ACCESS, "level-warmup", "known", "sample6", skill))
-        self.assertFalse(desk_observer.plan(root, access, "next", "known", "sample6", skill))
-        with self.assertRaises(ConfigError):
-            add(6, "second")
-        self.assertIsNone(plan(6)["adjustment"])
-        add(6, "second", trial=plan(6)["trial"])
-        self.assertEqual(plan(7)["adjustment"]["role"], "lead")
-        for i in range(7, 14):
-            result = add(i, "second", trial=plan(i)["trial"])
-        self.assertEqual(result["status"], "rejected")
+            self.assertNotIn("status", add(i, "first"))
+        self.assertNotIn("status", add(5, "second"))
+        with observer_store.database(root) as db:
+            self.assertEqual(len(observer_store.load(db, "samples")), 6)
+            self.assertFalse(db.execute("SELECT 1 FROM sqlite_master WHERE name='versions'").fetchone())
 
     def test_exclude_unavailable_metrics_and_recover_from_observer_failure(self):
         with self.assertRaises(ConfigError):
@@ -528,10 +525,10 @@ class Chat(TestCase):
         with patch.object(desk_observer, "record", side_effect=OSError):
             item = dict(TRY, observation=dict(roles={}))
             self.assertIn("warning", self.call("record", item=item))
-        self.assertEqual(chat.statistics(self.root, ACCESS)["total"]["assignments"], 1)
+        self.assertEqual(statistics(self.root, ACCESS)["total"]["assignments"], 1)
 
     def test_native_mcp_evidence_is_bounded_grouped_and_roundtrips(self):
-        roles = dict(lead=dict(effect="pivot", skill="lefttosolve", value="helped"))
+        roles = dict(lead=dict(effect="pivot", skills=[dict(name="lefttosolve", value="helped")]))
         signals = dict(index="stale", reviews="last_known", history="warning", team="split",
                        reuse="avoided-repeat", stall="watch", logged="automatic")
         obs = dict(roles=roles, mcp=signals)
@@ -540,14 +537,14 @@ class Chat(TestCase):
                 self.call("record", item=dict(TRY, observation=dict(obs, mcp=bad)))
         with self.assertRaises(ConfigError):
             chat.validate(dict(TRY, observation=dict(roles=dict(lead=dict(
-                effect="stop", skill="external-text", value="helped")))))
+                effect="stop", skills=[dict(name="external-text", value="helped")])))))
         src = Vault()
         with patch.object(shared, "remote", return_value=src):
             self.call("record", 1, dict(TRY, observation=obs, tokens=None))
             self.call("record", 2, dict(TRY, target="b.R1", observation=obs, tokens=None))
             self.call("record", 3, dict(SKIP, observation=obs), dict(ACCESS, learning="off"))
             self.call("close", archive=True)
-        data = chat.statistics(self.root, ACCESS)
+        data = statistics(self.root, ACCESS)
         self.assertEqual(len(data["mcp"]), len(signals))
         self.assertEqual(data["skills"][0]["name"], "lefttosolve")
         for group in data["mcp"]:
@@ -556,7 +553,7 @@ class Chat(TestCase):
         file, = (self.root/"vault/chat").glob("*.json")
         self.assertIn("2 repeats avoided", file.with_suffix(".md").read_text("utf8"))
         file.rename(file.with_suffix(".backup"))
-        self.assertEqual(chat.statistics(self.root, ACCESS)["mcp"], data["mcp"])
+        self.assertEqual(statistics(self.root, ACCESS)["mcp"], data["mcp"])
         self.assertEqual(desk_observer.breakdown([(SKIP, {})], [])["mcp"], [])
 
     def test_upgrade_exact_historical_guides_preserves_custom_edit_guards(self):
@@ -574,23 +571,23 @@ class Chat(TestCase):
         }
         progress = ".agents/skills/lts-proof-progress/SKILL.md"
         synthetic = b"previous guide\n"
-        synthetic_hash = onboarding.digest(synthetic)
-        self.enterContext(patch.dict(onboarding.BEFORE_TEMPLATE_COVERAGE, {progress: synthetic_hash}))
+        synthetic_hash = digest(synthetic)
+        self.enterContext(patch.dict(migrate.managed_files(), {progress: [synthetic_hash]}))
         fixtures[progress] = synthetic, synthetic_hash
         source, dest = self.root/"before", self.root/"after"
         onboarding.install(source, {})
         managed = {}
         for name, (old, expected) in fixtures.items():
-            self.assertEqual(onboarding.digest(old), expected)
+            self.assertEqual(digest(old), expected)
             path = source/name
             managed[name] = path.read_bytes()
             self.assertNotEqual(old, managed[name])
             path.write_bytes(old)
-        _, conflicts, preview = onboarding.migration_plan(source, {})
+        _, conflicts, preview = migrate.migration_plan(source, {})
         self.assertFalse(conflicts)
         for name in fixtures:
             self.assertTrue(preview["generated"][name]["changed"])
-        self.assertTrue(onboarding.upgrade(source, dest, {}, True)["applied"])
+        self.assertTrue(migrate.upgrade(source, dest, {}, True)["applied"])
         for name, (old, _) in fixtures.items():
             path = source/name
             self.assertEqual((dest/name).read_bytes(), managed[name])
@@ -602,7 +599,7 @@ class Chat(TestCase):
         wrong_progress = ".agents/skills/lts-countercheck/SKILL.md"
         (source/wrong_progress).write_bytes(synthetic)
         blocked = self.root/"blocked"
-        result = onboarding.upgrade(source, blocked, {}, True)
+        result = migrate.upgrade(source, blocked, {}, True)
         self.assertFalse(result["applied"])
         for name in (*fixtures, other, wrong_progress):
             self.assertIn(name, result["conflicts"])
@@ -616,10 +613,10 @@ class Chat(TestCase):
         full = direct.replace('"--packs", "core"', '"--role", "full"')
         original = config.read_bytes()+full.encode()
         config.write_bytes(original+b"# local edit\n")
-        self.assertIn(native.CONFIG, onboarding.migration_plan(root, {})[1])
+        self.assertIn(native.CONFIG, migrate.migration_plan(root, {})[1])
         config.write_bytes(original)
         dest = self.root/"core"
-        self.assertTrue(onboarding.upgrade(root, dest, {}, True)["applied"])
+        self.assertTrue(migrate.upgrade(root, dest, {}, True)["applied"])
         self.assertEqual(config.read_bytes(), original)
         self.assertIn('"--packs", "core"', (dest/native.CONFIG).read_text("utf8"))
         self.assertTrue(chat.execute(Namespace(project=dest, action="status"))["mcpRegistered"])
@@ -635,16 +632,16 @@ class Chat(TestCase):
             team = db.get("team", db.bind({})["teamId"])["settings"]
         config = root/native.CONFIG
         direct = native.server_config().replace('"lts_research.desk_mcp"', '"lts_mcp.server"')
-        old = native.files_for(team, previous=True)[native.CONFIG] + direct.replace(
+        old = migrate.previous_config(team) + direct.replace(
             '"--packs", "core"]', '"--role", "solver"]\nenabled_tools = ["lts_find_problems"]')
         config.write_bytes((old+"# user edit\n").encode())
-        self.assertIn(native.CONFIG, onboarding.migration_plan(root, {})[1])
+        self.assertIn(native.CONFIG, migrate.migration_plan(root, {})[1])
         config.write_bytes(old.encode())
         other = self.root/"updated"
-        self.assertTrue(onboarding.upgrade(root, other, {}, True)["applied"])
+        self.assertTrue(migrate.upgrade(root, other, {}, True)["applied"])
         with patch("subprocess.Popen", side_effect=AssertionError):
             status = chat.execute(Namespace(project=other, action="status"))
-            self.assertEqual(main(["--project", str(other), "start", "--auto"]), 1)
+            self.assertEqual(main(["--project", str(other), "start"]), 2)
         skill = (other/".agents/skills/lts-research/SKILL.md").read_text("utf8")
         for command in status["desk"].values():
             self.assertIn("| " + " ".join(command) + " |", skill)

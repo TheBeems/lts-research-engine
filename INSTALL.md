@@ -90,7 +90,7 @@ lts-research --project . run preview
 lts-research --project . ready --text
 ```
 
-- Check for writable history, zero setup conflicts and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Compare installed skill directories and SKILL.md files with the union of method values and support entries in the [skill manifest](lts_research/templates/skills.json). Check the actual account's model and effort support. Report unavailable models without silently changing the team.
+- Check for writable history, zero setup conflicts and [Research Five](docs/sprint-10e7.md#research-five) with one lead and four specialist files. Compare installed skill directories and SKILL.md files with the union of method values and support entries in the [skill manifest](lts_research/templates/methods.json). Check the actual account's model and effort support. Report unavailable models without silently changing the team.
 - Check the official server and authorized supplements separately. Restart the trusted host after migration.
 - For live research operations that require GitHub authentication, check `gh auth status --hostname github.com`. When needed, offer [browser sign-in](https://cli.github.com/manual/gh_auth_login) with `gh auth login --hostname github.com --web`. Keep this separate from source installation and Codex sign-in.
 - Leave the optional aggregate token ceiling unset unless requested. Report a blocked readiness result with its exact cause. `awaiting-host` means the local checks passed and live host checks are still required. Never invent host data or launch a paid or live trial.
@@ -213,6 +213,30 @@ Reconcile old sessions before an upgrade. The native round ID and numbered entri
 vault/chat. If interrupted, verify the actual desk lease and receipts before continuing. Resume
 at the next number. Repeat the same close to recover a private proposal. See
 [migration and rollback](docs/decisions/0024-native-chat.md).
+
+### Move a private project to the new layout
+
+Ask the active coordinator to preview the move and show the differences.
+Use the new environment's verified interpreter. Keep the source closed and
+all writers stopped, including external Dot workers. Record the installed
+revision, pending receipts and both Vault revisions if connected.
+
+1. Preview with `python -I -B RELEASE/tools/migrate.py OLD NEW` using a fresh private destination.
+   Compare the profile, team, limits, method choices, route weights, permissions,
+   interpreter and managed files. Resolve personal edits separately.
+2. When the move is authorized, repeat with `--apply`. Only the new copy
+   receives updated templates and the combined policy. An old standalone
+   method file stays in OLD. Review every excluded file in the preview.
+   Only approved data paths transfer. Personal instructions, local environments,
+   workspace scripts and project-bound consent stay outside NEW. Conflicting settings stop
+   the move. No Vault branch is rewritten by this operation.
+3. Open NEW in the chosen host. Compare settings, open work, receipts and
+   exact source revisions before starting research. Verify host connections
+   separately. Keep the original environment available.
+4. Before any new work, return to OLD by closing NEW and reopening OLD.
+   After new writes, stop both writers and reconcile newer records and
+   official receipts first. Keep both copies until every difference is understood.
+   Never replay a claim or submission to reconstruct missing history.
 
 ## Optional local Lean
 

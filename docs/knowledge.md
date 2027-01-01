@@ -1,6 +1,6 @@
 # Mathematical source cards
 
-The version 1 view in `lts_research.theorem_cards` is derived on demand.
+The version 1 view in `lts_research.skills.theorem_cards` is derived on demand.
 Existing source searches retain their formats. Pass a single CFSG reference
 to `cfsg`, a lab result to `collatz`, or a manuscript and its snapshot
 revision to `paper`. Unknown mathematical details are null. A source can have

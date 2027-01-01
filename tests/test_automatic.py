@@ -5,10 +5,13 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from lts_research import automatic, collector, individual, journey, preferences, runtime, network
+from lts_research.lts import delivery_session as automatic
+from lts_research.research import rounds as runtime
+from lts_research.lts import evidence as collector, individual, network
+from lts_research import journey, preferences
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import digest
-from lts_research.verification import UPSTREAM
+from lts_research.lts.verification import UPSTREAM
 from tests import test_periodic
 
 PATH = "proofs/alpha.lean"
@@ -37,11 +40,11 @@ class ExplicitDeskOnly(unittest.TestCase):
                              "skeleton":"import Example\ntheorem OMA.solution : True := by sorry"})
 
     def test_explicit_begin_holds_reporting_review_without_wiki_attempt_or_fork(self):
-        a=automatic.Automatic(Path("."),dict(permissions={}))
+        a=automatic.DeliverySession(Path("."),dict(permissions={}))
         row=dict(id=self.KEY,pin="pin",origin="original",revision=MAIN,definitions="source")
         state=dict(id="session",pin="pin",periodic=True,closed=False,target=self.KEY,model="test")
         from unittest.mock import Mock
-        with patch("lts_research.github_evidence.authorize_read"), \
+        with patch("lts_research.lts.github_evidence.authorize_read"), \
              patch.object(automatic.onboarding,"last",return_value=state), \
              patch.object(automatic,"GUIDES",{"protocol":automatic.guide_digest("protocol",GUIDE),"wiki":"unused"}), \
              patch.object(automatic,"status",return_value=[]), \
@@ -56,7 +59,7 @@ class ExplicitDeskOnly(unittest.TestCase):
             saved.assert_not_called()
 
     def test_fresh_capture_keeps_exact_mode_and_rejects_downgrade(self):
-        a=automatic.Automatic(Path("."),{});a.public=object();a.desk_only=self.KEY
+        a=automatic.DeliverySession(Path("."),{});a.public=object();a.desk_only=self.KEY
         board=dict(revision=MAIN,complete=True,notes=[],matches=[],board=None)
         packet=dict(deskOnly=self.KEY,main=MAIN,inventories={self.KEY:{}},researchOnly=True,
                     protocolReporting="review-required",wikiAdvisory=self.public()["wikiAdvisory"],
@@ -275,7 +278,7 @@ class Delivery(unittest.TestCase):
             seen.append((endpoint,payload is None,current.purpose,current.id,current.project))
             return self.github(endpoint,payload)
         with patch.object(individual,"github",github), patch.object(network,"default_path",return_value=self.root.parent/"network-test"/"requests.sqlite"):
-            events = self.cli("start", "--auto")
+            events = self.cli("start")
         self.assertTrue(any(read and purpose=="research" for _,read,purpose,_,_ in seen))
         self.assertTrue(any("git/matching-refs/heads/" in endpoint and read and purpose=="delivery"
                             for endpoint,read,purpose,_,_ in seen))
@@ -302,7 +305,7 @@ class Delivery(unittest.TestCase):
             data["publicEvidence"]["wikiUnavailable"] = True
             return data
         with patch.object(collector, "prepare", unavailable), patch.object(runtime, "prepare", unavailable):
-            events = self.cli("start", "--auto")
+            events = self.cli("start")
         self.assertEqual(events[-2]["delivery"]["pr"], 7)
         self.assertEqual(self.wiki[-1]["final_sha"], digest(RAW))
         self.assertEqual(self.desk[-1][1]["reason"], "submitted")
@@ -315,7 +318,7 @@ class Delivery(unittest.TestCase):
             data["packet"]["researchOnly"] = True
             return data
         with patch.object(collector, "prepare", private), patch.object(runtime, "prepare", private):
-            self.cli("start", "--auto")
+            self.cli("start")
         self.assertFalse(self.posts or self.desk or self.sent)
 
     def test_project_approval_survives_readiness_and_one_round_override(self):
@@ -324,7 +327,7 @@ class Delivery(unittest.TestCase):
         self.cli("confirm", "--delivery", "autonomous", "--periodic")
         self.assertTrue(self.cli("next")[0]["projectApproved"])
         self.assertTrue(self.cli("ready")[0]["publicSubmission"]["projectApproved"])
-        events = self.cli("start", "--auto", "--seconds", "600")
+        events = self.cli("start", "--seconds", "600")
         self.assertIsNone(events[-1]["budget"])
         self.assertEqual(events[-2]["delivery"]["pr"], 7)
         self.assertTrue(self.cli("next")[0]["projectApproved"])
@@ -333,7 +336,7 @@ class Delivery(unittest.TestCase):
 
     def test_incomplete_review_never_claims(self):
         self.approve = False
-        self.cli("start", "--auto")
+        self.cli("start")
         self.assertFalse(self.posts or self.desk)
         self.assertEqual(self.wiki[-1]["outcome"], "other")
 
@@ -345,7 +348,7 @@ class Delivery(unittest.TestCase):
                 result["answer"] = "**Screening result: incomplete. No submission drafted.**"
             return result
         with patch.object(self.lead, "turn", note):
-            events = self.cli("start", "--auto")
+            events = self.cli("start")
         record = next(row for row in events if "candidate" in row)
         self.assertEqual(record["review"], dict(status="pending", reason="incomplete-screening"))
         self.assertTrue((self.root/record["candidate"]["file"]).is_file())
@@ -355,7 +358,7 @@ class Delivery(unittest.TestCase):
 
     def test_missing_historical_file_keeps_research_private(self):
         self.coordination = dict(history=[dict(number=12, head=HEAD)], priorWork=None)
-        events = self.cli("start", "--auto")
+        events = self.cli("start")
         self.assertTrue(events[-1]["closed"])
         self.assertIn("attribution", next(e["delivery"]["reason"] for e in events if "delivery" in e))
         self.assertFalse(self.posts or self.desk or self.wiki)
@@ -366,7 +369,7 @@ class Delivery(unittest.TestCase):
         self.inventory.return_value = [dict(number=12, state="closed", base="main", baseSha=MAIN,
             filesBase=MAIN, head=HEAD, filesHead=HEAD, changed=1, files=[dict(filename=PATH, status="added")])]
         with patch.object(automatic, "prior_work", return_value=[dict(discussion=["new correction"])]):
-            events = self.cli("start", "--auto")
+            events = self.cli("start")
         self.assertIn("earlier lemma", self.lead.prompts[1])
         self.assertNotIn("prior-author", self.reviewer.prompts[0])
         self.assertIn("prior-author", self.reviewer.prompts[1])
@@ -375,14 +378,14 @@ class Delivery(unittest.TestCase):
 
     def test_unsafe_fork_prevents_external_writes(self):
         self.unsafe = True
-        events = self.cli("start", "--auto")
+        events = self.cli("start")
         self.assertTrue(events[-1]["closed"])
         self.assertIn("workflow", next(e["delivery"]["reason"] for e in events if "delivery" in e))
         self.assertFalse(self.posts or self.wiki or self.desk)
 
     def test_stop_releases_without_publishing(self):
         self.stop = True
-        events = self.cli("start", "--auto")
+        events = self.cli("start")
         self.assertIn("STOP", events[-2]["delivery"]["reason"])
         self.assertTrue(events[-1]["closed"])
         self.assertFalse(self.posts)
@@ -391,12 +394,26 @@ class Delivery(unittest.TestCase):
     def test_lost_receipt_is_not_replayed(self):
         self.lost = True
         with self.assertRaisesRegex(ConfigError, "lost receipt"):
-            runtime.dispatch(self.root, None, lambda event: None)
+            runtime.dispatch(self.root, self.connect, lambda event: None)
         self.assertEqual(len(self.posts), 5)
         self.assertIsNone(automatic.status(self.root)[0]["submitted"])
         self.assertEqual(journey.route(self.root)["action"], "resume-required")
         self.assertEqual(len(self.wiki), 1)
         self.assertEqual(self.desk[-1][0], "release")
+        from lts_research.lts.delivery_cli import journal
+        from lts_research import onboarding
+        import sqlite3
+        from contextlib import closing
+        self.assertTrue(onboarding.pending_delivery(self.root))
+        key = automatic.status(self.root)[0]["job"]
+        def read(repo, path):
+            return self.github("repos/"+repo+"/"+path)
+        with closing(sqlite3.connect(self.root/"vault/delivery.sqlite")) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM dispatch").fetchone()[0], 1)
+        self.assertEqual(journal(self.root, "resume", key, get=read)["pr"], 7)
+        self.assertTrue(automatic.status(self.root)[0]["submitted"])
+        self.assertFalse(onboarding.pending_delivery(self.root))
+        self.assertEqual(len(self.posts), 5)
 
     def test_old_periodic_confirmation_does_not_grant_writes(self):
         with patch.object(preferences, "periodic_key", lambda key, mode:
@@ -409,7 +426,7 @@ class Delivery(unittest.TestCase):
         self.inventory.return_value = [dict(number=9, base="main", baseSha=MAIN, filesBase=MAIN, head=HEAD,
                                             filesHead=HEAD, state="open", changed=1,
                                             files=[dict(status="renamed", previous_filename="old", filename=PATH)])]
-        events = self.cli("start", "--auto")
+        events = self.cli("start")
         self.assertIn("inventory", events[-2]["delivery"]["reason"])
         self.inventory.assert_called_with(MAIN, path=PATH)
         self.assertFalse(self.sent)
@@ -417,21 +434,21 @@ class Delivery(unittest.TestCase):
 
     def test_unknown_protocol_blocks_before_attempt(self):
         with patch.object(automatic, "GUIDES", {}):
-            events = self.cli("start", "--auto")
+            events = self.cli("start")
         self.assertTrue(events[-1]["closed"])
         self.assertIn("protocol", next(e["delivery"]["reason"] for e in events if "delivery" in e))
         self.assertTrue((self.root/"reports"/(events[-1]["session"]+".json")).is_file())
         self.assertFalse(self.wiki or self.desk or self.posts)
 
     def test_periodic_file_cannot_bypass_private_receipt(self):
-        from lts_research import shared
-        from lts_research.delivery_cli import handoff
+        from lts_research.memory import shared
+        from lts_research.lts.delivery_cli import handoff
         def connected(*args, **kwargs):
             with patch.object(shared, "config", return_value=dict(autoPR=True)), \
                     patch.object(shared, "remote", side_effect=AssertionError("Unexpected Vault read")):
                 return handoff(*args, **kwargs)
         with patch.object(automatic.delivery_cli, "handoff", connected):
-            self.cli("start", "--auto", expected=1)
+            self.cli("start", expected=1)
         # The test injects a binding only at the last handoff, after simulated staging.
         self.assertFalse(any(route.endswith("/pulls") for route, _ in self.posts))
         self.assertIs(automatic.status(self.root)[0]["submitted"], False)
@@ -445,7 +462,7 @@ class Delivery(unittest.TestCase):
             return self.github(endpoint, payload)
         with patch.object(individual, "github", advanced), patch.object(
                 automatic.PublicGitHub, "problem_changes", return_value={"proofs/beta.lean"}) as diff:
-            events = self.cli("start", "--auto")
+            events = self.cli("start")
         self.assertTrue(events[-2]["delivery"]["submitted"])
         diff.assert_called_with(MAIN, "e"*40)
 
@@ -456,7 +473,7 @@ class Delivery(unittest.TestCase):
             return self.github(endpoint, payload)
         with patch.object(individual, "github", advanced), patch.object(
                 automatic.PublicGitHub, "problem_changes", return_value={"proofs/alpha.R1.H2.lean"}):
-            events = self.cli("start", "--auto")
+            events = self.cli("start")
         self.assertFalse(self.sent)
         self.assertIn("dependency", events[-2]["delivery"]["reason"])
         self.assertEqual(self.desk[-1][0], "release")
@@ -467,7 +484,7 @@ class Delivery(unittest.TestCase):
                 raise individual.DeskStop("Desk STOP")
             return self.request(host, endpoint, **kwargs)
         with patch.object(individual, "request", settled):
-            events = self.cli("start", "--auto")
+            events = self.cli("start")
         self.assertTrue(events[-1]["closed"])
         self.assertFalse(self.posts)
         self.assertEqual([entry[0] for entry in self.desk], ["next"])
@@ -475,8 +492,8 @@ class Delivery(unittest.TestCase):
 
     def test_only_wiki_reads_carry_attempt_id(self):
         access = dict(network=True)
-        with (patch("lts_research.public_evidence.build_opener") as factory,
-              patch("lts_research.public_evidence.desk_get", return_value=b"{}") as desk):
+        with (patch("lts_research.lts.public_evidence.build_opener") as factory,
+              patch("lts_research.lts.public_evidence.desk_get", return_value=b"{}") as desk):
             open_request = factory.return_value.open
             reply = open_request.return_value.__enter__.return_value
             reply.status = 200

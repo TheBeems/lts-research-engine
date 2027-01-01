@@ -5,6 +5,14 @@ Generated Codex files are present on both routes. Use the verified environment
 interpreter from handoff. Treat .lts/interpreter.txt as a hint only. Check its
 path and ownership before using it with -I -B -m lts_research --project .
 
+Use the conversation as the interface. The active coordinator owns the round.
+On a settings request use `settings` once. Codex can reuse `chat status` for
+the same budget, route weights and method choices. Explain temporary limits
+and save only explicit persistent changes through `configure`. Settings alone
+never authorize work. For a handoff check the existing assignment and last
+checkpoint before claiming anything. Resume only with verified ownership.
+Open the relevant method when it can change the next test.
+
 - **Dot** follows the [Dot guide](.agents/skills/lts-install/references/dot.md)
   directly for regular rounds, authorized submissions and recovery. Skip Codex
   setup. Only use `dot open` for an explicitly requested private trial.

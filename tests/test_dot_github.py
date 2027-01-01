@@ -5,10 +5,10 @@ import unittest
 from unittest.mock import patch
 
 from lts_research.config import ConfigError
-from lts_research.dot_github import API, approved, client, Mailbox
-from lts_research.github_backoff import RateLimited
-from lts_research.problem_inventory import scoped_pairs
-from lts_research.verification import UPSTREAM
+from lts_research.lts.dot_github import API, approved, client, Mailbox
+from lts_research.lts.github_backoff import RateLimited
+from lts_research.lts.problem_inventory import scoped_pairs
+from lts_research.lts.verification import UPSTREAM
 from test_public_github import permissions
 
 
@@ -27,7 +27,7 @@ class DotGithubTests(unittest.TestCase):
                 return json.dumps(dict(total_count=1, incomplete_results=False,
                                        items=[dict(number=1, pull_request=dict(url=f"{API}repos/{UPSTREAM}/pulls/1"))]))
             if url.endswith("/pulls/1"):
-                return json.dumps(dict(number=1, merged=False, state="open", changed_files=2,
+                return json.dumps(dict(number=1, merged=False, state="open", changed_files=2, user=dict(login="example"),
                                        base=dict(sha=pin, ref="main", repo=dict(full_name=UPSTREAM)),
                                        head=dict(sha=head)))
             if "/pulls/1/files?" in url:
@@ -40,6 +40,7 @@ class DotGithubTests(unittest.TestCase):
             repo = client(root, permissions(), root)
             self.assertEqual(repo.revision(), pin)
             result = scoped_pairs(repo, path)
+            self.assertEqual(result[0][0]["author"], "example")
             self.assertEqual(result[0][1][1], files[1])
             self.assertEqual(sum(u.endswith("/pulls/1") for u in routes), 2)
             (root/"workspace/public-pr-v1.sqlite").unlink()
@@ -152,13 +153,13 @@ class DotGithubTests(unittest.TestCase):
             request = next(root.glob("*.request"))
             request.with_suffix(".reply").write_text(
                 json.dumps(dict(id=request.stem, status="rate-limited", retryUntil=700)))
-        with patch("lts_research.dot_github.sleep", side_effect=respond):
+        with patch("lts_research.lts.dot_github.sleep", side_effect=respond):
             with self.assertRaises(RateLimited) as exc:
                 Mailbox(root).read(API+f"repos/{UPSTREAM}/pulls/1")
             self.assertEqual(exc.exception.until, 700)
 
     def test_explicit_extra_does_not_guess_a_catalogue_root(self):
-        from lts_research.collection_targets import exact_extra_catalogue, locate
+        from lts_research.lts.collection_targets import exact_extra_catalogue, locate
         root = "example-math"
         target = f"extra/{root}/R1/H2"
         known, extras, commit = exact_extra_catalogue(target, "a"*40, {f"statements/{root}.lean": "b"*40})

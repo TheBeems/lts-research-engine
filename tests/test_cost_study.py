@@ -8,10 +8,10 @@ import unittest
 from unittest.mock import patch
 
 from lts_research.config import ConfigError
-from lts_research.cost_study import main, plan, run, summarize
-from lts_research.review_cost import efficiency, estimate
-from lts_research.review_screen import ASTRA, SOL
-from lts_research.review_workload import certificates, schedule, workload
+from tools.studies.cost_study import main, plan, run, summarize
+from tools.studies.review_cost import efficiency, estimate
+from tools.studies.review_screen import ASTRA, SOL
+from tools.studies.review_workload import certificates, schedule, workload
 from tests.test_effort_probe import Fake
 
 
@@ -40,17 +40,14 @@ class Reviewer(Fake):
 
 class CostStudy(unittest.TestCase):
     def test_offline_cli(self):
-        from lts_research.cli import main as cli
+        from lts_research.research.telemetry import replay
         path = Path(self.enterContext(TemporaryDirectory()))/"sample.json"
         row = dict(phase=1, net=100, cumulativeNet=100, input=100, cached=30, output=30,
                    reasoning=5, seconds=0.1)
         path.write_text(json.dumps(dict(perRole=dict(reducer=dict(
             model=SOL, effort="high", turns=[row])))))
-        with redirect_stdout(StringIO()) as out:
-            self.assertEqual(cli(["telemetry", str(path), "--standard-correct", "2",
-                                  "--weekly-drop", "1", "--awarded-points", "4"]), 0)
-        result = json.loads(out.getvalue())
-        self.assertNotIn("rows", result)
+        result = replay([path], True)
+        result["efficiency"] = efficiency(result["rows"], 2, 1, 4)
         self.assertEqual(result["efficiency"]["pointsPerObservedPoint"], 4)
         self.assertEqual(result["efficiency"]["estimatedCredits"], .011075)
 
@@ -137,7 +134,7 @@ class CostStudy(unittest.TestCase):
             self.assertEqual(host.calls, 1)
 
     def test_guardrails(self):
-        with patch("lts_research.probe_host.connect") as conn, patch("builtins.print"):
+        with patch("tools.studies.probe_host.connect") as conn, patch("builtins.print"):
             self.assertEqual(main([]), 0)
             conn.assert_not_called()
         for args in ((5,300000,0), (1,300001,0), (1,15000,101)):

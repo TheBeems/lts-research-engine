@@ -6,12 +6,12 @@ from time import time
 
 from . import host, native, onboarding as setup, project
 from .config import ConfigError, check, parse
-from .discovery import PublicWiki
-from .effort_probe import quota_snapshot
-from .reuse import STARTUP
-from .screen import sha
+from lts_research.lts.discovery import PublicWiki
+from .config import quota_snapshot
+from lts_research.research.reuse import STARTUP
+from lts_research.lts.screen import sha
 from .store import DEFAULTS
-from .verification import UPSTREAM
+from lts_research.lts.verification import UPSTREAM
 
 
 PROBE_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, HTTPException, OverflowError)
@@ -84,7 +84,7 @@ def observe(root, team, requested, network, blocked, active):
 
 
 def github_main():
-    from .network import attempt
+    from lts_research.lts.network import attempt
     with attempt("github","read",10) as measured, closing(HTTPSConnection("api.github.com", timeout=10)) as connection:
         connection.request("GET", f"/repos/{UPSTREAM}/git/ref/heads/main",
                            headers={"User-Agent": "lts-research-engine", "Accept": "application/vnd.github+json"})
@@ -163,7 +163,7 @@ def roster(run, observations, observed, active, tokens, *, periodic=False):
 def extend(data, root, run, profile, team, active, archive, catalogue, observations, *,
            effective, assignment, probe, archive_authorized, operation):
     checks = data["checks"]
-    legacy_blocked = data["status"] == "blocked"
+    project_blocked = data["status"] == "blocked"
 
     def add(code, status, reason, action):
         checks.append(dict(code=code, status=status, reason=reason, action=action))
@@ -174,7 +174,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
                               probe=probe and data["subject"] == "math" and not config_blocked and not active)
     from .journey import pending, receipt
     from .preferences import approval, mixed_discovery, statement_approval
-    from .statements import requested
+    from lts_research.lts.statements import requested
     trial = receipt(root)
     delivery_mode, periodic = approval(root, run, trial)
     delivery_mode = delivery_mode or "research-only"
@@ -236,15 +236,15 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
     if periodic:
         requirement = next(c for c in checks if c["code"] == "host")
         requirement.update(reason="Periodic Codex checks approved. A turn can cross the reserve.",
-                           action="Use start --auto with the saved delivery mode.")
+                           action="Continue in the current conversation with the saved delivery mode.")
     policy_file = project.local(root, setup.POLICY).exists()
     next_action = actions[0]["action"] if operation == "research" else next(
         (item["action"] for item in actions if item["status"] == "blocked" and
          item["code"] in ("setup", "mcp", "history", "sources")), None)
-    data.update(status=status, operation=operation, legacyBlocked=legacy_blocked, nextAction=next_action,
-                settings=dict(savedPolicy=data["policy"] if policy_file else None, defaults=setup.DEFAULT if policy_file else setup.LEGACY,
+    data.update(status=status, operation=operation, projectBlocked=project_blocked, nextAction=next_action,
+                settings=dict(savedPolicy=data["policy"] if policy_file else None, defaults=setup.DEFAULT,
                               effectivePolicy=effective, assignment=assignment,
-                              policySource=setup.POLICY if policy_file else "legacy defaults",
+                              policySource=setup.POLICY if policy_file else "defaults",
                               selectionSource=".lts/settings/settings.sqlite3",
                               selectionDefaults={k: DEFAULTS[k] for k in ("researchMode", "searchStrategy")},
                               team={k: team[k] for k in ("source", "revision", "id")},
@@ -282,6 +282,8 @@ def render(data):
              f"Budget control  {data['budgetControl']}",
              f"Policy source {settings['policySource']}, selection source {settings['selectionSource']}",
              f"Profile source {settings['profile']['source']}, team source {settings['team']['source']}"]
+    if "handoff" in data:
+        lines.append("Next action  "+data["handoff"]["nextAction"])
     if data["mixedDiscovery"]:
         lines.append("Automatic choice between proof work and first statements.")
     if data["nextAction"] is not None:

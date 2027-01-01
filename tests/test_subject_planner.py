@@ -1,7 +1,7 @@
 import unittest
 from collections import Counter
 
-from lts_research.subject_planner import FACTORS, allocate, plan
+from lts_research.skills.subject_planner import FACTORS, allocate, plan
 
 
 def fixture(keys=("math", "physics", "neurology")):

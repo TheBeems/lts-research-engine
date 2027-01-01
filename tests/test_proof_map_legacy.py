@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from lts_research.config import ConfigError
-from lts_research.proof_graph import report
+from lts_research.research.proof_graph import report
 
 
 class Legacy(TestCase):

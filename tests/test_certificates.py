@@ -5,11 +5,11 @@ import sys
 import tempfile
 import unittest
 
-from lts_research.certificates import freeze, verify
+from lts_research.lts.certificates import freeze, verify
 from lts_research.config import ConfigError, fingerprint
 from lts_research.ledger import canonical
-from lts_research.target_fixture import demo
-from lts_research.targets import Graph
+from lts_research.evaluation.sample import demo
+from lts_research.lts.targets import Graph
 
 
 class Certificate(unittest.TestCase):
@@ -54,7 +54,7 @@ class Certificate(unittest.TestCase):
 
     def test_against_literal_small_domains(self):
         from itertools import product
-        from lts_research.certificates import matches, size
+        from lts_research.lts.certificates import matches, size
         for target in range(1, 21):
             q = dict(family="divisor-sum", upper=20, sum=target)
             self.assertEqual(list(matches(q)), [[x] for x in range(1, 21)

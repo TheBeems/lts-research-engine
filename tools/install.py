@@ -10,6 +10,7 @@ import tempfile
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+SKILL_DATA = "skill_data"
 sys.path.insert(0, str(ROOT))
 from lts_research.private_path import outside_git
 
@@ -23,7 +24,7 @@ def verify(wheel, expected=None):
             raise SystemExit("Invalid wheel.")
         for source in (ROOT/".agents/skills").glob("*/SKILL.md"):
             name = source.parent.name
-            if z.read(f"lts_research/skills/{name}/SKILL.md") != source.read_bytes():
+            if z.read(f"lts_research/{SKILL_DATA}/{name}/SKILL.md") != source.read_bytes():
                 raise SystemExit("Skill differs from the trusted checkout.")
     print("Verified wheel SHA-256",actual)
 
@@ -54,7 +55,7 @@ def install(args):
             if wheel is None:
                 # A clean staging directory prevents stale build trees entering the distribution.
                 src = Path(tmp)/"source"
-                for folder in ("lts_research",".agents/skills"):
+                for folder in ("lts_research",".agents/skills","docs/certificates"):
                     shutil.copytree(ROOT/folder,src/folder,ignore=shutil.ignore_patterns("__pycache__","*.pyc"))
                 shutil.copyfile(ROOT/"pyproject.toml",src/"pyproject.toml")
                 shutil.copyfile(ROOT/"LICENSE",src/"LICENSE")
@@ -73,7 +74,7 @@ def install(args):
         "import pathlib,lts_research; print(pathlib.Path(lts_research.__file__).parent)"],text=True).strip())
     if not library.resolve().is_relative_to(env.resolve()):
         raise SystemExit("The environment does not own this installation.")
-    for base,dest in [(ROOT/"lts_research",library),(ROOT/".agents/skills",library/"skills")]:
+    for base,dest in [(ROOT/"lts_research",library),(ROOT/".agents/skills",library/SKILL_DATA)]:
         for path in base.rglob("*"):
             if path.is_file() and path.suffix in (".py",".toml",".json",".md",".js",".css",".html"):
                 copy = dest/path.relative_to(base)

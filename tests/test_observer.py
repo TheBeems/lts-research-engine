@@ -5,8 +5,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research import evolution, observer, observer_store as store, config
-from tests import test_exploration
+from tools.studies import evolution
+from tools.studies import observer_replay as observer, experiments as store
+from lts_research import config
 
 
 class Experiments(unittest.TestCase):
@@ -82,7 +83,8 @@ class Experiments(unittest.TestCase):
         store.rollback(self.root, proposal["version"])
         self.assertIsNone(self.prepare().arm)
 
-    def test_prospective_comparison_promotion_and_automatic_rollback(self):
+    def test_prospective_comparison_never_promotes_automatically(self):
+        """LTS risk: an offline comparison must never change the active policy."""
         for _ in range(5):
             self.close(self.prepare())
         for expected in ["control", "candidate", "candidate", "control"]*2:
@@ -91,16 +93,12 @@ class Experiments(unittest.TestCase):
             changed = expected == "candidate"
             self.assertEqual(bool(watch.adjustment("lead")[1]), changed)
             report = self.close(watch, "reviewed", gross=80 if changed else 100)
-        self.assertEqual(report["status"], "active")
-        for _ in range(4):
-            watch = self.prepare()
-            self.assertEqual(watch.arm, "active")
-            report = self.close(watch)
-        self.assertEqual(report["status"], "rolled-back")
+        self.assertEqual(report["status"], "review")
         self.assertIsNone(self.prepare().arm)
         version, = store.status(self.root, "evolve")["versions"]
         self.assertEqual(version["control"]["attempts"], 4)
-        self.assertEqual(version["history"], ["proposed", "testing", "active", "rolled-back"])
+        self.assertEqual(version["history"], ["proposed", "testing", "review"])
+        self.assertEqual(store.rollback(self.root, version["version"])["status"], "rolled-back")
 
     def test_exclusions_and_rejection(self):
         self.assertFalse(self.close(self.prepare(), gross=None)["usable"])
@@ -142,43 +140,6 @@ class Experiments(unittest.TestCase):
     def test_legacy_profile(self):
         settings = deepcopy(config.TEMPLATES["profile"]["deep-research"])
         settings["learning"] = "advise"
-        self.assertEqual(config.validated("profile", settings)["learning"], "observe")
+        with self.assertRaises(config.ConfigError):
+            config.validated("profile", settings)
         self.assertEqual(config.LEARNING, ("off", "observe", "evolve"))
-
-
-class Integration(unittest.TestCase):
-    fixture = test_exploration.Directed
-    setUp = fixture.setUp
-    cli = fixture.cli
-    prepare = fixture.prepare
-    connect = fixture.connect
-
-    def test_off_keeps_ordinary_reports_without_observer(self):
-        self.cli("observer", "off")
-        self.cli("confirm", "--delivery", "research-only", "--periodic")
-        with patch.object(store, "database", side_effect=AssertionError):
-            self.assertFalse(self.cli("observer", "status")[0]["enabled"])
-            result = self.cli("start", "--auto")[-1]
-        self.assertNotIn("observer", result)
-        self.assertIsNone(result["lesson"])
-        self.assertTrue(list((self.root/"reports").glob("*-exploration.json")))
-        self.assertFalse(list((self.root/"vault").glob("observer*")))
-        self.cli("observer", "observe")
-        self.assertFalse(self.cli("observer", "advice")[0]["applied"])
-
-    def test_only_evolve_delivers_trial_to_lead(self):
-        self.cli("observer", "evolve")
-        self.cli("confirm", "--delivery", "research-only", "--periodic")
-        spec = evolution.instruction("repeated-gap", "proof")
-        version = dict(version="v", signal="repeated-gap", proposal=spec)
-        with patch.object(store, "schedule", return_value=(version, "candidate")):
-            result = self.cli("start", "--auto")[-1]
-        self.assertEqual(result["observer"]["arm"], "candidate")
-        self.assertIn(spec["text"], self.calls[0].prompts[1])
-        self.assertNotIn(spec["text"], self.calls[0].prompts[0])
-        self.assertNotIn(spec["text"], self.calls[1].prompts[0])
-        self.assertTrue((self.root/result["observer"]["journal"]).exists())
-        from types import SimpleNamespace
-        from lts_research import learning_cli, project
-        args = SimpleNamespace(action="progress", project=self.root, config_dir=project.settings(self.root))
-        self.assertEqual(learning_cli.execute(args)["mode"], "evolve")

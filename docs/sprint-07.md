@@ -13,13 +13,13 @@ lts-research research review pinned.json catalogue/alpha --profile formalization
 
 [Example](../examples/experiment.json) records the failed enumeration. Positive naturals have no finite upper limit. Keep the checked subset, challenge the proposed cutoff and test a different mechanism by substituting zero into the strict inequality. The tool selects the first structural obstruction supplied by the researcher or an unresolved peer in the graph. It cannot infer a proof or parse informal mathematics. Provide a rival with a prediction and stop rule. Omit --skill for manual work. Select --source-role scout --role formalizer --skill lean4/draft with Deep research for drafting guidance.
 
-[Reading cards](../lts_research/research.py) are local paraphrases of the [pinned methods](evidence.md) scoped by role, skill ID and text digest. Only one selected card enters the brief. Request a further card for a distinct obstruction. Deep research needs an explicit --source-role scout for a researcher without its own snapshot route. Draft and review require formalizer and reviewer grants respectively and a permitted source reader. No installation, scripts, project edits or execution. Save the selected digest and observed outcome with the Vault brief.
+[Reading cards](../lts_research/research/research.py) are local paraphrases of the [pinned methods](evidence.md) scoped by role, skill ID and text digest. Only one selected card enters the brief. Request a further card for a distinct obstruction. Deep research needs an explicit --source-role scout for a researcher without its own snapshot route. Draft and review require formalizer and reviewer grants respectively and a permitted source reader. No installation, scripts, project edits or execution. Save the selected digest and observed outcome with the Vault brief.
 
 Use `research draft pinned.json catalogue/alpha body.txt --profile formalization` to append a proposed body to an unchanged statement. Keep the resulting JSON private. In a fresh context start with the review command above. Record requirements before receiving draft material. Repeat with --requirements requirements.txt --proposal draft.json to check identity and digest. The operator must enforce fresh contexts and identity. The review stays pending until independently assessed.
 
 ## Limits and failure tests
 
-The [simulation](../lts_research/scheduler.py) consumes the S03 plan. A single ledger reserves before each wave and keeps 20% for review and 10% for closeout. --cancel gap invalidates dependent tasks and quarantines late output. --lost prior leaves 400 tokens reserved with unknown usage after simulated shutdown. Neither retries. A missing reviewer leaves review pending. No new host permissions, threads or paid calls. Use --cap 2 to reproduce a tighter host.
+The [simulation](../lts_research/research/scheduler.py) consumes the S03 plan. A single ledger reserves before each wave and keeps 20% for review and 10% for closeout. --cancel gap invalidates dependent tasks and quarantines late output. --lost prior leaves 400 tokens reserved with unknown usage after simulated shutdown. Neither retries. A missing reviewer leaves review pending. No new host permissions, threads or paid calls. Use --cap 2 to reproduce a tighter host.
 
 The build blocks live local diagnostics even with --lean on. Only an injected fake can simulate an explicit start against a permitted pinned project. Tests include denied roles, unavailable tools and immediate cancellation, with 20 starts and 20 shutdowns. Off exposes zero tools, tokens or starts. Lean Tools remains unavailable. Live launch, memory, diagnostic latency and teardown require separate authorization elsewhere. No local signal can supply an official verdict. Revert to manual S06 handoff without changing profiles or archives.
 
@@ -47,7 +47,7 @@ A profile with a selected snapshot provider but no permitted route could reach t
 Windows 11 ARM64, Snapdragon X X1E80100, 16 GiB. See the [benchmark protocol](benchmark-protocol.md) for the sample rules and cached o200k_base audit. The JSON includes medians, p95, maxima and process peak memory. Use an unused output path.
 
 ```sh
-python -B -m lts_research bench verify --suite S07 --offline
-python -B -m lts_research bench compare --suite S07 --offline --revision dff7942e781ca8b298c932cdee51b456f6843ffb --output result.json
-python -B -m lts_research bench report --suite S07 --input result.json
+python -B -m tools.studies.offline_bench bench verify --suite S07 --offline
+python -B -m tools.studies.offline_bench bench compare --suite S07 --offline --revision dff7942e781ca8b298c932cdee51b456f6843ffb --output result.json
+python -B -m tools.studies.offline_bench bench report --suite S07 --input result.json
 ```

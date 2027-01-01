@@ -14,7 +14,7 @@ not change public delivery or start background jobs.
    `OWNER/lts-research-vault`, stable numeric repository ID, owner, and read/write
    access. Confirm the existing `research-vault` branch. Do not create a new
    repository or change permissions. Run
-   `python -I -B -m lts_research.dot_vault --project PROJECT bind OWNER/lts-research-vault ID`.
+   `python -I -B -m lts_research.memory.dot_vault --project PROJECT bind OWNER/lts-research-vault ID`.
    The local binding is not an access grant. Recheck before each remote operation.
 2. Choose and inspect one actual research artifact: `proofs/NAME.lean` or
    `experiments/NAME.json`, at most 48 KiB. Review the exact selected bytes and
@@ -27,7 +27,7 @@ not change public delivery or start background jobs.
    The original selected bytes are not rewritten. Use this only for an
    eligible, explicitly scoped checkpoint;
    never select or send a whole folder. Run
-   `python -I -B -m lts_research.dot_vault --project PROJECT prepare --target TARGET --upstream SHA --engine SHA --file FILE --claim TEXT --blocker TEXT --next TEXT`.
+   `python -I -B -m lts_research.memory.dot_vault --project PROJECT prepare --target TARGET --upstream SHA --engine SHA --file FILE --claim TEXT --blocker TEXT --next TEXT`.
    Supply the exact registered target (nested dot or slash notation, up to the
    existing shared archive limit of 2048 ASCII characters); no fixed depth limit
    or empty/traversal segments. The 70 KiB packet and 48 KiB artifact limits remain.
@@ -61,7 +61,7 @@ not change public delivery or start background jobs.
 Verify the Vault again using the existing connector, request the exact digest
 using the broker, and save the received bytes once at
 `vault/dot-connector/inbox/<sha256>.json` in the authorized project. Run
-`python -I -B -m lts_research.dot_vault --project PROJECT restore --key SHA256 --target TARGET --upstream SHA --file vault/dot-connector/inbox/SHA256.json`.
+`python -I -B -m lts_research.memory.dot_vault --project PROJECT restore --key SHA256 --target TARGET --upstream SHA --file vault/dot-connector/inbox/SHA256.json`.
 The local tool independently checks the packet, artifact, exact target and
 revision, then writes it to a new restoration directory. It will not overwrite
 an existing copy or execute the file. A successful restore proves byte
@@ -86,7 +86,7 @@ timestamp obtained from that commit; do not substitute the current time.
 When the original commit/date is unavailable, omit both options (unknown).
 Generate only the local projection proposal:
 
-`python -I -B -m lts_research.dot_vault --project PROJECT project-round --key SHA256 --file vault/dot-connector/inbox/SHA256.json --commit CREATION_SHA --at 2026-12-24T15:00:00Z`.
+`python -I -B -m lts_research.memory.dot_vault --project PROJECT project-round --key SHA256 --file vault/dot-connector/inbox/SHA256.json --commit CREATION_SHA --at 2026-12-24T15:00:00Z`.
 
 The output includes the four UTF-8 files, `indexLine`, and the exact
 checkpoint key. `round_projection` and `merge_pages` provide the equivalent
@@ -134,7 +134,7 @@ the restore. To index an explicitly selected previously restored checkpoint
 without restoring it again:
 
 ```shell
-python -I -B -m lts_research.dot_vault --project PROJECT index-structure --key SHA256 --target EXACT_TARGET --upstream EXACT_UPSTREAM --file vault/dot-connector/inbox/SHA256.json
+python -I -B -m lts_research.memory.dot_vault --project PROJECT index-structure --key SHA256 --target EXACT_TARGET --upstream EXACT_UPSTREAM --file vault/dot-connector/inbox/SHA256.json
 ```
 
 The packet and actual restored artifact are rechecked; prepared outbox

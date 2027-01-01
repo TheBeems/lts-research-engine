@@ -9,8 +9,12 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from lts_research import agent_models as models, chat, native, observer_store, onboarding, shared
+from lts_research.research import agent_models as models, chat
+from lts_research import native, onboarding
+from lts_research.evaluation import observer_store
+from lts_research.memory import shared
 from lts_research.config import ConfigError
+from lts_research.evaluation.desk_history import statistics
 from lts_research.ledger import canonical
 from tests.test_archive_merge import AUTO, Vault
 from tests.test_chat import ACCESS, TRY
@@ -60,7 +64,7 @@ class Models(TestCase):
             return chat.update(self.root, args, ACCESS, self.team)
 
     def freeze(self, item=TRY, *, number=1):
-        from lts_research import strategy_log
+        from lts_research.evaluation import strategy_log
         ctx = {k: item[k] for k in ("route", "kind", "target", "revision")}
         ctx.update(domain="algebra", gap="sign", phase="opening", mix="fixed", budget=900)
         sid = strategy_log.session("20000101-test", number)
@@ -72,7 +76,9 @@ class Models(TestCase):
         return sid
 
     def test_attested_submission_is_local_and_scoped(self):
-        from lts_research import strategy_policy, attestations, strategy_log
+        from lts_research.skills import strategy_policy
+        from lts_research.research import attestations
+        from lts_research.evaluation import strategy_log
         strategy_policy.configure(self.root, dict(mode="shadow"))
         self.freeze()
         args = Namespace(project=self.root, action="models", round="20000101-test", assignment=1,
@@ -95,7 +101,9 @@ class Models(TestCase):
         self.assertNotIn(CHILD.encode(), (self.root/"vault/chat/20000101-test.json").read_bytes())
 
     def test_fresh_turn_invalidates_check_and_public_id_is_typed(self):
-        from lts_research import strategy_policy, vault_seal, strategy_log
+        from lts_research.skills import strategy_policy
+        from lts_research.memory import vault_seal
+        from lts_research.evaluation import strategy_log
         strategy_policy.configure(self.root, dict(mode="shadow"))
         key = "20000101-test"
         target = "task-"+"a"*20
@@ -128,7 +136,8 @@ class Models(TestCase):
             chat.bundle(key, data, True)
 
     def test_shadow_accepts_verified_lead_override_without_relaxing_workers(self):
-        from lts_research import strategy_policy, strategy_log
+        from lts_research.skills import strategy_policy
+        from lts_research.evaluation import strategy_log
         strategy_policy.configure(self.root, dict(mode="shadow"))
         self.turn(models.session(PARENT), dict(self.selected["lead"], reasoningEffort="low"))
         self.freeze()
@@ -142,7 +151,8 @@ class Models(TestCase):
         self.assertFalse(row["routeComparable"])
 
     def test_replay_instances_one_use_and_partial_sample(self):
-        from lts_research import strategy_policy, strategy_log as log
+        from lts_research.skills import strategy_policy
+        from lts_research.evaluation import strategy_log as log
         strategy_policy.configure(self.root, dict(mode="shadow"))
         key = "20000101-test"
         ids = []
@@ -226,6 +236,19 @@ class Models(TestCase):
                              dict(task_name=role, fork_turns="none", model=spec["model"],
                                   reasoning_effort=spec["reasoningEffort"]))
         self.assertEqual(plan["agents"]["observer"]["spawn"]["reasoning_effort"], "medium")
+        diary = {}
+        def select(roles, *, size=None, target="x"):
+            return models.select(plan, diary, target, roles, size, 1, review=True)
+        wave = select(["wiki_scout", "reducer"], size=3)
+        self.assertEqual(wave["deferred"], ["reducer"])
+        diary = json.loads(json.dumps(diary))
+        with self.assertRaises(ConfigError):
+            select(["reducer"])
+        with self.assertRaises(ConfigError):
+            select(["reducer"], size=4)
+        self.assertEqual(select(["proof_reviewer"])["remaining"], 0)
+        self.assertEqual(select(["wiki_scout"])["remaining"], 0)
+        self.assertEqual(select(["reducer"], target="y")["remaining"], 1)
         self.team["specialists"]["wiki_scout"]["reasoningEffort"] = "high"
         remaining = models.command(self.root, self.team, None)
         self.assertEqual(remaining["unavailable"], ["wiki_scout"])
@@ -260,7 +283,8 @@ class Models(TestCase):
         plan = models.command(self.root, self.team, None)
         self.assertEqual(plan["lead"]["status"], "matched")
         models.validate(plan["lead"], lead=True)
-        models.validate(dict(plan["lead"], status="override"), lead=True)
+        with self.assertRaises(ConfigError):
+            models.validate(dict(plan["lead"], status="override"), lead=True)
         for label in ("override", "matched"):
             with self.assertRaises(ConfigError):
                 models.validate(dict(plan["lead"], status=label))
@@ -269,7 +293,7 @@ class Models(TestCase):
         self.assertEqual(models.status(self.selected["lead"], models.UNKNOWN, lead=True), "unverified")
         self.assertEqual(plan["lead"]["expected"]["reasoningEffort"], "high")
         self.assertIn("proof_reviewer", plan["agents"])
-        roles = dict(lead=dict(effect="continue", skill="lts-proof-progress", value="helped"))
+        roles = dict(lead=dict(effect="continue", skills=[dict(name="lts-proof-progress", value="helped")]))
         item = dict(TRY, stage="incomplete", tokens=None, observation=dict(roles=roles))
         item.pop("receipt")
         report = self.record("record", item, measure_from=SINCE)
@@ -297,7 +321,7 @@ class Models(TestCase):
         (self.root/"vault/chat/20000101-test.json").write_bytes(b"{")
         args = Namespace(project=self.root, action="screen", round="20000101-test", route="step",
                          target="sample.R1.H2", revision="c"*40, verify=False)
-        with patch("lts_research.dossier.find", side_effect=OSError), patch(
+        with patch("lts_research.memory.dossier.find", side_effect=OSError), patch(
                 "subprocess.Popen", side_effect=AssertionError):
             reply = chat.execute(args)
         self.assertIsNone(reply["prior"])
@@ -335,7 +359,7 @@ class Models(TestCase):
         self.assertIn(b"mismatch", content)
         file, = directory.glob("*.json")
         file.rename(file.with_suffix(".backup"))
-        restored = chat.statistics(self.root, ACCESS)
+        restored = statistics(self.root, ACCESS)
         self.assertEqual(restored["models"], summary["models"])
         self.assertEqual(sum(restored["observerModels"].values()), 1)
 

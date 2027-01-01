@@ -6,12 +6,12 @@ import tempfile
 import time
 import unittest
 
-from lts_research.comparison import compare, register
+from tools.studies.comparison import compare, register
 from lts_research.config import ConfigError, fingerprint
 from lts_research.ledger import canonical
-from lts_research.outcomes import outcomes
+from tools.studies.outcomes import outcomes
 from lts_research.store import Store
-from lts_research.verification import Scope
+from lts_research.lts.verification import Scope
 
 
 def design(strategy=False):
@@ -170,7 +170,7 @@ class Comparison(unittest.TestCase):
         source, plan, data = (self.directory/name for name in ("source", "plan", "data"))
         source.write_bytes(canonical(design(True) | dict(start=now+1000, cutoff=now+10000)))
         def run(*args):
-            reply = subprocess.run([sys.executable, "-B", "-m", "lts_research", "--config-dir",
+            reply = subprocess.run([sys.executable, "-B", "-m", "tools.studies.learning_cli", "--config-dir",
                                     self.directory, "learning", *args], capture_output=True)
             self.assertEqual(reply.returncode, 0, reply.stderr)
             return json.loads(reply.stdout)

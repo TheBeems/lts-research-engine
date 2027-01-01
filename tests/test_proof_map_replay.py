@@ -43,7 +43,7 @@ class Replay(MapCase):
         self.assertFalse(result["applied"])
 
     def test_sanitization_and_deterministic_sampling(self):
-        from lts_research.proof_replay import sample
+        from tools.studies.proof_replay import sample
         manifest, _ = fixture()
         candidates = manifest["candidates"]
         self.assertEqual(sample(manifest)["cases"], sample(manifest | dict(candidates=candidates[::-1]))["cases"])

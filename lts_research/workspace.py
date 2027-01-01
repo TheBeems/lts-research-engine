@@ -1,13 +1,14 @@
 """The local editor shares the CLI validators, permission resolver and revision store."""
+from .config import HOST_LIMIT
 from .config import (ConfigError, EMPTY, MODELS, MODES, PROVIDERS, ROLES, SKILLS,
                      STRATEGIES, TEMPLATES, WORKERS, check, choice, fields,
                      resolve_profile, validated)
-from .store import DEFAULTS, team_access
+from .config import DEFAULTS, team_access
 from .workspace_data import history, overview, research
 
 
 class Workspace:
-    def __init__(self, *, snapshot=None, vault=None, evidence=None, limit=5, unavailable=()):
+    def __init__(self, *, snapshot=None, vault=None, evidence=None, limit=HOST_LIMIT, unavailable=()):
         self.snapshot, self.vault, self.evidence = snapshot, vault, evidence
         self.limits = dict(limit=limit, models=unavailable)
 
@@ -22,7 +23,11 @@ class Workspace:
 
     def boot(self, db):
         run = self.selection(db)
-        return dict(teams=db.listing("team"), models=MODELS, modes=MODES, strategies=STRATEGIES,
+        from .config import project_settings
+        root = db.directory.parent.parent
+        settings = (project_settings(root, db, run=run) if db.directory == root/".lts/settings"
+                    and (root/".lts/project.json").is_file() else None)
+        return dict(projectSettings=settings, teams=db.listing("team"), models=MODELS, modes=MODES, strategies=STRATEGIES,
                     workers=WORKERS, baseTeam=TEMPLATES["team"]["balanced"], solo=TEMPLATES["team"]["solo"],
                     attached=dict(snapshot=bool(self.snapshot), vault=bool(self.vault), evidence=bool(self.evidence)),
                     profiles=db.listing("profile"), selected=run, providers=PROVIDERS,

@@ -4,41 +4,18 @@ from pathlib import Path
 import sqlite3
 from uuid import uuid4
 
-from .config import (MODES, STRATEGIES, TEMPLATES, WORKERS, ConfigError, check, choice,
-                     fields, fingerprint, name_key, parse, requirements, resolve_profile,
-                     resolve_team, validated)
+from .config import (TEMPLATES, ConfigError, check, choice,
+                     fields, fingerprint, name_key, parse, resolve_profile,
+                     validated)
 from .ledger import canonical
 from .mcp_config import guard
 
-DEFAULTS = dict(schemaVersion=2, profileId="quick-research", teamId="balanced",
-                researchMode="focused", searchStrategy="one-proof-away")
+from .config import DEFAULTS, HOST_LIMIT, run_choices, resolve_run
 
 
 def config_home():
     base = os.getenv("LOCALAPPDATA") if os.name == "nt" else os.getenv("XDG_CONFIG_HOME")
     return Path(base or Path.home() / ".config") / "lts-research"
-
-
-def run_choices(data):
-    fields(data, ("schemaVersion", "profileId", "researchMode", "searchStrategy"), ("teamId",))
-    version = data["schemaVersion"]
-    check(type(version) is int and version in (1, 2), "Unknown run schema.")
-    if version == 1:
-        check("teamId" not in data, "A v1 run cannot select a team.")
-        data = dict(data, schemaVersion=2, teamId="solo")
-    check(all(isinstance(data.get(key), str) and data[key] for key in ("profileId", "teamId")),
-          "Select a profile and team.")
-    choice(data["researchMode"], MODES, "research mode")
-    choice(data["searchStrategy"], STRATEGIES, "search strategy")
-    return data
-
-
-def team_access(team, access, *, models=(), limit=5):
-    roster = resolve_team(team, unavailable=models, limit=limit)
-    for name, worker in roster["workers"].items():
-        role = "lead" if name == "lead" else WORKERS[name]
-        worker["moduleRole"] = role if role in access["roles"] else None
-    return roster
 
 
 def record(kind, key, revision, value, source):
@@ -184,7 +161,7 @@ class Store:
             raise ConfigError("Import name collision. No changes saved.") from exc
         return imported
 
-    def bind(self, changes, *, action="preview", document=None, unavailable=(), models=(), limit=5, expected=None):
+    def bind(self, changes, *, action="preview", document=None, unavailable=(), models=(), limit=HOST_LIMIT, expected=None):
         """Read both revisions in one snapshot. Bind explicitly to preserve the preview."""
         choice(action, ("preview", "select", "bind"), "run action")
         with self.db:
@@ -192,7 +169,7 @@ class Store:
             return self.bound(changes, action=action, document=document, unavailable=unavailable,
                               models=models, limit=limit, expected=expected)
 
-    def bound(self, changes, *, action="preview", document=None, unavailable=(), models=(), limit=5, expected=None):
+    def bound(self, changes, *, action="preview", document=None, unavailable=(), models=(), limit=HOST_LIMIT, expected=None):
         """Resolve under the caller's transaction, including during atomic session reservations."""
         check(self.db.in_transaction, "Open a settings transaction first.")
         previous = self.db.execute("SELECT data FROM selection WHERE id=1").fetchone()
@@ -201,14 +178,8 @@ class Store:
         selected = run_choices(current | changes)
         profile = self.get("profile", selected["profileId"])
         team = self.get("team", selected["teamId"])
-        access = resolve_profile(profile["settings"], unavailable=unavailable)
-        roster = team_access(team["settings"], access, models=models, limit=limit)
-        result = dict(selected, profileRevision=profile["revision"], teamRevision=team["revision"],
-                      profileDigest=profile["digest"], teamDigest=team["digest"],
-                      moduleDigest=fingerprint(access), team=roster, permissions=access,
-                      missingInputs=requirements(selected["searchStrategy"], access),
-                      adapter="offline-preview-v1", execution=False)
-        result["digest"] = fingerprint(result)
+        result = resolve_run(selected, profile, team, unavailable=unavailable, models=models, limit=limit)
+        access = result["permissions"]
         check(expected is None or expected == result["digest"], "Settings changed. Preview the selection again.")
         if action != "preview":
             guard(self.directory, access)

@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from lts_research.subject_vault import FLAGS, SOURCES, legacy, read, record, report, screen
+from lts_research.memory.subject_vault import FLAGS, SOURCES, chat_history, read, record, report, screen
 
 
 def observation(**changes):
@@ -28,7 +28,7 @@ class Observations(TestCase):
             with self.assertRaises(ValueError):
                 record(root, observation(id="../a"))
             self.assertEqual(old.read_bytes(), content)
-            self.assertIsNone(next(legacy(root))["subject"])
+            self.assertIsNone(next(chat_history(root))["subject"])
             summary = report(read(root))["math"]
             self.assertEqual((summary["verified"], summary["credited"], summary["merged"]), (1, 0, 0))
             self.assertIsNone(summary["cost"])

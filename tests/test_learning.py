@@ -4,10 +4,10 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from lts_research.config import ConfigError, fingerprint
-from lts_research.learning import capture, context, export, project, repeat_key, settle
-from lts_research.learning_bench import decision, fixture, history
+from tools.studies.learning import capture, context, export, project, repeat_key, settle
+from tools.studies.learning_bench import decision, fixture, history
 from lts_research.store import Store
-from lts_research.vault import actor, archive, transfer
+from lts_research.memory.vault import actor, archive, transfer
 
 
 class Learning(unittest.TestCase):

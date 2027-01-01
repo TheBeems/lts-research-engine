@@ -46,7 +46,7 @@ Full histories used 26,588 tokens. Initial plan/report/declaration used 12,427 v
 Windows 11 ARM64, Snapdragon X X1E80100, 16 GiB. See the [benchmark protocol](benchmark-protocol.md) for the sample rules and cached o200k_base audit. The JSON includes medians, p95, maxima and process peak memory. Use an unused output path.
 
 ```sh
-python -B -m lts_research bench verify --suite S06 --offline
-python -B -m lts_research bench compare --suite S06 --offline --revision 757a1f1682c5dc58a5b5b56cba150e38cd958b92 --output result.json
-python -B -m lts_research bench report --suite S06 --input result.json
+python -B -m tools.studies.offline_bench bench verify --suite S06 --offline
+python -B -m tools.studies.offline_bench bench compare --suite S06 --offline --revision 757a1f1682c5dc58a5b5b56cba150e38cd958b92 --output result.json
+python -B -m tools.studies.offline_bench bench report --suite S06 --input result.json
 ```
