@@ -62,7 +62,9 @@ def describe(root, db, target, *, page=0, detail=False):
         c = g["sample"]
         return dict(count=g["count"], **{k: c[k] for k in
             ("id", "target", "source", "kind", "stage", "date", "finding", "gap", "next",
-             "method", "approach", "failure", "outcome", "reason", "sameBytes", "pr", "latest", "historicalStage") if c.get(k) is not None})
+             "method", "approach", "failure", "outcome", "reason", "sameBytes", "pr", "latest",
+             "revision", "candidateSha256", "sha256", "file", "verification", "historicalStage")
+             if c.get(k) is not None})
 
     return dict(state="cached", freshness="unknown", verified=False, overview=overview,
                 refs=json.loads(generation[0]), exact=[card(g) for g in exact[page*3:page*3+3]],
@@ -81,12 +83,15 @@ def compact(view):
         for row in sorted(rows, key=lambda r: not any(r.get(k) for k in ("finding", "gap", "next", "failure"))):
             if scope == "reviewed":
                 row = dict(row, id=":".join(row["pair"]), finding=row["reason"])
-            key = (row.get("source") or row.get("id"), row.get("target"))
+            key = (row.get("source") or row.get("id"), row.get("target"),
+                   row.get("pr"), row.get("latest", {}).get("sha256"), row.get("number"))
             if not key[0] or key in seen:
                 continue
             seen.add(key)
             chosen.append(dict(scope=scope, evidence={k:row[k] for k in
-                ("source","target","id","date","finding","gap","failure","next","stage","term","kind","match","latest","sameBytes","pr","historicalStage","outcome","method")
+                ("source","target","id","date","finding","gap","failure","next","stage","term","kind",
+                 "match","latest","sameBytes","pr","historicalStage","outcome","method","reason",
+                 "revision","candidateSha256","sha256","file","verification")
                 if k in row}))
             if len(chosen) == 3:
                 return chosen
