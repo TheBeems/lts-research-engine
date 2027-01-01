@@ -74,3 +74,12 @@ and revisions before carrying a result over. Explicit counterexamples retain
 their target. Repeated reports remain accessible through each line's source
 list. A technique marked “mentioned” is a textual clue only. Undated records
 have no implied chronology.
+
+### Comparing problems
+
+Use `archive review-link` on two exact card IDs. Explain the shared technique,
+where assumptions differ and which step still needs a check in the reason.
+The first card is the subject of the relation. Both views preserve this
+orientation. Rejection and withdrawal suppress the unchanged suggestion.
+A stale decision has historical value only. Treat structural matches as
+questions until independently assessed.
