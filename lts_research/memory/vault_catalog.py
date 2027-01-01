@@ -128,6 +128,28 @@ def overview(db, problem, page, folders, emit, related):
     return result
 
 
+def current_reading(page, summary):
+    if summary["state"] == "absent":
+        return ["", "Historical highlights only. No reviewed synthesis is available."]
+    out = ["", "## Current reading", "",
+           "Coverage · " + summary["state"] + " for indexed evidence. Check exact scope before reuse."]
+    for issue in summary["disputes"]:
+        out += ["", "**Check conflicting evidence** · "+label(issue["state"])+" · "+label(issue["reason"])]
+    for row in summary["claims"]:
+        state = row["status"]
+        out += ["", "### "+label(row["target"]), "", label(row["claim"]), ""]
+        for field, title in (("assumptions","Conditions"), ("method","Method"), ("failed","Excluded route"),
+                             ("survives","Survives"), ("limit","Limit"), ("open","Open"), ("test","Next check")):
+            if row.get(field):
+                out.append("- "+title+" · "+label(row[field]))
+        out.append("- "+ " · ".join(k.title()+" "+label(state[k])
+                                     for k in ("scope","review","formal","official","checkpoint","github")
+                                     if state.get(k)))
+        out.append("- Sources · "+" · ".join(link(page,r["path"],r["passage"]) for r in row["refs"])
+                   +" · "+link(page,row["assessment"],"Reading and pins"))
+    return out
+
+
 def render(root, db, tree, selected=None):
     folders = problems.layout(tree)
     pages = {}
@@ -221,6 +243,9 @@ def render(root, db, tree, selected=None):
                              f" · Attempts {count} · Attachments {len(artifacts[dirname(path)])}")
         else:
             lines.append(link(page,path,problem)+" · "+link(page,directory,"All problems"))
+        from lts_research.research import synthesis
+        reading = synthesis.describe(db, problem, decisions, tree=tree, folders=folders)
+        lines.extend(current_reading(page, reading))
         connections_here = {tuple(e["pair"]):e for key in entries for e in related[key]}
         lines.extend(overview(db,problem,page,folders,emit,connections_here.values()))
         outcomes = [e for key in entries for e in by_root[key]]

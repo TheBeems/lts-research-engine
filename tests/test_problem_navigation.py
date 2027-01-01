@@ -58,7 +58,12 @@ class Navigation(unittest.TestCase):
                 update = assessments.prepare(db,tree,"alpha",claims)
             advance(3, update)
             with closing(shared.cache(root,CFG)) as db:
-                self.assertEqual(synthesis.describe(db,"alpha",[])["state"], "current")
+                reading = synthesis.describe(db,"alpha",[])
+                self.assertEqual(reading["state"], "current")
+                from lts_research.research import context
+                brief = context.describe(root,db,"alpha",summary=True)
+                self.assertEqual(brief["synthesis"], synthesis.page(reading))
+                self.assertIn("partial", "\n".join(vault_catalog.current_reading("README.md",reading)))
                 self.assertFalse(synthesis.describe(db,"alpha.R1",[])["claims"])
             advance(4, problems.files(dict(ROW,id="b",target="alpha")))
             with closing(shared.cache(root,CFG)) as db:

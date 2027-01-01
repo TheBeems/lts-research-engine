@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Show scoped conclusions with references on the problem page and in private archive, chat and session reads.
+
 - Separate source changes awaiting review from invalid pins and the freshness of a local copy.
 
 - Expose directional evidence conflicts and retire only the exact card with a current confirmed decision.
