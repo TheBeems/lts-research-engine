@@ -84,7 +84,7 @@ def compact(view):
             if scope == "reviewed":
                 row = dict(row, id=":".join(row["pair"]), finding=row["reason"])
             key = (row.get("source") or row.get("id"), row.get("target"),
-                   row.get("pr"), row.get("latest", {}).get("sha256"), row.get("number"))
+                   row.get("pr"), row.get("latest", {}).get("sha256"))
             if not key[0] or key in seen:
                 continue
             seen.add(key)
