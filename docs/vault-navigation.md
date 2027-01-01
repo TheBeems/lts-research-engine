@@ -1,5 +1,13 @@
 # Private problem Vault
 
+### Conflicting findings
+
+Use review-link with refutes or supersedes from the challenger to the older
+card. For blocked_by, the first card depends on the second. A proposed or
+stale comparison still needs assessment. Check the two scopes and pinned
+versions. Record differing assumptions in the reason. A rejected link no
+longer changes the active interpretation.
+
 ### Historical evidence
 
 Use assessments.drafts with one technical family, a pinned tree and the

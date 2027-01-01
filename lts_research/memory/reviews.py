@@ -165,6 +165,23 @@ def describe(db, event, family):
                 counterpart=ends[int(forward)], transfer="Check both sets of assumptions before reuse.")
 
 
+def disputes(decisions, ids):
+    """Return directional qualifications. A suggestion may flag but never retire a result."""
+    output = []
+    for event in decisions:
+        left, right = event["pair"]
+        kind, state = event["kind"], event["state"]
+        if (kind not in ("refutes", "supersedes", "blocked_by")
+                or state not in ("proposed", "confirmed", "stale")
+                or not ids.intersection((left, right))):
+            continue
+        affected = left if kind == "blocked_by" else right
+        output.append(dict(kind=kind, state=state, pair=[left, right], affected=affected,
+                           pins=event["pins"], reason=event["reason"],
+                           retires=state == "confirmed" and kind in ("refutes", "supersedes")))
+    return sorted(output, key=lambda x: (x["pair"], x["kind"]))
+
+
 def suppressed(decisions, left, right, kind="related_to"):
     for event in decisions:
         pair = event["pair"]
