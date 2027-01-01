@@ -42,7 +42,14 @@ receipts remain separate. To upgrade an earlier project, preview the offline
 conversion in [INSTALL.md](INSTALL.md) and use a new private directory.
 The converter imports the active revisions and run history. Keep the source for
 rollback. Older projects retain math scope unless a different scope is explicitly
-chosen. No live fallback to earlier files exists. The examples below omit the prefix
+chosen. No live fallback to earlier files exists.
+
+For a standalone editor, close the editor and preview with
+`python -I -B RELEASE/tools/migrate.py OLD NEW --standalone`. Add `--apply`
+to copy saved profiles, teams, the selection and pinned runs. Reopen the
+editor with `--config-dir NEW`. Keep OLD for rollback.
+
+The examples below omit the prefix
 `lts-research --project .`.
 
 ### Resume in either host

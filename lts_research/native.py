@@ -191,6 +191,9 @@ def registration(root, store, official, enable, preview):
     if enable:
         access = store.bound({}, data=data)["permissions"]
         check(access["network"] if official else compatible(access), "Profile does not allow these servers.")
+        if not official:
+            team = store.lookup(data, "team", data["selection"]["teamId"])
+            inspect(root, files_for(team["settings"]))
     changed = data[field] != enable
     if changed and not preview:
         document.update(root, **{field: enable})

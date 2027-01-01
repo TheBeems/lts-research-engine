@@ -29,8 +29,10 @@ class Store:
         if self.directory.name == ".lts":
             settings.folder(self.directory.parent)
         path = self.directory / "config.toml"
-        if not path.exists() and not readonly:
-            check(not (self.directory / "project.json").exists(), "Missing config.toml. Migrate first.")
+        if not path.exists():
+            check(not readonly and not any((self.directory / name).exists()
+                                           for name in ("project.json", "settings.sqlite3", "state.sqlite3")),
+                  "Missing config.toml. Restore it or explicitly migrate the old settings first.")
             with path.open("xb") as out:
                 out.write(settings.encode(settings.defaults()))
         self.db = settings.state(self.directory, readonly)  # Shared with session admission.

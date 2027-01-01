@@ -89,24 +89,18 @@ def raise_error(error):
     raise error
 
 
-def source_settings(root):
-    """Only this offline converter knows the pre-TOML layout. Never execute source code."""
-    current = project.local(root, POLICY)
-    if current.is_file():
-        check(not any(project.local(root, name).exists() for name in OLD_INPUTS),
-              "Conflicting old and current settings. Reconcile before upgrading.")
-        return document.load(root)
+def legacy_entries(path, *, standalone=False):
     data = document.defaults()
     data["subject"] = "math"  # Never broaden an older project's scope implicitly.
-    path = project.local(root, OLD_DB)
     with closing(sqlite3.connect(":memory:")) as db:
         db.deserialize(path.read_bytes())
         db.execute("PRAGMA trusted_schema=OFF")
         check(not db.execute("SELECT 1 FROM sqlite_schema WHERE type IN ('trigger','view')").fetchone(),
               "Unexpected settings schema.")
         row = db.execute("SELECT data FROM selection WHERE id=1").fetchone()
-        check(row, "Missing project selection.")
-        data["selection"] = parse(row[0])
+        check(row or standalone, "Missing project selection.")
+        if row:
+            data["selection"] = parse(row[0])
         for kind, key, revision, source, raw in db.execute(
                 "SELECT kind,id,head,source,data FROM items JOIN revisions USING(id) "
                 "WHERE head=revision AND label IS NOT NULL ORDER BY kind,label"):
@@ -118,6 +112,17 @@ def source_settings(root):
             if source is not None:
                 item["source"] = source
             data[kind+"s"][key] = item
+    return data
+
+
+def source_settings(root):
+    """Only this offline converter knows the pre-TOML layout. Never execute source code."""
+    current = project.local(root, POLICY)
+    if current.is_file():
+        check(not any(project.local(root, name).exists() for name in OLD_INPUTS),
+              "Conflicting old and current settings. Reconcile before upgrading.")
+        return document.load(root)
+    data = legacy_entries(project.local(root, OLD_DB))
     policy = project.local(root, ".lts/policy.json")
     saved = parse(policy.read_bytes()) if policy.exists() else {}
     for key, name in OLD_SECTIONS.items():
@@ -140,14 +145,37 @@ def source_settings(root):
 
 
 def write_settings(source, stage, data):
-    directory = document.folder(stage)
-    document.replace(directory/"config.toml", document.encode(data))
     history = project.local(source, ".lts/state.sqlite3" if project.local(source, POLICY).exists() else OLD_DB)
+    copy_settings(history, document.folder(stage), data)
+
+
+def copy_settings(history, directory, data):
+    document.replace(directory/"config.toml", document.encode(data))
     with closing(sqlite3.connect(history.as_uri()+"?mode=ro&immutable=1", uri=True)) as old, \
          closing(document.state(directory)) as new, new:
         old.execute("PRAGMA trusted_schema=OFF")
         new.execute("BEGIN IMMEDIATE")
         new.executemany("INSERT INTO runs VALUES(?,?)", old.execute("SELECT id,data FROM runs"))
+
+
+def standalone(source, destination, apply):
+    """Convert an isolated editor without creating a research project."""
+    source, dest = map(project.project_root, (source, destination))
+    path = project.local(source, "settings.sqlite3")
+    check(not (source/"config.toml").exists() and not (source/"project.json").exists()
+          and not dest.exists() and dest.parent.is_dir() and source not in dest.parents
+          and outside_project(dest), "Choose an old editor and a new private destination.")
+    check(not any(path.with_name(path.name+s).exists() for s in ("-wal", "-shm", "-journal")),
+          "Close SQLite writers first.")
+    before = digest(path.read_bytes())
+    data = document.validate(legacy_entries(path, standalone=True))
+    if apply:
+        with private_stage(dest.parent) as stage:
+            copy_settings(path, stage, data)
+            check(not dest.exists() and digest(path.read_bytes()) == before, "Editor changed during conversion.")
+            stage.rename(dest)
+    return dict(applied=apply, destination=str(dest), conflicts=[], profiles=len(data["profiles"]),
+                teams=len(data["teams"]), selection=data["selection"])
 
 
 def open_teams(source, sessions):
@@ -353,9 +381,11 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--standalone", action="store_true", help="convert an old standalone editor")
     args = parser.parse_args()
     try:
-        result = upgrade(args.source, args.destination, {}, args.apply)
+        result = (standalone(args.source, args.destination, args.apply) if args.standalone
+                  else upgrade(args.source, args.destination, {}, args.apply))
     except (OSError, ValueError, KeyError, sqlite3.Error, ConfigError) as exc:
         parser.error(str(exc))
     print(canonical(result).decode())

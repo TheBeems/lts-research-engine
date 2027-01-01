@@ -385,6 +385,11 @@ class Guided(unittest.TestCase):
         self.assertTrue(migrate.upgrade(self.root, self.other, {}, False)["conflicts"])
 
     def test_managed_mcp_registration_is_local_reversible_and_guarded(self):
+        minimal = self.root.with_name("minimal")
+        project.initialize(minimal, pilot=True)
+        self.cli("--project", minimal, "setup", "codex", "--connect-mcp", expected=1)
+        self.assertFalse(tomllib.loads((minimal/setup.POLICY).read_text("utf8"))["managedMcp"])
+        self.assertFalse((minimal/".codex").exists())
         setup.install(self.root, self.opts)
         path = self.root / ".codex/config.toml"
         before = path.read_bytes()
@@ -494,6 +499,14 @@ class Guided(unittest.TestCase):
                 CREATE TABLE runs(id, data);
             """)
             db.execute("INSERT INTO selection VALUES(1,?)", (canonical(selection),))
+        with self.assertRaisesRegex(ConfigError, "migrate"):
+            Store(old_db.parent)
+        self.assertFalse((old_db.parent/"config.toml").exists())
+        self.assertFalse((old_db.parent/"state.sqlite3").exists())
+        editor = self.root.with_name("converted-editor")
+        migrate.standalone(old_db.parent, editor, True)
+        with Store(editor, readonly=True) as converted:
+            self.assertEqual(converted.bind({})["profileId"], selection["profileId"])
         old = self.root/".lts/method-strategy.json"
         methods = dict(METHOD_DEFAULT, mode="lead", extras=1)
         old.write_bytes(canonical(methods))
