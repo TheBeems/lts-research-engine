@@ -56,3 +56,13 @@ pending or filtered items. Searchable inputs include report paragraphs, Lean
 declarations and selected JSON fields up to 2 MiB per file. A hit identifies
 the source blob, path and first matching line. Inspect the original before
 reuse. Textual declarations do not certify compilation.
+
+### Editorial corrections
+
+Archive only source-checked interpretations under the problem's
+`annotations/<sha256>.json`. Version 1 has an items list. Each item records
+card, target, finding and references with path, Git blob and passage. Optional
+fields include method, assumptions, extent, gap, survives, next, limitation
+and intake. Intake never dates an attempt. Set replaces to an earlier document
+digest to supersede that document. Changed references make the affected items
+stale. Preserve originals. Editorial review confers no mathematical verdict.

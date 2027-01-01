@@ -1,6 +1,6 @@
 """Index a private problem tree transactionally. Derived pages are never inputs."""
 from contextlib import closing
-from . import dossier, knowledge, problems as fmt, reviews, shared
+from . import dossier, findings, knowledge, problems as fmt, reviews, shared
 from .archive_remote import MAIN, blob_id
 from lts_research.ledger import canonical, digest
 from lts_research.config import check, parse
@@ -26,7 +26,7 @@ def sync(root, cfg, source):
             tree = source.tree(head)
             fmt.changes(tree, {})
             wanted = {p: h for p,h in tree.items() if any(m.fullmatch(p) for m in
-                      (fmt.NOTE, fmt.SESSION, fmt.REVIEW, fmt.EVENT)) or p.endswith("/problem.json")}
+                      (fmt.NOTE, fmt.SESSION, fmt.REVIEW, fmt.EVENT, findings.PATH)) or p.endswith("/problem.json")}
             prior = dict(db.execute("SELECT path,sha FROM objects"))
             gone = prior.keys()-wanted.keys()
             removed = len(gone)
@@ -44,6 +44,7 @@ def sync(root, cfg, source):
             dossier.build(db)
             from . import evidence
             evidence.sync(db, source, tree)
+            findings.sync(db, tree)
             from lts_research.research import structural_recall
             structural_recall.sync_cached(db)
         pulled = reviews.receive(root, db, source, tree)
@@ -61,6 +62,8 @@ def rebuild(db, tree):
             meta = parse(raw)
             check(fmt.folder(meta["id"], folders)+"/problem.json" == path
                   and meta.get("subject", path.split("/")[1]) == path.split("/")[1], "Wrong dossier identity.")
+            continue
+        if findings.PATH.fullmatch(path):
             continue
         if fmt.EVENT.fullmatch(path):
             for line in raw.splitlines():
