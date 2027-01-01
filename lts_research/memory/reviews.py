@@ -148,6 +148,35 @@ def latest(root, db, selected=None):
     return list(result.values())
 
 
+def describe(db, event, family):
+    """Keep the original decision immutable, even from the receiving side."""
+    ends = []
+    for key in event["pair"]:
+        raw = db.execute("SELECT payload FROM facts WHERE id=?", (key,)).fetchone()
+        check(raw, "Missing reviewed source.")
+        card = parse(raw[0])
+        ends.append(dict(id=key, target=card["target"], source=card["source"],
+                         revision=card.get("revision"), method=card.get("method"),
+                         findings=[f["findingId"] for f in card.get("findings", [])],
+                         assumptions=card.get("assumptions") or "unknown",
+                         limitation=card.get("gap") or card.get("failure") or "unknown"))
+    forward = shared.problem(ends[0]["target"]) == family
+    return dict(event, endpoints=ends, direction="outgoing" if forward else "incoming",
+                counterpart=ends[int(forward)], transfer="Check both sets of assumptions before reuse.")
+
+
+def suppressed(decisions, left, right, kind="related_to"):
+    for event in decisions:
+        pair = event["pair"]
+        if event["state"] not in ("withdrawn", "rejected"):
+            continue
+        if event["kind"] == "related_to" and set(pair) == {left,right}:
+            return True
+        if event["kind"] == kind and pair == [left,right]:
+            return True
+    return False
+
+
 def review(root, cfg, args):
     from lts_research.memory.backfill import snapshot
     from lts_research.memory.knowledge import VERSION

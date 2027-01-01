@@ -33,7 +33,8 @@ def describe(root, db, target, *, page=0, detail=False):
     relatives = [g for g in groups if not shared.within(g["target"], target)]
     ids = {i for g in exact for i in g["ids"]}
     decisions = reviews.latest(root, db)
-    links = [r for r in decisions if ids.intersection(r["pair"])
+    linked_ids = ids if shared.identity(target)[1] else {i for g in groups for i in g["ids"]}
+    links = [reviews.describe(db, r, shared.problem(target)) for r in decisions if linked_ids.intersection(r["pair"])
              and r["state"] in ("confirmed", "proposed")]
     links.sort(key=lambda r: r["state"] != "confirmed")
     hints = []
@@ -51,10 +52,12 @@ def describe(root, db, target, *, page=0, detail=False):
             continue
         if any(h["target"] == row[3] for h in hints):
             continue
-        if any(r["state"] in ("rejected", "withdrawn") and row[2] in r["pair"]
-               and ids.intersection(r["pair"]) for r in decisions):
+        kind = "uses_lemma" if row[0]=="mentions_lemma" else "uses_method"
+        if reviews.suppressed(decisions, row[5], row[2], kind):
             continue
         hints.append(dict(zip(("basis", "term", "id", "target", "source", "fromId", "fromField", "toField"), row)))
+        hints[-1].update(state="unreviewed", kind=kind, transfer=False,
+                         check="Compare assumptions, scope and remaining obligations in both sources.")
         if len(hints) == 3:
             break
 
@@ -92,7 +95,7 @@ def compact(view):
             chosen.append(dict(scope=scope, evidence={k:row[k] for k in
                 ("source","target","id","date","finding","gap","failure","next","stage","term","kind",
                  "match","latest","sameBytes","pr","historicalStage","outcome","method","reason",
-                 "revision","candidateSha256","sha256","file","verification")
+                 "revision","candidateSha256","sha256","file","verification","direction","endpoints","transfer")
                 if k in row}))
             if len(chosen) == 3:
                 return chosen
