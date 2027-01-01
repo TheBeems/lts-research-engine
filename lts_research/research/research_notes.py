@@ -248,6 +248,36 @@ def index_keys(db, notes):
     db.executemany("DELETE FROM recall_keys WHERE term=? AND path=?", previous-wanted)
 
 
+def selected(root, permissions, key, description="", *, full=False, view=None):
+    """Use shared highlights even for an archive without separate reports."""
+    from .context import briefing, compact
+    if permissions.get("storage") not in ("vault", "vault-read"):
+        return []
+    view = view if view is not None else briefing(root, permissions, key)
+    ctx = view.get("context", {})
+    if ctx.get("state") in ("ambiguous","stale"):
+        return []
+    selected = [dict(item["evidence"], match=item["scope"]) for item in compact(view)
+                if item["scope"] in ("family","exact")]
+    if not selected:
+        return recall(root, permissions, key, description, full=full)
+    if full:
+        cfg = shared.config(root)
+        with closing(shared.cache(root,cfg)) as db:
+            db.execute("BEGIN")
+            check(ctx["refs"] == dict(db.execute("SELECT * FROM refs")), "Refresh changed findings.")
+            for item in selected:
+                row = db.execute("SELECT n.data,n.sha,r.data,r.sha FROM research n JOIN records r "
+                                 "USING(path) WHERE n.path=?", (item["source"],)).fetchone()
+                if row:
+                    data, sha, source, original = row
+                    check(blob_id(data)==sha and blob_id(source)==original, "Changed report.")
+                    note = parse(data)
+                    validate(note, parse(source)["target"], original)
+                    item.update(work=note["work"])
+    return selected
+
+
 def recall(root, permissions, key, description="", *, full=False):
     """One exact and one related lead at most. No network calls or inherited instructions."""
     if permissions.get("storage") not in ("vault", "vault-read"):

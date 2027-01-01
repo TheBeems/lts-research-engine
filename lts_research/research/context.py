@@ -20,6 +20,13 @@ def brief(root, access, target, *, page=0, detail=False):
 
 
 def describe(root, db, target, *, page=0, detail=False):
+    from lts_research.memory.dossier import normal
+    if not db.execute("SELECT 1 FROM facts WHERE root=?", (shared.problem(target),)).fetchone():
+        choices = [r[0] for r in db.execute("SELECT family FROM titles WHERE term=?", (normal(target),))]
+        if len(choices)>1:
+            return dict(state="ambiguous", choices=choices)
+        if choices:
+            target = choices[0]
     overview = dict(problem=shared.problem(target), target=target)
     generation = db.execute("SELECT refs FROM generations WHERE version=?",
                             (knowledge.VERSION,)).fetchone()
@@ -68,18 +75,27 @@ def describe(root, db, target, *, page=0, detail=False):
              "method", "approach", "failure", "outcome", "reason", "sameBytes", "pr", "latest",
              "revision", "candidateSha256", "sha256", "file", "verification", "historicalStage",
              "findingId", "annotation", "references", "counterexample", "extent", "limitation", "assumptions")
-             if c.get(k) is not None})
+             if c.get(k) is not None},
+             **{k:c[k] for k in ("artifact","publicPR","official","intake","survives","scopeText") if c.get(k)})
+
+    selected = lines.select(groups)
+    highlights = [dict(scope="exact" if shared.within(g["target"],target) else "family",
+                       evidence=card(g)) for g in selected]
+    overview.update(remaining=len(groups)-len(selected),
+                    warnings=[g["target"] for g in groups if g["sample"].get("counterexample")])
 
     return dict(state="cached", freshness="unknown", verified=False, overview=overview,
                 refs=json.loads(generation[0]), exact=[card(g) for g in exact[page*3:page*3+3]],
                 family=[card(g) for g in relatives[page:page+1]], reviews=links[page*2:page*2+2],
-                possibleConnections=hints, lines=len(groups),
+                highlights=highlights if page == 0 else [], possibleConnections=hints if page == 0 else [], lines=len(groups),
                 more=len(exact)>(page+1)*3 or len(relatives)>page+1 or len(links)>(page+1)*2)
 
 
 def compact(view):
     """Prefer exact evidence, then family context and finally structural hints."""
     context, dossier = view.get("context", {}), view.get("dossier") or {}
+    if context.get("highlights") or context.get("state") in ("ambiguous", "stale"):
+        return context.get("highlights", [])
     seen, chosen = set(), []
     groups = [("exact", context.get("exact", [])), ("reviewed", [r for r in context.get("reviews", []) if r["state"]=="confirmed"]), ("family", context.get("family", [])),
               ("index", dossier.get("matches", [])), ("analogy", context.get("possibleConnections", []))]

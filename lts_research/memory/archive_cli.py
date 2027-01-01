@@ -314,13 +314,13 @@ def execute(args):
             if scoped:
                 return dict(matches=scoped[page*3:page*3+3], more=len(scoped) > (page+1)*3, verified=False, status="cached")
             return dict(matches=[], more=False, status=result.get("status","unavailable"))
-        from lts_research.research.research_notes import recall
+        from lts_research.research.research_notes import selected
         from lts_research.memory.dossier import find
         result = shared.history(root, cfg, args.target)
         result["dossier"] = find(root, p, args.target, expand=True)
         cards = result["dossier"].get("matches", [])
         result["dossier"].update(matches=cards[page*3:page*3+3], more=len(cards)>(page+1)*3)
-        notes = recall(root, p, args.target, full=getattr(args, "full", False))
+        notes = selected(root, p, args.target, full=getattr(args, "full", False))
         if notes:
             result["research"] = notes
         return result

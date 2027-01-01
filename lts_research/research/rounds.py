@@ -484,8 +484,8 @@ def run_round(root, db, data, emit, collect, connect, *, validate=None, deliver=
                     hold = str(exc)
                     emit(dict(delivery=dict(submitted=False, reason=hold)))
             context = _investigation_context(public)
-            from lts_research.research.research_notes import recall
-            prior = recall(root, run["permissions"], key, str(context.get("problem", ""))[:600])
+            from lts_research.research.research_notes import selected
+            prior = selected(root, run["permissions"], key, str(context.get("problem", ""))[:600])
             if continuous:
                 def excerpt(value):
                     raw = canonical(value)
