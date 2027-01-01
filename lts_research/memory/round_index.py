@@ -143,9 +143,8 @@ def migrate(index):
 def update(index, entries, read):
     """Used by both coordinators. Return the entire atomic patch."""
     patch = {}
-    protected = protect_directory(index)
-    if protected != index:
-        patch["README.md"] = index = protected
+    # Only complete() relocates the directory. Ordinary inserts must also
+    # reproduce historical proposals byte for byte during merge recovery.
     for key, line in entries:
         check(ROW.match(line) and ROW.match(line)[1] == key and "\n" not in line, "Invalid row.")
         def existing(path):

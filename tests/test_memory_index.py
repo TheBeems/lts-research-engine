@@ -61,6 +61,8 @@ class Memory(TestCase):
         self.assertNotIn("rounds/c/report.md", pages[page("c")])
         from lts_research.memory.round_index import VERSION, LEGACY_SECTION
         directory = LEGACY_SECTION+"\n## Rounds\n"+VERSION+"\n"+LEGACY_SECTION+"\n"
+        from lts_research.memory.round_index import update
+        self.assertEqual(update(directory, [], lambda _: None), {})
         tree = source.tree(source.head("research-vault"))
         fixed = complete(directory, source, tree)
         index = fixed["README.md"]
