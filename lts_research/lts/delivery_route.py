@@ -23,7 +23,7 @@ HOLD_STAGES = frozenset({"github-check", "github-unknown", "site-signing", "site
 def mode(root):
     p = project.local(root, POLICY)
     if not p.is_file():
-        return "github-only"
+        return MODE[0]
     saved = parse(p.read_bytes())
     fields(saved, ("version","mode"))
     check(saved["version"] == 1 and saved["mode"] in MODE, "Invalid delivery routing setting.")

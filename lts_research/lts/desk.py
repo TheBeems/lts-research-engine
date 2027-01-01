@@ -43,7 +43,7 @@ def adaptive_goals(items, empty, exact=()):
     return goals, dict(weights=mix, sample=len(sample), exactSkips=sum(sample))
 
 
-def recommend(data, allowed, *, adaptive=False, weights=DEFAULT_WEIGHTS):
+def recommend(data, allowed, *, adaptive=False, weights=DEFAULT_WEIGHTS, steps_paused=False):
     """Largest weighted deficit over authorized groups. Empty requests count too."""
     weights = dict(weights, other=1)
     def group(route):
@@ -75,7 +75,10 @@ def recommend(data, allowed, *, adaptive=False, weights=DEFAULT_WEIGHTS):
         g = group(route)
         return turns * weights[g] - loads[g] * weight, -counts[route]
 
-    return dict(route=max(options, key=priority), requests=turns-1, diverted=len(options) < len(set(allowed)), **detail)
+    route = max(options, key=priority)
+    if steps_paused and route == "step" and "open" in options and priority("step")[0] == priority("open")[0]:
+        route = "open"
+    return dict(route=route, requests=turns-1, diverted=len(options) < len(set(allowed)), **detail)
 
 
 def duplicate(item):

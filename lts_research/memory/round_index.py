@@ -7,6 +7,18 @@ VERSION = "<!-- lts-round-index-v2 -->"
 TABLE = "|---|---|---|---|---|---|---:|"
 HEADER = "| Round | UTC date | Target | Results | Code | Data | Tokens |\n"+TABLE
 ROW = re.compile(r"^\| \[[^]]+\]\(rounds/([\w-]+)/\) \|")
+LEGACY_SECTION = "<!-- lts-rounds -->"
+
+
+def protect_directory(index):
+    """An older writer replaces the text between its two markers."""
+    parts = index.split(LEGACY_SECTION)
+    check(len(parts) in (1, 3), "Malformed round section.")
+    if len(parts) == 3 and VERSION in parts[1]:
+        intro, directory = parts[1].split(VERSION, 1)
+        return (parts[0] + LEGACY_SECTION + intro + LEGACY_SECTION + "\n\n"
+                + VERSION + directory + parts[2])
+    return index
 
 
 def page(key):
@@ -32,8 +44,27 @@ def complete(index, source, tree):
     """Recover unlisted attempts without changing the original records."""
     from lts_research.memory import shared
     from lts_research.config import parse
-    pages = migrate(index)
-    known = {m[1] for doc in pages.values() for line in doc.splitlines() if (m := ROW.match(line))}
+    existing = VERSION in index
+    pages = {"README.md": protect_directory(index)} if existing else migrate(index)
+    if existing:
+        check(index.count(VERSION) == 1, "Ambiguous round directory.")
+        for i in range(256):
+            name = f"round-index-{i:02x}.md"
+            check(index.count(f"]({name})") == int(name in tree), "Incomplete round directory.")
+            if name in tree:
+                doc = source.blob(tree[name]).decode()
+                check(doc.startswith(VERSION) and doc.count(TABLE) == 1, "Unrecognized round page.")
+                pages[name] = doc
+    known = set()
+    for name, doc in pages.items():
+        if name == "README.md":
+            continue
+        for line in doc.splitlines():
+            if hit := ROW.match(line):
+                key = hit[1]
+                check(page(key) == name and key not in known, "Duplicate or misplaced round.")
+                check(not existing or f"rounds/{key}/record.json" in tree, "Missing indexed round.")
+                known.add(key)
     missing = []
     for name in sorted(tree):
         hit = shared.RECORD.fullmatch(name)
@@ -52,7 +83,12 @@ def complete(index, source, tree):
         if f"rounds/{key}/report.md" not in tree:
             line = line.replace(f"[Report](rounds/{key}/report.md)", "—")
         missing.append((key, line))
-    return pages | update(pages["README.md"], missing, pages.get)
+    patch = update(pages["README.md"], missing, pages.get)
+    if existing:
+        if pages["README.md"] != index:
+            patch.setdefault("README.md", pages["README.md"])
+        return patch
+    return pages | patch
 
 
 def prepare(source, expected, apply):
@@ -62,12 +98,13 @@ def prepare(source, expected, apply):
     check(head == oid(expected), "Round index changed. Repeat inventory.")
     tree = source.tree(head)
     original = source.blob(tree["README.md"], limit=4*1024*1024).decode()
-    if VERSION in original:
-        return dict(version=2, unchanged=True, head=head)
     patch = {p: s.encode() for p, s in complete(original, source, tree).items()}
-    check(not (set(patch)-{"README.md"}) & tree.keys(), "Round page already exists.")
+    if not patch:
+        return dict(version=2, unchanged=True, head=head)
+    if VERSION not in original:
+        check(not (set(patch)-{"README.md"}) & tree.keys(), "Round page already exists.")
     if not apply:
-        return dict(head=head, pages=len(patch)-1, bytes=sum(map(len, patch.values())))
+        return dict(head=head, pages=len(patch.keys()-{"README.md"}), bytes=sum(map(len, patch.values())))
     result = publish(source, HISTORY, head, patch, "docs(vault): migrate round register")
     after = source.tree(result["merge"])
     check(all(after.get(p) == blob_id(data) for p, data in patch.items()), "Reconcile migration.")
@@ -97,8 +134,8 @@ def migrate(index):
         out[path] = doc
     check(ids, "No indexed rounds.")
     # Link a directory listing via a stable map of populated shards.
-    out["README.md"] = "\n".join([s for s in prefix if not ROW.match(s)]+[VERSION, ""]+
-        [f"- [{p}]({p})" for p in sorted(out)]+rest)+"\n"
+    out["README.md"] = protect_directory("\n".join([s for s in prefix if not ROW.match(s)]+[VERSION, ""]+
+        [f"- [{p}]({p})" for p in sorted(out)]+rest)+"\n")
     check(len(out["README.md"].encode()) <= 262144, "Manual index too large.")
     return out
 
@@ -106,6 +143,9 @@ def migrate(index):
 def update(index, entries, read):
     """Used by both coordinators. Return the entire atomic patch."""
     patch = {}
+    protected = protect_directory(index)
+    if protected != index:
+        patch["README.md"] = index = protected
     for key, line in entries:
         check(ROW.match(line) and ROW.match(line)[1] == key and "\n" not in line, "Invalid row.")
         def existing(path):

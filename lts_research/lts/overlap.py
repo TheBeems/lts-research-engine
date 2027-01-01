@@ -93,7 +93,7 @@ def statement_screen(data, target, revision, client, additional=()):
         hit = overlap(path, dict(repository=UPSTREAM, complete=True, pulls=[pull]))
         check(hit["kind"] != "unknown", "Incomplete statement PR comparison.")
         if hit["kind"] == "exact":
-            hits.append(hit)
+            hits.append(dict(hit, author=row["author"]))
     return dict(result, shortlist=dict(inspected=inspected, matches=hits, exhaustive=False),
                 screenSeconds=int(monotonic()-start))
 

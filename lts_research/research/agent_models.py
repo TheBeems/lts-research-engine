@@ -276,6 +276,25 @@ def command(root, team, checks, *, stamps=None):
                 unavailable=unavailable)
 
 
+def select(handoff, diary, target, requested, size, available, *, review):
+    """Remember distinct roles per problem, independently of concurrently free slots."""
+    agents = {k: v for k, v in handoff["agents"].items() if k != "observer"}
+    check(isinstance(target, str) and re.fullmatch(r"[\w.-]{1,200}", target)
+          and requested and len(set(requested)) == len(requested) and set(requested) <= agents.keys(),
+          "Use the assigned problem and distinct available research roles.")
+    state = diary.setdefault("specialists", {"size": size if size is not None else 1+len(agents), "used": {}})
+    cap = state["size"]
+    check(type(cap) is int and 1 <= cap and (size is None or size == cap), "Keep the original team limit.")
+    chosen = requested[:available]
+    used = set(state["used"].get(target, ()))
+    used.update(chosen)
+    required = used | ({"proof_reviewer"} if review and used else set())
+    check(len(required) < cap, "Keep the problem's team limit and an independent review role.")
+    state["used"][target] = sorted(used)
+    return dict(handoff, agents={k: agents[k] for k in chosen}, deferred=requested[available:],
+                teamSize=cap, remaining=cap-1-len(used))
+
+
 def report(results):
     return dict(models=results, attention=[role for role, r in results.items()
                                            if r["status"] not in ("matched", "override")])

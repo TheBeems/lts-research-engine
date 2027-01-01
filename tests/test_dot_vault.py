@@ -265,6 +265,28 @@ class DotVaultTests(unittest.TestCase):
         for _ in range(2):
             self.assertEqual(shared.sync(self.root, cfg, src)["dot"], dict(projected=0, pending=1, invalid=1))
 
+        # Historical projections can predate the current confidentiality policy.
+        from base64 import b64encode
+        from unittest.mock import patch
+        from lts_research.ledger import digest
+        body = b"-- /home/example/private\n"
+        packet = canonical(dict(parse(raw), bytes=b64encode(body).decode(), sha256=digest(body))) + b"\n"
+        old = digest(packet)
+        with patch.object(dot_vault, "sensitive_text", return_value=False):
+            row = dot_vault.round_projection(packet, parse(raw)["vault"], old)
+        branch = dot_vault.BRANCH
+        src.trees["d"*40] = src.trees[src.heads[branch]].copy()
+        src.heads[branch] = "d"*40
+        src.add(branch, dot_vault.PREFIX+old+".json", packet)
+        for path, text in row["files"].items():
+            src.add(branch, path, text.encode())
+        for _ in range(2):
+            result = shared.sync(self.root, cfg, src)
+            self.assertEqual(result["dot"], dict(projected=0, pending=1, invalid=2))
+            self.assertEqual(result["records"], 0)
+        with self.assertRaises(dot_vault.ConfidentialArtifact):
+            dot_vault.checked_packet(packet, parse(raw)["vault"], old)
+
     def test_pending_becomes_one_projected_checkpoint(self):
         """LTS risk: a late projection must not double-count or lose a checkpoint."""
         from lts_research.memory import dossier

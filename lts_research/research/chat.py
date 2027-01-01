@@ -36,6 +36,10 @@ def commands(groups):
     models.add_argument("--round")
     models.add_argument("--assignment", type=int)
     models.add_argument("--attest", action="store_true")
+    models.add_argument("--select", nargs="+", metavar="ROLE")
+    models.add_argument("--target")
+    models.add_argument("--team-size", type=int)
+    models.add_argument("--available", type=int)
     actions.add_parser("summary").add_argument("round")
     recall = actions.add_parser("recall")
     recall.add_argument("target")
@@ -43,6 +47,7 @@ def commands(groups):
     actions.add_parser("overlap", help="compare exact paths in a public PR shortlist from stdin").add_argument("path")
     route = actions.add_parser("route", help="suggest a desk route for this round")
     route.add_argument("round")
+    route.add_argument("--steps-paused", action="store_true", help="prefer open on a tie after a confirmed pause")
     mix = route.add_mutually_exclusive_group()
     mix.add_argument("--adaptive", action="store_true", help="adjust the default mix for exact statement skips")
     mix.add_argument("--allow", nargs="+", choices=DESK, default=tuple(desk.DEFAULT_WEIGHTS),
@@ -116,7 +121,7 @@ def _record(root, args, access, team):
     path = project.local(root, name)
     if not path.exists():
         onboarding.require_closed(root, starting=True)
-    elif args.action in ("record", "empty"):
+    elif args.action in ("record", "empty", "models"):
         check(not project.local(root, ".lts/STOP").exists(), "Stop requested. Close the existing round.")
     cfg = shared.config(root)
     observing = access["learning"] != "off"
@@ -124,6 +129,15 @@ def _record(root, args, access, team):
     data = parse(path.read_bytes()) if path.exists() else dict(items=[], outcomes={}, closed=False, binding=cfg)
     items = data["items"]
     result = dict(round=key)
+    if args.action == "models":
+        from lts_research.config import policy
+        check(not data["closed"] and data["binding"] == cfg, "Reconcile this round before dispatch.")
+        handoff = agent_models.command(root, team, None)
+        result = agent_models.select(handoff, data, args.target, args.select, args.team_size,
+                                     args.available, review=policy(root)["publicSubmission"])
+        if result["agents"]:
+            journey.write(root, name, data)
+        return result, cfg, None, []
     closing_round = args.action == "close"
     if args.action == "incident":
         check(not data["closed"], "Round closed.")
@@ -228,7 +242,8 @@ def _record(root, args, access, team):
         prior = data["outcomes"].get(str(args.number), {})
         data["outcomes"][str(args.number)] = manual(item, prior, args.verdict, args.evidence, **facts)
     if closing_round:
-        check(items or data.get("empty") or data.get("incidents"), "No desk activity recorded.")
+        check(items or data.get("empty") or data.get("incidents") or data.get("specialists"),
+              "No desk activity recorded.")
         if args.action == "incident" or (not items and not data.get("empty")):
             data["interrupted"] = True
         if args.action == "close" and args.archive and (items or data.get("empty")):
@@ -298,7 +313,7 @@ def execute(args):
         adaptive = getattr(args, "adaptive", False) or (
             saved["advice"] == "adaptive" and set(args.allow) == set(desk.DEFAULT_WEIGHTS))
         return desk.recommend(desk.history(root, access, args.round), args.allow,
-                              adaptive=adaptive, weights=saved["routes"])
+                              adaptive=adaptive, weights=saved["routes"], steps_paused=getattr(args, "steps_paused", False))
     if args.action == "screen":
         data = desk.history(root, access, args.round, optional=True)
         combined = getattr(args, "with_prs", False)
@@ -328,6 +343,14 @@ def execute(args):
             result.setdefault("warning", view["warning"])
         return result
     if args.action == "models":
+        if getattr(args, "select", None):
+            check(args.round and not (args.check or args.attest or args.assignment),
+                  "Select roles for one round before checking workers.")
+            check(type(args.available) is int and 0 <= args.available < run["team"]["effectiveLimit"],
+                  "Respect the host's available specialist slots.")
+            return update(root, args, access, team)
+        check(all(getattr(args, k, None) is None for k in ("team_size", "target", "available")),
+              "Use --select for a limited role handoff.")
         if getattr(args, "attest", False):
             return attestations.issue(root, access, team, args)
         check(getattr(args, "assignment", None) is None and getattr(args, "round", None) is None,

@@ -10,6 +10,8 @@ from lts_research.memory.archive_remote import HISTORY, MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 
+SCHEMA = 6
+
 SUPPORT = re.compile(r"(?:updates/[0-9a-f]{64}\.json|supplements/[a-zA-Z0-9_-]+/[A-Za-z0-9_.-]+\.(?:md|mjs|js|py|lean|json))")
 PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
@@ -67,6 +69,11 @@ def order_row(rid, card):
             int(card["kind"] == "attempt"), card.get("date") or "", card.get("pr"))
 
 
+def current(db):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_schema'").fetchone()
+                and db.execute("SELECT 1 FROM dossier_schema WHERE version=?", (SCHEMA,)).fetchone())
+
+
 def build(db):
     """Use only verified cached snapshots, including after an offline schema upgrade."""
     db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS dossiers USING fts5("
@@ -83,10 +90,10 @@ def build(db):
         hashes = backfill.inventory(db)
         pending = {i for i, in db.execute("SELECT id FROM facts")}
     db.execute("CREATE TABLE IF NOT EXISTS dossier_schema(version INTEGER PRIMARY KEY)")
-    if not db.execute("SELECT 1 FROM dossier_schema WHERE version=5").fetchone():
+    if not current(db):
         db.execute("DELETE FROM search_order WHERE rid NOT IN (SELECT rowid FROM dossiers)")
         db.execute("DELETE FROM dossier_schema")
-        db.execute("INSERT INTO dossier_schema VALUES(5)")
+        db.execute("INSERT INTO dossier_schema VALUES(?)", (SCHEMA,))
     records, notes, events, sources, parents, files = {}, {}, {}, {}, {}, {}
     for path, sha, data in db.execute("SELECT path,sha,data FROM records"):
         check(blob_id(data) == sha, "Corrupt Vault record.")

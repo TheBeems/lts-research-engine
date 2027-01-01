@@ -94,7 +94,8 @@ def _rows(client, numbers, *, paths=False):
         for n, row in zip(group, batch):
             check(row and row["number"] == n and positive(row["changedFiles"])
                   and row["changedFiles"] <= 3000, "Incomplete problem PR details.")
-            info = dict(identity(row), changedFiles=row["changedFiles"])
+            info = dict(identity(row), changedFiles=row["changedFiles"],
+                        author=(row.get("author") or {}).get("login"))
             if paths and "files" in row:
                 info["files"] = row["files"]
             rows.append(info)

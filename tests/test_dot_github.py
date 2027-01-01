@@ -27,7 +27,7 @@ class DotGithubTests(unittest.TestCase):
                 return json.dumps(dict(total_count=1, incomplete_results=False,
                                        items=[dict(number=1, pull_request=dict(url=f"{API}repos/{UPSTREAM}/pulls/1"))]))
             if url.endswith("/pulls/1"):
-                return json.dumps(dict(number=1, merged=False, state="open", changed_files=2,
+                return json.dumps(dict(number=1, merged=False, state="open", changed_files=2, user=dict(login="example"),
                                        base=dict(sha=pin, ref="main", repo=dict(full_name=UPSTREAM)),
                                        head=dict(sha=head)))
             if "/pulls/1/files?" in url:
@@ -40,6 +40,7 @@ class DotGithubTests(unittest.TestCase):
             repo = client(root, permissions(), root)
             self.assertEqual(repo.revision(), pin)
             result = scoped_pairs(repo, path)
+            self.assertEqual(result[0][0]["author"], "example")
             self.assertEqual(result[0][1][1], files[1])
             self.assertEqual(sum(u.endswith("/pulls/1") for u in routes), 2)
             (root/"workspace/public-pr-v1.sqlite").unlink()

@@ -12,7 +12,13 @@ If the host lacks delegation, report the limitation before taking multi-agent wo
 
 ## Required model handoff
 
-Run `lts-research chat models` once per dispatch wave in the trusted private project.
+Use `lts-research chat models` for the roster. For an assigned problem with private
+storage use `chat models --round ROUND --target ID --available FREE --select ROLE ...`
+once per dispatch wave. Count only free specialist slots. Include `--team-size N`
+on the first selection if the user limited the team including the lead. The diary
+retains this ceiling and distinct roles per problem across follow-ups. Keep one
+role for independent review if delivery is possible. Launch only returned agents.
+Reconsider deferred roles after a slot opens. Check budget and live workers first.
 Keep its numeric `since` for all roles in that wave. Report the lead settings and roster
 on first use and changes only. A verified lead override is valid. Keep that model and effort.
 Skip roles listed in unavailable and continue with eligible roles. Never guess a replacement.

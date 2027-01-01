@@ -1,13 +1,16 @@
-"""Offline release-only conversion from a closed project. Preview unless explicitly applied."""
+"""Offline release-only conversion. Open work can only enter a stopped rehearsal."""
+from contextlib import closing, contextmanager
+import os
+import shutil
 import sqlite3
 import sys
-import tempfile
 from pathlib import Path
+from uuid import uuid4
 
 from lts_research import native, project
 from lts_research.config import ConfigError, POLICY, check, parse, save_policy as save, validate_policy as validate
 from lts_research.ledger import canonical, digest
-from lts_research.onboarding import check_install, interpreter, outside_project, require_closed
+from lts_research.onboarding import check_install, handoff, interpreter, outside_project, require_closed
 from lts_research.skills.skill_files import installed as skills
 from lts_research.store import Store
 from functools import lru_cache
@@ -24,9 +27,9 @@ def previous_config(team):
                      '.agents/skills/lts-delegation/SKILL.md. Only the lead may reserve work. '
                      'Never launch a specialist without an engine reservation."\n' + native.generate(team)[native.CONFIG])
 
-DATA = {
-    ".lts/settings/settings.sqlite3", ".lts/network-v1.json", ".lts/delivery-routing-v1.json",
-    ".lts/shared.json", ".lts/dot-vault.json", ".lts/local-only", ".lts/STOP",
+CONNECTIONS = {".lts/shared.json", ".lts/dot-vault.json", ".lts/network-v1.json", ".lts/delivery-routing-v1.json"}
+DATA = CONNECTIONS | {
+    ".lts/settings/settings.sqlite3", ".lts/local-only", ".lts/STOP",
     "vault/history/history.sqlite", "vault/sessions.sqlite", "vault/campaigns.sqlite",
     "vault/observer.sqlite", "vault/delivery.sqlite", "vault/dot-trials.sqlite", "vault/proof-maps.sqlite",
     "vault/first-trial.json",
@@ -34,9 +37,24 @@ DATA = {
 REGENERATE = {".gitignore", ".lts/project.json", ".lts/interpreter.txt", ".lts/method-strategy.json", POLICY}
 
 
+@contextmanager
+def private_stage(parent):
+    """Inherit the chosen private Windows directory's ACL before writing any data.
+
+    Python's Windows 0700 policy (also used by mkdtemp) grants Administrators
+    access even under a more restrictive parent. POSIX still needs owner-only mode.
+    """
+    path = project.local(parent, ".migrate-" + uuid4().hex)
+    path.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+    try:
+        yield path
+    finally:
+        if path.exists():
+            shutil.rmtree(project.local(parent, path.name))
+
+
 def inventory(root):
     """Never execute a source interpreter or recursively copy a project."""
-    import os
     data, excluded = {}, set()
     for folder, dirs, names in os.walk(root, onerror=raise_error):
         for name in dirs + names:
@@ -69,7 +87,6 @@ def raise_error(error):
 
 def current_settings(raw):
     """Convert the obsolete passive learning label in a private copy only."""
-    from contextlib import closing
     with closing(sqlite3.connect(":memory:")) as db:
         db.deserialize(raw)
         db.execute("PRAGMA trusted_schema=OFF")
@@ -86,13 +103,38 @@ def current_settings(raw):
         return db.serialize()
 
 
-def convert(name, raw):
+def open_teams(source, sessions):
+    """Recover existing role ceilings only for unfinished chat work on the copy."""
+    path = project.local(source, "workspace/specialist-choices.sqlite3")
+    if not path.is_file():
+        return {}
+    result = {}
+    with closing(sqlite3.connect(path.as_uri()+"?mode=ro&immutable=1", uri=True)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        for row in sessions:
+            if row["host"] != "chat":
+                continue
+            key = row["session"]
+            size = db.execute("SELECT team_size FROM round_limits WHERE round_id=?", (key,)).fetchone()
+            used = {}
+            for target, role in db.execute("SELECT target,role FROM selected WHERE round_id=? ORDER BY role", (key,)):
+                used.setdefault(target, []).append(role)
+            if size or used:
+                check(size and type(size[0]) is int and size[0] > max(map(len, used.values()), default=0),
+                      "Reconcile the original team limit.")
+                result[f"vault/chat/{key}.json"] = dict(size=size[0], used=used)
+    return result
+
+
+def convert(name, raw, *, rehearsal=False, team=None):
     if name == ".lts/settings/settings.sqlite3":
         return current_settings(raw)
     if not name.startswith("vault/chat/") or not name.endswith(".json"):
         return raw
     diary = parse(raw)
-    check(diary["closed"] is True, "Unclosed chat round.")
+    check(diary["closed"] is True or (rehearsal and diary["closed"] is False), "Unclosed chat round.")
+    if team:
+        check(diary.setdefault("specialists", team) == team, "Conflicting round role history.")
     from lts_research.research.agent_models import status
     for item in diary["items"]:
         obs = item.get("observation", {})
@@ -113,12 +155,12 @@ def convert(name, raw):
     return canonical(diary)
 
 
-def migration_plan(source, changes):
+def migration_plan(source, changes, *, parent=None):
     """Resolve the saved selection without running the old interpreter or migrating its DB."""
     path = project.local(source, ".lts/settings/settings.sqlite3")
-    with tempfile.TemporaryDirectory() as temp:
-        (Path(temp)/path.name).write_bytes(current_settings(path.read_bytes()))
-        run, team, profile = selected(Path(temp))
+    with private_stage(parent or source.parent) as temp:
+        (temp/path.name).write_bytes(current_settings(path.read_bytes()))
+        run, team, profile = selected(temp)
     return plan(source, changes, run, team, profile)
 
 
@@ -184,12 +226,31 @@ def plan(source, changes, run, team, profile):
     return files, conflicts, preview
 
 
-def inspect_source(source, changes):
+def inspect_source(source, changes, *, parent=None, rehearsal=False, advice=None):
     marker = parse(project.local(source, ".lts/project.json").read_bytes())
     check(marker["version"] == 1, "Unsupported project marker.")
     transfers, excluded = inventory(source)
-    require_closed(source)
-    files, conflicts, preview = migration_plan(source, changes)
+    if not rehearsal:
+        require_closed(source)
+    files, conflicts, preview = migration_plan(source, changes, parent=parent)
+    after = preview["after"]
+    if advice is not None:
+        from lts_research.config import validate_advice
+        validate_advice(advice, after["routes"])
+        after["advice"] = advice
+    if rehearsal:
+        preview["handoff"] = handoff(source)
+        preview["openTeams"] = open_teams(source, preview["handoff"]["openSessions"])
+        for key in CONNECTIONS & transfers.keys():
+            excluded.add(key)
+            del transfers[key]
+        files[native.CONFIG] = native.files_for(after["team"]["settings"])[native.CONFIG].encode()
+        info = preview["generated"][native.CONFIG]
+        info.update(after=digest(files[native.CONFIG]), changed=info["before"] != digest(files[native.CONFIG]))
+        after.update(policy=dict(after["policy"], publicSubmission=False), mcpRegistered=False,
+                     vault=dict(choice="local"), dotVault=None, networkMode="off", stop=True)
+        from lts_research.lts import delivery_route
+        after["deliveryRoute"] = delivery_route.MODE[0]
     if marker["guide"] != preview["generated"]["AGENTS.md"]["before"] and "AGENTS.md" not in conflicts:
         conflicts.append("AGENTS.md")
     preview.update(excluded=sorted(excluded - files.keys()), transfer=transfers,
@@ -197,31 +258,37 @@ def inspect_source(source, changes):
     return marker, files, conflicts, preview
 
 
-def upgrade(source, destination, changes, apply):
-    """Side-by-side migration. Source is the closed, immediately reusable rollback copy."""
+def upgrade(source, destination, changes, apply, *, rehearsal=False, advice=None):
+    """Keep normal upgrades closed. A rehearsal keeps outstanding work under STOP."""
     source = project.project_root(source)
     dest = project.project_root(destination)
     check(not dest.exists() and dest.parent.is_dir() and source not in dest.parents
           and outside_project(dest),
           "Choose an unused private destination outside the source.")
-    snapshot = inspect_source(source, changes)
+    def inspect():
+        return inspect_source(source, changes, parent=dest.parent, rehearsal=rehearsal, advice=advice)
+
+    snapshot = inspect()
     _, files, conflicts, preview = snapshot
     prefs = preview["after"]["policy"]
     result = dict(applied=False, destination=str(dest), policy=prefs, conflicts=conflicts,
                   rollback=str(source), managed=sorted(files), preview=preview)
     if not apply or conflicts:
         return result
-    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
-        stage = Path(tmp)/"project"
+    with private_stage(dest.parent) as stage:
         for folder in project.FOLDERS:
-            (stage/folder).mkdir(mode=0o700, parents=True, exist_ok=True)
+            (stage/folder).mkdir(parents=True, exist_ok=True)
         (stage/".gitignore").write_bytes(b"*\n")
+        if rehearsal:
+            (stage/".lts/STOP").touch()
+            (stage/".lts/local-only").touch()
         for name, checksum in preview["transfer"].items():
             raw = project.local(source, name).read_bytes()
             check(digest(raw) == checksum, "Source changed. Repeat the preview.")
             target = project.local(stage, name)
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(convert(name, raw))
+            team = preview.get("openTeams", {}).get(name)
+            target.write_bytes(convert(name, raw, rehearsal=rehearsal, team=team))
         for name, content in files.items():
             path = project.local(stage, name)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -230,12 +297,16 @@ def upgrade(source, destination, changes, apply):
         after = preview["after"]
         save(stage, prefs, methods=after["methods"], routes=after["routes"], advice=after["advice"])
         interpreter(stage)
-        require_closed(stage)
+        if rehearsal:
+            check(handoff(stage) == dict(preview["handoff"], stop=True, nextAction="stop-and-reconcile"),
+                  "Open obligations changed in the rehearsal.")
+        else:
+            require_closed(stage)
         result["checks"] = check_install(stage)
         from lts_research.config import project_settings
         with Store(project.settings(stage), readonly=True) as db:
             project_settings(stage, db)
-        check(inspect_source(source, changes) == snapshot, "Project changed during conversion.")
+        check(inspect() == snapshot, "Project changed during conversion.")
         check(not dest.exists() and outside_project(dest), "Destination changed during migration.")
         stage.rename(dest)
     return dict(result, applied=True)

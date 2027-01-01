@@ -132,8 +132,7 @@ def sync(root, cfg, source):
             db.execute("CREATE TABLE canonical_target_v1(version INTEGER PRIMARY KEY)")
             db.execute("INSERT INTO canonical_target_v1 VALUES(1)")
         old = dict(db.execute("SELECT branch,sha FROM refs"))
-        indexed = (db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_schema'").fetchone()
-                   and db.execute("SELECT 1 FROM dossier_schema WHERE version=5").fetchone())
+        indexed = dossier.current(db)
         dot_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_dot'").fetchone()
         manifest = db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone()
         history_tree = None
@@ -166,7 +165,7 @@ def sync(root, cfg, source):
                 changed += 1
             if branch == HISTORY:
                 history_tree = tree
-                projected = dot_vault.sync_rounds(db, source, tree, cfg)
+                projected = dot_vault.sync_rounds(db, source, tree, cfg, rebuild=not indexed)
                 research_notes.sync(db, source, tree, projected)
                 dossier.sync_files(db, source, tree)
             db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))

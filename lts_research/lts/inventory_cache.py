@@ -44,7 +44,7 @@ def changed_files(numbers, request, *, paths=True):
     selection = " files(first:10){totalCount nodes{path changeType}}" if paths else ""
     query = ('query{repository(owner:"lefttosolve2",name:"open-math-agents"){nameWithOwner '
              + fields + "}} fragment Comparison on PullRequest{" + FIELDS
-             + " changedFiles" + selection + "}")
+             + " changedFiles author{login}" + selection + "}")
     result = request("graphql", "-f", "query=" + query)
     check(not result.get("errors"), "Incomplete PR detail response.")
     repo = result["data"]["repository"]

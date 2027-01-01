@@ -4,6 +4,11 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Rehearse a stopped migration with open work and inherited private directory
+  permissions. Preserve role limits on resume and authors on exact PR matches.
+- Isolate confidential checkpoint artifacts during indexing. Repair missing
+  round links without exposing the directory to an older README writer.
+
 - Share project settings and the next safe action across hosts. Preserve open
   work, time limits and uncertain deliveries when resuming.
 - Track outcomes per exact version and repair divergent private references selectively.

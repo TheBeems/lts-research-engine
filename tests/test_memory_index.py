@@ -59,6 +59,14 @@ class Memory(TestCase):
                          source.tree(source.head("research-vault")))
         self.assertIn("rounds/c/record.json", pages[page("c")])
         self.assertNotIn("rounds/c/report.md", pages[page("c")])
+        from lts_research.memory.round_index import VERSION, LEGACY_SECTION
+        directory = LEGACY_SECTION+"\n## Rounds\n"+VERSION+"\n"+LEGACY_SECTION+"\n"
+        tree = source.tree(source.head("research-vault"))
+        fixed = complete(directory, source, tree)
+        index = fixed["README.md"]
+        self.assertIn(page("c"), index.split(LEGACY_SECTION)[-1])
+        source.add("research-vault", page("c"), fixed[page("c")].encode())
+        self.assertEqual(complete(index, source, source.tree(source.head("research-vault"))), {})
 
     def test_pages(self):
         from lts_research.memory.vault_catalog import paginate, LIMIT

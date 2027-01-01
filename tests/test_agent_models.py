@@ -236,6 +236,19 @@ class Models(TestCase):
                              dict(task_name=role, fork_turns="none", model=spec["model"],
                                   reasoning_effort=spec["reasoningEffort"]))
         self.assertEqual(plan["agents"]["observer"]["spawn"]["reasoning_effort"], "medium")
+        diary = {}
+        def select(roles, *, size=None, target="x"):
+            return models.select(plan, diary, target, roles, size, 1, review=True)
+        wave = select(["wiki_scout", "reducer"], size=3)
+        self.assertEqual(wave["deferred"], ["reducer"])
+        diary = json.loads(json.dumps(diary))
+        with self.assertRaises(ConfigError):
+            select(["reducer"])
+        with self.assertRaises(ConfigError):
+            select(["reducer"], size=4)
+        self.assertEqual(select(["proof_reviewer"])["remaining"], 0)
+        self.assertEqual(select(["wiki_scout"])["remaining"], 0)
+        self.assertEqual(select(["reducer"], target="y")["remaining"], 1)
         self.team["specialists"]["wiki_scout"]["reasoningEffort"] = "high"
         remaining = models.command(self.root, self.team, None)
         self.assertEqual(remaining["unavailable"], ["wiki_scout"])

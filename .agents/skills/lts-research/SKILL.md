@@ -91,6 +91,8 @@ not an empty queue, an uncertain incident or a named-desk busy exception. Follow
 [assignment pause policy](references/assignment-pause.md):
 wait before another authorized request, preserve active leases and continue eligible delivery.
 Never issue another request solely to obtain the response metadata.
+After a confirmed pause and only once resumption is authorized, add `--steps-paused`
+to `chat route ROUND` to prefer open when tied with step. Respect explicit assignments.
 For an existing assignment keep its ID and lease. Never replace it silently. Check the returned task
 and complete original sources, revision, corrections, assumptions, siblings and exact target.
 Follow current join.txt for heartbeat, STOP and release. Confirm a recovered lease for this

@@ -123,7 +123,8 @@ def client(root, permissions, directory, *, use_git_cache=False, use_compare_cac
                   and positive(row["changed_files"]), "Incomplete or foreign REST PR.")
             rows.append(dict(identity(dict(number=n, state="MERGED" if row["merged"] else row["state"].upper(),
                                            baseRefName=base["ref"], baseRefOid=sha(base["sha"]),
-                                           headRefOid=sha(head["sha"]))), changedFiles=row["changed_files"]))
+                                           headRefOid=sha(head["sha"]))), changedFiles=row["changed_files"],
+                             author=row.get("user")))
         return rows
 
     # The connector returns the UTF-8 file through GitHub's raw route.

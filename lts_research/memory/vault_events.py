@@ -119,12 +119,25 @@ def differences(root, db, cfg):
             collect(row.get("selection", ()), path, archived)
         elif branch == MAIN and shared.ENTRY.fullmatch(path):
             contributions[row["path"]] = row["sha256"]
+    # Old compact selections omitted the revision. Only pair the same PR in
+    # the same round. Never treat the missing field as a verified version.
+    incomplete = []
+    for key, session in list(local_items.items()):
+        short = (*key[:3], None)
+        parent = "rounds/"+digest(("chat/"+session).encode())[:24]+"/record.json"
+        if (key[3] and key not in archived and archived.get(short) == parent
+                and key[0].startswith(UPSTREAM.lower()+"#")
+                and sum(k[:3] == key[:3] for k in local_items) == 1):
+            incomplete.append(dict(source=parent, local=session, receipt=key[0], target=key[1], revision=key[3]))
+            del local_items[key]
+            del archived[short]
     latest = events(db)
     pending = list(db.execute("SELECT path,card IS NULL FROM pending_dot ORDER BY path"))
     def missing(source, other):
         return sorted([dict(source=path, receipt=key[0], target=key[1], revision=key[3])
                        for key, path in source.items() if key not in other], key=canonical)
     return dict(archiveOnly=missing(archived, local_items), localOnly=missing(local_items, archived),
+                missingRevision=sorted(incomplete, key=canonical),
                 missingOrChangedFile=sorted(pr for pr, row in latest.items()
                                             if contributions.get(row["path"]) != row["sha256"]),
                 withoutEvent=sorted(set(contributions)-{row["path"] for row in latest.values()}),

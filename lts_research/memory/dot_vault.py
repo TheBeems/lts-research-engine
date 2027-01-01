@@ -104,6 +104,10 @@ def summary(value):
     return value
 
 
+class ConfidentialArtifact(ConfigError):
+    """A private packet can be intact but unsuitable for search."""
+
+
 def artifact_data(data, filename):
     check(0 < len(data) <= LIMIT, "Checkpoint size out of range.")
     text = data.decode("utf-8")
@@ -111,7 +115,8 @@ def artifact_data(data, filename):
         sensitive = sensitive_json(parse(text))
     else:
         sensitive = sensitive_text(text)
-    check(not sensitive, "Remove confidential metadata or credentials.")
+    if sensitive:
+        raise ConfidentialArtifact("Remove confidential metadata or credentials.")
     return data
 
 
@@ -136,9 +141,9 @@ def checked_packet(raw, cfg, expected=None):
     check(isinstance(filename, str) and ARTIFACT.fullmatch("proofs/" + filename)
           or isinstance(filename, str) and ARTIFACT.fullmatch("experiments/" + filename),
           "Unexpected checkpoint filename.")
-    data = artifact_data(base64.b64decode(row["bytes"], validate=True), filename)
+    data = base64.b64decode(row["bytes"], validate=True)
     check(digest(data) == row["sha256"], "Artifact digest mismatch.")
-    return row, data
+    return row, artifact_data(data, filename)
 
 
 def spool(root, subfolder, filename):
@@ -272,17 +277,17 @@ def pending_packets(tree, projected):
             yield path, key
 
 
-def index_pending(db, source, tree, trusted, active):
+def index_pending(db, source, tree, trusted, active, rejected):
     """Keep only validated summaries of unprojected packets. Never persist proof bytes here."""
     db.execute("CREATE TABLE IF NOT EXISTS pending_dot(path TEXT PRIMARY KEY, sha TEXT, card BLOB)")
     from .archive_remote import OversizedBlob
     prior = dict(db.execute("SELECT path,sha FROM pending_dot"))
     for path, key in pending_packets(tree, active):
         sha = tree[path]
-        if prior.pop(path, None) == sha:
+        if prior.pop(path, None) == sha and path not in rejected:
             continue
         try:
-            raw = source.blob(sha, limit=PACKET_LIMIT)
+            raw = None if path in rejected else source.blob(sha, limit=PACKET_LIMIT)
         except OversizedBlob:
             raw = None
         if raw is not None:
@@ -301,7 +306,7 @@ def index_pending(db, source, tree, trusted, active):
     db.executemany("DELETE FROM pending_dot WHERE path=?", [(p,) for p in prior])
 
 
-def sync_rounds(db, source, tree, cfg):
+def sync_rounds(db, source, tree, cfg, *, rebuild=False):
     """Validate each projected record and all its links against the pinned tree.
 
     Cache only the verified tree fingerprint; a changed/missing packet or any
@@ -309,8 +314,13 @@ def sync_rounds(db, source, tree, cfg):
     search index. A native record needs no extra reads.
     """
     db.execute("CREATE TABLE IF NOT EXISTS dot_rounds(path TEXT PRIMARY KEY, fingerprint TEXT)")
+    if rebuild:
+        db.execute("DELETE FROM dot_rounds")
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_dot'").fetchone():
+            db.execute("DELETE FROM pending_dot")
     prior = dict(db.execute("SELECT path,fingerprint FROM dot_rounds"))
     active = set()
+    rejected = set()
     notes = {}
     changed = []
     trusted = dict(repo=cfg["repo"], id=cfg["id"], branch=BRANCH)
@@ -325,6 +335,7 @@ def sync_rounds(db, source, tree, cfg):
         check(isinstance(key, str) and HEX64.fullmatch(key) and p.get("path") == PREFIX+key+".json",
               "Invalid Dot checkpoint reference.")
         paths = projection_paths(tree, path, p["path"])
+        check(path == f"rounds/{checkpoint_id(key)}/record.json", "Invalid Dot projection identity.")
         check(tree[path] == record, "Changed Dot record.")
         fp = digest(canonical({k: tree[k] for k in paths}))
         active.add(path)
@@ -335,7 +346,16 @@ def sync_rounds(db, source, tree, cfg):
     for path, p, key, fp in changed:
         packet = source.blob(tree[p["path"]], limit=PACKET_LIMIT)
         check(blob_id(packet) == tree[p["path"]], "Changed checkpoint blob.")
-        expected = round_projection(packet, trusted, key, p.get("creationCommit"), p.get("observedAt"))
+        try:
+            expected = round_projection(packet, trusted, key, p.get("creationCommit"), p.get("observedAt"))
+        except ConfidentialArtifact:
+            # Keep only the packet identity in pending_dot. Never expose the
+            # rejected projection or a previously cached note in search.
+            rejected.add(p["path"])
+            active.remove(path)
+            db.execute("DELETE FROM records WHERE path=?", (path,))
+            db.execute("DELETE FROM targets WHERE path=?", (path,))
+            continue
         check(path == f"rounds/{expected['id']}/record.json" and
               all(tree.get(k) == blob_id(v.encode("utf-8")) for k, v in expected["files"].items()),
               "Dot projection does not match its checkpoint.")
@@ -343,7 +363,7 @@ def sync_rounds(db, source, tree, cfg):
         notes[path] = expected["files"][note].encode("utf-8")
         db.execute("INSERT OR REPLACE INTO dot_rounds VALUES(?,?)", (path, fp))
     db.executemany("DELETE FROM dot_rounds WHERE path=?", [(p,) for p in prior.keys()-active])
-    index_pending(db, source, tree, trusted, active)
+    index_pending(db, source, tree, trusted, active, rejected)
     return notes
 
 def restore(root, key, target, upstream, file):
