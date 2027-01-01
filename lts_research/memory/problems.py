@@ -8,7 +8,8 @@ from .archive_remote import blob_id
 
 FORMAT = b"problem-v1\n"
 KEY = re.compile(r"[a-zA-Z0-9_-]{1,128}")
-ROOT = re.compile(r"problems/[a-z0-9_-]+/[a-z0-9_.-]+")
+DOSSIER = re.compile(r"problems/[a-z0-9_-]+/[a-z0-9_.-]+")
+ROOT = re.compile(DOSSIER.pattern + r"(?:/members/[a-z0-9_.-]+)?")
 NOTE = re.compile(ROOT.pattern + r"/research/(?:undated|\d{4}-\d\d-\d\d)-([a-zA-Z0-9_-]+)\.md")
 SESSION = re.compile(r"sessions/(?:\d{4}/\d\d|undated)/([a-zA-Z0-9_-]+)\.json")
 REVIEW = re.compile(ROOT.pattern + r"/reviews/[0-9a-f]{64}\.json")
@@ -19,19 +20,57 @@ END = b"\n```\n"
 
 def layout(paths):
     """Use the pinned inventory, never a mutable process-wide subject registry."""
-    result = {}
+    result, parents = {}, {}
     for path in paths:
         if path.startswith("problems/") and path.endswith("/problem.json"):
             base = path.removesuffix("/problem.json")
             slug = base.rsplit("/", 1)[-1]
-            check(ROOT.fullmatch(base) and slug not in result, "Invalid or duplicate problem folder.")
+            check(ROOT.fullmatch(base) and slug not in result and
+                  not {".", ".."}.intersection(base.split("/")), "Invalid or duplicate problem folder.")
             result[slug] = base
+            parent = umbrella(base)
+            if base != parent:
+                key = parent.split("/")[-1]
+                check(parents.setdefault(key, parent) == parent, "Ambiguous dossier alias.")
+    for key, parent in parents.items():
+        check(key not in result or result[key].startswith(parent+"/members/"), "Conflicting dossier alias.")
     return result
+
+
+def umbrella(path):
+    return "/".join(path.split("/")[:3])
+
+
+def base(path):
+    parts = path.split("/")
+    return "/".join(parts[:5] if parts[3:4] == ["members"] else parts[:3])
+
+
+def resolve(path, folders):
+    """Translate old in-document links only within their original subject and technical ID."""
+    old = umbrella(path)
+    new = folders.get(old.split("/")[-1], old)
+    if (new != old and old == base(path) and new.split("/")[:2] == old.split("/")[:2]
+            and "/members/" in new):
+        return new + path[len(old):]
+    return path
+
+
+def members(db, target):
+    """Expand only for reading. Never broaden an exact identity or a proof obligation."""
+    from . import shared
+    root = shared.problem(target)
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='dossier_members'").fetchone():
+        return (root,)
+    rows = db.execute("SELECT family FROM dossier_members WHERE parent=coalesce("
+                      "(SELECT parent FROM dossier_members WHERE family=?),?) "
+                      "ORDER BY family=? DESC,family", (root, root, root))
+    return tuple(f for f, in rows) or (root,)
 
 
 def location(path):
     """Recover a single dossier location from a pinned file inside it."""
-    return layout(["/".join(path.split("/")[:3]) + "/problem.json"])
+    return layout([base(path) + "/problem.json"])
 
 
 def folder(target, folders=None, subject=None):
@@ -44,6 +83,9 @@ def folder(target, folders=None, subject=None):
         slug = "p-" + slug[:44] + "-" + digest(root.encode())[:12]
     if folders and slug in folders:
         return folders[slug]
+    if folders:
+        check(not any("/members/" in p and umbrella(p).endswith("/"+slug) for p in folders.values()),
+              "Choose a technical member for a dossier alias.")
     from lts_research.skills.subjects import SUBJECTS
     if subject == "math" or (not subject and root.startswith(("oeis-", "mo-", "erdos-"))):
         subject = "mathematics"

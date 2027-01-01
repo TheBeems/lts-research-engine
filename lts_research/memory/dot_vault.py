@@ -211,6 +211,16 @@ def round_projection(raw, cfg, key, commit=None, at=None, *, tree=()):
     if "witnessContract" in packet:
         row["witnessContract"] = packet["witnessContract"]
     files = problems.files(row, folders)
+    # Replaying a moved packet must reproduce the original note byte for byte.
+    physical = row["checkpoint"]["path"]
+    if "/members/" in physical and isinstance(tree, dict):
+        path = next(p for p in files if problems.NOTE.fullmatch(p))
+        if path in tree and tree[path] != blob_id(files[path]):
+            parts = physical.split("/")
+            legacy = "/".join(parts[:2]+parts[4:])
+            previous = problems.encode(dict(row,checkpoint=dict(row["checkpoint"],path=legacy)))
+            if tree[path] == blob_id(previous):
+                files[path] = previous
     files[row["checkpoint"]["path"]] = data
     return dict(id=row["id"], sha256=key, origin=ORIGIN, verifiedProof=False,
                 files={p: b.decode("utf-8") for p, b in files.items()})

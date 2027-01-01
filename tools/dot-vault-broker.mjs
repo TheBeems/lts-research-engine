@@ -39,10 +39,16 @@ export function broker(tools, trusted) {
       const key = digest(JSON.stringify([repo,id,snapshot.commit,snapshot.tree,files]));
       if (key!==approvedDigest || !sha.test(snapshot.commit) || !sha.test(snapshot.tree) ||
           !snapshot.complete || files.length<2 || files.length>64) block("Unapproved or incomplete proposal");
-      const prefix = files[0][0].split("/").slice(0,3).join("/")+"/";
+      const parts = files[0][0].split("/");
+      const nested = parts[3]==="members";
+      const prefix = parts.slice(0,nested ? 5 : 3).join("/")+"/";
       const entries = [];
-      if (!/^problems\/[\w-]+\/[\w.-]+\/$/u.test(prefix) || prefix.includes("..")) block("Invalid problem");
-      const slug = prefix.split("/")[2];
+      if (!/^problems\/[\w-]+\/[\w.-]+\/(?:members\/[\w.-]+\/)?$/u.test(prefix) ||
+          prefix.includes("..") || prefix.includes("/./")) block("Invalid problem");
+      const parent = parts.slice(0,3).join("/")+"/dossier.json";
+      if (nested ? !Object.hasOwn(snapshot.files,parent) || !Object.hasOwn(snapshot.files,prefix+"problem.json")
+                 : Object.hasOwn(snapshot.files,parent)) block("Use a pinned technical ID");
+      const slug = prefix.split("/").at(-2);
       if (Object.keys(snapshot.files).some(path => path.startsWith("problems/") &&
           path.endsWith("/"+slug+"/problem.json") && path!==prefix+"problem.json"))
         block("Project against the pinned dossier folder");

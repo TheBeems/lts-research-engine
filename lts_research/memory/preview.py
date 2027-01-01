@@ -14,10 +14,14 @@ def plan(db, root, source, selected, annotations=None, *, indexes=False):
     tree = source.tree(head)
     folders = {parse(raw)["id"]:p.removesuffix("/problem.json") for p,raw in
                db.execute("SELECT path,data FROM objects WHERE path LIKE '%/problem.json'")}
-    check(selected and set(selected)<=folders.keys(), "Select known problems.")
-    bases = {folders[key] for key in selected}
+    parents = {problems.umbrella(p).split("/")[-1]:problems.umbrella(p)
+               for p in folders.values() if "/members/" in p}
+    locations = parents | folders
+    check(selected and set(selected)<=locations.keys(), "Select known problems.")
+    scoped = {folders[key] for key in selected if key in folders}
+    bases = {problems.umbrella(locations[key]) for key in selected}
     extra = problems.changes(tree,annotations or {})
-    check(all(findings.PATH.fullmatch(p) and p.split("/annotations/")[0] in bases
+    check(all(findings.PATH.fullmatch(p) and p.split("/annotations/")[0] in scoped
               for p in (annotations or {})), "Only scoped editorial files may be added.")
     db.execute("SAVEPOINT preview")
     try:
@@ -30,7 +34,7 @@ def plan(db, root, source, selected, annotations=None, *, indexes=False):
         pages = vault_catalog.render(root,db,tree,selected)
         changes = dict(extra)
         for path, raw in pages.items():
-            if "/".join(path.split("/")[:3]) not in bases:
+            if problems.umbrella(path) not in bases:
                 if not indexes:
                     continue
                 check(path in ("README.md","indexes/problems.md","indexes/knowledge.md",

@@ -10,7 +10,7 @@ from lts_research.memory.archive_remote import MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 
-SCHEMA = 13
+SCHEMA = 14
 
 PR = re.compile(r"(?:/pull/|\bPR\s*#?|^#?)([1-9]\d*)\b", re.I)
 
@@ -74,11 +74,19 @@ def build(db, families=None):
     db.execute("CREATE INDEX IF NOT EXISTS by_family ON search_order(family)")
     db.execute("CREATE TABLE IF NOT EXISTS titles(term TEXT, family TEXT, title TEXT)")
     db.execute("DELETE FROM titles")
-    for raw, in db.execute("SELECT data FROM objects WHERE path LIKE '%/problem.json'"):
+    db.execute("CREATE TABLE IF NOT EXISTS dossier_members(family TEXT PRIMARY KEY, parent TEXT)")
+    db.execute("DELETE FROM dossier_members")
+    folders = problems.layout(p for p, in db.execute("SELECT path FROM objects WHERE path LIKE '%/problem.json'"))
+    for path,raw in db.execute("SELECT path,data FROM objects WHERE path LIKE '%/problem.json' "
+                               "OR path LIKE '%/dossier.json' ORDER BY path"):
         meta = parse(raw)
+        parent = problems.umbrella(path).split("/")[-1]
+        family = parent if path.endswith("/dossier.json") else shared.problem(meta["id"])
+        if "/members/" in path:
+            db.execute("INSERT INTO dossier_members VALUES(?,?)", (family, parent))
         if meta.get("title"):
             db.execute("INSERT INTO titles VALUES(?,?,?)",
-                       (normal(meta["title"]), shared.problem(meta["id"]), meta["title"]))
+                       (normal(meta["title"]), family, meta["title"]))
     existing = {}
     for rid, body, names, raw in db.execute("SELECT rowid,body,aliases,card FROM dossiers"):
         cached = json.loads(raw)
@@ -102,6 +110,7 @@ def build(db, families=None):
         notes[path] = parse(data)
     from .vault_events import events as latest
     events = latest(db)
+    event_sources = {pr: problems.resolve(e["source"], folders) for pr,e in events.items()}
     for path, row in records.items():
         if shared.ENTRY.fullmatch(path):
             sources[row["path"]] = (path, row)
@@ -168,9 +177,10 @@ def build(db, families=None):
             if field in note or field in row:
                 card[field] = note.get(field, row.get(field))
         if row.get("checkpoint"):
-            card["artifact"] = row["checkpoint"]["path"]
+            card["artifact"] = problems.resolve(row["checkpoint"]["path"], folders)
         if row.get("origin") == "dot-checkpoint-v1":
-            card.update(origin=row["origin"], checkpoint=row["checkpoint"], verification="unconfirmed")
+            card.update(origin=row["origin"], checkpoint=dict(row["checkpoint"], path=card["artifact"]),
+                        verification="unconfirmed")
             for field, key in (("outcome","finding"), ("failure","gap"), ("next","next")):
                 if row.get(field) and row[field].startswith(card.get(key) or ""):
                     card[key] = row[field]
@@ -185,7 +195,7 @@ def build(db, families=None):
                 pr = int(match[1])
                 card.update(pr=pr, snapshot=records[parent].get("outcomes", {}).get(str(number), {}).get("verdict"))
                 event = events.get(pr)
-                if event and event.get("source") == path:
+                if event and event_sources[pr] == path:
                     linked.add(pr)
                     keys.update(aliases(event["path"]))
                     card["latest"] = event
@@ -200,7 +210,7 @@ def build(db, families=None):
                     card["sameBytes"] = card["candidateSha256"] == event["sha256"] if candidate else None
         # Preserve standalone outcome cards and their review identities.
         if "latest" not in card:
-            related = [e for e in events.values() if e["source"] == path
+            related = [e for pr,e in events.items() if event_sources[pr] == path
                        and shared.within(e["path"], card["target"])]
             if len(related) == 1 and card.get("pr", related[0]["pr"]) == related[0]["pr"]:
                 event = related[0]
@@ -216,6 +226,8 @@ def build(db, families=None):
         if card.get("latest") and not card.get("candidateSha256"):
             event = card["latest"]
             for asset in row.get("attachments", []):
+                if isinstance(asset, str):
+                    asset = problems.resolve(asset, folders)
                 if (isinstance(asset, str) and asset.endswith("/"+event["sha256"]+"/"+event["path"].split("/")[-1])
                         and db.execute("SELECT sha FROM assets WHERE path=?", (asset,)).fetchone() == (event.get("blob"),)):
                     card.update(sameBytes=True, candidateSha256=event["sha256"], file=asset)
@@ -229,7 +241,7 @@ def build(db, families=None):
     for pr, event in events.items():
         if pr not in linked:
             add(dict(kind="outcome", target=event["path"], pr=pr, latest=event, branch=MAIN,
-                     source=event["source"]))
+                     source=event_sources[pr]))
     db.executemany("DELETE FROM dossiers WHERE rowid=?", [(r[0],) for r in existing.values()])
     db.executemany("DELETE FROM search_order WHERE rid=?", [(r[0],) for r in existing.values()])
     if enriched:
@@ -265,9 +277,32 @@ def lookup(db, query, *, expand=False):
     if term in ("prime power", "prime powers"):
         phrase = '"prime power" OR "prime powers"'
     ready = current(db)
-    titles = dict(db.execute("SELECT family,title FROM titles WHERE term=? ORDER BY family",
+    titles = dict(db.execute("SELECT coalesce(parent,t.family),title FROM titles t LEFT JOIN "
+                             "dossier_members m ON t.family=m.family WHERE term=? ORDER BY t.family",
                              (term,))) if ready and not explicit else {}
     identity = identity_term(query)
+    families = {f for title in titles or [shared.problem(query)] for f in problems.members(db,title)}
+    if ready and len(families)>1 and len(titles)<=1 and not explicit and not shared.identity(query)[1]:
+        roots = problems.members(db, next(iter(titles), query))
+        # A large member must not crowd every other ID out of the first page.
+        buckets, total = [], 0
+        for family in roots:
+            total += db.execute("SELECT count(*) FROM search_order WHERE family=?", (family,)).fetchone()[0]
+            hits = db.execute("SELECT card FROM search_order JOIN dossiers ON dossiers.rowid=rid "
+                              "WHERE family=? ORDER BY target=? DESC,attempt DESC,date DESC,rid LIMIT ?",
+                              (family, query, -1 if expand else 3))
+            bucket = []
+            for raw, in hits:
+                item = json.loads(raw)
+                item.pop("keys")
+                item["match"] = "identifier" if shared.within(item["target"],query) else "family"
+                bucket.append(item)
+            if bucket:
+                buckets.append(bucket)
+        matches = [b[0] for b in buckets] + [item for b in buckets for item in b[1:]]
+        return dict(status="cached", freshness="unknown", refs=refs, verified=False, members=list(roots),
+                    total=total, matches=matches if expand else matches[:3], more=not expand and total>3,
+                    scope="family")
     if ready and not expand and not term.isdigit() and len(titles) <= 1:
         family = next(iter(titles), shared.problem(query))
         exact = not titles and db.execute("SELECT 1 FROM search_order WHERE term=? LIMIT 1",
@@ -290,7 +325,7 @@ def lookup(db, query, *, expand=False):
     found = []
     rows = dict(db.execute("SELECT rowid,card FROM dossiers WHERE dossiers MATCH ? ORDER BY rank", (phrase,)))
     if ready and not explicit:
-        for family in titles or [shared.problem(query)]:
+        for family in sorted(families):
             rows.update(db.execute("SELECT rid,card FROM search_order JOIN dossiers ON dossiers.rowid=rid "
                                    "WHERE family=? ORDER BY rid", (family,)))
     for raw in rows.values():

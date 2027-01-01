@@ -4,6 +4,7 @@ from pathlib import PurePosixPath
 import re
 
 from lts_research.config import check, parse
+from . import problems
 from .archive_remote import ArchiveUnavailable, OversizedBlob, blob_id
 from .dot_vault import sensitive_json, sensitive_text
 
@@ -64,7 +65,7 @@ def sync(db, source, tree):
     db.execute("DELETE FROM assets")
     pending = defaultdict(list)
     for path, sha in sorted(tree.items()):
-        base = "/".join(path.split("/")[:3])
+        base = problems.base(path)
         if base in families and (path.startswith(base+"/artifacts/") or path.startswith(base+"/submissions/work/")):
             pending[sha, PurePosixPath(path).suffix.lower()].append((path, families[base]))
     removed = known.keys() - pending.keys()

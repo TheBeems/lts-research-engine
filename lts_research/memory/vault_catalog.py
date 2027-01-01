@@ -102,7 +102,7 @@ def overview(db, problem, page, folders, emit, related):
         result += ["", "## Reviewed connections", ""]
         for event in related:
             other = event["counterpart"]
-            path = problems.folder(other["target"],folders)+"/README.md"
+            path = problems.umbrella(problems.folder(other["target"],folders))+"/README.md"
             ends = [link(page,e["source"],e["target"]) for e in event["endpoints"]]
             result += ["- "+link(page,path,other["target"])+" · "+label(event["reason"]),
                        "  - "+ends[0]+" → "+label(event["kind"])+" → "+ends[1]]
@@ -168,12 +168,21 @@ def render(root, db, tree, selected=None):
         if "/artifacts/" in path:
             artifacts[path.split("/artifacts/")[0]].append(path)
     by_subject = defaultdict(list)
+    members = defaultdict(dict)
+    parents = {dirname(p):parse(raw) for p,raw in db.execute(
+        "SELECT path,data FROM objects WHERE path LIKE '%/dossier.json'")}
     for path, raw in db.execute("SELECT path,data FROM objects WHERE path LIKE '%/problem.json' ORDER BY path"):
         meta = parse(raw)
+        members[problems.umbrella(path)][meta["id"]] = (path, meta)
+    for base, entries in members.items():
+        path, meta = next(iter(entries.values()))
         problem = meta["id"]
-        base = dirname(path)
+        if base in parents:
+            meta = parents[base]
+            problem = base.split("/")[-1]
         page = base+"/README.md"
-        rows = sorted(groups[problem],key=lambda c:(c.get("date") or "",c["source"]),reverse=True)
+        rows = sorted((c for key in entries for c in groups[key]),
+                      key=lambda c:(c.get("date") or "",c["source"]),reverse=True)
         attempts = [r for r in rows if r["kind"]=="attempt"]
         seen, dates = set(), []
         for row in reversed(attempts):
@@ -186,23 +195,36 @@ def render(root, db, tree, selected=None):
         kind = f"Attempts {len(attempts)}" if attempts else (
             "historical contribution" if any(r["kind"]=="contribution" for r in rows) else "screening")
         entry = "- "+link(directory,page,problem)+" · "+label(meta.get("title"))+f" · {kind} · {date}"
-        for name in {subject, *meta.get("alsoIn", [])}:
+        if base in parents:
+            entry += " · " + " · ".join(label(k) for k in entries if k != problem)
+        for name in {subject, *(s for _,m in entries.values() for s in m.get("alsoIn", []))}:
             by_subject[name].append(entry)
-        if selected is not None and problem not in selected:
+        if selected is not None and problem not in selected and not entries.keys() & set(selected):
             continue
-        lines = ["# "+label(meta.get("title") or problem), "",link(page,path,problem)+" · "+
-                 link(page,directory,"All problems")]
-        lines.extend(overview(db,problem,page,folders,emit,related[problem]))
-        if by_root[problem]:
+        lines = ["# "+label(meta.get("title") or problem), ""]
+        if base in parents:
+            lines += [link(page,directory,"All problems"), "", "## Technical identifiers", "",
+                      "Each target keeps its own assumptions, findings and verification status.", ""]
+            for key,(path,member) in entries.items():
+                count = sum(r["kind"]=="attempt" for r in groups[key])
+                lines.append("- "+link(page,path,key)+" · "+label(member.get("title") or "Module")+
+                             f" · Attempts {count} · Attachments {len(artifacts[dirname(path)])}")
+        else:
+            lines.append(link(page,path,problem)+" · "+link(page,directory,"All problems"))
+        connections_here = {tuple(e["pair"]):e for key in entries for e in related[key]}
+        lines.extend(overview(db,problem,page,folders,emit,connections_here.values()))
+        outcomes = [e for key in entries for e in by_root[key]]
+        if outcomes:
             lines += ["", "## Recorded outcomes", ""]
-            for e in by_root[problem]:
+            for e in outcomes:
                 lines.append("- "+link(page,problems.timeline(e, folders),f"#{e['pr']} · {e['path']}")+
                              f" · {e['head'][:10]} · "+outcome(e))
         lines += ["", "## History by target", ""]
         listing = sorted([(row["target"], row["source"], row["kind"]+" · "+(row.get("date") or "undated")[:10]+
                            " · "+str(row.get("finding") or row.get("outcome") or row.get("reason") or row.get("status") or ""))
                           for row in rows])
-        listing.extend(("Artifact", p, p.split("/")[-1]) for p in artifacts[base])
+        for path,_ in entries.values():
+            listing.extend(("Artifact", p, p.split("/")[-1]) for p in artifacts[dirname(path)])
         for offset in range(0,len(listing),150):
             section = listing[offset:offset+150]
             dest = page if len(listing)<=150 else f"{base}/history/{offset//150+1:04}.md"
@@ -233,11 +255,12 @@ def refresh(root,cfg,source,*,selected=None):
         db.execute("BEGIN")
         check(dict(db.execute("SELECT * FROM refs"))=={MAIN:head},"Refresh archive first.")
         if selected is not None:
-            affected = set(selected)
+            requested = {m for key in selected for m in problems.members(db,key)}
+            affected = set(requested)
             visible = {i for i, in db.execute("SELECT id FROM annotations")}
             for event in reviews.latest(root,db,visible):
                 pair = {r for r, in db.execute("SELECT root FROM facts WHERE id IN (?,?)", event["pair"])}
-                if pair & selected:
+                if pair & requested:
                     affected.update(pair)
             selected = affected
         changes = {p:b for p,b in render(root,db,tree,selected).items() if tree.get(p)!=blob_id(b)}

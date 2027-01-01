@@ -320,7 +320,12 @@ def execute(args):
             from lts_research.memory.dossier import find
             result = find(root, p, args.query, expand=True)
             scope = getattr(args, "scope", "exact")
-            scoped = [h for h in result.get("matches", []) if shared.within(h["target"], args.target, scope)]
+            targets = (args.target,)
+            if scope == "family" and result.get("matches"):
+                with closing(shared.cache(root,cfg)) as db:
+                    targets = problems.members(db,args.target)
+            scoped = [h for h in result.get("matches", []) if
+                      any(shared.within(h["target"], target, scope) for target in targets)]
             if scoped:
                 return dict(matches=scoped[page*3:page*3+3], more=len(scoped) > (page+1)*3, verified=False, status="cached")
             return dict(matches=[], more=False, status=result.get("status","unavailable"))

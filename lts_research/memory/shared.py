@@ -80,7 +80,9 @@ def extract(path, raw):
         check(obj["id"] == match[1], "Wrong archive round.")
         row = {k: obj.get(k) for k in (*HINTS, "target", "revision", "tokens", "verification", "profile")}
         if obj.get("origin") == "dot-checkpoint-v1":
-            row.update(origin=obj["origin"], checkpoint=obj["checkpoint"]["path"])
+            from . import problems
+            row.update(origin=obj["origin"], checkpoint=problems.resolve(
+                obj["checkpoint"]["path"],problems.location(path)))
         elif obj.get("origin") == "dot-observer-v1":
             row["origin"] = obj["origin"]
     else:
@@ -115,11 +117,14 @@ def sync(root, cfg, source):
 
 
 def history(root, cfg, target):
+    from . import problems
     with closing(cache(root, cfg)) as db:
         hits = []
+        families = problems.members(db,target)
+        params = ",".join("?" for _ in families)
         for path, sha, raw in db.execute(
-                "SELECT path,sha,data FROM targets JOIN records USING(path) WHERE root=? "
-                "ORDER BY records.rowid DESC LIMIT 4", (problem(target),)):
+                f"SELECT path,sha,data FROM targets JOIN records USING(path) WHERE root IN ({params}) "
+                "ORDER BY root=? DESC,records.rowid DESC LIMIT 4", (*families,problem(target))):
             check(blob_id(raw) == sha, "Corrupt cached record. Rebuild the archive cache.")
             row = extract(path, raw)
             short = {k: v[:150] for k, v in row.items() if isinstance(v, str) and v}

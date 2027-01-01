@@ -4,6 +4,8 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Read related technical IDs through one private problem dossier. Keep each target's original evidence, write location and verification scope.
+
 - Refresh affected problem views after recorded changes and keep historical delivery steps out of research briefs.
 
 - Preview selected problems and reconcile source coverage from a pinned local Git snapshot.
