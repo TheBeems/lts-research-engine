@@ -2,10 +2,10 @@
 from contextlib import closing
 import json
 from lts_research.memory import backfill, knowledge, problems, shared, reviews
-from lts_research.research import lines
+from lts_research.research import lines, synthesis
 
 
-def brief(root, access, target, *, page=0, detail=False):
+def brief(root, access, target, *, page=0, detail=False, summary=False):
     if access.get("storage") not in ("vault", "vault-read"):
         return {}
     try:
@@ -14,12 +14,12 @@ def brief(root, access, target, *, page=0, detail=False):
             return {}
         with closing(shared.cache(root, cfg)) as db:
             db.execute("BEGIN")
-            return describe(root, db, target, page=page, detail=detail)
+            return describe(root, db, target, page=page, detail=detail, summary=summary)
     except shared.SAFE:
         return dict(state="unavailable", action="Check the private index.")
 
 
-def describe(root, db, target, *, page=0, detail=False):
+def describe(root, db, target, *, page=0, detail=False, summary=False):
     from lts_research.memory.dossier import normal
     if not db.execute("SELECT 1 FROM facts WHERE root=?", (shared.problem(target),)).fetchone():
         choices = [r[0] for r in db.execute("SELECT DISTINCT coalesce(parent,t.family) FROM titles t "
@@ -36,6 +36,11 @@ def describe(root, db, target, *, page=0, detail=False):
                             (knowledge.VERSION,)).fetchone()
     if generation != (backfill.snapshot(db),):
         return dict(state="stale", action="archive backfill --apply", overview=overview)
+    decisions = reviews.latest(root, db)
+    reading = synthesis.page(synthesis.describe(db, target, decisions), page)
+    if summary:
+        return dict(state="cached", freshness="unknown", verified=False, overview=overview,
+                    refs=json.loads(generation[0]), synthesis=reading)
     groups = lines.group(db, target)
     if detail:
         return dict(state="cached", refs=json.loads(generation[0]), verified=False,
@@ -43,7 +48,6 @@ def describe(root, db, target, *, page=0, detail=False):
     exact = [g for g in groups if shared.within(g["target"], target)]
     relatives = [g for g in groups if not shared.within(g["target"], target)]
     ids = {i for g in exact for i in g["ids"]}
-    decisions = reviews.latest(root, db)
     linked_ids = ids if shared.identity(target)[1] else {i for g in groups for i in g["ids"]}
     issues = reviews.disputes(decisions, linked_ids)
     if issues:
@@ -93,7 +97,7 @@ def describe(root, db, target, *, page=0, detail=False):
                     warnings=[g["target"] for g in groups if g["sample"].get("counterexample")])
 
     return dict(state="cached", freshness="unknown", verified=False, overview=overview,
-                refs=json.loads(generation[0]), exact=[card(g) for g in exact[page*3:page*3+3]],
+                synthesis=reading, refs=json.loads(generation[0]), exact=[card(g) for g in exact[page*3:page*3+3]],
                 family=[card(g) for g in relatives[page:page+1]], reviews=links[page*2:page*2+2],
                 highlights=highlights if page == 0 else [], possibleConnections=hints if page == 0 else [], lines=len(groups),
                 more=len(exact)>(page+1)*3 or len(relatives)>page+1 or len(links)>(page+1)*2)
@@ -102,6 +106,8 @@ def describe(root, db, target, *, page=0, detail=False):
 def compact(view):
     """Prefer exact evidence, then family context and finally structural hints."""
     context, dossier = view.get("context", {}), view.get("dossier") or {}
+    if context.get("synthesis", {}).get("state") in ("current","partial","pending","changed"):
+        return synthesis.highlights(context["synthesis"])
     if context.get("highlights") or context.get("state") in ("ambiguous", "stale"):
         return context.get("highlights", [])
     seen, chosen = set(), []

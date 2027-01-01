@@ -261,6 +261,8 @@ def selected(root, permissions, key, description="", *, full=False, view=None):
     selected = [dict(item["evidence"], match=item["scope"]) for item in compact(view)
                 if item["scope"] in ("family","exact")]
     if not selected:
+        if ctx.get("synthesis", {}).get("state") in ("changed", "pending", "partial"):
+            return []
         return recall(root, permissions, key, description, full=full)
     if full:
         cfg = shared.config(root)

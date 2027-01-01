@@ -184,6 +184,11 @@ def brief(root, permissions, target, refresh=True):
         prior = history(root, cfg, target) if target else {}
     except SAFE:
         return dict(status="unavailable", verified=False)
+    if target:
+        from lts_research.research.context import brief as reading
+        result = reading(root, permissions, target, summary=True)
+        if "synthesis" in result:
+            prior.update(synthesis=result["synthesis"], sourceRefs=result["refs"])
     return dict(prior, status=status)
 
 

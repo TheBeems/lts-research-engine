@@ -47,7 +47,7 @@ def describe(db, target, decisions, *, tree=None, folders=None):
                 stale.append(row["card"])
                 continue
             card = parse(db.execute("SELECT payload FROM facts WHERE id=?", (row["card"],)).fetchone()[0])
-            selected.append(dict(row, identity=a.identity(row), assessment=path,
+            selected.append(dict(row, identity=a.identity(row), assessment=path, source=card["source"],
                                  status=a.status(card, row), exact=shared.within(row["target"], target)))
     if len(missing) == len(families):
         return dict(state="absent", claims=[], missing=missing)
@@ -62,3 +62,15 @@ def describe(db, target, decisions, *, tree=None, folders=None):
              "partial" if missing or not selected else "current")
     return dict(state=state, claims=selected, missing=missing, stale=stale, pending=pending,
                 retired=retired, disputes=issues, basis="indexed sources only")
+
+
+def page(summary, number=0):
+    rows = summary["claims"]
+    return dict(summary, claims=rows[number*3:number*3+3], more=len(rows)>(number+1)*3)
+
+
+def highlights(summary):
+    return [dict(scope="exact" if row["exact"] else "family",
+                 evidence=dict(row, id=row["card"], finding=row["claim"],
+                               references=row["refs"], readingState=summary["state"]))
+            for row in summary["claims"]]

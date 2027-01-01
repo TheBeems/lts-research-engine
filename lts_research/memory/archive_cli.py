@@ -41,7 +41,9 @@ def commands(groups):
     context = actions.add_parser("context")
     context.add_argument("target")
     context.add_argument("--page", type=int, default=0)
-    context.add_argument("--lines", action="store_true")
+    mode = context.add_mutually_exclusive_group()
+    mode.add_argument("--lines", action="store_true")
+    mode.add_argument("--summary", action="store_true", help="Read scoped conclusions with source pins")
     lookup = actions.add_parser("lookup")
     lookup.add_argument("target")
     lookup.add_argument("--page", type=int, default=0)
@@ -267,7 +269,8 @@ def execute(args):
     if action == "context":
         from lts_research.research.context import brief
         check(args.page >= 0, "Use a non-negative page.")
-        return brief(root, p, args.target, page=args.page, detail=args.lines)
+        return brief(root, p, args.target, page=args.page, detail=args.lines,
+                     summary=getattr(args, "summary", False))
     if action == "review-link":
         from lts_research.memory.reviews import review
         check(not args.pair or p["storage"] == "vault", "Writable history required.")

@@ -1,5 +1,12 @@
 # Private problem Vault
 
+### One opening for people and agents
+
+Start with archive context TARGET --summary. Page through claims with
+--page N, starting at zero. Use archive context TARGET --lines for the full
+history. The first answer and chat recall both expose the same synthesis.
+A missing synthesis leaves legacy highlights accessible as historical data.
+
 ### Current reading
 
 The assessment chain has one live tip per technical member. Add a new
