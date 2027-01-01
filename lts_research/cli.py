@@ -108,6 +108,9 @@ def main(argv=None):
     args = parser(selected_group(argv)).parse_args(argv)
     try:
         from lts_research.lts import network
+        if (args.project is None and args.config_dir is None and args.group not in ("install", "init")
+                and Path(".lts/project.json").is_file()):
+            args.project = Path.cwd()
         if args.group == "network":
             print(json.dumps(network.execute(args),ensure_ascii=False))
             return 0
@@ -116,8 +119,8 @@ def main(argv=None):
         selected=args.project
         if selected is None and args.config_dir is not None:
             cfg=Path(args.config_dir).absolute()
-            if cfg.name=="settings" and cfg.parent.name==".lts" and (cfg.parent.parent/".lts/project.json").is_file():
-                selected=cfg.parent.parent  # exact engine MCP project config, not arbitrary settings
+            if cfg.name==".lts" and (cfg/"project.json").is_file():
+                selected=cfg.parent  # exact engine MCP project config, not arbitrary settings
         with network.project_scope(selected,purpose,args.network_round):
             return dispatch(args)
     except ConfigError as exc:

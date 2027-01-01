@@ -23,7 +23,6 @@ from uuid import uuid4
 from lts_research.config import ConfigError, check, fields, parse
 from lts_research.ledger import canonical
 
-POLICY = ".lts/network-v1.json"
 MODES = ("off", "observe", "coordinate")
 PROVIDERS = ("github", "desk", "wiki", "stackexchange")
 OPERATIONS = ("read", "write", "claim", "beat", "release", "attempt", "fetch", "cache")
@@ -303,13 +302,11 @@ class Scope:
         self.authorize = authorize
 
 
-def policy(root):
-    from lts_research.project import local
-    p = local(root,POLICY)
-    if not p.exists():
+def policy(root, settings=None):
+    from lts_research.document import load
+    row = (settings or load(root)).get("network")
+    if row is None:
         return None
-    check(p.is_file() and p.stat().st_size <= 4096, "Invalid local network policy.")
-    row = parse(p.read_bytes())
     fields(row,("mode","project"))
     check(row["mode"] in MODES and isinstance(row["project"],str) and ID.fullmatch(row["project"]), "Invalid local network policy.")
     return row
@@ -609,15 +606,8 @@ def execute(args):
             allowed=db.bind({})["permissions"]["network"] is True
         check(args.mode=="off" or allowed,"Network is disabled by the saved profile.")
         row=dict(mode=args.mode,project=prior["project"] if prior else uid())
-        p=local(root,POLICY)
-        tmp=local(root,".lts/network-v1-"+uid()+".tmp")
-        try:
-            with tmp.open("xb") as f:
-                f.write(canonical(row)+b"\n")
-            tmp.chmod(0o600)
-            os.replace(tmp,p)
-        finally:
-            tmp.unlink(missing_ok=True)
+        from lts_research.document import update
+        update(root, network=row)
         return dict(mode=row["mode"],configured=True,authorityChanged=False)
     if prior is None or prior["mode"]=="off":
         return dict(mode="off",enabled=False,scopes=[],totals=[],providers=[])

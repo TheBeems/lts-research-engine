@@ -127,12 +127,18 @@ def execute(args, data):
     with Store(project.settings(root), readonly=True) as db:
         access = db.bind({})["permissions"]
     check(access["storage"] == "vault", "Private Vault required.")
+    if args.action in ("plan", "cycle"):
+        from lts_research.document import load
+        settings = load(root)
+        subject = settings["subject"]
+        if data.get("subject") is None and subject != "all":
+            data = dict(data, subject=subject)
     if args.action == "record":
         return record(root, data)
     rows = read(root)
     if args.action == "cycle":
         from lts_research.skills.subject_cycle import decide
-        return decide(data, rows, chat_history(root))
+        return decide(data, rows, chat_history(root), settings=settings)
     if args.action == "screen":
         return screen(data, rows, chat_history(root))
     if args.action == "search":
@@ -142,5 +148,5 @@ def execute(args, data):
     check("experiment" not in data, "Evaluate experimental changes offline.")
     if args.action == "plan":
         from lts_research.skills.subject_planner import plan
-        return plan(dict(data, history=rows))
+        return plan(dict(data, history=rows), settings=settings)
     raise ValueError("Unknown Vault action")

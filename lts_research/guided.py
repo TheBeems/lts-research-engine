@@ -53,6 +53,7 @@ def commands(groups):
         budget.add_argument("--tokens", type=int, help="optional aggregate token ceiling for periodic Codex")
         if name == "configure":
             from .config import METHOD_MODES, METHOD_EFFORT, MODES, STRATEGIES
+            cmd.add_argument("--subject", choices=("all", *SUBJECTS))
             cmd.add_argument("--profile", dest="profileId")
             cmd.add_argument("--team", dest="teamId")
             cmd.add_argument("--mode", dest="researchMode", choices=MODES)
@@ -234,7 +235,7 @@ def describe(root, db, subject, target, *, readiness_options=None, auto=False, p
     share = 1 if auto else HOST_LIMIT
     fits = bool(reviewer and reviewer["moduleRole"] and
                 (prefs["tokens"] is None or prefs["tokens"]//share >= hold+500))
-    result = dict(subject=subject, target=target, project=str(root), profile=profile["name"], team=team["name"],
+    result = dict(subject=subject, defaultSubject=settings["defaultSubject"], target=target, project=str(root), profile=profile["name"], team=team["name"],
                 limit=run["team"]["effectiveLimit"], lead=team["lead"], mode=run["researchMode"],
                 strategy=run["searchStrategy"], learning=access["learning"], history=info["history"],
                 policy=prefs, localLean=access["localLean"]["enabled"], paidCredits=False, publicAuthorized=False,
@@ -329,7 +330,7 @@ def execute(args):
         if args.methodMode is not None:
             methods["mode"] = args.methodMode
         weights = dict(zip(config.DESK_WEIGHTS, args.weights)) if args.weights else None
-        emit(preferences.configure(root, limits=changes, selection=selection, methods=methods, weights=weights, advice=args.advice))
+        emit(preferences.configure(root, limits=changes, selection=selection, methods=methods, weights=weights, advice=args.advice, subject=args.subject))
         return 0
     if group == "start":
         from lts_research.lts.statements import requested
@@ -338,7 +339,9 @@ def execute(args):
         previous = setup.last(root)
         if not (args.managed and previous and not previous["closed"]):
             require_owner(root)
-    subject = subject_for(args.subject, args.target)
+    from .document import load
+    default = load(root)["subject"]
+    subject = subject_for(args.subject or (default if not args.target and default != "all" else None), args.target)
     with Store(folder) as db:
         if group == "ready":
             from .readiness import render

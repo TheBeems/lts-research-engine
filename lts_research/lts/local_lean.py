@@ -21,7 +21,6 @@ from lts_research.ledger import canonical
 from lts_research.store import Store
 from lts_research.lts.verification import valid_path
 
-CONFIG = ".lts/local-lean.json"
 LOCK = ".lts/local-lean.lock"
 SHA = re.compile(r"[0-9a-f]{40}")
 TOOLCHAIN = re.compile(r"leanprover/lean4:v(\d+\.\d+\.\d+(?:-rc\d+)?)")
@@ -318,10 +317,8 @@ def configure(root, args):
         bundle(root, config)
         with tempfile.TemporaryDirectory(dir=project.local(root, "workspace")) as temporary:
             probe(tool, Path(temporary), config["leanVersion"])
-        path = project.local(root, CONFIG)
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
-            out.write(canonical(config))
-        Path(out.name).replace(path)
+        from lts_research.document import update
+        update(root, lean=config)
     return dict(status="ready", revision=config["revision"], fcRevision=config["fcRevision"],
                 toolchain=config["leanVersion"], officialLean=False)
 
@@ -350,9 +347,10 @@ def read_receipt(root, role):
     status = granted(root, role)
     if status != "requested":
         return status, None
-    if not project.local(root, CONFIG).is_file():
+    from lts_research.document import load
+    config = load(root).get("lean")
+    if config is None:
         return "setup required", None
-    config = parse(project.local(root, CONFIG).read_bytes())
     if config.get("projectBinding") != hashlib.sha256(str(root).encode()).hexdigest():
         return "setup required", None
     return "configured", config

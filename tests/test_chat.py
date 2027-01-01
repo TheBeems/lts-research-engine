@@ -1,4 +1,5 @@
 """Synthetic native sessions only. No assignment, external services or agents."""
+from tests.config_fixture import set_archive
 from tools import migrate
 from argparse import Namespace
 from io import BytesIO
@@ -34,7 +35,7 @@ class Chat(TestCase):
         (self.root/"vault").mkdir()
         (self.root/".lts").mkdir()
         self.cfg = dict(AUTO, researchNotes=True)
-        (self.root/".lts/shared.json").write_bytes(canonical(self.cfg))
+        set_archive(self.root, self.cfg)
 
     def call(self, action, number=1, item=None, access=ACCESS, **kwargs):
         cmd = Namespace(action=action, round="20000101-abc", number=number, **kwargs)
@@ -252,7 +253,7 @@ class Chat(TestCase):
         self.call("close", access=off, archive=False)
         self.assertFalse(list((self.root/"vault/chat").glob("*.md")))
         self.assertFalse(statistics(self.root, ACCESS))
-        (self.root/".lts/shared.json").write_bytes(canonical(dict(self.cfg, id=22)))
+        set_archive(self.root, dict(self.cfg, id=22))
         with self.assertRaises(ConfigError):
             self.call("close", archive=True)
 
@@ -440,7 +441,7 @@ class Chat(TestCase):
             with self.assertRaises(OSError):
                 self.call("close", archive=True)
         entry, = chat.archive_cli.pending(self.root, self.cfg)
-        (self.root/".lts/shared.json").write_bytes(canonical(AUTO))
+        set_archive(self.root, AUTO)
         for cfg in (AUTO, self.cfg):
             with self.assertRaisesRegex(ConfigError, "Research notes disabled"):
                 chat.archive_cli.pending(self.root, cfg, src, entry["key"])

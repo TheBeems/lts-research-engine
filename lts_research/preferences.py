@@ -10,29 +10,27 @@ CONFIRMATION = ".lts/confirmation.json"
 
 
 @campaign.exclusive
-def configure(root, *, limits=None, methods=None, weights=None, advice=None, selection=None):
-    """Save one policy document or select a versioned profile and team."""
-    from . import config
+def configure(root, *, limits=None, methods=None, weights=None, advice=None, selection=None, subject=None):
+    """Publish the entire selection and its limits together."""
+    from . import document
     from .store import Store
     campaign.require_owner(root)
     onboarding.require_closed(root, restricting=limits == {"publicSubmission": False}
-                              and not (selection or methods or weights or advice))
-    if selection:
-        check(not (limits or methods or weights or advice), "Save the profile and team separately from policy changes.")
-        with Store(project.settings(root)) as db:
-            preview = db.bind(selection)
-            db.bind(selection, action="select", expected=preview["digest"])
+                              and not (selection or methods or weights or advice or subject))
+    with Store(project.settings(root)) as db:
+        with document.edit(db.directory, db.db) as data:
+            policy = data["policy"] | (limits or {})
+            strategy = data["methods"] | (methods or {})
+            routes = data["routes"] if weights is None else weights
+            invalidate = data["policy"] != policy or selection or subject
+            data.update(policy=policy, methods=strategy, routes=routes, advice=advice or data["advice"],
+                        subject=subject or data["subject"])
+            if selection:
+                data["selection"].update(selection)
+        if invalidate:
             project.local(root, CONFIRMATION).unlink(missing_ok=True)
+        if selection or subject:
             return overview(root, db)
-    current = config.project_values(root)
-    policy = config.validate_policy(current["policy"] | (limits or {}))
-    strategy = config.validate_method(current["methods"] | (methods or {}))
-    routes = current["routes"] if weights is None else config.validate_routes(weights)
-    advice = advice or current["advice"]
-    if current != dict(policy=policy, methods=strategy, routes=routes, advice=advice):
-        config.save_policy(root, policy, methods=strategy, routes=routes, advice=advice)
-        if current["policy"] != policy:
-            project.local(root, CONFIRMATION).unlink(missing_ok=True)
     if methods and not (weights or limits):
         return dict(settings=strategy, started=False)
     if weights and not (methods or limits):
@@ -116,7 +114,7 @@ def overview(root, db, overrides=None):
     return dict(profile=db.get("profile", run["profileId"])["settings"]["name"],
                 team=db.get("team", run["teamId"])["settings"]["name"],
                 mode=run["researchMode"], strategy=run["searchStrategy"],
-                subject=(trial or {}).get("subject", "math"), target=journey.pending(root, trial),
+                subject=settings["defaultSubject"], trialSubject=(trial or {}).get("subject"), target=journey.pending(root, trial),
                 concurrency=run["team"]["effectiveLimit"], workers=run["team"]["workers"],
                 learning=run["permissions"]["learning"], independentReview="required for submission",
                 **settings, handoff=onboarding.handoff(root), periodic=periodic, confirmed=confirmation, delivery=confirmation or "research-only",
@@ -124,7 +122,7 @@ def overview(root, db, overrides=None):
                 paidCredits=False, localLean=run["permissions"]["localLean"]["enabled"],
                 choices=dict(profiles=db.listing("profile"), teams=db.listing("team"),
                              modes=MODES, strategies=STRATEGIES, delivery=MODES_SUBMISSION,
-                             subjects=list(SUBJECTS)),
+                             subjects=["all", *SUBJECTS]),
                 examples=["Use Quick mode with Quick Wins.", "Keep 40% of my week and stop after 30 minutes.",
                           "Cap the entire round at 50000 tokens.", "Keep the results private."])
 
@@ -133,6 +131,7 @@ def render(data):
     p, c = data["policy"], data["choices"]
     lines = [f"{data['subject']} / {data['target'] or 'discovery'}",
              f"{data['profile']} / {data['mode']} / {data['strategy']}",
+             f"Lead {data['workers']['lead']['model']} / {data['workers']['lead']['reasoningEffort']}",
              f"{data['team']} / up to {data['concurrency']} active including the lead",
              f"Reserve {p['reserve']}% / {p['seconds']} seconds / "
              + (f"{p['tokens']} tokens" if p["tokens"] is not None else "no aggregate token cap"),

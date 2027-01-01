@@ -15,11 +15,11 @@ HINTS = ("method", "outcome", "failure", "next", "lemmas")
 SAFE = (ConfigError, OSError, sqlite3.Error, KeyError, ValueError, TypeError, IndexError)
 
 
-def config(root):
-    path = local(root, ".lts/shared.json")
-    if not path.exists():
+def config(root, settings=None):
+    from lts_research.document import load
+    data = (settings or load(root)).get("archive")
+    if data is None:
         return None
-    data = parse(path.read_bytes())
     fields(data, ("repo", "id", "autoPR"), ("autoMerge", "researchNotes"))
     check(type(data.get("researchNotes", False)) is bool, "Invalid research note permission.")
     name(data["repo"])

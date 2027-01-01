@@ -1,4 +1,5 @@
 """Synthetic archive migration, interrupted work and recall tests."""
+from tests.config_fixture import set_archive
 from contextlib import closing
 from pathlib import Path
 import sqlite3
@@ -26,8 +27,7 @@ class ResearchNotes(TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
         for name in (".lts", "vault", "reports"):
             (self.root/name).mkdir()
-        self.policy = self.root/".lts/shared.json"
-        self.policy.write_bytes(canonical(CFG))
+        set_archive(self.root, CFG)
         self.sid = "a"*32
         self.path = self.root/"reports"/(self.sid+"-exploration.json")
         self.state = dict(id=self.sid, target="alpha.one", revision="1"*40, start=1, end=8,
@@ -68,7 +68,7 @@ class ResearchNotes(TestCase):
         with closing(sqlite3.connect(self.root/"vault/sessions.sqlite")) as db, db:
             db.execute("DELETE FROM archive_queue")
         row = self.queue()
-        self.policy.write_bytes(canonical(AUTO))
+        set_archive(self.root, AUTO)
         with self.assertRaises(ConfigError):
             archive_cli.pending(self.root, AUTO, Vault(), row["id"])
 

@@ -24,8 +24,8 @@ class Workspace:
     def boot(self, db):
         run = self.selection(db)
         from .config import project_settings
-        root = db.directory.parent.parent
-        settings = (project_settings(root, db, run=run) if db.directory == root/".lts/settings"
+        root = db.directory.parent
+        settings = (project_settings(root, db, run=run) if db.directory == root/".lts"
                     and (root/".lts/project.json").is_file() else None)
         return dict(projectSettings=settings, teams=db.listing("team"), models=MODELS, modes=MODES, strategies=STRATEGIES,
                     workers=WORKERS, baseTeam=TEMPLATES["team"]["balanced"], solo=TEMPLATES["team"]["solo"],

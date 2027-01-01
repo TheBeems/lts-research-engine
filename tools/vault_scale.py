@@ -18,7 +18,8 @@ def run(size):
         root = Path(tmp).resolve()
         (root/"vault").mkdir()
         (root/".lts").mkdir()
-        (root/".lts/shared.json").write_bytes(canonical(cfg))
+        from lts_research import document
+        (root/".lts/config.toml").write_bytes(document.encode(dict(document.defaults(), archive=cfg)))
         with closing(shared.cache(root, cfg, True)) as db, db:
             db.execute("CREATE TABLE refs(branch,sha)")
             db.execute("CREATE TABLE research(path,sha,data)")

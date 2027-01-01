@@ -245,7 +245,7 @@ def extend(data, root, run, profile, team, active, archive, catalogue, observati
                 settings=dict(savedPolicy=data["policy"] if policy_file else None, defaults=setup.DEFAULT,
                               effectivePolicy=effective, assignment=assignment,
                               policySource=setup.POLICY if policy_file else "defaults",
-                              selectionSource=".lts/settings/settings.sqlite3",
+                              selectionSource=setup.POLICY,
                               selectionDefaults={k: DEFAULTS[k] for k in ("researchMode", "searchStrategy")},
                               team={k: team[k] for k in ("source", "revision", "id")},
                               profile={k: profile[k] for k in ("source", "revision", "id")}),
@@ -278,7 +278,7 @@ def render(data):
 
     lines = [f"LTS {data['operation']} readiness [{data['status']}]", data["project"],
              f"{data['profile']} / {data['team']} / {data['mode']} / {data['strategy']}",
-             f"{data['subject']} / {data['target'] or 'discovery'}",
+             f"Default {data['defaultSubject']} / readiness for {data['subject']} / {data['target'] or 'discovery'}",
              f"Budget control  {data['budgetControl']}",
              f"Policy source {settings['policySource']}, selection source {settings['selectionSource']}",
              f"Profile source {settings['profile']['source']}, team source {settings['team']['source']}"]

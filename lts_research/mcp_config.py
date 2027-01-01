@@ -5,7 +5,6 @@ import tomllib
 
 from lts_research.lts import mcp_catalog as catalog
 
-from .config import check
 
 MARKER = "# LTS Research Engine managed MCP"
 REQUIRED = {
@@ -14,19 +13,15 @@ REQUIRED = {
 }
 
 
-OPT_IN = ".lts/official-mcp.txt"
-
-
 def official(root, access):
     """Inspect the user registration only for an opted-in online project."""
-    from .project import local
+    from .document import load
     status = dict(server=catalog.OFFICIAL, registration="unchecked", reads=False,
                   visible=None, reachable=None, actions=False)
-    path = local(root, OPT_IN)
     if not access["network"]:
         return dict(status, reason="offline")
     try:
-        if not path.is_file() or path.read_bytes() != catalog.URL.encode():
+        if not load(root)["officialMcp"]:
             return dict(status, reason="disabled")
         home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex")
         if not home.is_absolute():
@@ -63,14 +58,3 @@ def compatible(access):
             if not any(provider in [route.get("primary"), *route.get("fallbacks", [])] for route in routes):
                 return False
     return True
-
-
-def guard(directory: Path, access):
-    """Run inside the settings write transaction. Plain editor stores have no host."""
-    if directory.parts[-2:] != (".lts", "settings") or (access and compatible(access)):
-        return
-    from .project import local
-    path = local(directory.parent.parent, ".codex/config.toml")
-    if path.is_file():
-        check(MARKER.encode() not in path.read_bytes(),
-              "Disconnect the registered servers with setup codex --disconnect-mcp before changing access.")

@@ -1,3 +1,4 @@
+from tests.config_fixture import set_archive
 from tools import migrate
 from lts_research.research import host_stream
 from contextlib import closing
@@ -305,7 +306,7 @@ class Guided(unittest.TestCase):
              patch("lts_research.readiness.github_main", side_effect=AssertionError("unexpected GitHub read")), \
              patch("lts_research.readiness.native.install", return_value={"host": {"settingsMatch": True}}):
             self.assertEqual(self.cli(*args, "--probe")["providerStatus"], "denied-by-profile")
-        (self.root/".lts/shared.json").write_bytes(canonical(dict(repo="example/lts-research-vault", id=1, autoPR=True)))
+        set_archive(self.root, dict(repo="example/lts-research-vault", id=1, autoPR=True))
         self.assertEqual(self.cli(*args)["status"], "blocked")
         authorized = self.cli(*args, "--archive-authorized")
         self.assertTrue(authorized["archive"]["authorized"])
@@ -447,21 +448,22 @@ class Guided(unittest.TestCase):
             profile = db.get("profile", active)
             with self.assertRaisesRegex(ConfigError, "Disconnect"):
                 db.save("profile", dict(profile["settings"], network=False), key=active, expected=1)
-            with self.assertRaisesRegex(ConfigError, "Disconnect"):
+            with self.assertRaisesRegex(ConfigError, "replacement"):
                 db.delete("profile", active, 1, True)
             self.assertEqual(db.get("profile", active), profile)
             db.bind(dict(teamId="solo"), action="select")
         self.assertTrue(self.cli(*args, "--disconnect-mcp")["applied"])
-        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(tomllib.loads(path.read_text("utf8"))["agents"], {"enabled": False})
         with Store(project.settings(self.root)) as db:
             db.bind(dict(profileId="quick-research"), action="select")
         self.cli(*args, "--connect-mcp", expected=1)
         other = self.other / ".codex/config.toml"
         other.write_bytes(other.read_bytes() + b"\n[personal]\nkeep = true\n")
-        self.cli("--project", self.other, "setup", "codex", "--disconnect-mcp")
-        self.assertEqual(other.read_bytes(), before + b"\n[personal]\nkeep = true\n")
+        edited = other.read_bytes()
+        self.cli("--project", self.other, "setup", "codex", "--disconnect-mcp", expected=1)
+        self.assertEqual(other.read_bytes(), edited)
         path.write_bytes(before+b"# personal")
-        self.cli(*args, "--disconnect-mcp", expected=1)
+        self.cli(*args, "--connect-mcp", expected=1)
         self.assertEqual(path.read_bytes(), before+b"# personal")
 
     def test_legacy_and_subject_routes(self):
@@ -479,6 +481,19 @@ class Guided(unittest.TestCase):
         """LTS risk: changing a saved method or original project during upgrade."""
         from lts_research.config import METHOD_DEFAULT, project_values
         project.initialize(self.root, pilot=True)
+        # Recreate the input layout of a pre-TOML release.
+        selection = tomllib.loads((self.root/setup.POLICY).read_text("utf8"))["selection"]
+        (self.root/setup.POLICY).unlink()
+        old_db = self.root/migrate.OLD_DB
+        old_db.parent.mkdir()
+        with closing(sqlite3.connect(old_db)) as db, db:
+            db.executescript("""
+                CREATE TABLE selection(id, data);
+                CREATE TABLE items(kind, id, label, head, source);
+                CREATE TABLE revisions(id, revision, data);
+                CREATE TABLE runs(id, data);
+            """)
+            db.execute("INSERT INTO selection VALUES(1,?)", (canonical(selection),))
         old = self.root/".lts/method-strategy.json"
         methods = dict(METHOD_DEFAULT, mode="lead", extras=1)
         old.write_bytes(canonical(methods))
@@ -498,6 +513,7 @@ class Guided(unittest.TestCase):
             result = migrate.upgrade(self.root, dest, {}, True)
             self.assertTrue(result["applied"])
             self.assertEqual(project_values(dest)["methods"], methods)
+            self.assertFalse((dest/migrate.OLD_DB).exists())
             self.assertFalse((dest/old.relative_to(self.root)).exists())
             self.assertFalse((dest/"workspace/default_route.py").exists())
             converted = json.loads((dest/name).read_bytes())
@@ -506,12 +522,14 @@ class Guided(unittest.TestCase):
                              [dict(name=role["skill"], value=role["value"])])
             self.assertEqual(Path(result["rollback"]), self.root)
             self.assertEqual(old.read_bytes(), canonical(methods))
-            self.assertFalse(project.doctor(self.root)["publication"])
+            self.assertFalse(project.doctor(dest)["publication"])
+            with self.assertRaisesRegex(ConfigError, "config.toml"):
+                project.settings(self.root)
 
     def test_legacy_upgrade_keeps_denial_and_reports_explicit_changes(self):
         project.initialize(self.root, pilot=True)
         plan = migrate.upgrade(self.root, self.other, dict(publicSubmission=True, tokens=70000), False)["preview"]
-        self.assertEqual(plan["policySource"], "legacy")
+        self.assertEqual(plan["policySource"], "saved")
         self.assertFalse(plan["before"]["policy"]["publicSubmission"])
         self.assertTrue(plan["after"]["policy"]["publicSubmission"])
         self.assertEqual(plan["after"]["policy"]["tokens"], 70000)
@@ -519,7 +537,7 @@ class Guided(unittest.TestCase):
             self.assertEqual(plan["before"][field], plan["after"][field])
         self.assertTrue(migrate.upgrade(self.root, self.other, {}, True)["applied"])
         self.assertFalse(project.doctor(self.other)["publication"])
-        self.assertFalse((self.root/setup.POLICY).exists())
+        self.assertTrue((self.root/setup.POLICY).exists())
 
     def test_original_pre_trial_guide_is_recognized(self):
         with patch.object(project, "GUIDE", Path(__file__).with_name("pre_trial_guide.txt")):
@@ -554,12 +572,12 @@ class Guided(unittest.TestCase):
         setup.install(self.root,self.opts)
         custom = self.root/"reports/operator.md"
         custom.write_text("custom")
-        before = (self.root/".lts/settings/settings.sqlite3").read_bytes()
+        before = (self.root/setup.POLICY).read_bytes()
         self.assertFalse(migrate.upgrade(self.root,self.other,{},False)["applied"])
         self.assertFalse(self.other.exists())
         self.assertTrue(migrate.upgrade(self.root,self.other,{},True)["applied"])
         self.assertEqual((self.other/"reports/operator.md").read_text(),"custom")
-        self.assertEqual(before,(self.root/".lts/settings/settings.sqlite3").read_bytes())
+        self.assertEqual(before,(self.root/setup.POLICY).read_bytes())
         diary = self.root/"vault/chat/20260101-hold.json"
         diary.parent.mkdir(exist_ok=True)
         diary.write_text('{"items":[],"closed":false}')

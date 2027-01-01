@@ -72,6 +72,7 @@ class Settings(unittest.TestCase):
         self.cli("profile", "rename", key, "New", "--revision", 2)
         reset = self.cli("profile", "reset", key, "--revision", 3)
         self.assertEqual(reset["settings"], dict(original["settings"], name="New"))
+        self.cli("run", "select", "--profile", "deep-research")
         self.cli("profile", "delete", key, "--revision", 4, "--confirm")
         self.assertEqual(pinned, self.cli("run", "show", pinned["runId"]))
         self.assertEqual(original, self.cli("profile", "show", "deep-research"))
@@ -97,7 +98,7 @@ class Settings(unittest.TestCase):
         with Store(self.root) as a, Store(self.root) as b:
             original = a.save("profile", dict(EMPTY, name="Custom"))
             key = original["id"]
-            with patch("lts_research.store.canonical", side_effect=OSError("interrupted")):
+            with patch("lts_research.document.replace", side_effect=OSError("interrupted")):
                 with self.assertRaises(OSError):
                     a.save("profile", dict(EMPTY, name="Broken"), key=key, expected=1)
             self.assertEqual(b.get("profile", key), original)

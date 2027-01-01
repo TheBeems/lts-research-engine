@@ -1,4 +1,5 @@
 """Synthetic Vault records only. Never contact GitHub."""
+from tests.config_fixture import set_archive
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,7 +19,7 @@ class Continuity(TestCase):
         (self.root/"vault").mkdir()
         (self.root/".lts").mkdir()
         self.cfg = dict(AUTO, researchNotes=True)
-        (self.root/".lts/shared.json").write_bytes(canonical(self.cfg))
+        set_archive(self.root, self.cfg)
         self.src = Source()
         self.raw = b"theorem main : True := by trivial\n"
         self.path = "proofs/oeis-a123456.lean"

@@ -68,7 +68,7 @@ class LocalEditor(unittest.TestCase):
         self.call("save",dict(req,settings=dict(req["settings"],tokens="secret")),status=400)
 
     def test_no_read_or_execution_api(self):
-        self.call("read", {"kind":"profile","file":"settings.sqlite3"},status=400)
+        self.call("read", {"kind":"profile","file":"config.toml"},status=400)
         self.call("start", {"kind":"profile"},status=400)
         self.call("save", {"kind":"unknown","settings":{}},status=400)
 

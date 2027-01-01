@@ -1,3 +1,4 @@
+from tests.config_fixture import set_archive
 from pathlib import Path
 import tempfile
 import unittest
@@ -177,13 +178,13 @@ class DotVaultTests(unittest.TestCase):
     def test_file_scope_credentials_and_changed_binding_are_rejected(self):
         f = self.root / "proofs/x.lean"
         f.write_text("-- bearer pretend\n")
-        for path in ("proofs/x.lean", ".lts/settings", "proofs/../outside.lean"):
+        for path in ("proofs/x.lean", ".lts/config.toml", "proofs/../outside.lean"):
             with self.assertRaises(ConfigError):
                 dot_vault.prepare(self.root, "catalogue/example", REV, REV, path, NOTES)
         with self.assertRaises(ConfigError):
             dot_vault.bind(self.root, "Other/lts-research-vault", 123)
         f.unlink()
-        f.symlink_to(self.root / ".lts/dot-vault.json")
+        f.symlink_to(self.root / ".lts/config.toml")
         with self.assertRaises(ConfigError):
             dot_vault.prepare(self.root, "catalogue/example", REV, REV, "proofs/x.lean", NOTES)
 
@@ -258,7 +259,7 @@ class DotVaultTests(unittest.TestCase):
         """LTS risk: one unreadable unlinked checkpoint hides other evidence."""
         key, _, raw = self.projected_fixture()
         cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
-        (self.root/".lts/shared.json").write_bytes(canonical(cfg))
+        set_archive(self.root, cfg)
         src = Source()
         src.add("research-vault", dot_vault.PREFIX+key+".json", raw)
         src.add("research-vault", dot_vault.PREFIX+"f"*64+".json", b"not-json")
@@ -292,7 +293,7 @@ class DotVaultTests(unittest.TestCase):
         from lts_research.memory import dossier
         key, inbox, raw = self.projected_fixture()
         cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
-        (self.root/".lts/shared.json").write_bytes(canonical(cfg))
+        set_archive(self.root, cfg)
         src = Source()
         packet = dot_vault.PREFIX+key+".json"
         src.add("research-vault", packet, raw)
@@ -312,7 +313,7 @@ class DotVaultTests(unittest.TestCase):
     def test_native_archive_sync_recall_and_corruption(self):
         key, inbox, raw = self.projected_fixture()
         cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
-        (self.root/".lts/shared.json").write_bytes(canonical(cfg))
+        set_archive(self.root, cfg)
         src = Source()
         p = dot_vault.project_round(self.root, key, inbox, REV, "2026-12-24T15:00:00Z")
         source_path = dot_vault.PREFIX+key+".json"

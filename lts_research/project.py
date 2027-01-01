@@ -11,7 +11,7 @@ from lts_research.skills.skill_files import installed
 from .store import Store
 from lts_research.memory.vault import archive
 
-FOLDERS = (".lts", ".lts/settings", ".agents/skills", "vault", "workspace",
+FOLDERS = (".lts", ".agents/skills", "vault", "workspace",
            "experiments", "proofs", "reports")
 GUIDE = BASE / "research" / "AGENTS.md"
 
@@ -62,7 +62,7 @@ def initialize(directory, pilot=False):
         with path.open("xb") as handle:
             handle.write(markdown)
     (root/".gitignore").write_bytes(b"*\n")
-    with Store(root/".lts/settings") as db:
+    with Store(root/".lts") as db:
         run = db.bind({"profileId": "deep-research"} if pilot else {}, action="select")
     if pilot:
         with archive(root/"vault/history", run["permissions"]["storage"], create=True):
@@ -82,13 +82,10 @@ def settings(directory):
           "Research guide changed. Inspect it and use a matching installation.")
     for name in FOLDERS:
         check(local(root, name).is_dir(), "Incomplete research workspace.")
-    path = local(root, ".lts/settings/settings.sqlite3")
-    check(path.is_file() and path.stat().st_size > 0, "Missing project settings.")
-    with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True)) as db:
-        check(db.execute("PRAGMA user_version").fetchone() == (1,)
-              and db.execute("SELECT id FROM selection WHERE id=1").fetchone(),
-              "Incomplete project settings.")
-    return path.parent
+    from .document import folder
+    directory = folder(root)
+    check((directory/"config.toml").is_file(), "Missing config.toml. Migrate the private project first.")
+    return directory
 
 
 def doctor(directory):

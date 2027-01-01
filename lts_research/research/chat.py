@@ -373,6 +373,7 @@ def execute(args):
                     actionPolicy=action_policy(),
                     deliveryChecks="per-candidate" if state["projectApproved"] else "private-only",
                     policy=settings["policy"], methods=settings["methods"], deskSettings=settings["desk"],
+                    defaultSubject=settings["defaultSubject"],
                     sources=settings["sources"], team=team, access=access["providers"],
                     limit=run["team"]["effectiveLimit"], storage=access["storage"], network=access["network"],
                     statementApproval=preferences.statement_approval(root, run, journey.receipt(root)),
