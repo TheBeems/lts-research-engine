@@ -1,5 +1,13 @@
 # Private problem Vault
 
+### Local MCP reading
+
+From the trusted project directory, use lts_tools with action call, name
+lts_dossier_summary and args containing target and optional zero-based page.
+Only existing managed Vault readers can retrieve data. Project overrides,
+network access and writes are unavailable through this reading. Unavailable
+and stale results do not establish an empty history.
+
 ### One opening for people and agents
 
 Start with archive context TARGET --summary. Page through claims with
