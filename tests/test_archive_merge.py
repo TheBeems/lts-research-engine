@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from lts_research.memory import archive_cli, shared
-from lts_research.memory.archive_remote import ArchiveUnavailable, HISTORY, Remote, blob_id
+from lts_research.memory.archive_remote import ArchiveUnavailable, MAIN, Remote, blob_id
 from lts_research.config import ConfigError
 from lts_research.ledger import canonical
 from tests.test_shared import CFG, ROW, Source
@@ -22,8 +22,8 @@ class Vault(Source):
         super().__init__()
         self.identity = AUTO["id"]
         self.info = dict(id=self.identity, full_name=self.repo, private=True)
-        self.parent = self.head(HISTORY)
-        self.add(HISTORY, "README.md", b"# Index\n|---|---|---|---|---|---|---:|\n")
+        self.parent = self.head(MAIN)
+        self.add(MAIN, "README.md", b"# Index\n|---|---|---|---|---|---|---:|\n")
         self.proposals = self.puts = 0
         self.lost = False
         self.extra = {}
@@ -35,7 +35,7 @@ class Vault(Source):
 
     def proposal(self, base, parent, branch, title, files):
         self.proposals += 1
-        assert base == HISTORY and parent == self.parent
+        assert base == MAIN and parent == self.parent
         self.trees[TOPIC] = self.trees[parent].copy()
         for path, data in files.items():
             self.trees[TOPIC][path] = blob_id(data)
@@ -64,7 +64,7 @@ class Vault(Source):
         if self.conflict:
             raise ArchiveUnavailable("rejected")
         self.pr.update(merged=True, state="closed", merge_commit_sha=MERGE)
-        self.heads[HISTORY] = MERGE
+        self.heads[MAIN] = MERGE
         self.trees[MERGE] = self.trees[TOPIC].copy()
         if self.lost:
             raise ArchiveUnavailable("lost reply")
@@ -110,7 +110,7 @@ class RoundMerge(unittest.TestCase):
                                 (p["head"]["repo"], "private", False), (p["base"]["repo"], "id", 99),
                                 (p["head"], "sha", "d"*40), (p["base"], "sha", "e"*40),
                                 (p, "draft", True), (p, "state", "closed"), (p, "mergeable", False),
-                                (self.src.heads, HISTORY, "d"*40)]:
+                                (self.src.heads, MAIN, "d"*40)]:
             with self.subTest(key=key), patch.dict(obj, {key: value}), self.assertRaises(ConfigError):
                 self.flush()
         self.assertEqual(self.src.puts, 0)
@@ -118,7 +118,7 @@ class RoundMerge(unittest.TestCase):
     def test_refuse_modified_index_record_report_and_unrelated_changes(self):
         self.flush(False)
         for mode, path in [("100755", "script"), ("120000", "link"), ("100644", "README.md"),
-                           ("100644", f"rounds/{self.key}/record.json"), ("100644", f"rounds/{self.key}/report.md")]:
+                           ("100644", f"problems/unclassified/alpha/research/1970-01-01-{self.key}.md"), ("100644", "problems/unclassified/alpha/problem.json")]:
             self.src.extra = {path: (mode, "d"*40)}
             with self.assertRaises(ConfigError):
                 self.flush()
@@ -149,10 +149,10 @@ class RoundMerge(unittest.TestCase):
         base, new = "6"*40, "7"*40
         branch = "round/" + self.key
         src.heads[branch] = TOPIC
-        src.heads[HISTORY] = base
+        src.heads[MAIN] = base
         src.pr["mergeable"] = False
         src.trees[base] = src.trees[src.parent].copy()
-        src.add(HISTORY, "README.md", src.blob(src.trees[base]["README.md"]) + b"prior row\n")
+        src.add(MAIN, "README.md", src.blob(src.trees[base]["README.md"]) + b"prior row\n")
 
         def refresh():
             return archive_cli.pending(self.root, AUTO, src, self.key, merge=True, refresh=True)
@@ -187,7 +187,7 @@ class RoundMerge(unittest.TestCase):
             if path == "/pulls/9/merge":
                 self.assertEqual(body, dict(sha=new, merge_method="squash"))
                 src.trees[MERGE] = src.trees[new]
-                src.heads[HISTORY] = MERGE
+                src.heads[MAIN] = MERGE
                 src.pr.update(merged=True, state="closed", merge_commit_sha=MERGE)
                 return dict(merged=True, sha=MERGE)
             if path == "/git/commits/"+MERGE:

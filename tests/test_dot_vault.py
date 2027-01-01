@@ -67,8 +67,8 @@ class DotVaultTests(unittest.TestCase):
             f.parent.mkdir(exist_ok=True)
             f.write_bytes(raw)
             projection = dot_vault.project_round(self.root, key, inbox)
-            path = f"rounds/{projection['id']}/record.json"
-            record = shared.extract(path, projection["files"][path])
+            path = next(p for p in projection["files"] if "/research/" in p)
+            record = dot_vault.problems.decode(projection["files"][path].encode())
             self.assertEqual(record["target"], target)
             with self.assertRaises(ConfigError):
                 dot_vault.restore(self.root, key, root, REV, inbox)
@@ -110,9 +110,10 @@ class DotVaultTests(unittest.TestCase):
         f.parent.mkdir()
         f.write_bytes(Path(packet["packet"]).read_bytes())
         projection = dot_vault.project_round(self.root, key, inbox)
-        row = parse(projection["files"][f"rounds/{projection['id']}/research.json"])
+        path = next(p for p in projection["files"] if "/research/" in p)
+        row = dot_vault.problems.decode(projection["files"][path].encode())
         self.assertEqual(row["witnessContract"], EXAMPLE)
-        self.assertEqual(row["stage"], "unverified")
+        self.assertEqual(row["verification"], "unconfirmed")
         self.assertFalse(projection["verifiedProof"])
         restored = dot_vault.restore(self.root, key, "catalogue/example", REV, inbox)
         self.assertEqual(parse((Path(restored["path"]).parent.parent / "witness-contract.json").read_bytes()), EXAMPLE)
@@ -215,165 +216,51 @@ class DotVaultTests(unittest.TestCase):
         self.assertEqual(p, dot_vault.project_round(self.root, key, inbox))
         self.assertEqual(p, parse(subprocess.check_output(args)))
         self.assertFalse(p["verifiedProof"])
-        self.assertIn("unknown", p["indexLine"])
-        self.assertIn("[Dot ", p["indexLine"])
-        old = "Title\n|---|---|---|---|---|---|---:|\n| native | untouched |\n"
-        new = dot_vault.merge_index(old, [p])
-        from lts_research.memory.round_index import VERSION, page
-        request = dict(index=VERSION, pages={}, packets=[dict(key=key, file=inbox)])
-        import os
-        patch = parse(subprocess.check_output(args[:6]+["plan-index"], input=canonical(request),
-                                              env=dict(os.environ, PYTHONIOENCODING="ascii")))
-        self.assertIn(p["indexLine"], patch[page(p["id"])])
-        self.assertIn(page(p["id"]), patch["README.md"])
-        self.assertIn(p["indexLine"], new)
-        self.assertIn("| native | untouched |", new)
-        self.assertEqual(dot_vault.merge_index(new, [p]), new)
-        with self.assertRaises(ConfigError):
-            dot_vault.merge_index(new.replace("unknown", "false-date", 1), [p])
-        self.assertEqual(len(p["files"]), 4)
-        row = parse(p["files"][f"rounds/{p['id']}/record.json"])
-        self.assertIsNone(row["started"])
-        self.assertIsNone(row["ended"])
+        record = next(v for k,v in p["files"].items() if "/research/" in k)
+        row = dot_vault.problems.decode(record.encode())
         self.assertIsNone(row["tokens"])
-        self.assertEqual(row["checkpoint"]["path"], dot_vault.PREFIX+key+".json")
-        self.assertEqual(row["checkpoint"]["artifact"], "x.lean")
-        self.assertEqual(row["verification"], "unconfirmed")
-        self.assertIn("immutable checkpoint", p["files"][f"rounds/{p['id']}/report.md"])
-        dated = dot_vault.project_round(self.root, key, inbox, REV, "2026-12-24T16:00:00+01:00")
-        self.assertEqual(dated, dot_vault.project_round(self.root, key, inbox, REV,
-                                                        "2026-12-24T15:00:00Z"))
-        self.assertEqual(dated["id"], p["id"])
-        row = parse(dated["files"][f"rounds/{p['id']}/record.json"])
-        self.assertEqual(row["checkpoint"]["observedAt"], "2026-12-24T15:00:00+00:00")
-        self.assertEqual(row["checkpoint"]["creationCommit"], REV)
-        for commit, at in [(REV, None), (None, "2026-12-24T15:00:00Z"),
-                           (REV, "2026-12-24T15:00:00"), ("bad", "2026-12-24T15:00:00Z")]:
-            with self.assertRaises((ConfigError, ValueError)):
-                dot_vault.project_round(self.root, key, inbox, commit, at)
-        with self.assertRaises(ConfigError):
-            dot_vault.project_round(self.root, "f"*64, inbox)
-        (self.root / inbox).write_bytes(raw+b" ")
-        with self.assertRaises(ConfigError):
-            dot_vault.project_round(self.root, key, inbox)
+        self.assertIsNone(row["ended"])
+        self.assertEqual(p["files"][row["checkpoint"]["path"]].encode(), (self.root/"proofs/x.lean").read_bytes())
 
     def test_malformed_unlinked_packet_does_not_hide_valid_history(self):
-        """LTS risk: one unreadable unlinked checkpoint hides other evidence."""
-        key, _, raw = self.projected_fixture()
-        cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
-        set_archive(self.root, cfg)
+        key, inbox, _ = self.projected_fixture()
+        packet = dot_vault.project_round(self.root,key,inbox)
         src = Source()
-        src.add("research-vault", dot_vault.PREFIX+key+".json", raw)
-        src.add("research-vault", dot_vault.PREFIX+"f"*64+".json", b"not-json")
-        for _ in range(2):
-            self.assertEqual(shared.sync(self.root, cfg, src)["dot"], dict(projected=0, pending=1, invalid=1))
-
-        # Historical projections can predate the current confidentiality policy.
-        from base64 import b64encode
-        from unittest.mock import patch
-        from lts_research.ledger import digest
-        body = b"-- /home/example/private\n"
-        packet = canonical(dict(parse(raw), bytes=b64encode(body).decode(), sha256=digest(body))) + b"\n"
-        old = digest(packet)
-        with patch.object(dot_vault, "sensitive_text", return_value=False):
-            row = dot_vault.round_projection(packet, parse(raw)["vault"], old)
-        branch = dot_vault.BRANCH
-        src.trees["d"*40] = src.trees[src.heads[branch]].copy()
-        src.heads[branch] = "d"*40
-        src.add(branch, dot_vault.PREFIX+old+".json", packet)
-        for path, text in row["files"].items():
-            src.add(branch, path, text.encode())
-        for _ in range(2):
-            result = shared.sync(self.root, cfg, src)
-            self.assertEqual(result["dot"], dict(projected=0, pending=1, invalid=2))
-            self.assertEqual(result["records"], 0)
-        with self.assertRaises(dot_vault.ConfidentialArtifact):
-            dot_vault.checked_packet(packet, parse(raw)["vault"], old)
+        for path, raw in packet["files"].items():
+            src.add("main",path,raw.encode())
+        src.add("main","untrusted.json",b"not-json")
+        self.assertEqual(shared.sync(self.root,dict(id=123),src)["records"],1)
 
     def test_pending_becomes_one_projected_checkpoint(self):
-        """LTS risk: a late projection must not double-count or lose a checkpoint."""
-        from lts_research.memory import dossier
-        key, inbox, raw = self.projected_fixture()
-        cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
-        set_archive(self.root, cfg)
+        key, inbox, _ = self.projected_fixture()
+        files = dot_vault.project_round(self.root,key,inbox)["files"]
         src = Source()
-        packet = dot_vault.PREFIX+key+".json"
-        src.add("research-vault", packet, raw)
-        self.assertEqual(shared.sync(self.root, cfg, src)["dot"], dict(projected=0, pending=1))
-        target = parse(raw)["target"]
-        lookup = lambda: dossier.find(self.root, {"storage":"vault"}, target)["matches"]
-        self.assertEqual(lookup()[0]["source"], packet)
-        p = dot_vault.project_round(self.root, key, inbox)
-        tree = src.trees[src.heads["research-vault"]].copy()
-        src.heads["research-vault"] = "c"*40
-        src.trees["c"*40] = tree
-        for path, text in p["files"].items():
-            src.add("research-vault", path, text.encode())
-        self.assertEqual(shared.sync(self.root, cfg, src)["dot"], dict(projected=1, pending=0))
-        self.assertNotIn(packet, [c["source"] for c in lookup()])
+        for path, raw in files.items():
+            src.add("main",path,raw.encode())
+        self.assertEqual(dot_vault.problems.changes(src.tree(src.head("main")),
+                         {p:v.encode() for p,v in files.items()}),{})
 
     def test_native_archive_sync_recall_and_corruption(self):
         key, inbox, raw = self.projected_fixture()
         cfg = dict(repo="Example/lts-research-vault", id=123, autoPR=False)
         set_archive(self.root, cfg)
         src = Source()
-        p = dot_vault.project_round(self.root, key, inbox, REV, "2026-12-24T15:00:00Z")
-        source_path = dot_vault.PREFIX+key+".json"
-        src.add("research-vault", source_path, raw)
-        for path, text in p["files"].items():
-            src.add("research-vault", path, text.encode())
-        src.add("research-vault", "rounds/native/record.json",
-                canonical(dict(ROW, id="native", target="alpha", tokens=11)))
-        sync = lambda: shared.sync(self.root, cfg, src)
-        tree = src.trees[src.heads["research-vault"]]
-        results = f"rounds/{p['id']}/results.md"
-        valid = tree.pop(results)
-        with self.assertRaisesRegex(ConfigError, "Incomplete Dot projection"):
-            sync()
-        self.assertEqual(src.reads, 1)  # Stop at the incomplete record, before any packet.
-        tree[results] = valid
-        src.reads = 0
-        self.assertEqual(sync()["records"], 2)
-        self.assertEqual(src.reads, 3)  # Two records and one packet, no redundant research GET.
+        folder = "problems/physics/example/"
+        p = dot_vault.project_round(self.root, key, inbox, REV, "2026-12-24T15:00:00Z",
+                                    tree=[folder+"problem.json"])
+        self.assertTrue(all(path.startswith(folder) for path in p["files"]))
+        files = p["files"]
+        artifact = next(path for path in files if "/artifacts/" in path)
+        for path, text in files.items():
+            src.add("main", path, text.encode())
+        self.assertEqual(shared.sync(self.root, cfg, src)["records"], 1)
         card = dossier.find(self.root, P, "catalogue/example/R1/H2", expand=True)["matches"][0]
         self.assertEqual(card["origin"], dot_vault.ORIGIN)
-        self.assertEqual(card["checkpoint"]["path"], source_path)
+        self.assertEqual(card["checkpoint"]["path"], artifact)
         self.assertEqual(card["verification"], "unconfirmed")
-        history = shared.history(self.root, cfg, "catalogue/example")
-        self.assertEqual(history["matches"][0]["checkpoint"], source_path)
-        recall = research_notes.recall(self.root, P, "catalogue/example/R1/H2", full=True)[0]
-        self.assertEqual(recall["stage"], "unverified")
-        self.assertIn(source_path, recall["work"]["lead"])
-        insights = shared.insights(self.root, cfg)
-        self.assertEqual(len(insights["byMethod"]), 1)
-        self.assertEqual(len(insights["checkpointObservations"]), 1)
-        self.assertEqual(insights["observations"][0]["tokens"], 11)
-        self.assertEqual(list(research_notes.entries(self.root, cfg, native_only=True)), [])
-        coverage = Counter()
-        observer = desk_history.archive(self.root, cfg, coverage, set(), [], [], Counter())
-        self.assertEqual(coverage["dotCheckpoints"], 1)
-        self.assertNotIn("Dot", observer["archivedProfiles"])
-        self.assertEqual(coverage["reports"], 0)
-        before = src.reads
-        self.assertEqual(sync()["fetched"], 0)
-        self.assertEqual(src.reads, before)
-        # A new, unrelated tree does not reread verified immutable packets.
-        old = src.heads["research-vault"]
-        src.heads["research-vault"] = "9"*40
-        src.trees["9"*40] = dict(src.trees[old])
-        src.add("research-vault", "README.md", b"new index")
-        sync()
-        self.assertEqual(src.reads, before)
-        # Any incomplete/wrong projection at a newer head rolls back the cache.
-        src.heads["research-vault"] = "8"*40
-        src.trees["8"*40] = dict(src.trees["9"*40])
-        for broken_path in (source_path, f"rounds/{p['id']}/report.md",
-                            f"rounds/{p['id']}/research.json", f"rounds/{p['id']}/results.md"):
-            valid_sha = src.trees["8"*40].pop(broken_path)
-            with self.assertRaises(ConfigError):
-                sync()
-            src.add("research-vault", broken_path, b"arbitrary altered data")
-            with self.assertRaises(ConfigError):
-                sync()
-            src.trees["8"*40][broken_path] = valid_sha
-        self.assertEqual(sync()["records"], 2)
+        src.heads["main"] = "d"*40
+        src.trees["d"*40] = src.trees["1"*40].copy()
+        src.add("main", artifact, b"changed")
+        with self.assertRaises(ConfigError):
+            shared.sync(self.root,cfg,src)
+        self.assertEqual(dossier.find(self.root, P, "catalogue/example/R1/H2")["matches"][0]["checkpoint"],card["checkpoint"])

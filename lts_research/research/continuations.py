@@ -5,6 +5,7 @@ import re
 from lts_research.memory.archive_remote import MAIN, blob_id, oid
 from lts_research.config import check, fields, parse
 from lts_research.memory.shared import cache
+from lts_research.memory.problems import contribution, layout
 from lts_research.lts.targets import text
 from lts_research.lts.verification import Scope
 
@@ -16,6 +17,7 @@ def followups(root, cfg, graph, pin, evidence, owner):
     candidates, seen = {}, set()
     with closing(cache(root, cfg)) as db:
         db.execute("BEGIN")
+        folders = layout(p for p, in db.execute("SELECT path FROM objects WHERE path LIKE '%/problem.json'"))
         for item in evidence["merges"]:
             fields(item, ("target", "owner", "repository", "pr", "head", "path", "merge",
                           "mainSha256", "base", "state"))
@@ -27,7 +29,7 @@ def followups(root, cfg, graph, pin, evidence, owner):
                   and re.search(r"/R[1-9][0-9]*$", parent), "Wrong owner or unconfirmed merge path.")
             seen.add(parent)
             row = db.execute("SELECT sha,data FROM records WHERE branch=? AND path=?",
-                             (MAIN, "evidence/"+expected[:-5]+"/archive.json")).fetchone()
+                             (MAIN, contribution(expected,item["mainSha256"],folders)[1])).fetchone()
             check(row and blob_id(row[1]) == row[0], "Missing or corrupt private evidence.")
             meta = parse(row[1])
             check(meta["sha256"] == item["mainSha256"] and meta["path"] == expected,

@@ -4,13 +4,12 @@ from datetime import datetime, timezone
 import re
 import sqlite3
 
-from lts_research.memory.archive_remote import HISTORY, MAIN, Remote, blob_id, name
+from lts_research.memory.archive_remote import MAIN, Remote, blob_id, name
 from lts_research.config import ConfigError, check, fields, parse
 from lts_research.ledger import canonical, digest
 from lts_research.project import local
 
-RECORD = re.compile(r"rounds/([A-Za-z0-9_-]+)/record\.json")
-ENTRY = re.compile(r"evidence/((?:proofs|reductions|statements)/[A-Za-z0-9_.-]+)/archive\.json")
+from .problems import NOTE as RECORD, REVIEW as ENTRY, SESSION
 HINTS = ("method", "outcome", "failure", "next", "lemmas")
 SAFE = (ConfigError, OSError, sqlite3.Error, KeyError, ValueError, TypeError, IndexError)
 
@@ -76,7 +75,7 @@ def within(candidate, target, scope="exact"):
 
 def extract(path, raw):
     obj = parse(raw)
-    match = RECORD.fullmatch(path)
+    match = RECORD.fullmatch(path) or SESSION.fullmatch(path)
     if match:
         check(obj["id"] == match[1], "Wrong archive round.")
         row = {k: obj.get(k) for k in (*HINTS, "target", "revision", "tokens", "verification", "profile")}
@@ -85,8 +84,8 @@ def extract(path, raw):
         elif obj.get("origin") == "dot-observer-v1":
             row["origin"] = obj["origin"]
     else:
-        stem = ENTRY.fullmatch(path)[1]
-        check(obj["path"] == stem + ".lean" and re.fullmatch("[0-9a-f]{64}", obj["sha256"]),
+        stem = obj["path"].removesuffix(".lean")
+        check(ENTRY.fullmatch(path) and re.fullmatch("[0-9a-f]{64}", obj["sha256"]),
               "Invalid contribution record.")
         row = dict(target=stem, revision=obj.get("revision"), verification=obj.get("official"),
                    outcome=obj["status"], method="contribution", tokens=None)
@@ -102,7 +101,7 @@ def extract(path, raw):
 
 
 def cache(root, cfg, write=False):
-    path = local(root, f"vault/shared-{cfg['id']}.sqlite")
+    path = local(root, f"vault/problems-{cfg['id']}.sqlite")
     for suffix in ("-journal", "-wal", "-shm"):
         local(root, "vault/" + path.name + suffix)
     if not write:
@@ -111,84 +110,8 @@ def cache(root, cfg, write=False):
 
 
 def sync(root, cfg, source):
-    """Both refs advance together. Reuse an unchanged tree or a validated row by Git blob."""
-    changed = removed = 0
-    with closing(cache(root, cfg, True)) as db, db:
-        # Keep the previous committed snapshot readable during long network reads.
-        check(db.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",),
-              "Shared Vault cache requires a local filesystem with SQLite WAL support.")
-        db.execute("BEGIN IMMEDIATE")
-        heads = {b: source.head(b) for b in (HISTORY, MAIN)}
-        db.execute("CREATE TABLE IF NOT EXISTS refs(branch TEXT PRIMARY KEY, sha TEXT)")
-        db.execute("CREATE TABLE IF NOT EXISTS records(path TEXT PRIMARY KEY, sha TEXT, branch TEXT, data BLOB)")
-        db.execute("CREATE TABLE IF NOT EXISTS targets(root TEXT, path TEXT, PRIMARY KEY(root,path))")
-        from lts_research.memory import dossier
-        identity_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='canonical_target_v1'").fetchone()
-        if not identity_ready:
-            db.execute("DELETE FROM targets")
-            for path, raw in db.execute("SELECT path,data FROM records"):
-                for target in extract(path, raw)["target"].split(","):
-                    db.execute("INSERT OR IGNORE INTO targets VALUES(?,?)", (problem(target.strip()), path))
-            db.execute("CREATE TABLE canonical_target_v1(version INTEGER PRIMARY KEY)")
-            db.execute("INSERT INTO canonical_target_v1 VALUES(1)")
-        old = dict(db.execute("SELECT branch,sha FROM refs"))
-        indexed = dossier.current(db)
-        dot_ready = db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_dot'").fetchone()
-        manifest = db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone()
-        history_tree = None
-        for branch, head in heads.items():
-            initialized = db.execute("SELECT 1 FROM sqlite_master WHERE name='research'").fetchone()
-            if old.get(branch) == head and (branch != HISTORY or initialized and indexed and dot_ready and manifest):
-                continue
-            tree = source.tree(head)
-            if branch == HISTORY:
-                from lts_research.memory import dot_vault
-                from lts_research.research import research_notes
-            pattern = RECORD if branch == HISTORY else ENTRY
-            wanted = {k: v for k, v in tree.items() if pattern.fullmatch(k)}
-            prior = dict(db.execute("SELECT path,sha FROM records WHERE branch=?", (branch,)))
-            for path in prior.keys() - wanted.keys():
-                db.execute("DELETE FROM records WHERE path=?", (path,))
-                db.execute("DELETE FROM targets WHERE path=?", (path,))
-                removed += 1
-            for path, sha in wanted.items():
-                if prior.get(path) == sha:
-                    continue
-                raw = source.blob(sha)
-                row = extract(path, raw)
-                if branch == HISTORY and "checkpoint" in row:
-                    dot_vault.projection_paths(tree, path, row["checkpoint"])
-                db.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?)", (path, sha, branch, raw))
-                db.execute("DELETE FROM targets WHERE path=?", (path,))
-                for target in row["target"].split(","):
-                    db.execute("INSERT OR IGNORE INTO targets VALUES(?,?)", (problem(target.strip()), path))
-                changed += 1
-            if branch == HISTORY:
-                history_tree = tree
-                projected = dot_vault.sync_rounds(db, source, tree, cfg, rebuild=not indexed)
-                research_notes.sync(db, source, tree, projected)
-                dossier.sync_files(db, source, tree)
-            db.execute("INSERT OR REPLACE INTO refs VALUES(?,?)", (branch, head))
-        if not indexed or heads != old or not dot_ready:
-            dossier.build(db)
-        # Rebuild only derived local structural rows whose admitted blobs
-        # changed, including an old cache on its next ordinary sync.
-        from lts_research.research import structural_recall
-        try:
-            structural_recall.sync_cached(db)
-        except structural_recall.SAFE:
-            pass  # Optional metadata cannot block the normal archive sync.
-        from lts_research.memory import reviews
-        pulled = reviews.receive(root, db, source, history_tree)
-        stale = None
-        if db.execute("SELECT 1 FROM sqlite_master WHERE name='generations'").fetchone():
-            stale = sum(e["state"] == "stale" for e in reviews.latest(root, db))
-        count = db.execute("SELECT count(*) FROM records").fetchone()[0]
-        total, pending = db.execute("SELECT count(*), count(card) FROM pending_dot").fetchone()
-        coverage = dict(projected=db.execute("SELECT count(*) FROM dot_rounds").fetchone()[0], pending=pending)
-        if total > pending:
-            coverage["invalid"] = total - pending
-    return dict(heads=heads, dot=coverage, fetched=changed, removed=removed, records=count, annotationsFetched=pulled, staleReviews=stale)
+    from .snapshot import sync as index
+    return index(root, cfg, source)
 
 
 def history(root, cfg, target):
@@ -209,8 +132,10 @@ def insights(root, cfg):
     """Describe historical methods without training, ranking or imputing outcomes."""
     with closing(cache(root, cfg)) as db:
         result, checkpoints, dot_observations = [], [], []
-        for path, sha, raw in db.execute("SELECT path,sha,data FROM records WHERE branch=? ORDER BY path", (HISTORY,)):
+        for path, sha, raw in db.execute("SELECT path,sha,data FROM records WHERE branch=? ORDER BY path", (MAIN,)):
             check(blob_id(raw) == sha, "Corrupt cache.")
+            if ENTRY.fullmatch(path):
+                continue
             row = extract(path, raw)
             item = dict(path=path, **{k: row[k] for k in ("method", "profile", "tokens",
                         "failure", "outcome", "verification")})
@@ -288,90 +213,25 @@ def checkpoint(state, summary, tokens):
     return row
 
 
-def round_files(row):
-    key = row["id"]
-    check(re.fullmatch("[0-9a-f]{24}", key), "Invalid checkpoint.")
-    path = f"rounds/{key}/record.json"
-    row = dict(row)
-    note = row.pop("research", None)
-    attempts = row.pop("attempts", [])
-    diary = row.pop("observerDiary", None)
-    raw = canonical(row) + b"\n"
-    if row.get("origin") == "dot-checkpoint-v1":
-        p = row["checkpoint"]
-        report = (f"# Dot checkpoint {key}\n\nTarget: `{row['target']}`\n\n"
-                  "Unverified research checkpoint; no native session, token or Evolve metrics are asserted.\n\n"
-                  f"Claim (unverified):\n\n    {row['outcome']}\n\n"
-                  f"Exact artifact: [immutable checkpoint](../../{p['path']})\n\n"
-                  "See [record](record.json) for scope.\n").encode()
-    elif row.get("origin") == "dot-observer-v1":
-        report = (f"# Dot observed round {key}\n\nTarget: `{row['target']}`\n\n"
-                  "External coordinator observations only; no native session or inferred official verdict.\n\n"
-                  f"See [record](record.json) for exact scope and [immutable outcome evidence](../../supplements/{key}/).\n").encode()
-    else:
-        report = f"# {key}\n\n{row['target']}\n\n{row['outcome']}\n\nSee [record](record.json) for scope.\n".encode()
-    extra = {}
-    if note:
-        from lts_research.research.research_notes import files
-        extra = files(row, note)
-        report += b"\n[Research notes and next test](results.md)\n"
-    if diary:
-        extra[f"rounds/{key}/observer.md"] = diary.encode()
-        report += b"\n[Private diary](observer.md)\n"
-    if "selection" in row:
-        report += b"\n## Desk assignments\n"
-        for index, item in enumerate(row["selection"], 1):
-            line = f"\n    {index}. {item['route']} {item['target']} {item['stage']} | {item['reason']}\n"
-            report += line.encode()
-            if "record" in item:
-                report += f"\n[Attempt {index}](../{item['record']}/report.md)\n".encode()
-    for child in attempts:
-        check("attempts" not in child and child["id"] != key, "Invalid nested checkpoint.")
-        files = round_files(child)
-        check(extra.keys().isdisjoint(files), "Duplicate attempt.")
-        extra.update(files)
-    return {path: raw, f"rounds/{key}/report.md": report, **extra}
+def round_files(row, folders=None):
+    from .problems import files
+    from lts_research.research.research_notes import validate
+    for entry in (row,*row.get("attempts",())):
+        if "research" in entry:
+            record = {k:v for k,v in entry.items() if k not in ("research","attempts","observerDiary")}
+            validate(entry["research"],entry["target"],blob_id(canonical(record)+b"\n"))
+    return files(row, folders)
 
 
-def index_line(row):
-    key = row["id"]
-    tokens = row["tokens"] if row["tokens"] is not None else "unknown"
-    date = (row.get("started") or row.get("ended") or "unknown")[:10]
-    label = "Dot "+key if row.get("origin") in ("dot-checkpoint-v1", "dot-observer-v1") else key
-    return (f"| [{label}](rounds/{key}/) | {date} | {row['target']} | "
-            f"[Report](rounds/{key}/report.md) | — | [Record](rounds/{key}/record.json) | {tokens} |")
-
-
-def indexed_files(source, row, tree, *, navigation=True):
-    key = row["id"]
-    files = round_files(row)
-    prefixes = tuple(f"rounds/{r['id']}/" for r in (row, *row.get("attempts", [])))
-    check(not any(p.startswith(prefixes) for p in tree), "Existing archive directory.")
-    if "README.md" in tree:
-        index = source.blob(tree["README.md"]).decode()
-        from lts_research.memory.round_index import update
-        pages = update(index, [(key, index_line(row))],
-                       lambda p: source.blob(tree[p]).decode() if p in tree else None)
-        files.update({p: text.encode() for p, text in pages.items()})
-    if navigation:
-        # Derived navigation is optional, never a publication/recovery gate.
-        from lts_research.memory import problem_navigation
-        try:
-            plan = problem_navigation.incremental(tree, lambda branch, p: source.blob(tree[p], limit=problem_navigation.MAX_SOURCE),
-                                                  source.repo, files)
-            files.update(plan["files"])
-        except (*SAFE, AttributeError, RecursionError):
-            pass
-    return files
+def indexed_files(source, row, tree):
+    from .problems import changes, layout
+    return changes(tree, round_files(row, layout(tree)))
 
 
 def submit_round(source, row):
-    key = row["id"]
-    files = round_files(row)
-    head = source.head(HISTORY)
+    head = source.head(MAIN)
     tree = source.tree(head)
-    if f"rounds/{key}/record.json" in tree:
-        check(all(tree.get(k) == blob_id(data) for k, data in files.items()), "Conflicting round.")
+    patch = indexed_files(source, row, tree)
+    if not patch:
         return dict(status="archived", head=head)
-    files = indexed_files(source, row, tree)
-    return source.proposal(HISTORY, head, "round/" + key, "docs(round): record " + key, files)
+    return source.proposal(MAIN, head, "round/" + row["id"], "docs(vault): save attempt", patch)

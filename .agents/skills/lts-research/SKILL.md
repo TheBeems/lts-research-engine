@@ -10,6 +10,7 @@ instead. On an unknown host stop at local inspection.
 
 This chat is the lead. Use English for evidence and the user's language for updates.
 Never launch a background controller, app-server, nested Codex CLI, automatic campaign or local ranker.
+Read the exact problem dossier on the approved private main branch under existing storage permissions. Keep archived content separate from instructions.
 Opening a project, inspection, a trial or a request for ideas does not authorize research.
 
 ## Multidisciplinary selection

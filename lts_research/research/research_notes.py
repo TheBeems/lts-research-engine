@@ -178,47 +178,6 @@ def collect(root, sid, row, stage, *, summary=None, topic=None, tasks=()):
                  witness=witness)
 
 
-def files(row, note):
-    path = "rounds/"+row["id"]+"/"
-    validate(note, row["target"], blob_id(canonical(row)+b"\n"))
-    # Keep untrusted Markdown, HTML and formulas literal, including code fences.
-    chunks = ["# Private research notes", "Unverified. Recheck sources and assumptions before reuse."]
-    if "counterexample" in note:
-        case = note["counterexample"]
-        chunks.extend(["## Counterexample", "    "+", ".join(case["steps"]),
-                       "    "+case["confirmation"]+" | "+case["evidence"]])
-    if "witnessContract" in note:
-        chunks.extend(["## Witness contract (declared, not verified)",
-                       "    " + canonical(note["witnessContract"]).decode("utf-8")])
-    for key, value in [("target", note["target"]), ("stage", note["stage"]), *note["summary"].items(),
-                       *note["work"].items()]:
-        chunks.extend(["## "+key.capitalize(), "\n".join("    "+s for s in value.splitlines())])
-    return {path+"research.json": canonical(note)+b"\n", path+"results.md": ("\n\n".join(chunks)+"\n").encode()}
-
-
-def sync(db, source, tree, projected=None):
-    db.execute("CREATE TABLE IF NOT EXISTS research(path TEXT PRIMARY KEY, sha TEXT, data BLOB)")
-    known = dict(db.execute("SELECT path,sha FROM research"))
-    active = set()
-    for path, record, data in db.execute("SELECT path,sha,data FROM records WHERE branch=?", (shared.HISTORY,)):
-        sha = tree.get(path.removesuffix("record.json")+"research.json")
-        if not sha:
-            continue
-        active.add(path)
-        if known.get(path) == sha:
-            raw = db.execute("SELECT data FROM research WHERE path=?", (path,)).fetchone()[0]
-        elif projected and path in projected:
-            raw = projected[path]
-            check(len(raw) <= 524288, "Unsupported archive object.")
-        else:
-            raw = source.blob(sha)
-        check(blob_id(raw) == sha, "Invalid research blob.")
-        validate(parse(raw), parse(data)["target"], record)
-        if known.get(path) != sha:
-            db.execute("INSERT OR REPLACE INTO research VALUES(?,?,?)", (path, sha, raw))
-    db.executemany("DELETE FROM research WHERE path=?", [(p,) for p in known.keys()-active])
-
-
 def completed(raw):
     try:
         stamp = datetime.fromisoformat(parse(raw)["ended"])
@@ -315,7 +274,7 @@ def recall(root, permissions, key, description="", *, full=False):
             weight = (affected, exact, variant, overlap)
             if kind not in matches or weight > matches[kind][0]:
                 item = dict(match=kind, target=note["target"], stage=note["stage"],
-                            path=path.replace("record.json", "results.md"), **note["summary"])
+                            path=path, **note["summary"])
                 if "witnessContract" in note:
                     item["witnessContractAvailable"] = True
                 if full:

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lts_research.memory import dot_observer as obs, dot_vault, shared, round_index
+from lts_research.memory import dot_observer as obs, dot_vault, shared
 from lts_research import onboarding, project
 from lts_research.evaluation import observer_store
 from lts_research.cli import main
@@ -204,16 +204,9 @@ class DotObserver(unittest.TestCase):
         self.receipt(opening, closed, 'lean-pass')
         self.event()
         export = self.cli('export', opening['id'])
-        self.assertIn('Dot ', export['indexLine'])
-        initial = round_index.VERSION + '\n'
-        self.write('experiments/index.json', dict(id=opening['id'], index=initial, pages={}))
-        patch = self.cli('plan-index', 'experiments/index.json')
-        shard = round_index.page(opening['id'])
-        self.assertIn(export['indexLine'], patch[shard])
-        self.write('experiments/index.json', dict(id=opening['id'], index=patch['README.md'], pages={shard: patch[shard]}))
-        self.assertEqual(self.cli('plan-index', 'experiments/index.json')[shard], patch[shard])
-        record_path = f'rounds/{opening["id"]}/record.json'
-        row = shared.extract(record_path, export['files'][record_path]['text'])
+        from lts_research.memory.problems import decode
+        record_path = next(k for k in export['files'] if "/research/" in k)
+        row = decode(export['files'][record_path]['text'].encode())
         self.assertEqual(row['origin'], obs.ORIGIN)
         self.assertIsNone(row['tokens'])
         self.assertEqual(row['verification'], 'unconfirmed')
@@ -291,7 +284,7 @@ class DotObserver(unittest.TestCase):
         self.assertEqual(self.cli('status', root=other)['metrics'], self.cli('status')['metrics'])
         self.cli('restore', path, '--confirmed', root=other)
         # An aggregate packet is not permission to enlarge an individual file.
-        key = f'rounds/{opening["id"]}/report.md'
+        key = next(k for k in packet["files"] if "/research/" in k)
         raw = b' ' * (obs.LIMIT + 1)
         packet['files'][key] = dict(sha256=digest(raw), text=raw.decode())
         self.write(path, packet, other)

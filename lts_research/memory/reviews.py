@@ -32,8 +32,8 @@ def receive(root, db, source, tree):
     if tree is not None:
         found = {}
         for path, sha in tree.items():
-            if path.startswith("annotations/v1/"):
-                match = re.fullmatch(r"annotations/v1/([0-9a-f]{64})\.json", path)
+            if path.startswith("knowledge/connections/"):
+                match = re.fullmatch(r"knowledge/connections/([0-9a-f]{64})\.json", path)
                 check(match, "Invalid annotation path.")
                 found[match[1]] = sha
         check(all(found.get(k) == v for k, v in db.execute("SELECT * FROM annotations")),
@@ -70,22 +70,22 @@ def flush(root, cfg, source, head):
         transfer(root, cfg, source, SimpleNamespace(direction="push", head=head, ids=sorted(selected)))
         from lts_research.memory import vault_catalog
         vault_catalog.refresh(root, cfg, source)
-        return source.head("research-vault")
+        return source.head("main")
     return head
 
 
 def transfer(root, cfg, remote, args):
     """Transfer only selected event digests. Never glob private data for upload."""
     import re
-    from lts_research.memory.archive_remote import HISTORY, blob_id
+    from lts_research.memory.archive_remote import MAIN, blob_id
     from lts_research.memory.vault_publish import publish
-    head = remote.head(HISTORY)
+    head = remote.head(MAIN)
     check(args.head == head, "Refresh review base.")
     tree = remote.tree(head)
     changes = {}
     for key in args.ids:
         check(re.fullmatch("[0-9a-f]{64}", key), "Invalid review ID.")
-        name = "annotations/v1/"+key+".json"
+        name = "knowledge/connections/"+key+".json"
         path = local(root, "vault/reviews/"+key+".json")
         if args.direction == "push":
             raw = path.read_bytes()
@@ -102,10 +102,10 @@ def transfer(root, cfg, remote, args):
             check(path.read_bytes() == raw, "Local review conflict.")
         elif name not in tree:
             changes[name] = raw
-    check(remote.head(HISTORY) == head, "Review base changed.")
+    check(remote.head(MAIN) == head, "Review base changed.")
     if changes:
         check(cfg.get("autoMerge") and cfg.get("researchNotes"), "Private merge disabled.")
-        result = publish(remote, HISTORY, head, changes, "docs(vault): add selected research annotations")
+        result = publish(remote, MAIN, head, changes, "docs(vault): add selected research annotations")
         current = remote.tree(result["merge"])
         check(all(current.get(n) == blob_id(b) for n, b in changes.items()), "Reconcile annotations.")
         return result

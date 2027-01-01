@@ -1,7 +1,7 @@
 """Private contribution handoff. A receipt grants no public delivery authority."""
 import re
 
-from lts_research.memory import archive_cli, shared
+from lts_research.memory import archive_cli, shared, problems
 from lts_research.memory.archive_remote import LEAN, MAIN, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
@@ -37,12 +37,13 @@ def seal(root, access, path, body, metadata):
     source = shared.remote(cfg, access)
     base = source.head(MAIN)
     tree = source.tree(base)
-    code = "contributions/" + path
-    record = "evidence/" + path[:-5] + "/archive.json"
-    if code in tree or record in tree:
-        check(code in tree and record in tree, "Reconcile incomplete private archive.")
+    problems.changes(tree, {})
+    folders = problems.layout(tree)
+    code, record = problems.contribution(path, digest(body), folders)
+    if record in tree:
         prev = parse(source.blob(tree[record]))
-        check((prev.get("status") == "reviewed" or
+        code, _ = problems.contribution(path, prev["sha256"], folders)
+        check(code in tree and (prev.get("status") == "reviewed" or
                (prev.get("status") == "historical" and prev.get("submission", {}).get("github") == "open"
                 and prev["sha256"] != meta["sha256"])) and prev["path"] == path
               and blob_id(source.blob(tree[code])) == tree[code]
@@ -71,7 +72,9 @@ def verify(source, path, body, revision):
     check(LEAN.fullmatch(path), "Invalid path.")
     base = source.head(MAIN)
     tree = source.tree(base)
-    code, record = "contributions/" + path, "evidence/" + path[:-5] + "/archive.json"
+    problems.changes(tree, {})
+    folders = problems.layout(tree)
+    code, record = problems.contribution(path, digest(body), folders)
     check(tree.get(code) == blob_id(body) and record in tree, "Missing or stale private file.")
     saved = parse(source.blob(tree[record]))
     check(saved.pop("status") == "reviewed" and saved["revision"] == revision, "Stale review.")

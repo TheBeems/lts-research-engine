@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 import re
 import subprocess
 
-from lts_research.memory import dossier, shared
-from lts_research.memory.archive_remote import HISTORY, MAIN, LEAN, oid, blob_id
+from lts_research.memory import dossier, shared, problems
+from lts_research.memory.archive_remote import MAIN, LEAN, oid, blob_id
 from lts_research.config import check, parse
 from lts_research.ledger import canonical, digest
 from lts_research.lts.network import github_cli
@@ -38,16 +38,15 @@ def github(pr):
 
 def attachment(key, path, data):
     from lts_research.research.research_notes import safe
-    name = f"supplements/{key}/{path}"
-    check(re.fullmatch("[a-f0-9]{24}", key) and dossier.SUPPORT.fullmatch(name)
+    check(re.fullmatch("[a-f0-9]{24}", key) and re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:md|mjs|js|py|lean|json)", path)
           and len(data) <= 240000, "Expected a bounded project note or script.")
     safe(data.decode())
     check(not re.search(rb"(?i)\b[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\b", data),
           "Remove local identifiers.")
-    return name
+    return path
 
 
-def record(source, row, previous):
+def record(source, row, previous, folders=None):
     """Avoid duplicate events after retries. Never change a historical object."""
     current = {k: v for k, v in row.items() if k != "at"}
     if previous and current == {k: v for k, v in previous.items() if k != "at"}:
@@ -55,19 +54,15 @@ def record(source, row, previous):
     now = datetime.now(timezone.utc).isoformat()
     check(not previous or previous["at"] < now, "Check clock and outcome order.")
     raw = canonical(dossier.validate_event(dict(current, at=now))) + b"\n"
-    return {"updates/"+digest(raw)+".json": raw}
+    return {problems.timeline(row, folders): raw}
 
 
 def events(db):
-    latest = {}
-    for sha, raw in db.execute("SELECT sha,data FROM supplements WHERE path LIKE 'updates/%'"):
+    rows = []
+    for sha, raw in db.execute("SELECT sha,data FROM supplements"):
         check(blob_id(raw) == sha, "Corrupt outcome.")
-        event = dossier.validate_event(parse(raw))
-        prior = latest.get(event["pr"])
-        check(not prior or prior["at"] != event["at"] or prior == event, "Conflicting dated evidence.")
-        if prior is None or prior["at"] < event["at"]:
-            latest[event["pr"]] = event
-    return latest
+        rows.append(dossier.validate_event(parse(raw)))
+    return {e["pr"]:e for e in sorted(problems.status(rows), key=lambda e:e["at"])}
 
 
 def tracker(handle):
@@ -101,7 +96,7 @@ def combine(event, listing):
 
 
 def differences(root, db, cfg):
-    """Read both pinned branches and local receipts. A cache entry never authorizes an action."""
+    """Read the pinned Vault snapshot and local receipts. A cache entry never authorizes an action."""
     from lts_research.lts.mcp_outcomes import identity
     local_items, archived, contributions = {}, {}, {}
     def collect(items, key, target):
@@ -115,7 +110,7 @@ def differences(root, db, cfg):
             collect(diary["items"], f.stem, local_items)
     for path, branch, raw in db.execute("SELECT path,branch,data FROM records"):
         row = parse(raw)
-        if branch == HISTORY:
+        if shared.SESSION.fullmatch(path):
             collect(row.get("selection", ()), path, archived)
         elif branch == MAIN and shared.ENTRY.fullmatch(path):
             contributions[row["path"]] = row["sha256"]
@@ -124,7 +119,7 @@ def differences(root, db, cfg):
     incomplete = []
     for key, session in list(local_items.items()):
         short = (*key[:3], None)
-        parent = "rounds/"+digest(("chat/"+session).encode())[:24]+"/record.json"
+        parent = next((p for p in archived.values() if p.endswith("/"+digest(("chat/"+session).encode())[:24]+".json")), None)
         if (key[3] and key not in archived and archived.get(short) == parent
                 and key[0].startswith(UPSTREAM.lower()+"#")
                 and sum(k[:3] == key[:3] for k in local_items) == 1):
@@ -132,7 +127,7 @@ def differences(root, db, cfg):
             del local_items[key]
             del archived[short]
     latest = events(db)
-    pending = list(db.execute("SELECT path,card IS NULL FROM pending_dot ORDER BY path"))
+    pending = []
     def missing(source, other):
         return sorted([dict(source=path, receipt=key[0], target=key[1], revision=key[3])
                        for key, path in source.items() if key not in other], key=canonical)
@@ -155,12 +150,13 @@ def capture(root, cfg, source, numbers=None, read=github, listing=None):
     found = set()
     main = source.head(MAIN)
     tree = source.tree(main)
+    folders = problems.layout(tree)
     for f in sorted(folder.glob("*.json")):
         diary = parse(local(root, "vault/chat/"+f.name).read_bytes())
         if not diary.get("closed") or diary.get("binding") != cfg:
             continue
         key = digest(("chat/"+f.stem).encode())[:24]
-        parent = "rounds/"+key+"/record.json"
+        parent = next((p for p in records if p.endswith("/"+key+".json")), None)
         if parent not in records:
             continue
         archived = parse(records[parent])
@@ -178,8 +174,9 @@ def capture(root, cfg, source, numbers=None, read=github, listing=None):
             found.add(pr)
             live = read(pr)
             path = live["path"]
-            code = "contributions/"+path
-            meta = records.get("evidence/"+path[:-5]+"/archive.json")
+            _, review_path = problems.contribution(path, "0"*64, folders)
+            meta = records.get(review_path)
+            code = problems.contribution(path,parse(meta)["sha256"], folders)[0] if meta else None
             if not meta or tree.get(code) != live["blob"]:
                 old = previous.get(pr)
                 check(old and old["head"] == live["head"] and old["path"] == path
@@ -198,14 +195,14 @@ def capture(root, cfg, source, numbers=None, read=github, listing=None):
                 reference = outcome.get(field+"Evidence", outcome.get("evidence", ""))
                 if field in outcome and live["head"] in reference:
                     observed[field] = outcome[field]
-            event = dict(live, source="rounds/"+saved["record"]+"/research.json",
+            event = dict(live, source=next(p for p in records if p.endswith("-"+saved["record"]+".md")),
                          target=saved["target"], sha256=checksum, observed=observed)
             if previous.get(pr, {}).get("head") == live["head"]:
                 prev = previous[pr]
                 if "tracker" in prev:
                     event["tracker"] = prev["tracker"]
                 event["observed"] = {**prev["observed"], **observed}
-            files.update(record(source, combine(event, listing or {}), previous.get(pr)))
+            files.update(record(source, combine(event, listing or {}), previous.get(pr), folders))
     check(not numbers or set(numbers) == found, "Missing archived chat receipt.")
     check(source.head(MAIN) == main, "Private main changed during refresh.")
     return files
@@ -216,20 +213,22 @@ def apply(root, cfg, source, files):
           and cfg == shared.config(root), "Private updates require approved detailed archiving.")
     if not files:
         return dict(unchanged=True)
-    base = source.head(HISTORY)
+    base = source.head(MAIN)
     tree = source.tree(base)
+    problems.changes(tree, {})
+    folders = problems.layout(tree)
     for path, raw in files.items():
-        check(dossier.SUPPORT.fullmatch(path) and tree.get(path, blob_id(raw)) == blob_id(raw),
-              "Refusing to overwrite private evidence.")
-    from lts_research.memory import problem_navigation
-    # Keep original evidence publication independent of the optional navigation.
-    try:
-        plan = problem_navigation.incremental(tree,lambda branch,p:source.blob(tree[p],limit=problem_navigation.MAX_SOURCE),
-                                              source.repo,files)
-        files = files | plan["files"]
-    except (*shared.SAFE, AttributeError, RecursionError):
-        pass
-    result = publish(source, HISTORY, base, files, "docs(vault): record private follow-up evidence")
+        if problems.EVENT.fullmatch(path):
+            event = dossier.validate_event(parse(raw))
+            check(problems.timeline(event, folders) == path, "Wrong timeline.")
+            if path in tree:
+                before = source.blob(tree[path])
+                history = [dossier.validate_event(parse(line)) for line in before.splitlines()]
+                check(history and event["at"] > history[-1]["at"], "Refresh newer evidence.")
+                files[path] = before + raw
+        else:
+            check("/artifacts/" + digest(raw) + "/" in path and path not in tree, "Invalid attachment.")
+    result = publish(source, MAIN, base, files, "docs(vault): record private follow-up evidence")
     try:
         shared.sync(root, cfg, source)
     except shared.SAFE:
@@ -245,7 +244,7 @@ def reconcile(root, cfg, source, numbers, handle=None):
     if result.get("indexVerified") is False:
         return dict(events=len(files), update=result, navigation=dict(verified=False, nextAction="refresh-index-only"))
     try:
-        navigation = refresh(root, cfg, source, synced=True)
+        navigation = refresh(root, cfg, source)
     except shared.SAFE:
         navigation = dict(verified=False, nextAction="refresh-index-only")
     return dict(events=len(files), update=result, navigation=navigation)

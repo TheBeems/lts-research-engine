@@ -27,7 +27,8 @@ def schema(db):
 
 
 def key(card):
-    return digest(canonical([card["source"], card["kind"], card.get("number"), card["target"]]))
+    source = card.get("attemptId") or card.get("pr") or card["source"].split("/")[-1]
+    return digest(canonical([source, card["kind"], card.get("number"), card["target"]]))
 
 
 def extract(card, hashes):
@@ -56,9 +57,10 @@ def write(db, card, hashes):
 
 def persist(db, extraction):
     data, links = extraction
-    root = shared.identity(data["target"])[0]
+    root = "" if data.get("scope")=="mixed" else shared.identity(data["target"])[0]
     raw = canonical(data)
-    fingerprint = digest(raw)
+    # A reviewed claim follows its content, independent of directory and URL.
+    fingerprint = digest(canonical([data["id"], sorted(data["sources"].values())]))
     if db.execute("SELECT fingerprint FROM facts WHERE id=?", (data["id"],)).fetchone() == (fingerprint,):
         return False
     db.execute("INSERT OR REPLACE INTO facts VALUES(?,?,?,?,?,?)",

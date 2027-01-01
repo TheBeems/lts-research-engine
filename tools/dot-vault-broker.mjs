@@ -3,72 +3,82 @@
 import {createHash} from "node:crypto";
 import {Buffer} from "node:buffer";
 
-const branch = "research-vault";
-const digest = raw => createHash("sha256").update(raw).digest("hex");
-const sha = /^[a-f0-9]{40}$/u;
-const keyPattern = /^[a-f0-9]{64}$/u;
-const limit = 70 * 1024;
-const block = message => {throw new Error(message);};
-function path(key) {
-  if (!keyPattern.test(key)) block("Invalid checkpoint identifier");
-  return `dot-checkpoints/v1/${key}.json`;
-}
 
+const sha = /^[a-f0-9]{40}$/u;
+const digest = data => createHash("sha256").update(data).digest("hex");
+const block = message => {throw new Error(message);};
+
+// The coordinator supplies an independently pinned main commit, tree and complete
+// regular-file inventory. This adapter can only propose a reviewed create-only delta.
 export function broker(tools, trusted) {
-  // The project packet cannot supply the effective account or repository.
-  const {repo, owner, id} = Object.freeze({...trusted});
-  if (!/^[a-zA-Z0-9-]+$/u.test(owner) || repo !== `${owner}/lts-research-vault`
-      || !Number.isSafeInteger(id) || id <= 0) block("Invalid pinned Vault");
-  const requireRepo = async writes => {
+  const {repo,owner,id} = trusted;
+  if (!/^[a-zA-Z0-9-]+$/u.test(owner) || repo !== owner+"/lts-research-vault" ||
+      !Number.isSafeInteger(id) || id<=0) block("Invalid pinned Vault");
+  async function verify(write) {
     const r = await tools.getRepo(repo);
-    if (r.repository_full_name !== repo || r.owner?.login !== owner || Number(r.id) !== id
-        || r.visibility !== "private" || r.default_branch !== "main" || r.archived !== false
-        || r.permissions?.pull !== true || (writes && r.permissions?.push !== true))
-      block("Vault identity, visibility or access changed");
-  };
-  const packet = (bytes, key) => {
-    if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.length > limit || digest(bytes) !== key)
-      block("Checkpoint bytes or digest mismatch");
-    const row = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes));
-    if (row.version !== 1 || row.vault?.repo !== repo || row.vault?.id !== id
-        || row.vault?.branch !== branch) block("Checkpoint belongs to another Vault");
-    return bytes;
-  };
-  const readAt = async (file, ref, key) => {
-    const r = await tools.fetchFile(repo, ref, file);
-    if (r.encoding !== "base64" || typeof r.content !== "string" || r.content.length > limit * 2)
-      block("Vault response is not a complete checkpoint");
-    return packet(Buffer.from(r.content, "base64"), key);
-  };
+    if (r.repository_full_name!==repo || r.owner?.login!==owner || Number(r.id)!==id ||
+        r.visibility!=="private" || r.default_branch!=="main" || r.archived!==false ||
+        !r.permissions?.pull || (write && !r.permissions.push)) block("Wrong private Vault or permissions");
+  }
+  async function read(ref,path) {
+    const file = await tools.fetchFile(repo,ref,path);
+    if (file.encoding!=="base64" || typeof file.content!=="string" || file.content.length>1024*1024)
+      block("Incomplete file");
+    return Buffer.from(file.content,"base64");
+  }
   return Object.freeze({
-    async read(key) {
-      const file = path(key);
-      await requireRepo(false);
-      return readAt(file, branch, key);
+    async read(ref,path,hash) {
+      if (!sha.test(ref) || !/^problems\/[\w./-]+$/u.test(path) || path.includes("..")) block("Invalid source");
+      await verify(false);
+      const data = await read(ref,path);
+      if (digest(data)!==hash) block("Changed evidence");
+      return data;
     },
-    async save(key, bytes, approved) {
-      // The trusted host sets this after validating the approved exact packet.
-      if (approved !== true) block("Selected checkpoint is not approved by the coordinator");
-      const file = path(key);
-      const payload = Buffer.from(packet(bytes, key));
-      await requireRepo(true);
-      let ref;
-      try {
-        const r = await tools.createFile(repo, branch, file, payload.toString("utf-8"),
-                                         "docs(vault): record selected Dot checkpoint");
-        if (!sha.test(r.commit_sha)) block("Unknown Vault commit");
-        ref = r.commit_sha;
-      } catch {
-        // A collision or lost response is reconciled with one read, not retry.
-        await requireRepo(false);
-        await readAt(file, branch, key);
-        return {status:"already-present", path:file, sha256:key};
+    async propose(snapshot,plan,approvedDigest) {
+      const files = Object.entries(plan.files).sort(([a],[b])=>a<b?-1:a>b?1:0);
+      const key = digest(JSON.stringify([repo,id,snapshot.commit,snapshot.tree,files]));
+      if (key!==approvedDigest || !sha.test(snapshot.commit) || !sha.test(snapshot.tree) ||
+          !snapshot.complete || files.length<2 || files.length>64) block("Unapproved or incomplete proposal");
+      const prefix = files[0][0].split("/").slice(0,3).join("/")+"/";
+      const entries = [];
+      if (!/^problems\/[\w-]+\/[\w.-]+\/$/u.test(prefix) || prefix.includes("..")) block("Invalid problem");
+      const slug = prefix.split("/")[2];
+      if (Object.keys(snapshot.files).some(path => path.startsWith("problems/") &&
+          path.endsWith("/"+slug+"/problem.json") && path!==prefix+"problem.json"))
+        block("Project against the pinned dossier folder");
+      await verify(true);
+      if (!(await read(snapshot.commit,".vault-format")).equals(Buffer.from("problem-v1\n")))
+        block("Wrong format");
+      for (const [path,text] of files) {
+        const leaf = path.slice(prefix.length);
+        if (!path.startsWith(prefix) || typeof text!=="string" || Buffer.byteLength(text)>524288 ||
+            !/^(problem\.json|research\/[\w-]+\.md|artifacts\/[0-9a-f]{64}\/[\w.-]+)$/u.test(leaf) ||
+            leaf.includes("..")) block("Unexpected proposal file");
+        if (leaf.startsWith("artifacts/") && digest(text)!==leaf.split("/")[1]) block("Changed artifact");
+        if (Object.hasOwn(snapshot.files,path)) {
+          const saved = await read(snapshot.commit,path);
+          if (saved.equals(Buffer.from(text))) continue;
+          if (leaf!=="problem.json") block("Immutable conflict");
+          // An existing descriptor owns the title and subject. Never replace it.
+          const before = JSON.parse(saved.toString()), identity = JSON.parse(text);
+          if (!before.id || before.id!==identity.id || before.source!=="LTS" || identity.source!=="LTS")
+            block("Different problem identity");
+        } else entries.push({path,mode:"100644",type:"blob",content:text});
       }
-      await requireRepo(false);
-      await readAt(file, ref, key);
-      await readAt(file, branch, key);
-      return {status:"verified", path:file, sha256:key, commit:ref};
-    },
+      if (!files.some(([path])=>path.startsWith(prefix+"research/")) ||
+          !files.some(([path])=>path===prefix+"problem.json")) block("Incomplete dossier");
+      if (!entries.length) return {status:"unchanged",commit:snapshot.commit};
+      const branch = "vault/dot-"+key.slice(0,24);
+      const tree = await tools.tree(repo,snapshot.tree,entries);
+      const commit = await tools.commit(repo,snapshot.commit,tree.sha);
+      if (!sha.test(commit.sha)) block("Unknown proposed commit");
+      for (const entry of entries)
+        if (!(await read(commit.sha,entry.path)).equals(Buffer.from(entry.content))) block("Changed readback");
+      await tools.branch(repo,branch,commit.sha);
+      const pr = await tools.pull(repo,branch);
+      if (pr.head_sha!==commit.sha || pr.base!=="main" || pr.head!==branch) block("Reconcile private proposal");
+      return {status:"proposed",branch,commit:commit.sha,pr:pr.number};
+    }
   });
 }
 
@@ -84,7 +94,13 @@ export function githubConnector(tools) {
     getRepo: repo => get(tools.mcp__codex_apps__github_get_repo({repository_full_name:repo})),
     fetchFile: (repo, ref, path) => get(tools.mcp__codex_apps__github_fetch_file(
       {repository_full_name:repo, ref, path, encoding:"base64"})),
-    createFile: (repo, branch, path, content, message) => get(tools.mcp__codex_apps__github_create_file(
-      {repository_full_name:repo, branch, path, content, message})),
+    tree: (repo,base_tree_sha,tree_elements) => get(tools.mcp__codex_apps__github_create_tree(
+      {repository_full_name:repo,base_tree_sha,tree_elements})),
+    commit: (repo,parent_sha,tree_sha) => get(tools.mcp__codex_apps__github_create_commit(
+      {repository_full_name:repo,parent_sha,tree_sha,message:"docs(vault): add selected problem evidence"})),
+    branch: (repo,branch_name,sha) => get(tools.mcp__codex_apps__github_create_branch(
+      {repository_full_name:repo,branch_name,sha})),
+    pull: (repo,head) => get(tools.mcp__codex_apps__github_create_pull_request(
+      {repository_full_name:repo,base:"main",head,title:"docs(vault): review selected problem evidence"}))
   };
 }

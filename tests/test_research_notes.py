@@ -11,7 +11,7 @@ from time import time
 from lts_research.memory import archive_cli, shared
 from tools.studies import investigation as exploration
 from lts_research.research import research_notes as notes
-from lts_research.memory.archive_remote import HISTORY
+from lts_research.memory.archive_remote import MAIN
 from lts_research.config import ConfigError, parse
 from lts_research.ledger import canonical, digest
 from tests.test_archive_merge import AUTO, Vault
@@ -47,7 +47,7 @@ class ResearchNotes(TestCase):
         receipt = archive_cli.pending(self.root, CFG, src, row["id"], merge=True)
         self.assertTrue(receipt["verified"])
         files = shared.round_files(row)
-        self.assertEqual(len(files), 4)
+        self.assertEqual(len(files), 2)
         self.assertNotIn(b"local metadata", b"".join(files.values()))
         self.assertNotIn(b"private unrelated", b"".join(files.values()))
         hit, = notes.recall(self.root, P, "alpha.one")
@@ -151,7 +151,7 @@ class ResearchNotes(TestCase):
             note = notes.build(row, dict(lead=TEXT), notes.synopsis(TEXT, "test"),
                                "reviewed" if i == 0 else "incomplete", "fixture")
             for path, data in shared.round_files(dict(row, research=note)).items():
-                src.add(HISTORY, path, data)
+                src.add(MAIN, path, data)
         shared.sync(self.root, CFG, src)
         hit, = notes.recall(self.root, P, "alpha")
         self.assertEqual(hit["stage"], "reviewed")
@@ -165,8 +165,8 @@ class ResearchNotes(TestCase):
             row = shared.checkpoint(state, ROW, 70)
             note = notes.build(row, dict(lead=TEXT), notes.synopsis(TEXT, "test"),
                                "reviewed" if i == 0 else "incomplete", "frobenius polynomial")
-            for path, data in (shared.round_files(row) | notes.files(row, note)).items():
-                src.add(HISTORY, path, data)
+            for path, data in shared.round_files(dict(row, research=note)).items():
+                src.add(MAIN, path, data)
         shared.sync(self.root, CFG, src)
         self.assertEqual(notes.recall(self.root, P, "other", "Polynomial Frobenius")[0]["match"], "related")
         method, = notes.methods(self.root, P)
@@ -175,12 +175,13 @@ class ResearchNotes(TestCase):
         before = src.reads
         shared.sync(self.root, CFG, src)
         self.assertEqual(src.reads, before)
-        prior = src.head(HISTORY)
-        src.heads[HISTORY] = "5"*40
-        src.trees[src.head(HISTORY)] = src.tree(prior).copy()
-        src.add(HISTORY, "rounds/"+row["id"]+"/record.json", canonical(dict(row, tokens=77)))
+        prior = src.head(MAIN)
+        src.heads[MAIN] = "5"*40
+        src.trees[src.head(MAIN)] = src.tree(prior).copy()
+        path = next(p for p in shared.round_files(row) if shared.RECORD.fullmatch(p))
+        src.add(MAIN, path, b"corrupt")
         with self.assertRaises(ConfigError):
             shared.sync(self.root, CFG, src)
-        src.trees[src.head(HISTORY)].pop("rounds/"+row["id"]+"/research.json")
+        src.trees[src.head(MAIN)].pop(path)
         shared.sync(self.root, CFG, src)
         self.assertFalse(notes.methods(self.root, P))

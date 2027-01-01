@@ -29,7 +29,7 @@ def run(size):
                 target = "common" if i%2 else "fixture"+str(i)
                 data = canonical(dict(id=str(i), target=target, method="induction", verification="unknown"))
                 db.execute("INSERT INTO records VALUES(?,?,?)",
-                           (f"rounds/{i}/record.json", blob_id(data), data))
+                           (f"problems/unclassified/{target}/research/undated-{i}.md", blob_id(data), data))
             dossier.build(db)
         backfill.run(root, cfg, True)
         results = {}

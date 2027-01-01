@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
-from lts_research.memory import dot_vault, round_index, shared
+from lts_research.memory import dot_vault, problems, shared
 from lts_research.evaluation import observer_store
 from lts_research import project
 from lts_research.research import proof_progress
@@ -33,7 +33,6 @@ SKILL = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}(?:/[a-zA-Z0-9][a-zA-Z0-9_.-
 TARGET = re.compile(r"(?:catalogue|extra|proofs|reductions|statements)/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*")
 PR_PATH = re.compile(r"(?:proofs|reductions|statements)/[A-Za-z0-9_.-]+\.lean")
 INPUT = re.compile(r"(?:experiments|reports)/[A-Za-z0-9_.-]+\.json")
-EVENT_PATH = re.compile(r"supplements/([0-9a-f]{24})/dot-observer-([0-9a-f]{64})\.json")
 ROLES = ("lead", "wiki_scout", "reducer", "lean_formalizer", "proof_reviewer", "search_engineer", "strategist", "ci_reader")
 RESULT_KINDS = ("proof", "reduction", "lemma", "bound", "counterexample", "refutation", "ruled-out-approach", "observation")
 CORE_KINDS = ("proof", "reduction", "counterexample", "refutation", "bound")
@@ -586,14 +585,15 @@ def round_record(opening, closed, binding):
                 observation=dict(vault=binding, start=opening, close=closed))
 
 
-def export(root, db, key):
+def export(root, db, key, *, tree=()):
     opening, closed = get(db, key, "start"), get(db, key, "close")
     check(opening and closed, "Close this observed round first.")
     row = round_record(opening, closed, dot_vault.binding(root))
-    files = shared.round_files(row)
+    folders = problems.layout(tree)
+    files = shared.round_files(row, folders)
     for e in round_events(db, key):
         raw = canonical(e) + b"\n"
-        files[f"supplements/{key}/dot-observer-{digest(raw)}.json"] = raw
+        files[problems.asset(row["target"], f"dot-observer-{key}.json", digest(raw), folders)] = raw
     # Bound the full restorable inventory, including JSON encoding overhead.
     # Match restore's packet shape, reserving a 40-character pinned head.
     check(len(files) <= INVENTORY_LIMIT and all(len(raw) <= LIMIT for raw in files.values()),
@@ -602,7 +602,7 @@ def export(root, db, key):
                   files={path: dict(sha256=digest(raw), text=raw.decode()) for path, raw in files.items()})
     check(len(canonical(dict(packet, head="0"*40))) + 1 <= RESTORE_LIMIT,
           "Dot round exceeds the aggregate restoration limit.")
-    return dict(**packet, indexLine=shared.index_line(row), applied=False)
+    return dict(**packet, applied=False)
 
 
 def restore(root, db, packet):
@@ -620,13 +620,15 @@ def restore(root, db, packet):
         raw = value["text"].encode("utf-8")
         check(len(raw) <= LIMIT and digest(raw) == value["sha256"], "Changed private observation file.")
         decoded[path] = raw
-    record_path = f"rounds/{key}/record.json"
-    row = parse(decoded[record_path])
+    paths = [p for p in decoded if problems.NOTE.fullmatch(p)]
+    check(len(paths) == 1, "Expected one observation.")
+    row = problems.decode(decoded[paths[0]])
     check(row.get("origin") == ORIGIN and row["id"] == key, "Do not infer Dot metrics from historic checkpoints.")
     obs = row["observation"]
     opening = start(obs["start"])
     closed = closing_record(obs["close"], opening)
-    expected = shared.round_files(round_record(opening, closed, packet["vault"]))
+    folders = problems.layout(decoded)
+    expected = shared.round_files(round_record(opening, closed, packet["vault"]), folders)
     check(all(decoded.get(path) == raw for path, raw in expected.items()), "Private round does not match its observation.")
     append_round(db, key, "start", opening)
     append_round(db, key, "close", closed)
@@ -634,8 +636,7 @@ def restore(root, db, packet):
     for path, raw in decoded.items():
         if path in expected:
             continue
-        hit = EVENT_PATH.fullmatch(path)
-        check(hit and hit[1] == key and hit[2] == digest(raw), "Unexpected or altered private observation event.")
+        check(path == problems.asset(row["target"], f"dot-observer-{key}.json", digest(raw), folders), "Unexpected or altered private observation event.")
         e = event(parse(raw), opening, closed)
         check(raw == canonical(e) + b"\n", "Noncanonical event encoding.")
         pending.append(e)
@@ -650,7 +651,7 @@ def commands(groups):
     sub = group.add_subparsers(dest="action", required=True)
     sub.add_parser("new-id")
     sub.add_parser("status")
-    for action in ("begin", "close", "event", "restore", "plan-index"):
+    for action in ("begin", "close", "event", "restore"):
         p = sub.add_parser(action)
         p.add_argument("file", help="bounded project-relative JSON in experiments/ or reports/")
         if action == "event":
@@ -675,11 +676,6 @@ def execute(args):
             return export(root, db, match(args.id, ROUND))
     row, sha = load_input(root, args.file, RESTORE_LIMIT if args.action == "restore" else LIMIT)
     check(isinstance(row, dict), "Expected a compact Dot observation JSON object.")
-    if args.action == "plan-index":
-        fields(row, ("id", "index", "pages"))
-        with observer_store.database(root) as db:
-            out = export(root, db, match(row["id"], ROUND))
-        return round_index.update(row["index"], [(out["id"], out["indexLine"])], row["pages"].get)
     with observer_store.database(root, write=True) as db:
         init(db)
         if args.action == "begin":
