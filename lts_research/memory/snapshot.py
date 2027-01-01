@@ -43,6 +43,11 @@ def sync(root, cfg, source):
                 changed += 1
             modified = gone | {p for p,sha in wanted.items() if prior.get(p) != sha}
             rebuild_all = not dossier.current(db) or any(fmt.SESSION.fullmatch(p) for p in modified)
+            if not rebuild_all:
+                # A packet can be unchanged while its referenced bytes disappear.
+                assets = dict(db.execute("SELECT path,sha FROM assets"))
+                modified.update(p for p,h in assets.items() if tree.get(p)!=h)
+                modified.update(p for p in tree if "/artifacts/" in p and p not in assets)
             if rebuild_all or any(not findings.PATH.fullmatch(p) for p in modified):
                 rebuild(db, tree)
             db.execute("DELETE FROM refs")

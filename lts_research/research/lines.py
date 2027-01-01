@@ -17,7 +17,8 @@ def technique(card):
 
 
 def priority(card):
-    return (bool(card.get("counterexample")), bool(card.get("annotation")),
+    return (bool(card.get("counterexample")), bool(card.get("annotation") and not card.get("intake")),
+            bool(card.get("annotation")),
             card.get("kind") == "attempt", bool(card.get("latest")),
             card.get("stage") in ("reviewed", "merged", "independent_full"),
             bool(card.get("finding") or card.get("outcome")),

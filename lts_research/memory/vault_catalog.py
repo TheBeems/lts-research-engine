@@ -93,6 +93,11 @@ def overview(db, problem, page, folders, emit, related):
               "", "These are historical reports. Check the exact assumptions before reuse."]
     for group in data["highlights"]:
         result.extend(finding(page, group, folders))
+    intake = [g["sample"] for entries in targets.values() for g in entries if g["sample"].get("intake")]
+    if intake:
+        result += ["", "## Archive intake", "", "These dates record storage only.", ""]
+        for row in sorted(intake, key=lambda c:(c["intake"], c["source"]),reverse=True):
+            result.append("- "+link(page,row["source"],row["target"]+" · "+row["intake"]))
     if related:
         result += ["", "## Reviewed connections", ""]
         for event in related:
