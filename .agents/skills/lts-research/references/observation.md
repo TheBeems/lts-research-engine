@@ -7,10 +7,7 @@ Count empty desk requests for routing even when learning is off.
 ## Observable work
 
 With storage and learning enabled, record a real empty response via
-`chat empty ROUND ROUTE --seconds N`. Never count an outage as empty. No assignment number is used.
-A confirmed `steps_paused` assignment pause is neither an empty response nor an uncertain
-desk incident. Follow the local pause guidance in the native research skill; it adds no
-assignment number or route-quality observation.
+`chat empty ROUND ROUTE --seconds N`. Exclude outages and desk pauses. No assignment number is used.
 For each assignment add an observation object alongside the report, for example
 
 ```json

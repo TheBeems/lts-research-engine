@@ -23,7 +23,7 @@ class DeskChecks(TestCase):
         for n, expected in ((4, 40), (5, 20), (8, 20), (9, 10)):
             self.assertEqual(advice([skip]*n+[legacy]*(10-n))["weights"]["formalize"], expected)
         self.assertEqual(advice([skip]*4)["weights"]["formalize"], 40)
-        self.assertEqual(desk.recommend(dict(items=[skip]), routes, adaptive=True, steps_paused=True)["route"], "open")
+        self.assertEqual(advice([skip])["route"], "step")
         early, _ = desk.adaptive_goals([skip]*5, [dict(route="open", afterItems=0)])
         late, _ = desk.adaptive_goals([skip]*5, [dict(route="open", afterItems=5)])
         self.assertEqual(early["formalize"] - late["formalize"], 30)

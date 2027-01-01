@@ -4,6 +4,9 @@ Significant changes are grouped by release following [Keep a Changelog](https://
 
 ## Unreleased
 
+- Resume the configured desk mix after a pause. Remove the `chat route --steps-paused`
+  override. Reuse the original client's pause classification and keep the documented
+  site nonreceipt replies in one place.
 - Rehearse a stopped migration with open work and inherited private directory
   permissions. Preserve role limits on resume and authors on exact PR matches.
 - Isolate confidential checkpoint artifacts during indexing. Repair missing

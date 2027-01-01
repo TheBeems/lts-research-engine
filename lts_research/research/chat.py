@@ -24,7 +24,7 @@ def commands(groups):
     actions.add_parser("status")
     actions.add_parser("mcp-reads", help="group native reads from a JSON list on stdin")
     actions.add_parser("mcp-check", help="compare sanitized host inventories on stdin without probing")
-    pause = actions.add_parser("assignment-pause", help="classify a directly observed steps_paused response on stdin")
+    pause = actions.add_parser("assignment-pause", help="classify a direct desk pause on stdin")
     pause.add_argument("--status", type=int, required=True)
     pause.add_argument("--content-type", required=True)
     pause.add_argument("--observed-at", type=int, required=True, metavar="UNIX_SECONDS")
@@ -47,7 +47,6 @@ def commands(groups):
     actions.add_parser("overlap", help="compare exact paths in a public PR shortlist from stdin").add_argument("path")
     route = actions.add_parser("route", help="suggest a desk route for this round")
     route.add_argument("round")
-    route.add_argument("--steps-paused", action="store_true", help="prefer open on a tie after a confirmed pause")
     mix = route.add_mutually_exclusive_group()
     mix.add_argument("--adaptive", action="store_true", help="adjust the default mix for exact statement skips")
     mix.add_argument("--allow", nargs="+", choices=DESK, default=tuple(desk.DEFAULT_WEIGHTS),
@@ -313,7 +312,7 @@ def execute(args):
         adaptive = getattr(args, "adaptive", False) or (
             saved["advice"] == "adaptive" and set(args.allow) == set(desk.DEFAULT_WEIGHTS))
         return desk.recommend(desk.history(root, access, args.round), args.allow,
-                              adaptive=adaptive, weights=saved["routes"], steps_paused=getattr(args, "steps_paused", False))
+                              adaptive=adaptive, weights=saved["routes"])
     if args.action == "screen":
         data = desk.history(root, access, args.round, optional=True)
         combined = getattr(args, "with_prs", False)

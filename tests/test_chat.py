@@ -337,6 +337,8 @@ class Chat(TestCase):
                 result = pause(retry_after=retry)
                 self.assertEqual((result["retryAt"],result["remainingSeconds"]),(due,due-1010))
         self.assertEqual(pause(clock=lambda:1120)["remainingSeconds"],0)
+        refusal = dict(error="desk_unavailable", hint=desk_backoff.NO_ASSIGNMENT[0])
+        self.assertEqual(pause(body=canonical(refusal))["reason"], "desk_unavailable")
         for change in (dict(status=429),dict(status=200),dict(direct_next=False),
                        dict(content_type="text/html"),dict(body=b"error code: 1102\n"),
                        dict(body=canonical(dict(error="busy"))),

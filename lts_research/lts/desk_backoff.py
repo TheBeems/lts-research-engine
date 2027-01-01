@@ -8,6 +8,12 @@ import time
 
 from lts_research.config import INCIDENT_LIMIT, RETRY_DELAYS as DELAYS
 
+# Other desk_unavailable responses may not establish whether work was assigned.
+NO_ASSIGNMENT = (
+    "The desk cannot read which problems are already solved right now, so it hands out nothing. Try again in 30 seconds.",
+    "The desk could not check whether the problem it chose is still open, so it hands out nothing. Try again in 30 seconds.",
+)
+
 
 def policy(consecutive, only_1102):
     if type(consecutive) is not int or consecutive < 1 or type(only_1102) is not bool:
@@ -43,12 +49,12 @@ def assignment_pause(status, content_type, body, observed_at, retry_after=None, 
           "Missing or oversized assignment response.")
     data = parse(body)
     fields(data, ("error",), ("hint",))
-    check(data["error"] == "steps_paused" and isinstance(data.get("hint", ""), str),
-          "Not a confirmed steps_paused assignment response.")
-    # Reuse the established 120-second preference and valid Retry-After
-    # handling, not the named-desk busy classifier or its retry authority.
+    reason, hint = data["error"], data.get("hint", "")
+    check(isinstance(hint, str) and (reason == "steps_paused" or
+          (reason == "desk_unavailable" and hint in NO_ASSIGNMENT)),
+          "Not a confirmed assignment pause.")
     due = retry_at(observed_at, retry_after)
-    return dict(status="assignment-paused", reason="steps_paused",
+    return dict(status="assignment-paused", reason=reason,
                 retryAt=due, delaySeconds=due-observed_at,
                 remainingSeconds=remaining(due-observed_at, observed_at, now),
                 assignmentCreated=False, countsAsIncident=False, countsAsEmpty=False,

@@ -23,6 +23,20 @@ NAMESPACE = "lefttosolve-submit"
 MAX = 2_000_000
 HEX64 = re.compile("[0-9a-f]{64}")
 
+# Only these exact site replies establish that no submission was received.
+_NONRECEIPT_HINTS = {
+    "main_index_unavailable": {
+        "the site could not check these files against main just now, so it received nothing rather than queue a copy of a solved problem; send again in a minute (nothing was received)"},
+    "busy": {
+        "the receipt log is busy; send again (nothing was received)",
+        "the receipt log is busy; send again (the same manifest is safe to resend)"},
+    "blob_store_unavailable": {
+        "the site could not store the files; send again later (nothing was received)"},
+    "store_size_unknown": {
+        "the site could not read its store's size; send again later, or by pull request (nothing was received)"},
+}
+NONRECEIPT_REASONS = tuple(_NONRECEIPT_HINTS)
+
 
 def manifest(owner, agent, model, path, raw, *, clock=time, nonce=token_hex):
     check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", owner)
@@ -164,22 +178,9 @@ def receipt_hint(status, data, expected):
     if not isinstance(data,dict):
         return dict(stage="site-unknown")
     if status != 200:
-        # Current app/api/submit strips the JSON status field and sets the
-        # HTTP status. Only these exact core replies prove no receipt.
-        nonreceipt = {
-            "main_index_unavailable": {
-                "the site could not check these files against main just now, so it received nothing rather than queue a copy of a solved problem; send again in a minute (nothing was received)"},
-            "busy": {
-                "the receipt log is busy; send again (nothing was received)",
-                "the receipt log is busy; send again (the same manifest is safe to resend)"},
-            "blob_store_unavailable": {
-                "the site could not store the files; send again later (nothing was received)"},
-            "store_size_unknown": {
-                "the site could not read its store's size; send again later, or by pull request (nothing was received)"},
-        }
         code=data.get("error")
-        if (status==503 and data.get("ok") is False and code in nonreceipt
-                and isinstance(data.get("hint"),str) and data["hint"] in nonreceipt[code]
+        if (status==503 and data.get("ok") is False and code in NONRECEIPT_REASONS
+                and isinstance(data.get("hint"),str) and data["hint"] in _NONRECEIPT_HINTS[code]
                 and set(data)<= {"ok","status","error","hint"} and data.get("status",503)==503):
             return dict(stage="site-retryable", reason=code)
         if status == 429:

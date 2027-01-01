@@ -544,8 +544,7 @@ def dispatch(root,packet,confirmed,public_key,*,wait=False,clock=time,pause=slee
               and site_transport.public_key_digest(public_key)==packet["siteKeySha256"],
               "Select the independently confirmed registered public signing key.")
         if state.get("siteAttempts",0):
-            check(state["siteAttempts"]==1 and state.get("siteNonreceiptReason") in
-                  ("main_index_unavailable","busy","blob_store_unavailable","store_size_unknown")
+            check(state["siteAttempts"]==1 and state.get("siteNonreceiptReason") in site_transport.NONRECEIPT_REASONS
                   and 0<=clock()-state["signedAt"]<900,
                   "No valid same-manifest retry for this site attempt.")
             identity=site_transport.manifest(packet["owner"],packet["agent"],packet["model"],packet["path"],raw,
@@ -657,7 +656,7 @@ def refresh(root, packet, confirmed, *, clock=time):
             raise ConfigError("Prior refusal is not refreshable; reconcile its underlying issue separately.")
     check(not any(k in state for k in ("pr","receipt")) and
           ("submission" not in state or (stage=="site-wait" and state.get("siteAttempts")==1
-              and state.get("siteNonreceiptReason") in ("main_index_unavailable","busy","blob_store_unavailable","store_size_unknown"))),
+              and state.get("siteNonreceiptReason") in site_transport.NONRECEIPT_REASONS)),
           "Prior dispatch must be reconciled instead of refreshed.")
     return update(root,state,stage=stage,revision=packet["review"]["revision"],
                   packetDigest=fingerprint({k:v for k,v in packet.items() if k!="pr"}),
@@ -738,8 +737,8 @@ def _restored_state(row):
               and type(row.get("signedAt")) is int and row["signedAt"]>0
               and type(row.get("siteAttempts")) is int and 1<=row["siteAttempts"]<=2,
               "Invalid exact site submission identity.")
-    check("siteNonreceiptReason" not in row or row["siteNonreceiptReason"] in
-          ("main_index_unavailable","busy","blob_store_unavailable","store_size_unknown"),"Invalid official nonreceipt reason.")
+    check("siteNonreceiptReason" not in row or row["siteNonreceiptReason"] in site_transport.NONRECEIPT_REASONS,
+          "Invalid official nonreceipt reason.")
     check("siteHttpStatus" not in row or type(row["siteHttpStatus"]) is int and 100<=row["siteHttpStatus"]<=599,
           "Invalid safe site HTTP status.")
     if row["stage"]=="site-wait":
@@ -754,7 +753,7 @@ def _restored_state(row):
           "Invalid safe HTTP status.")
     reasons={"github-rate-limit","github-retry-after","github-preflight-not-clear","github-write-refused","current-target-or-lease-not-clear",
              "current-site-evidence-or-signer-not-clear","public-authority-revoked","rate-limit","main-index-unavailable","official-refusal",
-             "main_index_unavailable","busy","blob_store_unavailable","store_size_unknown","not-live","already_on_main","already_received","identical_to_an_earlier_receipt","identical_to_a_queued_receipt",
+             *site_transport.NONRECEIPT_REASONS,"not-live","already_on_main","already_received","identical_to_an_earlier_receipt","identical_to_a_queued_receipt",
              "official-rejection"}
     check(all(k not in row or row[k] in reasons for k in ("reason","lastFailure")),"Unknown routed journal reason.")
     check("githubFailure" not in row or row["githubFailure"] in ("cli-unavailable","local-read-transport-unavailable","local-http-capture-unavailable","two-technical-read-failures"),
