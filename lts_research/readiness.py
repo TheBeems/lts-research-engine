@@ -5,12 +5,10 @@ from http.client import HTTPException, HTTPSConnection
 from time import time
 
 from . import host, native, onboarding as setup, project
-from .config import ConfigError, check, parse
+from .config import DEFAULTS, ConfigError, check, parse, quota_snapshot
 from lts_research.lts.discovery import PublicWiki
-from .config import quota_snapshot
 from lts_research.research.reuse import STARTUP
 from lts_research.lts.screen import sha
-from .store import DEFAULTS
 from lts_research.lts.verification import UPSTREAM
 
 
