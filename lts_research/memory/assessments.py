@@ -17,12 +17,28 @@ def clean(value, limit=1200):
     return isinstance(value, str) and 0 < len(value) <= limit and value.isprintable()
 
 
+def sensitive_claim(row, family):
+    """Separate a hyphenated technical noun from an isolated credential prefix.
+
+    Only mask the identical family segment in the verified target and source paths.
+    Keep all free text, unknown keys and other path segments under the full filter.
+    """
+    noun = re.sub(r"(?<![a-z0-9])([a-z]{2,})sk-(?=[a-z]{3,}-[a-z]{3,}(?:-|$))",
+                  r"\1sk.", family)
+    if sensitive_json(noun):
+        return True
+    def identifier(text):
+        return text.replace(family, noun)
+    return sensitive_json(dict(row, target=identifier(row["target"]),
+                               refs=[dict(r, path=identifier(r["path"])) for r in row["refs"]]))
+
+
 def read(path, raw):
     match = PATH.fullmatch(path)
     check(match and len(raw) <= 524288 and digest(raw) == match[1], "Bad assessment digest.")
     data = parse(raw)
     fields(data, ("version", "family", "coverage", "claims"), ("replaces",))
-    check(data["version"] == 2 and not sensitive_json(data) and clean(data["family"])
+    check(data["version"] == 2 and clean(data["family"])
           and isinstance(data["coverage"], str) and HEX.fullmatch(data["coverage"])
           and isinstance(data["claims"], list) and 0 < len(data["claims"]) <= 200,
           "Unsupported assessment.")
@@ -42,6 +58,7 @@ def read(path, raw):
                   and ".." not in ref["path"].split("/") and
                   (ref["path"].startswith(problems.base(path)+"/") or problems.SESSION.fullmatch(ref["path"])),
                   "Invalid claim reference.")
+        check(not sensitive_claim(row, data["family"]), "Sensitive assessment.")
     return data
 
 
@@ -69,7 +86,12 @@ def status(card, row):
     if official == "merged":
         official = None
     file_hash = event["sha256"] if exact else card.get("sha256") if contribution else None
-    return dict(review=row["review"], scope=row["scope"],
+    linked = None
+    if event and not exact:
+        linked = {k: event[k] for k in ("pr", "path", "head", "sha256", "github", "at", "observed")
+                  if k in event}
+    return dict(review=row["review"], scope=row["scope"], separateFile=linked,
+                credit=observed.get("credit"), points=observed.get("points"),
                 formal=observed.get("lean") or "unknown",
                 official=official or "unknown", checkpoint=card.get("verification") or card.get("stage") or "unknown",
                 fileDigest=file_hash, revision=card.get("revision"),
@@ -109,11 +131,11 @@ def drafts(db, family, tree, *, after="", batch=50):
             seen.add(claim)
             item = dict(target=card["target"], card=key, claim=claim, review="unknown", scope="unknown",
                         refs=[dict(path=path, blob=tree[path], passage=literal["passage"])])
-            for source, field in (("method","method"), ("failure","failed"), ("gap","open"),
+            for source, field in (("method","method"), ("failure","failed"), ("failed","failed"), ("gap","open"),
                                   ("assumptions","assumptions"), ("extent","limit"), ("survives","survives")):
                 if clean(card.get(source)):
                     item[field] = card[source]
-            if not sensitive_json(item):
+            if not sensitive_claim(item, family):
                 results.append(item)
     return dict(drafts=results, inspected=min(len(rows), batch),
                 resume=rows[batch-1][0] if len(rows)>batch else None)

@@ -51,6 +51,7 @@ def group(db, target):
                    row.get("failure"), row.get("assumptions"), row.get("extent"), row.get("revision"),
                    row.get("finding"), row.get("limitation"), row.get("next"), row.get("stage"),
                    row.get("pr"), row.get("sha256"), row.get("candidateSha256"), row.get("annotation"))
+            key += tuple(row.get(k) for k in shared.OBSERVATIONS)
             if row["kind"] != "attempt" or not row.get("finding") or not row.get("revision"):
                 key += (row["id"],)
             groups[key].append(row)

@@ -11,6 +11,8 @@ from lts_research.project import local
 
 from .problems import NOTE as RECORD, REVIEW as ENTRY, SESSION
 HINTS = ("method", "outcome", "failure", "next", "lemmas")
+# Reported observations only. Never interpret evidence text as a receipt or a path.
+OBSERVATIONS = ("assumptions", "extent", "failed", "survives", "evidence", "proofStatus")
 SAFE = (ConfigError, OSError, sqlite3.Error, KeyError, ValueError, TypeError, IndexError)
 
 

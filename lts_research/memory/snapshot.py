@@ -35,6 +35,7 @@ def sync(root, cfg, source):
             gone = prior.keys()-wanted.keys()
             removed = len(gone)
             db.executemany("DELETE FROM objects WHERE path=?", [(p,) for p in gone])
+            folders = fmt.layout(tree)
             for path, sha in wanted.items():
                 if prior.get(path) == sha:
                     continue
@@ -42,7 +43,7 @@ def sync(root, cfg, source):
                 check(blob_id(raw) == sha, "Object changed during sync.")
                 if assessments.PATH.fullmatch(path):
                     doc = assessments.read(path, raw)
-                    check(fmt.folder(doc["family"], fmt.layout(tree)) == fmt.base(path), "Wrong assessment target.")
+                    check(fmt.folder(doc["family"], folders) == fmt.base(path), "Wrong assessment target.")
                 db.execute("INSERT OR REPLACE INTO objects VALUES(?,?,?)", (path, sha, raw))
                 changed += 1
             modified = gone | {p for p,sha in wanted.items() if prior.get(p) != sha}

@@ -26,7 +26,10 @@ HEX64 = re.compile(r"[0-9a-f]{64}")
 TARGET_LIMIT = 2048
 TARGET = re.compile(r"(?:catalogue|extra|proofs|reductions|statements)/[A-Za-z0-9_-]+(?:[./][A-Za-z0-9_-]+)*")
 ARTIFACT = re.compile(r"(?:proofs/([A-Za-z0-9_.-]+\.lean)|experiments/([A-Za-z0-9_.-]+\.json))")
+from .shared import OBSERVATIONS
+
 NOTES = ("claim", "blocker", "next")
+DETAILS = ("method", *OBSERVATIONS)
 SENSITIVE = re.compile(r"(?i)(?:gh[pousr]_|github[_-]pat_|bearer\s|sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{12,}|"
                        r"-----BEGIN |(?:token|secret|password|lease)[=:]|/home/|/Users/|[A-Z]:\\|"
                        r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,})")
@@ -98,7 +101,7 @@ def bind(root, repo, repo_id):
 
 
 def summary(value):
-    fields(value, NOTES)
+    fields(value, NOTES, DETAILS)
     check(all(isinstance(s, str) and 0 < len(s) <= 500 and s.isprintable()
               and not SENSITIVE.search(s) for s in value.values()), "Use short sanitized notes.")
     return value
@@ -194,10 +197,12 @@ def round_record(raw, cfg, key, commit=None, at=None, *, folders=None):
         check(stamp.tzinfo is not None, "Checkpoint date must be timezone-aware.")
         at = stamp.astimezone(timezone.utc).isoformat()
     notes = item["notes"]
+    details = {k: notes[k] for k in DETAILS if k in notes}
     key_id = checkpoint_id(key)
     return dict(id=key_id, target=item["target"], revision=item["upstream"], origin=ORIGIN,
                 mode="research-only", profile="Dot", method="Dot checkpoint",
                 started=None, ended=at, tokens=None, verification="unconfirmed",
+                **({"details": details} if details else {}),
                 outcome=notes["claim"], failure=notes["blocker"], next=notes["next"], lemmas=[],
                 checkpoint=dict(path=problems.asset(item["target"],item["file"],item["sha256"], folders), sha256=key, artifact=item["file"],
                                 blob=blob_id(body), artifactSha256=item["sha256"], engine=item["engine"],
@@ -246,6 +251,9 @@ def recovery_packet(note, data, cfg, *, original_branch=None):
                   engine=cp["engine"], notes=dict(claim=row["outcome"], blocker=row["failure"],
                   next=row["next"]), file=cp["artifact"], sha256=digest(data),
                   bytes=base64.b64encode(data).decode("ascii"))
+    if "details" in row:
+        fields(row["details"], (), DETAILS)
+        packet["notes"].update(row["details"])
     if "witnessContract" in row:
         packet["witnessContract"] = row["witnessContract"]
     raw = canonical(packet)+b"\n"
@@ -299,6 +307,8 @@ def main(argv=None):
     stage = cmds.add_parser("prepare")
     for key in ("target", "upstream", "engine", "file", *NOTES):
         stage.add_argument("--" + key, required=True)
+    for key in DETAILS:
+        stage.add_argument("--" + ("proof-status" if key == "proofStatus" else key), dest=key)
     stage.add_argument("--witness-contract", help="optional project-relative experiments JSON record")
     projection = cmds.add_parser("project-round")
     for key in ("key", "file"):
@@ -325,7 +335,8 @@ def main(argv=None):
                 witness = witness_contract.validate(parse(bounded(local(root, args.witness_contract),
                                                                     witness_contract.LIMIT)))
             value = prepare(root, args.target, args.upstream, args.engine, args.file,
-                            {key: getattr(args, key) for key in NOTES}, witness=witness)
+                            {k: getattr(args, k) for k in NOTES + DETAILS if getattr(args, k) is not None},
+                            witness=witness)
         elif args.action == "project-round":
             value = project_round(root, args.key, args.file, args.commit, args.at)
         elif args.action == "index-structure":

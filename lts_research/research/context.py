@@ -85,7 +85,8 @@ def describe(root, db, target, *, page=0, detail=False, summary=False):
             ("id", "target", "source", "kind", "stage", "date", "finding", "gap", "next",
              "method", "approach", "failure", "outcome", "reason", "sameBytes", "pr", "latest",
              "revision", "candidateSha256", "sha256", "file", "verification", "historicalStage",
-             "findingId", "annotation", "references", "counterexample", "extent", "limitation", "assumptions")
+             "findingId", "annotation", "references", "counterexample", "extent", "limitation", "assumptions", "failed",
+             "evidence", "proofStatus")
              if c.get(k) is not None},
              **{k:c[k] for k in ("artifact","publicPR","official","intake","survives","scopeText") if c.get(k)})
 
