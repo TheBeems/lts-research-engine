@@ -160,7 +160,7 @@ def describe(db, event, family):
                          findings=[f["findingId"] for f in card.get("findings", [])],
                          assumptions=card.get("assumptions") or "unknown",
                          limitation=card.get("gap") or card.get("failure") or "unknown"))
-    forward = shared.problem(ends[0]["target"]) == family
+    forward = shared.problem(ends[0]["target"]) in (family if isinstance(family,tuple) else (family,))
     return dict(event, endpoints=ends, direction="outgoing" if forward else "incoming",
                 counterpart=ends[int(forward)], transfer="Check both sets of assumptions before reuse.")
 

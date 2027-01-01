@@ -29,7 +29,8 @@ def sync(root, cfg, source):
             tree = source.tree(head)
             fmt.changes(tree, {})
             wanted = {p: h for p,h in tree.items() if any(m.fullmatch(p) for m in
-                      (fmt.NOTE, fmt.SESSION, fmt.REVIEW, fmt.EVENT, findings.PATH)) or p.endswith("/problem.json")}
+                      (fmt.NOTE, fmt.SESSION, fmt.REVIEW, fmt.EVENT, findings.PATH,
+                       fmt.DESCRIPTOR, fmt.HEADER_PATH))}
             prior = dict(db.execute("SELECT path,sha FROM objects"))
             gone = prior.keys()-wanted.keys()
             removed = len(gone)
@@ -42,7 +43,8 @@ def sync(root, cfg, source):
                 db.execute("INSERT OR REPLACE INTO objects VALUES(?,?,?)", (path, sha, raw))
                 changed += 1
             modified = gone | {p for p,sha in wanted.items() if prior.get(p) != sha}
-            rebuild_all = not dossier.current(db) or any(fmt.SESSION.fullmatch(p) for p in modified)
+            rebuild_all = not dossier.current(db) or any(
+                fmt.SESSION.fullmatch(p) or fmt.HEADER_PATH.fullmatch(p) for p in modified)
             if not rebuild_all:
                 # A packet can be unchanged while its referenced bytes disappear.
                 assets = dict(db.execute("SELECT path,sha FROM assets"))
@@ -57,7 +59,7 @@ def sync(root, cfg, source):
             if rebuild_all:
                 dossier.build(db)
             else:
-                dirty = {"/".join(p.split("/")[:3]) for p in modified if not findings.PATH.fullmatch(p)}
+                dirty = {fmt.base(p) for p in modified if not findings.PATH.fullmatch(p)}
                 families = {shared.problem(parse(raw)["id"]) for p,raw in db.execute(
                     "SELECT path,data FROM objects WHERE path LIKE '%/problem.json'")
                     if p.removesuffix("/problem.json") in dirty}
@@ -80,10 +82,19 @@ def rebuild(db, tree):
     folders = fmt.layout(tree)
     seen = set()
     for path, sha, raw in db.execute("SELECT * FROM objects ORDER BY path"):
-        if path.endswith("/problem.json"):
+        if fmt.HEADER_PATH.fullmatch(path):
+            parent = path.removesuffix("/dossier.json")
+            meta = parse(raw)
+            check(len([p for p in folders.values()
+                  if p.startswith(parent+"/members/")]) >= 2 and isinstance(meta.get("title"),str)
+                  and meta["title"].strip(), "Invalid umbrella dossier.")
+            continue
+        if fmt.DESCRIPTOR.fullmatch(path):
             meta = parse(raw)
             check(fmt.folder(meta["id"], folders)+"/problem.json" == path
                   and meta.get("subject", path.split("/")[1]) == path.split("/")[1], "Wrong dossier identity.")
+            if "/members/" in path:
+                check(fmt.umbrella(path)+"/dossier.json" in tree, "Missing umbrella dossier.")
             continue
         if findings.PATH.fullmatch(path):
             continue
@@ -109,7 +120,8 @@ def rebuild(db, tree):
             seen.add(row["id"])
             if row.get("checkpoint"):
                 cp = row["checkpoint"]
-                check(cp["path"] in tree and tree[cp["path"]] == cp["blob"] and cp["path"] == fmt.asset(target, cp["artifact"], cp["artifactSha256"], folders),
+                asset = fmt.resolve(cp["path"], folders)
+                check(asset in tree and tree[asset] == cp["blob"] and asset == fmt.asset(target, cp["artifact"], cp["artifactSha256"], folders),
                       "Missing Dot artifact.")
             if "research" in row:
                 note = row.pop("research")

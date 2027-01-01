@@ -221,6 +221,11 @@ class DotVaultTests(unittest.TestCase):
         self.assertIsNone(row["tokens"])
         self.assertIsNone(row["ended"])
         self.assertEqual(p["files"][row["checkpoint"]["path"]].encode(), (self.root/"proofs/x.lean").read_bytes())
+        from lts_research.memory.archive_remote import blob_id
+        nested = "problems/unclassified/collection/members/example/"
+        moved = {path.replace("problems/unclassified/example/",nested):text for path,text in p["files"].items()}
+        tree = {path:blob_id(text.encode()) for path,text in moved.items()}
+        self.assertEqual(dot_vault.project_round(self.root,key,inbox,tree=tree)["files"],moved)
 
     def test_malformed_unlinked_packet_does_not_hide_valid_history(self):
         key, inbox, _ = self.projected_fixture()

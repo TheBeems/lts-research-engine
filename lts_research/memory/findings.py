@@ -44,6 +44,7 @@ def sync(db, tree):
             check(PATH.fullmatch(old) and old in tree and old not in replaced, "Unknown or competing edit.")
             replaced.add(old)
         for item in doc["items"]:
+            original = canonical(item).decode()
             fields(item, ("card","target","finding","references"), DETAIL)
             refs = item["references"]
             base = problems.folder(item["target"], folders)
@@ -53,6 +54,7 @@ def sync(db, tree):
                       for k,v in item.items() if k != "references"), "Invalid editorial finding.")
             for ref in refs:
                 fields(ref, ("path","blob","passage"))
+                ref["path"] = problems.resolve(ref["path"], folders)
                 check((ref["path"].startswith(base+"/") or problems.SESSION.fullmatch(ref["path"]))
                       and ".." not in ref["path"].split("/") and re.fullmatch("[0-9a-f]{40}", ref["blob"])
                       and ref["passage"].isprintable() and len(ref["passage"])<=250, "Invalid passage.")
@@ -60,11 +62,16 @@ def sync(db, tree):
             live = (row and shared.within(row[0],item["target"]) and row[1] in {r["path"] for r in refs}
                     and all(tree.get(r["path"]) == r["blob"] for r in refs))
             db.execute("INSERT INTO editorial VALUES(?,?,?,?,?)", (path, shared.problem(item["target"]),
-                       item["card"], "current" if live else "stale", canonical(item).decode()))
+                       item["card"], "current" if live else "stale", original))
     db.executemany("UPDATE editorial SET state='replaced' WHERE path=?", [(p,) for p in replaced])
 
 
 def reviewed(db, family):
     for path, raw in db.execute("SELECT path,payload FROM editorial WHERE family=? AND state='current' "
                                 "ORDER BY path,card,payload", (family,)):
-        yield dict(parse(raw), annotation=path, findingId=digest(raw.encode()), origin="editorial")
+        item = parse(raw)
+        if "/members/" in path:
+            folders = problems.location(path)
+            for ref in item["references"]:
+                ref["path"] = problems.resolve(ref["path"], folders)
+        yield dict(item, annotation=path, findingId=digest(raw.encode()), origin="editorial")

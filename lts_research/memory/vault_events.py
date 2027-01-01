@@ -49,8 +49,12 @@ def attachment(key, path, data):
 def record(source, row, previous, folders=None):
     """Avoid duplicate events after retries. Never change a historical object."""
     current = {k: v for k, v in row.items() if k != "at"}
-    if previous and current == {k: v for k, v in previous.items() if k != "at"}:
-        return {}
+    if previous:
+        old = {k: v for k, v in previous.items() if k != "at"}
+        if folders:
+            old["source"] = problems.resolve(old["source"],folders)
+        if current == old:
+            return {}
     now = datetime.now(timezone.utc).isoformat()
     check(not previous or previous["at"] < now, "Check clock and outcome order.")
     raw = canonical(dossier.validate_event(dict(current, at=now))) + b"\n"

@@ -52,6 +52,45 @@ class Continuity(TestCase):
             self.src.add(MAIN, path, raw)
         shared.sync(self.root, self.cfg, self.src)
 
+    def test_umbrella(self):
+        """LTS risk: a moved member loses its receipts or leaks sibling evidence into an exact result."""
+        from lts_research.research import context
+        self.fixture()
+        target = "oeis-a123456"
+        parent = "problems/mathematics/example"
+        old = problems.folder(target)
+        nested = parent+"/members/"+target
+        self.src.heads[MAIN] = "2"*40
+        tree = self.src.trees["2"*40] = {p.replace(old+"/",nested+"/"):h
+                                        for p,h in self.src.trees["1"*40].items()}
+        self.src.add(MAIN,parent+"/dossier.json",canonical(dict(title="Sample dossier")))
+        for name in ("dossier.json", "problem.json"):
+            asset = problems.asset(target,name,digest(b"{}"),problems.layout(tree))
+            self.src.add(MAIN,asset,b"{}")
+        row = dict(ROW,id="other",target="example.variant")
+        for p,raw in problems.files(row,{"example.variant":parent+"/members/example.variant"}).items():
+            self.src.add(MAIN,p,raw)
+        shared.sync(self.root,self.cfg,self.src)
+        with closing(shared.cache(self.root,self.cfg)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM assets WHERE path LIKE '%/artifacts/%/%.json'").fetchone(),(2,))
+            pages = vault_catalog.render(self.root,db,tree,{target})
+            self.assertIn(parent+"/README.md",pages)
+            self.assertNotIn(nested+"/README.md",pages)
+            for query in ("Sample dossier","example",target,row["target"]):
+                hits = dossier.lookup(db,query)
+                self.assertEqual(set(hits["members"]),{target,row["target"]})
+                self.assertEqual({shared.problem(c["target"]) for c in hits["matches"]},set(hits["members"]))
+            result = context.describe(self.root,db,target)
+            self.assertEqual(result["exact"][0]["latest"]["pr"],321)
+            self.assertEqual(result["family"][0]["target"],row["target"])
+            self.assertTrue(all(shared.within(c["target"],target) for c in result["exact"]))
+        new = dict(ROW,id="fresh",target=target+".R2")
+        self.assertEqual(list(shared.indexed_files(None,new,tree)),[nested+"/research/undated-fresh.md"])
+        with self.assertRaises(ConfigError):
+            shared.indexed_files(None,dict(new,target="example"),tree)
+        with self.assertRaises(ConfigError):
+            problems.layout([*tree,old+"/problem.json"])
+
     def test_backfill(self):
         from lts_research.memory.backfill import run
         self.fixture()

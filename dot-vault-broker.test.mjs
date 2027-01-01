@@ -33,6 +33,17 @@ test("pinned dossier changes create a private proposal only", async () => {
   assert.equal((await client.propose(snapshot,{files},approved)).status,"proposed");
   await assert.rejects(client.propose(snapshot,{files},"bad"));
   assert.equal((await client.propose({...snapshot,files},{files},approved)).status,"unchanged");
+  const parent = "problems/unclassified/collection/";
+  const nested = parent+"members/alpha/";
+  const member = Object.fromEntries(Object.entries(files).map(([p,v])=>[p.replace(root,nested),v]));
+  const approval = hash(JSON.stringify([pin.repo,pin.id,snapshot.commit,snapshot.tree,Object.entries(member)]));
+  const inventory = {...member,[parent+"dossier.json"]:"descriptor"};
+  await assert.rejects(client.propose(snapshot,{files:member},approval));
+  await assert.rejects(client.propose({...snapshot,files:inventory},{files},approved));
+  const nestedApi = connector();
+  nestedApi.fetchFile = (repo,ref,path)=>api.fetchFile(repo,ref,path.replace(nested,root));
+  assert.equal((await broker(nestedApi,pin).propose({...snapshot,files:inventory},
+    {files:member},approval)).status,"unchanged");
   await assert.rejects(client.propose({...snapshot,files:{"problems/cs/alpha/problem.json":"abc"}},{files},approved));
   const read = api.fetchFile;
   api.fetchFile = async (...args) => args[2]===root+"problem.json" ?

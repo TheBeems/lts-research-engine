@@ -2,7 +2,7 @@
 from collections import defaultdict
 import json
 import re
-from lts_research.memory import findings, shared
+from lts_research.memory import findings, problems, shared
 
 
 def technique(card):
@@ -26,13 +26,15 @@ def priority(card):
 
 
 def group(db, target):
-    family = shared.problem(target)
+    families = problems.members(db, target)
     edits = defaultdict(list)
-    for item in findings.reviewed(db, family):
-        edits[item["card"]].append(item)
+    for family in families:
+        for item in findings.reviewed(db, family):
+            edits[item["card"]].append(item)
     groups = defaultdict(list)
     receipts = set()
-    for raw, in db.execute("SELECT payload FROM facts WHERE root=? ORDER BY id", (family,)):
+    params = ",".join("?" for _ in families)
+    for raw, in db.execute(f"SELECT payload FROM facts WHERE root IN ({params}) ORDER BY id", families):
         card = json.loads(raw)
         if card["kind"] == "attempt" and card.get("latest"):
             receipts.add((card["source"],card["latest"]["pr"],card["latest"]["sha256"]))
@@ -61,8 +63,18 @@ def group(db, target):
         output.append(dict(target=s["target"], method=s["method"], gap=s.get("gap") or s.get("failure"),
                            count=len(rows), ids=[r["id"] for r in rows], sample=s,
                            sources=[r["source"] for r in rows]))
-    return sorted(output, key=lambda g: (shared.within(g["target"], target),
-                  priority(g["sample"])), reverse=True)
+    output.sort(key=lambda g: (shared.within(g["target"], target),
+                shared.within(g["target"],target,"family"), priority(g["sample"])), reverse=True)
+    if len(families) > 1:
+        first, rest = {}, []
+        for g in output:
+            key = shared.problem(g["target"])
+            if key in first:
+                rest.append(g)
+            else:
+                first[key] = g
+        return [*first.values(), *rest]
+    return output
 
 
 def select(groups, limit=3):
@@ -90,13 +102,14 @@ def select(groups, limit=3):
 
 def summary(db, target):
     groups = group(db, target)
+    families = problems.members(db,target)
     buckets = defaultdict(list)
     for g in groups:
         family, branch = shared.identity(g["target"])
         buckets[".".join((family, *branch))].append(g)
     return dict(highlights=select(groups), targets=dict(sorted(buckets.items())),
-                undated=db.execute("SELECT count(*) FROM facts WHERE root=? AND "
+                undated=sum(db.execute("SELECT count(*) FROM facts WHERE root=? AND "
                                    "json_extract(payload,'$.kind')='attempt' AND "
-                                   "json_extract(payload,'$.date') IS NULL", (shared.problem(target),)).fetchone()[0],
-                stale=db.execute("SELECT count(*) FROM editorial WHERE family=? AND state='stale'",
-                                 (shared.problem(target),)).fetchone()[0])
+                                   "json_extract(payload,'$.date') IS NULL", (f,)).fetchone()[0] for f in families),
+                stale=sum(db.execute("SELECT count(*) FROM editorial WHERE family=? AND state='stale'",
+                                 (f,)).fetchone()[0] for f in families))

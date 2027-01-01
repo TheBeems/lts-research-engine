@@ -1,7 +1,7 @@
 """Compact private briefing. Preserve explicit uncertainty and direct sources."""
 from contextlib import closing
 import json
-from lts_research.memory import backfill, knowledge, shared, reviews
+from lts_research.memory import backfill, knowledge, problems, shared, reviews
 from lts_research.research import lines
 
 
@@ -22,12 +22,16 @@ def brief(root, access, target, *, page=0, detail=False):
 def describe(root, db, target, *, page=0, detail=False):
     from lts_research.memory.dossier import normal
     if not db.execute("SELECT 1 FROM facts WHERE root=?", (shared.problem(target),)).fetchone():
-        choices = [r[0] for r in db.execute("SELECT family FROM titles WHERE term=?", (normal(target),))]
+        choices = [r[0] for r in db.execute("SELECT DISTINCT coalesce(parent,t.family) FROM titles t "
+            "LEFT JOIN dossier_members m ON t.family=m.family WHERE term=?", (normal(target),))]
         if len(choices)>1:
             return dict(state="ambiguous", choices=choices)
         if choices:
             target = choices[0]
     overview = dict(problem=shared.problem(target), target=target)
+    families = problems.members(db, target)
+    if len(families)>1:
+        overview["members"] = list(families)
     generation = db.execute("SELECT refs FROM generations WHERE version=?",
                             (knowledge.VERSION,)).fetchone()
     if generation != (backfill.snapshot(db),):
@@ -41,7 +45,7 @@ def describe(root, db, target, *, page=0, detail=False):
     ids = {i for g in exact for i in g["ids"]}
     decisions = reviews.latest(root, db)
     linked_ids = ids if shared.identity(target)[1] else {i for g in groups for i in g["ids"]}
-    links = [reviews.describe(db, r, shared.problem(target)) for r in decisions if linked_ids.intersection(r["pair"])
+    links = [reviews.describe(db, r, families) for r in decisions if linked_ids.intersection(r["pair"])
              and r["state"] in ("confirmed", "proposed")]
     links.sort(key=lambda r: r["state"] != "confirmed")
     hints = []

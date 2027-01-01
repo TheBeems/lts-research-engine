@@ -7,7 +7,7 @@ from contextlib import closing
 import re
 import sqlite3
 
-from lts_research.memory import shared
+from lts_research.memory import problems, shared
 from lts_research.research import research_notes, witness_contract
 from lts_research.memory.archive_remote import blob_id
 from lts_research.config import check, parse
@@ -148,7 +148,8 @@ def _native_fingerprint(db, path, nsha, raw, rsha, original):
         check(db.execute("SELECT 1 FROM objects WHERE path=?", (path,)).fetchone(),
               "Unconfirmed Dot projection.")
         p = row["checkpoint"]
-        source.update(kind="dot-projection", checkpoint=p["path"], checkpointSha256=p["sha256"],
+        source.update(kind="dot-projection", checkpoint=problems.resolve(p["path"], problems.location(path)),
+                      checkpointSha256=p["sha256"],
                       artifactSha256=p["artifactSha256"], engine=p["engine"])
     return fingerprint(note.get("witnessContract"), source, counterexample=note.get("counterexample"))
 
